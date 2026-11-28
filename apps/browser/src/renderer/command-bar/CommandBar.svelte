@@ -20,6 +20,7 @@
   let menu: CommandBarOpen['menu'] | null = $state.raw(null);
   let tint: string | null = $state(null);
   let area: CommandBarOpen['area'] | null = $state(null);
+  let shown = $state(false);
 
   function finish(action: CommandBarAction): void {
     value = '';
@@ -27,7 +28,10 @@
     selected = -1;
     engine = null;
     menu = null;
-    window.yalqenCommand.send(action);
+    shown = false;
+    // The detached view keeps its last frame and shows it on the next open, so paint the empty frame first.
+    if (action.type === 'drag-download') window.yalqenCommand.send(action);
+    else requestAnimationFrame(() => requestAnimationFrame(() => window.yalqenCommand.send(action)));
   }
 
   function pick(suggestion: AddressSuggestion): void {
@@ -93,6 +97,7 @@
       tint = open.tint ?? null;
       area = open.area ?? null;
       menu = open.mode === 'sidebar-menu' ? (open.menu ?? null) : null;
+      shown = true;
       value = open.value ?? '';
       engines = open.engines;
       engine = null;
@@ -123,9 +128,9 @@
 
 <svelte:window onkeydown={onKeydown} onmousedown={onBackdropMouseDown} />
 
-{#if menu}
+{#if shown && menu}
   <SidebarMenu {menu} onaction={finish} />
-{:else}
+{:else if shown}
   <div class="backdrop">
     <div
       class="panel"

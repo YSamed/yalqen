@@ -54,7 +54,7 @@
     splitTabIds: [],
     pageFullScreen: false,
     windowFullScreen: false,
-    panelCollapsed: IS_MAC,
+    panelCollapsed: false,
     favorites: [],
     spaces: [],
     activeSpaceId: '',
