@@ -69,6 +69,20 @@ test('an old filter cache is usable immediately without downloading lists', asyn
   }
 });
 
+test('a fresh filter cache built from other lists is refreshed', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-'));
+  const cache = path.join(dir, 'filters.bin');
+  try {
+    fs.writeFileSync(cache, ElectronBlocker.empty().serialize());
+    fs.writeFileSync(`${cache}.lists`, 'https://example.com/old-list.txt');
+
+    const result = await loadEngine(cache);
+    assert.equal(result.stale, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('scriptlets sharing global helpers can be injected one after another', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-'));
   const cache = path.join(dir, 'filters.bin');
