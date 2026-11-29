@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { SecurityState } from '../../shared/types.js';
 import type { SiteProtection } from './site-protections.js';
+import type { DarkChoice } from '../library/boosts.js';
 import { permissionLabel, type Decision, type SitePermission } from './permissions.js';
 import { siteDataItems, type SiteData, type SiteDataActions } from './site-data.js';
 
@@ -21,6 +22,7 @@ interface SiteInfo {
   security: SecurityState;
   permissions: { kind: SitePermission; decision: Decision }[];
   data?: SiteData;
+  dark?: DarkChoice;
   protections?: {
     adBlocking: boolean;
     blockThirdPartyCookies: boolean;
@@ -33,6 +35,7 @@ interface SiteInfoActions extends SiteDataActions {
   revokeCertificateException(): void;
   showCertificateDetails?(): void;
   setProtection?(kind: SiteProtection, blocked: boolean): void;
+  setDark?(choice: DarkChoice): void;
   setPermission(kind: SitePermission, decision: Decision | null): void;
 }
 
@@ -71,6 +74,26 @@ export function siteInfoTemplate(info: SiteInfo, actions: SiteInfoActions): Menu
             checked: info.protections.blockThirdPartyCookies,
             enabled: info.protections.cookieBlockingEnabled,
             click: (item: Electron.MenuItem) => actions.setProtection?.('blockThirdPartyCookies', item.checked),
+          },
+        ]
+      : []),
+    ...(info.dark
+      ? [
+          { type: 'separator' as const },
+          {
+            label: t('siteInfo.dark'),
+            submenu: (
+              [
+                [t('siteInfo.darkDefault'), 'default'],
+                [t('siteInfo.darkAlways'), 'always'],
+                [t('siteInfo.darkNever'), 'never'],
+              ] as const
+            ).map(([label, choice]) => ({
+              label,
+              type: 'radio' as const,
+              checked: choice === info.dark,
+              click: () => actions.setDark?.(choice),
+            })),
           },
         ]
       : []),

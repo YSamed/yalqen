@@ -177,6 +177,7 @@ interface TabManagerOptions {
   popupsAllowed: (url: string, isPrivate: boolean, browsing: Session) => boolean;
   onPageCommand: (page: CommandPage, command: string, params: URLSearchParams, contents: WebContents) => void;
   isBookmarked: (url: string) => boolean;
+  siteDark?: (url: string) => boolean;
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
@@ -2920,6 +2921,7 @@ export class TabManager {
       isPrivate: tab.isPrivate,
       developer: tab.developer,
       bookmarked: this.options.isBookmarked(tab.url),
+      dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : this.options.siteDark?.(tab.url),
       security: tab.failed ? 'local' : securityState(tab.url, this.options.hasCertificateException(tab.url)),
       blockedPopups: tab.blockedPopups.length,
       overrides: tab.overrides,

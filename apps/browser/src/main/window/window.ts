@@ -122,6 +122,7 @@ import {
   siteInfoMenu,
   tabMenuTemplate,
 } from './window-menus.js';
+import { darkApplies, darkChoicePatch } from '../library/boosts.js';
 import { SEARCH_ENGINES, buildSearchUrl, resolveSearchEngine, type SearchEngine } from '../address-bar/search.js';
 import type { SettingsStore } from '../app/settings.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
@@ -559,6 +560,7 @@ export class YalqenWindow {
         app.clearClosedTabs();
       },
       isBookmarked: (url) => app.bookmarks.has(url),
+      siteDark: this.isPrivate ? undefined : (url) => darkApplies(app.settings.get(), url),
       onPageCommand: (page, command, params, contents) => {
         if (page === 'bookmarks') {
           if (command === 'import') void importBookmarksWithDialog(this.window, app.importBookmarks);
@@ -2240,6 +2242,15 @@ export class YalqenWindow {
         if (page) app.toggleBookmark(page.url, page.title);
         break;
       }
+      case 'toggle-site-dark': {
+        const url = tabs.activeUrl;
+        if (this.isPrivate || !/^https?:/.test(url)) break;
+        const settings = app.settings.get(),
+          dark = !darkApplies(settings, url),
+          patch = darkChoicePatch(settings, url, dark === settings.darkSites ? 'default' : dark ? 'always' : 'never');
+        if (patch) app.updateSettings(patch);
+        break;
+      }
       case 'toggle-bookmarks-panel':
         this.toggleBookmarksPanel();
         break;
@@ -2316,6 +2327,10 @@ export class YalqenWindow {
               preferences: this.app.siteProtections,
               settings: () => this.app.settings.get(),
             },
+      dark:
+        this.isPrivate || this.isDeveloper
+          ? undefined
+          : { settings: () => this.app.settings.get(), update: (patch) => this.app.updateSettings(patch) },
       showCertificateDetails: () => {
         const id = this.tabs.activeTabId;
         const url = this.tabs.activeUrl;

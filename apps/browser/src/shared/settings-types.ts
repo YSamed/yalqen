@@ -35,6 +35,8 @@ export interface SettingsValues {
   threatProtection: boolean;
   adBlockExceptions: string[];
   thirdPartyCookieExceptions: string[];
+  darkSitesAlways: string[];
+  darkSitesNever: string[];
   httpsOnly: boolean;
   stripTrackingOnCopy: boolean;
   blockThirdPartyCookies: boolean;

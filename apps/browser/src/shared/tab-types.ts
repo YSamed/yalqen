@@ -41,6 +41,7 @@ export interface TabSnapshot {
   isPrivate: boolean;
   developer?: boolean;
   bookmarked: boolean;
+  dark?: boolean;
   blockedPopups: number;
   overrides: PageOverrides;
   translation: TabTranslation;

@@ -7,6 +7,7 @@ import type { CertificateExceptions } from '../privacy/certificates.js';
 import { permissionOrigin, type PermissionStore } from '../privacy/permissions.js';
 import { sharedDomain, siteCookies } from '../privacy/site-data.js';
 import { siteInfoTemplate } from '../privacy/site-info.js';
+import { darkChoice, darkChoicePatch } from '../library/boosts.js';
 import type { TabManager } from '../tabs/tabs.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
 import type { SettingsValues } from '../../shared/types.js';
@@ -211,6 +212,7 @@ interface SiteInfoHost {
   clearSiteData(): void;
   showCertificateDetails?(): void;
   protections?: { preferences: SiteProtections; settings(): SettingsValues };
+  dark?: { settings(): SettingsValues; update(patch: Partial<SettingsValues>): void };
 }
 
 export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstructorOptions[] | null> {
@@ -247,6 +249,7 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
               cookieBlockingEnabled: host.protections.settings().blockThirdPartyCookies,
             }
           : undefined,
+      dark: origin && host.dark ? darkChoice(host.dark.settings(), tab.url) : undefined,
       permissions: origin ? (store?.list(origin) ?? []) : [],
       data: origin
         ? {
@@ -268,6 +271,10 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
         if (!host.protections || tabs.activeTabId !== tab.id || tabs.snapshotFor()?.url !== tab.url) return;
         host.protections.preferences.setAllowed(kind, tab.url, tab.isPrivate, !blocked);
         tabs.reload();
+      },
+      setDark: (choice) => {
+        const patch = host.dark && darkChoicePatch(host.dark.settings(), tab.url, choice);
+        if (patch) host.dark?.update(patch);
       },
       setPermission: (kind, decision) => {
         if (origin) store?.set(origin, [kind], decision);

@@ -58,6 +58,8 @@ test('unknown or mistyped fields fall back', () => {
       threatProtection: true,
       adBlockExceptions: [],
       thirdPartyCookieExceptions: [],
+      darkSitesAlways: [],
+      darkSitesNever: [],
       httpsOnly: false,
       stripTrackingOnCopy: true,
       blockThirdPartyCookies: false,

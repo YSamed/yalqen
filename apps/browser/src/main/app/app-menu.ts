@@ -89,6 +89,8 @@ export function installAppMenu(host: AppMenuHost): void {
               void dialog.showMessageBox(window.window, { type: 'info', message: t('reader.unavailable') });
           });
         },
+        darkSites: settings.get().darkSites,
+        toggleDarkSites: () => updateSettings({ darkSites: !settings.get().darkSites }),
         zoom: (direction) => current()?.tabs.zoom(direction),
         togglePanel: () => updateSettings({ panelCollapsed: !settings.get().panelCollapsed }),
         toggleFullScreen: () => current()?.toggleFullScreen(),

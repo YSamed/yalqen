@@ -34,6 +34,16 @@
       label={t('toolbar.copyLink')}
       onclick={() => send({ type: 'dev-command', id: 'copy-address' })}
     />
+    {#if tab.dark !== undefined}
+      <IconButton
+        icon={tab.dark ? 'moon' : 'sun'}
+        tone={tab.dark ? 'accent' : 'muted'}
+        class="site-dark"
+        label={tab.dark ? t('toolbar.siteDarkOff') : t('toolbar.siteDarkOn')}
+        aria-pressed={tab.dark}
+        onclick={() => send({ type: 'toggle-site-dark' })}
+      />
+    {/if}
     <IconButton
       icon="sliders"
       tone="muted"
