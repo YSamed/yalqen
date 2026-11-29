@@ -14,6 +14,7 @@ export function footerButton(
   item: SidebarFooterItem,
   send: (action: UiAction) => void,
   openMenu: (kind: SidebarMenuKind, button: HTMLElement) => void,
+  idleTabs = 0,
 ): FooterButton {
   switch (item) {
     case 'history':
@@ -50,6 +51,12 @@ export function footerButton(
         icon: 'screenshot',
         label: t('toolbar.fullPageScreenshot'),
         run: () => send({ type: 'dev-command', id: 'full-page-screenshot' }),
+      };
+    case 'clean-tabs':
+      return {
+        icon: 'broom',
+        label: idleTabs > 0 ? t('tabPanel.cleanTabs', { count: idleTabs }) : t('tabPanel.noTabsToClean'),
+        run: () => send({ type: 'clean-tabs' }),
       };
     case 'settings':
       return { icon: 'settings', label: t('toolbar.settings'), run: () => send({ type: 'open-settings' }) };

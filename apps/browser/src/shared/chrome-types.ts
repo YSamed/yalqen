@@ -30,6 +30,7 @@ export const SIDEBAR_FOOTER_ITEMS = [
   'downloads',
   'extensions',
   'screenshot',
+  'clean-tabs',
   'settings',
   'profile',
 ] as const;
@@ -79,7 +80,6 @@ export interface BrowserState {
   windowFullScreen: boolean;
   windowMenu?: boolean;
   panelCollapsed: boolean;
-  tabCleanup?: boolean;
   tabModes?: boolean;
   bookmarksPanel?: import('./bookmarks-panel').BookmarksPanelView | null;
   modeSwitch?: boolean;

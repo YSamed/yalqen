@@ -321,6 +321,7 @@ export const en = {
   'profiles.dataSharing': 'Profile data',
   'profiles.dataSharingHint':
     'Sign-ins, cookies, passwords, cards and site permissions follow this choice. History and bookmarks are shared by all profiles.',
+  'profiles.dataScopeTitle': 'Profile data',
   'profiles.dataScope': 'Profile',
   'profiles.dataScopeHint':
     'Each profile keeps its own passwords, cards and site permissions. Choose whose data to show.',
@@ -883,6 +884,7 @@ export const en = {
   'settings.paneGeneral': 'General',
   'settings.paneTabs': 'Tabs',
   'settings.paneAdvanced': 'Advanced',
+  'settings.paneAbout': 'About',
   'settings.network': 'Network',
   'settings.panePrivacy': 'Privacy',
   'settings.paneExtensions': 'Extensions',
@@ -985,9 +987,9 @@ export const en = {
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open in a new tab.',
-  'settings.tabCleanup': 'Manual tab cleanup',
+  'settings.tabCleanup': 'Tab cleanup shortcut',
   'settings.tabCleanupHint':
-    'Adds a button to the sidebar, and the ⌘⇧K shortcut, to close unpinned tabs memory saving has put to sleep. Reopen them from History.',
+    'Turns on ⌘⇧K to close unpinned tabs memory saving has put to sleep. Clean tabs is also in the sidebar menu, and you can drag it to the sidebar footer. Reopen closed tabs from History.',
   'settings.tabModes': 'Tab modes',
   'settings.tabModesHint':
     'Adds a Normal, Developer and Private switch to the address bar. The tab reloads in the mode picked, in the same window, and the window takes its look.',
@@ -1338,10 +1340,7 @@ export const en = {
   'tabPanel.selected': '{count} tabs selected',
   'tabPanel.clearSelection': 'Clear Tab Selection',
   'tabPanel.cleanTabs': 'Clean {count} tabs',
-  'tabPanel.tidy': 'Tidy',
   'tabPanel.cleanTabs.one': 'Clean 1 tab',
-  'tabPanel.cleanTabsTitle': 'Clean {count} tabs (⌘⇧K)',
-  'tabPanel.cleanTabsTitle.one': 'Clean 1 tab (⌘⇧K)',
   'tabPanel.noTabsToClean': 'No tab to clean',
   'tabPanel.updateReady': 'Update ready',
   'tabPanel.restart': 'Restart',
@@ -1729,6 +1728,8 @@ export const en = {
   'sidebarMenu.showAllHistory': 'Show All History',
   'sidebarMenu.showAllBookmarks': 'Show All Bookmarks',
   'sidebarMenu.editSpace': 'Edit space…',
+  'sidebarMenu.cleanTabs': 'Clean tabs',
+  'sidebarMenu.zoom': 'Zoom',
   'sidebarMenu.noChats': 'No chats yet',
   'sidebarMenu.noResults': 'No results',
 };

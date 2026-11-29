@@ -24,7 +24,8 @@
 
   const api = window.yalqenSettings;
 
-  type PaneId = 'general' | 'tabs' | 'privacy' | 'profiles' | 'passwords' | 'extensions' | 'shortcuts' | 'advanced';
+  type PaneId =
+    'general' | 'tabs' | 'privacy' | 'profiles' | 'passwords' | 'extensions' | 'shortcuts' | 'advanced' | 'about';
   const panes: { id: PaneId; label: string; icon: IconName }[] = [
     { id: 'general', label: t('settings.paneGeneral'), icon: 'settings' },
     { id: 'tabs', label: t('settings.paneTabs'), icon: 'sidebar' },
@@ -34,6 +35,7 @@
     { id: 'extensions', label: t('settings.paneExtensions'), icon: 'extensions' },
     { id: 'shortcuts', label: t('settings.paneShortcuts'), icon: 'menu' },
     { id: 'advanced', label: t('settings.paneAdvanced'), icon: 'code' },
+    { id: 'about', label: t('settings.paneAbout'), icon: 'info' },
   ];
   const aliases: Record<string, PaneId> = {
     '/autofill': 'passwords',
@@ -41,7 +43,6 @@
     '/performance': 'tabs',
     '/sites': 'privacy',
     '/developer': 'advanced',
-    '/about': 'advanced',
   };
   const paneFromPath = panes.find((item) => `/${item.id}` === location.pathname)?.id ?? aliases[location.pathname];
   type Page = PaneId | `profile:${string}`;
@@ -215,8 +216,9 @@
     <Extensions values={view.values} {update} />
   {:else if id === 'shortcuts'}
     <ShortcutsPane values={view.values} {update} />
-  {:else}
+  {:else if id === 'about'}
     <AboutPane {view} {update} />
+  {:else}
     <Profiles />
     <PrivacyPane section="advanced" values={view.values} threatLists={view.threatLists} {update} />
     <AgentBridge values={view.values} {update} />

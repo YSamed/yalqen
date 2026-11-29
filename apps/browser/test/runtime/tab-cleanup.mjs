@@ -36,8 +36,6 @@ async function click(selector, modifiers = []) {
   window.webContents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, modifiers, ...rect });
 }
 
-let tabCleanup = true;
-
 app
   .whenReady()
   .then(async () => {
@@ -56,14 +54,14 @@ app
       pageFullScreen: false,
       windowFullScreen: false,
       panelCollapsed: false,
-      tabCleanup,
       favorites: [],
-      spaces: [],
+      spaces: [{ id: '', name: 'Default', icon: null }],
       activeSpaceId: '',
       sidebarVisible: true,
       media: null,
       toolbarButtons: ['settings'],
       ...windowAppearance,
+      sidebarFooterItems: ['clean-tabs'],
       defaultZoom: 1,
       downloads: { active: 0, progress: null, started: 0 },
       extensions: false,
@@ -110,12 +108,8 @@ app
     });
     await window.loadFile(path.resolve('dist/renderer/index.html'));
 
-    const cleanButton = 'aside .tab-cleanup button';
+    const cleanButton = 'aside .footer-tools .tool-button';
     await eventually(`document.querySelector('${cleanButton}')?.getAttribute('aria-label') === 'Clean 2 tabs'`);
-    assert.equal(
-      await window.webContents.executeJavaScript(`document.querySelector('${cleanButton}').title`),
-      'Clean 2 tabs (⌘⇧K)',
-    );
     await click(cleanButton);
     await eventually("document.querySelectorAll('aside button.select').length === 2");
     assert.deepEqual(
@@ -125,10 +119,10 @@ app
     assert.deepEqual(manager.options.closed.map(({ id }) => id).sort(), ['c', 'd']);
     assert.equal(manager.activeId, 'a');
 
-    await eventually(`document.querySelector('${cleanButton}').getAttribute('aria-disabled') === 'true'`);
+    await eventually(`document.querySelector('${cleanButton}').getAttribute('aria-label') === 'No tab to clean'`);
     assert.equal(
-      await window.webContents.executeJavaScript(`document.querySelector('${cleanButton}').getAttribute('aria-label')`),
-      'No tab to clean',
+      await window.webContents.executeJavaScript(`document.querySelector('${cleanButton}').disabled`),
+      false,
     );
     await click(cleanButton);
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -137,13 +131,7 @@ app
     manager.tabs.push(manager.createRecord({ id: 'e', url: 'https://e.example/', title: 'Tab e' }));
     changed();
     await eventually(`document.querySelector('${cleanButton}')?.getAttribute('aria-label') === 'Clean 1 tab'`);
-
-    tabCleanup = false;
-    changed();
-    await eventually(`!document.querySelector('${cleanButton}')`);
-    console.log(
-      'PASS: the sidebar clean button closes unpinned idle tabs only, shows its shortcut and follows its setting',
-    );
+    console.log('PASS: the sidebar footer clean button stays active and closes unpinned idle tabs only');
   })
   .then(() => app.quit())
   .catch((error) => {
