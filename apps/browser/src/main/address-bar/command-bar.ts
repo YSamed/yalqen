@@ -9,7 +9,7 @@ import {
   type SearchEngineId,
   type TabId,
 } from '../../shared/types.js';
-import { sidebarMenuAction, type SidebarMenuAction } from '../../shared/sidebar-menu.js';
+import { isZoomCommand, sidebarMenuAction, type SidebarMenuAction } from '../../shared/sidebar-menu.js';
 import { SEARCH_ENGINES } from './search.js';
 import { isDevCommandId } from '../devtools/dev-commands.js';
 import { getLocale } from '../../shared/i18n.js';
@@ -77,6 +77,14 @@ export class CommandBar {
 
   showSuggestions(window: BaseWindow, input: string, suggestions: AddressSuggestion[]): void {
     if (this.isOpenIn(window)) this.view?.webContents.send(CommandBarChannel.suggestions, { input, suggestions });
+  }
+
+  // Sent apart from open so the menu keeps its focus, flyout and search text.
+  updateZoom(window: BaseWindow, zoom: number): void {
+    const open = this.lastOpen;
+    if (!this.isOpenIn(window) || !open?.menu) return;
+    this.lastOpen = { ...open, menu: { ...open.menu, zoom } };
+    this.view?.webContents.send(CommandBarChannel.zoom, zoom);
   }
 
   close(window?: BaseWindow): void {
@@ -172,9 +180,12 @@ export class CommandBar {
       this.parkForDrag();
       return host.onDragDownload(dragged.id, event.sender);
     }
+    const menuAction = sidebarMenuAction(action, menu);
+    // Zoom steps keep the menu open so the shown level can be changed again.
+    if (menuAction?.type === 'sidebar-command' && isZoomCommand(menuAction.command))
+      return host.onSidebarMenu(menuAction);
     this.close();
     if (menu) {
-      const menuAction = sidebarMenuAction(action, menu);
       if (menuAction) host.onSidebarMenu(menuAction);
       else host.onDismiss();
     } else if (action.type === 'switch-tab' && typeof action.id === 'string') {

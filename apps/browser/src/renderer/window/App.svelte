@@ -326,7 +326,6 @@
         {downloads}
         {profile}
         {footerItems}
-        tabCleanup={browser.tabCleanup ?? false}
         {favorites}
         {liveFolders}
         {spaces}

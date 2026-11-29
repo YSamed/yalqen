@@ -64,6 +64,7 @@ import {
   overridePatch,
 } from '../devtools/dev-commands.js';
 import { devMenuTemplate } from '../devtools/dev-menu.js';
+import { isZoomCommand } from '../../shared/sidebar-menu.js';
 import { downloadCommands, downloadStatus, type DownloadActions, type DownloadStore } from '../library/downloads.js';
 import { sanitizeAnchor, type ExtensionPopup } from '../extensions/extension-popup.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
@@ -802,7 +803,6 @@ export class YalqenWindow {
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,
       modeSwitch: this.tabs.canSwitchMode,
-      tabCleanup: !this.webApp && this.app.settings.get().manualTabCleanup,
       favorites: this.webApp ? [] : this.app.favorites.list(),
       liveFolders: this.webApp || this.isPrivate ? [] : this.app.liveFolders.view(),
       sidebarVisible: !this.webApp,
@@ -1610,7 +1610,8 @@ export class YalqenWindow {
           'bookmarks',
           'downloads',
           'extensions',
-          ...(state.activeTabId ? (['screenshot'] as const) : []),
+          ...(state.activeTabId ? (['screenshot', 'zoom-in', 'zoom-out', 'zoom-reset'] as const) : []),
+          'clean-tabs',
           'settings',
           'profile',
           ...(state.spaces.length > 0 ? (['create-space', 'edit-space'] as const) : []),
@@ -1618,6 +1619,7 @@ export class YalqenWindow {
           ...(kind === 'downloads' ? (['downloads-all', 'downloads-folder'] as const) : []),
         ],
         downloadsActive: state.downloads.active,
+        zoom: state.zoom,
         ...(kind === 'tabs' ? this.sidebarMenuLinks() : { history: [], bookmarks: [] }),
         footer: footer ? { rect: footer, items: this.app.settings.get().sidebarFooterItems } : null,
         downloads:
@@ -1654,18 +1656,27 @@ export class YalqenWindow {
       else void this.openSidebarMenu('downloads', this.sidebarMenuAnchor);
       return;
     }
+    if (isZoomCommand(command)) {
+      this.tabs.zoom(command === 'zoom-in' ? 1 : command === 'zoom-out' ? -1 : 0);
+      this.commandBar.updateZoom(this.window, this.state().zoom);
+      return;
+    }
     if (command === 'add-live-folder') {
       if (!this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.addLiveFolder);
       return;
     }
     const actions: Record<
-      Exclude<SidebarMenuCommand, 'add-live-folder' | 'downloads' | 'downloads-all' | 'downloads-folder'>,
+      Exclude<
+        SidebarMenuCommand,
+        'add-live-folder' | 'downloads' | 'downloads-all' | 'downloads-folder' | 'zoom-in' | 'zoom-out' | 'zoom-reset'
+      >,
       UiAction
     > = {
       history: { type: 'open-history' },
       bookmarks: { type: 'toggle-bookmarks-panel' },
       extensions: { type: 'open-extensions-menu', anchor: this.sidebarMenuAnchor },
       screenshot: { type: 'dev-command', id: 'full-page-screenshot' },
+      'clean-tabs': { type: 'clean-tabs' },
       settings: { type: 'open-settings' },
       profile: { type: 'open-profile-menu' },
       'create-space': { type: 'create-space' },

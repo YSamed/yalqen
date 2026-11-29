@@ -24,6 +24,11 @@ const api: CommandBarApi = {
     ipcRenderer.on(channel.area, handler);
     return () => ipcRenderer.off(channel.area, handler);
   },
+  onZoom: (listener) => {
+    const handler = (_event: IpcRendererEvent, zoom: number) => listener(zoom);
+    ipcRenderer.on(channel.zoom, handler);
+    return () => ipcRenderer.off(channel.zoom, handler);
+  },
   send: (action: CommandBarAction) => ipcRenderer.send(channel.action, action),
 };
 

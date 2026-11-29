@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import type { AddressSuggestion, CommandBarAction, CommandBarOpen } from '../../shared/types';
   import { matchSearchKeyword } from '../../shared/search-keyword';
+  import { isZoomCommand } from '../../shared/sidebar-menu';
   import { t } from '../../shared/i18n';
   import { displayHost } from '../../shared/hosts';
   import Icon from '../ui/Icon.svelte';
@@ -18,11 +19,13 @@
   let engines: CommandBarOpen['engines'] = $state([]);
   let engine: CommandBarOpen['engines'][number] | null = $state(null);
   let menu: CommandBarOpen['menu'] | null = $state.raw(null);
+  let zoom = $state(1);
   let tint: string | null = $state(null);
   let area: CommandBarOpen['area'] | null = $state(null);
   let shown = $state(false);
 
   function finish(action: CommandBarAction): void {
+    if (action.type === 'sidebar-command' && isZoomCommand(action.command)) return window.yalqenCommand.send(action);
     value = '';
     suggestions = [];
     selected = -1;
@@ -97,6 +100,7 @@
       tint = open.tint ?? null;
       area = open.area ?? null;
       menu = open.mode === 'sidebar-menu' ? (open.menu ?? null) : null;
+      zoom = menu?.zoom ?? 1;
       shown = true;
       value = open.value ?? '';
       engines = open.engines;
@@ -116,10 +120,14 @@
     const offArea = window.yalqenCommand.onArea((next) => {
       area = next;
     });
+    const offZoom = window.yalqenCommand.onZoom((next) => {
+      zoom = next;
+    });
     return () => {
       offOpen();
       offSuggestions();
       offArea();
+      offZoom();
     };
   });
 </script>
@@ -129,7 +137,7 @@
 <svelte:window onkeydown={onKeydown} onmousedown={onBackdropMouseDown} />
 
 {#if shown && menu}
-  <SidebarMenu {menu} onaction={finish} />
+  <SidebarMenu {menu} {zoom} onaction={finish} />
 {:else if shown}
   <div class="backdrop">
     <div

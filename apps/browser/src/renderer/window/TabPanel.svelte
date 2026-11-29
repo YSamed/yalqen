@@ -42,7 +42,6 @@
     topInset,
     fullWidth,
     profile,
-    tabCleanup = false,
     favorites,
     liveFolders,
     spaces,
@@ -67,7 +66,6 @@
     topInset: number;
     fullWidth: number;
     profile: ProfileKind;
-    tabCleanup?: boolean;
     favorites: Favorite[];
     liveFolders: LiveFolderView[];
     spaces: SpaceView[];
@@ -112,7 +110,7 @@
     listOrder.map((id) => tabsById.get(id)).filter((tab): tab is TabSnapshot => !!tab && !tab.pinned),
   );
   const idleCount = $derived(
-    tabCleanup ? listed.filter((tab) => !tab.live && !tab.isPrivate && tab.id !== activeTabId).length : 0,
+    listed.filter((tab) => !tab.live && !tab.isPrivate && tab.id !== activeTabId).length,
   );
   const mergedSplits = $derived.by(() => {
     const shownIndex = new Map(listOrder.map((id, index) => [id, index]));
@@ -542,26 +540,6 @@
         </div>
       {/if}
 
-      {#if tabCleanup && listed.length > 0}
-        <div class="tab-cleanup">
-          <span class="cleanup-line" aria-hidden="true"></span>
-          <IconButton
-            size="sm"
-            icon="broom"
-            tone="muted"
-            class="tab-cleanup-button"
-            label={idleCount > 0 ? t('tabPanel.cleanTabs', { count: idleCount }) : t('tabPanel.noTabsToClean')}
-            title={idleCount > 0 ? t('tabPanel.cleanTabsTitle', { count: idleCount }) : t('tabPanel.noTabsToClean')}
-            aria-disabled={idleCount === 0}
-            onclick={() => {
-              if (idleCount > 0) send({ type: 'clean-tabs' });
-            }}
-          >
-            <span class="tidy-label">{t('tabPanel.tidy')}</span>
-          </IconButton>
-        </div>
-      {/if}
-
       {#each sections as section (section.key)}
         {#if section.group}
           <div
@@ -618,7 +596,15 @@
     {/if}
 
     {#if spaces.length > 0}
-      <SidebarFooter {profile} {spaces} {activeSpaceId} {footerItems} {activeTabId} {downloads} />
+      <SidebarFooter
+        {profile}
+        {spaces}
+        {activeSpaceId}
+        {footerItems}
+        {activeTabId}
+        {downloads}
+        idleTabs={idleCount}
+      />
     {/if}
 
     {#if selectedTabIds.length > 1}
@@ -771,24 +757,6 @@
     margin: 0 0 8px;
     padding: 0;
     list-style: none;
-  }
-
-  .tab-cleanup {
-    display: flex;
-    flex: none;
-    gap: 6px;
-    align-items: center;
-    margin: -4px 4px 2px 10px;
-  }
-
-  .cleanup-line {
-    flex: 1;
-    height: 1px;
-    background: var(--page-divider);
-  }
-
-  .tab-cleanup :global(.tab-cleanup-button[aria-disabled='true']) {
-    opacity: 0.4;
   }
 
   .favorite {
@@ -965,16 +933,6 @@
     margin: 0 10px;
     background: var(--text-muted);
     box-shadow: none;
-  }
-
-  .tab-cleanup :global(.tab-cleanup-button:has(.tidy-label)) {
-    width: auto;
-    gap: 4px;
-    padding: 0 6px;
-  }
-
-  .tidy-label {
-    font-size: 13px;
   }
 
   .agents {

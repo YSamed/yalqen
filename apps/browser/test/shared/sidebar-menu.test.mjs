@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import sidebarMenu from '../../dist/shared/sidebar-menu.js';
 import relativeTime from '../../dist/shared/relative-time.js';
 
-const { sidebarMenuAction } = sidebarMenu;
+const { isZoomCommand, sidebarMenuAction } = sidebarMenu;
 const { dayLabel } = relativeTime;
 
 const menu = {
@@ -13,8 +13,9 @@ const menu = {
   tabs: [{ id: 'tab-1', title: 'Example', url: 'https://example.com/', faviconUrl: null }],
   spaces: [{ id: 'work', name: 'Work', icon: null, active: true }],
   chats: [{ id: 'chat-1', title: 'Plan', updatedAt: 1, branch: null }],
-  commands: ['history', 'downloads'],
+  commands: ['history', 'downloads', 'zoom-in'],
   downloadsActive: 0,
+  zoom: 1,
   history: [{ url: 'https://history.example/', title: 'Visited', faviconUrl: null }],
   bookmarks: [{ url: 'https://bookmark.example/', title: 'Saved', faviconUrl: null }],
   downloads: [{ id: 'dl-1', filename: 'report.pdf', status: 'Done' }],
@@ -46,6 +47,8 @@ test('sidebar menu actions pass only for commands and ids the open menu offered'
 
   assert.equal(sidebarMenuAction({ type: 'open-link', url: 'file:///etc/passwd' }, menu), null);
   assert.equal(sidebarMenuAction({ type: 'sidebar-command', command: 'import-space' }, menu), null);
+  assert.equal(sidebarMenuAction({ type: 'sidebar-command', command: 'zoom-out' }, menu), null);
+  assert.ok(isZoomCommand('zoom-in') && isZoomCommand('zoom-reset') && !isZoomCommand('screenshot'));
   assert.equal(sidebarMenuAction({ type: 'switch-tab', id: 'tab-2' }, menu), null);
   assert.equal(sidebarMenuAction({ type: 'open-chat', id: 42 }, menu), null);
   assert.equal(sidebarMenuAction({ type: 'submit', input: 'x' }, menu), null);

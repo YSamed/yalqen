@@ -25,7 +25,11 @@
   const FLYOUT_PADDING = 6;
   const FLYOUT_OVERLAP = 2;
 
-  let { menu, onaction }: { menu: SidebarMenu; onaction: (action: CommandBarAction) => void } = $props();
+  let {
+    menu,
+    zoom,
+    onaction,
+  }: { menu: SidebarMenu; zoom: number; onaction: (action: CommandBarAction) => void } = $props();
   let query = $state('');
   let input: HTMLInputElement | undefined = $state();
   let body: HTMLElement | undefined = $state();
@@ -129,6 +133,7 @@
       {:else}
         <TabsMenu
           {menu}
+          {zoom}
           {query}
           flyout={flyout?.kind ?? null}
           {onaction}

@@ -22,6 +22,9 @@ export type SidebarMenuAction = Extract<
   }
 >;
 
+export const isZoomCommand = (command: SidebarMenuCommand) =>
+  command === 'zoom-in' || command === 'zoom-out' || command === 'zoom-reset';
+
 // The overlay is a separate renderer, so only the commands and ids the open menu offered are accepted.
 export function sidebarMenuAction(action: unknown, menu: SidebarMenu | undefined): SidebarMenuAction | null {
   if (!menu || typeof action !== 'object' || action === null) return null;
