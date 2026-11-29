@@ -560,6 +560,7 @@ export class YalqenWindow {
         app.clearClosedTabs();
       },
       isBookmarked: (url) => app.bookmarks.has(url),
+      darkStart: true,
       siteDark: this.isPrivate ? undefined : (url) => darkApplies(app.settings.get(), url),
       onPageCommand: (page, command, params, contents) => {
         if (page === 'bookmarks') {

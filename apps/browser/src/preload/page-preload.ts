@@ -56,7 +56,8 @@ if (window === window.top && /^https?:/.test(location.protocol)) {
     ipcRenderer.invoke(BoostChannel.darkFetch, url),
   );
 }
-if (window === window.top) {
+if (window === window.top && globalThis.process?.argv?.includes('--yalqen-dark-start')) {
+  // Only tab views get the flag, because a sync message without a main-process listener never returns.
   // Sync so the dark theme is in place before the first paint instead of after dom-ready.
   const darkCode = ipcRenderer.sendSync(BoostChannel.darkStart) as string | null;
   if (darkCode) void webFrame.executeJavaScriptInIsolatedWorld(DARK_WORLD, [{ code: darkCode }]);
