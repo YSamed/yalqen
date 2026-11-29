@@ -209,6 +209,49 @@ function installExtensionApis(api: Bridge): void {
     });
   }
 
+  // shortcut: no tab is ever in a group, so Claude's agent tab grouping fails; bridge to Yalqen's tab groups when an extension needs it.
+  if (!chromeApi.tabGroups && permissions.includes('tabGroups')) {
+    const noGroup = (...args: unknown[]) =>
+      settle(Promise.reject(new Error('No group with this id.')), lastArgument(args));
+    define(chromeApi, 'tabGroups', {
+      TAB_GROUP_ID_NONE: -1,
+      Color: Object.fromEntries(
+        ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'].map((color) => [
+          color.toUpperCase(),
+          color,
+        ]),
+      ),
+      get: noGroup,
+      update: noGroup,
+      move: noGroup,
+      query: (...args: unknown[]) => settle(Promise.resolve([]), lastArgument(args)),
+      onCreated: event(),
+      onUpdated: event(),
+      onRemoved: event(),
+      onMoved: event(),
+    });
+    for (const name of ['group', 'ungroup']) {
+      if (typeof tabs[name] !== 'function')
+        define(tabs, name, (...args: unknown[]) =>
+          settle(Promise.reject(new Error('Tab groups are not supported.')), lastArgument(args)),
+        );
+    }
+  }
+
+  // shortcut: every attach fails, so Claude cannot drive pages over CDP; bridge to webContents.debugger when an extension needs it.
+  if (!chromeApi.debugger && permissions.includes('debugger')) {
+    const unavailable = (...args: unknown[]) =>
+      settle(Promise.reject(new Error('The debugger API is not supported.')), lastArgument(args));
+    define(chromeApi, 'debugger', {
+      attach: unavailable,
+      detach: unavailable,
+      sendCommand: unavailable,
+      getTargets: (...args: unknown[]) => settle(Promise.resolve([]), lastArgument(args)),
+      onEvent: event(),
+      onDetach: event(),
+    });
+  }
+
   if (!chromeApi.contextMenus && permissions.includes('contextMenus')) {
     let nextId = Date.now();
     const call = (method: string, args: unknown[], callback: Callback) =>
@@ -642,6 +685,26 @@ function installExtensionApis(api: Bridge): void {
         MODIFY_HEADERS: 'modifyHeaders',
         ALLOW_ALL_REQUESTS: 'allowAllRequests',
       },
+      HeaderOperation: { APPEND: 'append', SET: 'set', REMOVE: 'remove' },
+      ResourceType: Object.fromEntries(
+        [
+          'main_frame',
+          'sub_frame',
+          'stylesheet',
+          'script',
+          'image',
+          'font',
+          'object',
+          'xmlhttprequest',
+          'ping',
+          'csp_report',
+          'media',
+          'websocket',
+          'webtransport',
+          'webbundle',
+          'other',
+        ].map((type) => [type.toUpperCase(), type]),
+      ),
       onRuleMatchedDebug: event(),
     });
     if (runtime.dynamicId) api.netRequest('useDynamicId', [runtime.dynamicId]).catch(() => undefined);
