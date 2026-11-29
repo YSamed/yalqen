@@ -51,6 +51,9 @@ export function installBoosts(host: Host): { hide(origin: string, selector: stri
     if (css) keys.set(contents, await contents.insertCSS(css).catch(() => ''));
   };
   app.on('web-contents-created', (_event, contents) => {
+    contents.on('did-start-navigation', (event) => {
+      if (event.isMainFrame && !event.isSameDocument) darkened.delete(contents);
+    });
     contents.on('dom-ready', () => void apply(contents, false));
   });
   ipcMain.on(BoostChannel.darkStart, (event) => {
