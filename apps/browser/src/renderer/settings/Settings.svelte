@@ -24,7 +24,8 @@
 
   const api = window.yalqenSettings;
 
-  type PaneId = 'general' | 'tabs' | 'privacy' | 'profiles' | 'passwords' | 'extensions' | 'shortcuts' | 'advanced' | 'about';
+  type PaneId =
+    'general' | 'tabs' | 'privacy' | 'profiles' | 'passwords' | 'extensions' | 'shortcuts' | 'advanced' | 'about';
   const panes: { id: PaneId; label: string; icon: IconName }[] = [
     { id: 'general', label: t('settings.paneGeneral'), icon: 'settings' },
     { id: 'tabs', label: t('settings.paneTabs'), icon: 'sidebar' },
