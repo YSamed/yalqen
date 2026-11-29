@@ -120,7 +120,10 @@ app
     assert.equal(manager.activeId, 'a');
 
     await eventually(`document.querySelector('${cleanButton}').getAttribute('aria-label') === 'No tab to clean'`);
-    assert.equal(await window.webContents.executeJavaScript(`document.querySelector('${cleanButton}').disabled`), false);
+    assert.equal(
+      await window.webContents.executeJavaScript(`document.querySelector('${cleanButton}').disabled`),
+      false,
+    );
     await click(cleanButton);
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.equal(manager.tabs.length, 3);
@@ -128,9 +131,7 @@ app
     manager.tabs.push(manager.createRecord({ id: 'e', url: 'https://e.example/', title: 'Tab e' }));
     changed();
     await eventually(`document.querySelector('${cleanButton}')?.getAttribute('aria-label') === 'Clean 1 tab'`);
-    console.log(
-      'PASS: the sidebar footer clean button stays active and closes unpinned idle tabs only',
-    );
+    console.log('PASS: the sidebar footer clean button stays active and closes unpinned idle tabs only');
   })
   .then(() => app.quit())
   .catch((error) => {

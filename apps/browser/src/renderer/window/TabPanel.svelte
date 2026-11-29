@@ -109,9 +109,7 @@
   const listed = $derived(
     listOrder.map((id) => tabsById.get(id)).filter((tab): tab is TabSnapshot => !!tab && !tab.pinned),
   );
-  const idleCount = $derived(
-    listed.filter((tab) => !tab.live && !tab.isPrivate && tab.id !== activeTabId).length,
-  );
+  const idleCount = $derived(listed.filter((tab) => !tab.live && !tab.isPrivate && tab.id !== activeTabId).length);
   const mergedSplits = $derived.by(() => {
     const shownIndex = new Map(listOrder.map((id, index) => [id, index]));
     const merged = splitGroups.flatMap((group) => {
@@ -596,15 +594,7 @@
     {/if}
 
     {#if spaces.length > 0}
-      <SidebarFooter
-        {profile}
-        {spaces}
-        {activeSpaceId}
-        {footerItems}
-        {activeTabId}
-        {downloads}
-        idleTabs={idleCount}
-      />
+      <SidebarFooter {profile} {spaces} {activeSpaceId} {footerItems} {activeTabId} {downloads} idleTabs={idleCount} />
     {/if}
 
     {#if selectedTabIds.length > 1}
