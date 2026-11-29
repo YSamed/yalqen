@@ -8,7 +8,8 @@ export const SHORTCUTS = [
   { id: 'addressBar', label: 'menu.addressBar', accelerator: 'CmdOrCtrl+L' },
   { id: 'openFile', label: 'menu.openFile', accelerator: 'CmdOrCtrl+O' },
   { id: 'savePage', label: 'menu.savePage', accelerator: 'CmdOrCtrl+S' },
-  { id: 'savePdf', label: 'menu.savePdf', accelerator: 'CmdOrCtrl+Shift+S' },
+  // Not CmdOrCtrl+Shift+S: sites such as ChatGPT use it to toggle their sidebar.
+  { id: 'savePdf', label: 'menu.savePdf', accelerator: 'CmdOrCtrl+Alt+Shift+S' },
   { id: 'fullPageScreenshot', label: 'menu.fullPageScreenshot', accelerator: 'CmdOrCtrl+Alt+S' },
   { id: 'captureArea', label: 'menu.captureArea', accelerator: 'CmdOrCtrl+Shift+X' },
   { id: 'print', label: 'menu.print', accelerator: 'CmdOrCtrl+P' },

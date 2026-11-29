@@ -48,7 +48,7 @@ Yalqen is keyboard-first. These are the macOS shortcuts in the current build, gr
 | Zoom in               | ⌘+ or ⌘= |
 | Zoom out              | ⌘-       |
 | Reset zoom            | ⌘0       |
-| Save as PDF           | ⇧⌘S      |
+| Save as PDF           | ⌥⇧⌘S     |
 | Print                 | ⌘P       |
 | Undo                  | ⌘Z       |
 | Redo                  | ⇧⌘Z      |

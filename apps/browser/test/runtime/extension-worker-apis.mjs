@@ -39,6 +39,9 @@ async function eventually(predicate) {
 // Read at worker startup, like uBlock Origin Lite and Bitwarden do.
 const WORKER = `const seen = [];
 const webext = self.browser || self.chrome;
+// The Claude extension reads these at startup; a missing namespace kills the worker.
+const chromeOnly = [chrome.tabGroups.Color.ORANGE, chrome.tabGroups.TAB_GROUP_ID_NONE, typeof chrome.tabs.group];
+chrome.debugger.onEvent.addListener(() => {});
 webext.commands.onCommand.addListener((name, tab) => seen.push('command:' + name + ':' + (tab && tab.id)));
 chrome.commands.onCommand.addListener(() => {});
 webext.contextMenus.removeAll(() => webext.contextMenus.create({ id: 'fill', title: 'Fill', contexts: ['all'] }));
@@ -63,7 +66,7 @@ webext.action.onClicked.addListener((tab) => seen.push('clicked:' + (tab && tab.
 chrome.action.setBadgeBackgroundColor({ color: '#00f' });
 chrome.runtime.onMessage.addListener((_message, _sender, reply) => {
   Promise.all([webext.commands.getAll(), chrome.storage.local.get()]).then(([commands, stored]) =>
-    reply({ seen, commands, stored }),
+    reply({ seen, commands, stored, chromeOnly }),
   );
   return true;
 });`;
@@ -80,7 +83,17 @@ app
         manifest_version: 3,
         name: 'Worker APIs test',
         version: '1.0',
-        permissions: ['webNavigation', 'contextMenus', 'notifications', 'history', 'bookmarks', 'downloads', 'storage'],
+        permissions: [
+          'webNavigation',
+          'contextMenus',
+          'notifications',
+          'history',
+          'bookmarks',
+          'downloads',
+          'storage',
+          'tabGroups',
+          'debugger',
+        ],
         action: { default_popup: 'page.html' },
         background: { service_worker: 'worker.js' },
         commands: {
@@ -151,7 +164,8 @@ app
     await page.loadURL(`chrome-extension://${extension.id}/page.html`);
     const ask = () => page.webContents.executeJavaScript('chrome.runtime.sendMessage({})');
 
-    const { commands } = await ask();
+    const { commands, chromeOnly } = await ask();
+    assert.deepEqual(chromeOnly, ['orange', -1, 'function']);
     assert.deepEqual(commands, [
       { name: '_execute_action', description: '', shortcut: 'Alt+Shift+U' },
       { name: 'toggle-blocking', description: 'Toggle blocking', shortcut: 'Alt+Shift+Y' },
