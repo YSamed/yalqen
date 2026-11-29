@@ -5,6 +5,7 @@ import { anchorRect } from './anchor';
 
 const DELAY_MS = 450;
 const RETURN_MS = 600;
+const SWITCH_MS = 200;
 
 // The card opens beside the sidebar, not beside the hovered element: a tile in the pinned or favorites grid has
 // other tiles to its right, and the top row sits under the window's buttons, so a card placed next to the tile
@@ -35,9 +36,10 @@ export function createHoverPreviews(send: (action: UiAction) => void) {
     window.clearTimeout(timer);
     timer = undefined;
     if (!tabId && !previewKind(url)) return;
-    // Moving straight from one card's row to the next shows it at once instead of waiting again.
-    if (requested && Date.now() - leftAt < RETURN_MS) request(element, tabId, url);
-    else timer = window.setTimeout(() => request(element, tabId, url), DELAY_MS);
+    const open = requested !== null && Date.now() - leftAt < RETURN_MS;
+    if (open && requested === element) request(element, tabId, url);
+    // A short wait lets the pointer cross neighbouring tiles on its way to the open card without switching it.
+    else timer = window.setTimeout(() => request(element, tabId, url), open ? SWITCH_MS : DELAY_MS);
   }
 
   function leave(): void {
