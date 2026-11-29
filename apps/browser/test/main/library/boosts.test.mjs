@@ -128,6 +128,9 @@ test('a site choice covers every subdomain of the site', () => {
   assert.equal(darkApplies(settings, 'https://shop.com.tr/'), true);
   assert.equal(darkApplies(settings, 'https://help.shop.com.tr/'), false);
   assert.equal(darkApplies(settings, 'https://other.com.tr/'), false);
+  const hosted = { darkSites: false, darkSitesAlways: ['https://alice.github.io'], darkSitesNever: [] };
+  assert.equal(darkApplies(hosted, 'https://alice.github.io/blog'), true);
+  assert.equal(darkApplies(hosted, 'https://bob.github.io/'), false);
   assert.deepEqual(darkChoicePatch(settings, 'https://checkout.shop.com.tr/cart', 'never'), {
     darkSitesAlways: [],
     darkSitesNever: ['https://checkout.shop.com.tr'],

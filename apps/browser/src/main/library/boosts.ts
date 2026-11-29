@@ -78,7 +78,7 @@ type DarkSettings = Pick<SettingsValues, 'darkSites' | 'darkSitesAlways' | 'dark
 
 function darkSite(origin: string): string {
   const { hostname } = new URL(origin);
-  return getDomain(hostname) ?? hostname;
+  return getDomain(hostname, { allowPrivateDomains: true }) ?? hostname;
 }
 
 // A choice made on one page covers its whole site, so www.shop.com and checkout.shop.com share it.
