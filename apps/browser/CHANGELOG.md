@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.9](https://github.com/YSamed/yalqen/compare/v0.5.8...v0.5.9) (2026-11-29)
+
+
+### Bug Fixes
+
+* apply site dark mode choice to all subdomains ([#533](https://github.com/YSamed/yalqen/issues/533)) ([f85f343](https://github.com/YSamed/yalqen/commit/f85f3431fabb97e6253ae6e181fbcf386ef32569))
+* keep dark mode choices apart on shared hosting domains ([#535](https://github.com/YSamed/yalqen/issues/535)) ([748fead](https://github.com/YSamed/yalqen/commit/748feadc05e8c8e8fa1e3fb1f9ea9fd1b0a51c33))
+
 ## [0.5.8](https://github.com/YSamed/yalqen/compare/v0.5.7...v0.5.8) (2026-11-29)
 
 
