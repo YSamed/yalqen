@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.6](https://github.com/YSamed/yalqen/compare/v0.5.5...v0.5.6) (2026-11-28)
+
+
+### Features
+
+* add turkish ad filter list to ad blocker ([#519](https://github.com/YSamed/yalqen/issues/519)) ([66bb04d](https://github.com/YSamed/yalqen/commit/66bb04daeb37985fdfae1cb8b6b865f1015e6872))
+
+
+### Bug Fixes
+
+* remove sidebar menu flash and open sidebar by default ([#521](https://github.com/YSamed/yalqen/issues/521)) ([ff5cd3f](https://github.com/YSamed/yalqen/commit/ff5cd3f1dad9b5ea44bc176850eeb93c108931d7))
+
 ## [0.5.5](https://github.com/YSamed/yalqen/compare/v0.5.4...v0.5.5) (2026-11-27)
 
 
