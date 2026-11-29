@@ -16,7 +16,7 @@ export function preloadPath(
   return path.join(DIST, 'preload', `${name}.js`);
 }
 
-export function pageScriptPath(name: 'component-inspector' | 'reader'): string {
+export function pageScriptPath(name: 'component-inspector' | 'reader' | 'dark-reader'): string {
   return path.join(DIST, 'page-scripts', `${name}.js`);
 }
 

@@ -102,3 +102,26 @@ test('site protection checkboxes show effective state and disable globally inact
   choices[0].click({ checked: true });
   assert.deepEqual(changes, [['adBlocking', true]]);
 });
+
+test('the dark appearance submenu shows the site choice and reports a new one', () => {
+  const changes = [];
+  const items = siteInfoTemplate(
+    { url: 'https://example.com/', security: 'secure', permissions: [], dark: 'never' },
+    { setDark: (choice) => changes.push(choice) },
+  );
+  const dark = items.find((item) => item.label === 'Bu sitede koyu görünüm');
+  assert.deepEqual(
+    dark.submenu.map((item) => [item.label, item.checked]),
+    [
+      ['Genel ayarı kullan', false],
+      ['Her zaman', false],
+      ['Hiçbir zaman', true],
+    ],
+  );
+  dark.submenu[1].click();
+  assert.deepEqual(changes, ['always']);
+  const labels = siteInfoTemplate({ url: 'https://example.com/', security: 'secure', permissions: [] }, {}).map(
+    (item) => item.label,
+  );
+  assert.ok(!labels.includes('Bu sitede koyu görünüm'));
+});

@@ -30,8 +30,8 @@ function page() {
   const context = {
     exports: {},
     require: () => ({
-      ipcRenderer: { on: (channel, listener) => ipc.set(channel, listener) },
-      contextBridge: { exposeInMainWorld() {} },
+      ipcRenderer: { on: (channel, listener) => ipc.set(channel, listener), sendSync: () => null },
+      contextBridge: { exposeInMainWorld() {}, exposeInIsolatedWorld() {} },
     }),
     window,
     document,

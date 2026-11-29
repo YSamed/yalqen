@@ -177,6 +177,8 @@ interface TabManagerOptions {
   popupsAllowed: (url: string, isPrivate: boolean, browsing: Session) => boolean;
   onPageCommand: (page: CommandPage, command: string, params: URLSearchParams, contents: WebContents) => void;
   isBookmarked: (url: string) => boolean;
+  darkStart?: boolean;
+  siteDark?: (url: string) => boolean;
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
@@ -195,9 +197,18 @@ interface TabManagerOptions {
 
 export type DetachedTab = Tab;
 
-export function createPageView(preload: string, session: Session): WebContentsView {
+export const DARK_START_ARG = '--yalqen-dark-start';
+
+export function createPageView(preload: string, session: Session, darkStart = false): WebContentsView {
   return new WebContentsView({
-    webPreferences: { preload, session, sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      preload,
+      session,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      additionalArguments: darkStart ? [DARK_START_ARG] : [],
+    },
   });
 }
 
@@ -2288,7 +2299,11 @@ export class TabManager {
   }
 
   createPageView(isPrivate: boolean, developer = false, space = this.space): WebContentsView {
-    return createPageView(this.options.pagePreload, this.sessionFor({ isPrivate, developer, space }));
+    return createPageView(
+      this.options.pagePreload,
+      this.sessionFor({ isPrivate, developer, space }),
+      this.options.darkStart,
+    );
   }
 
   private openDevToolsWhenReady(tab: Tab, view: WebContentsView): void {
@@ -2920,6 +2935,7 @@ export class TabManager {
       isPrivate: tab.isPrivate,
       developer: tab.developer,
       bookmarked: this.options.isBookmarked(tab.url),
+      dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : this.options.siteDark?.(tab.url),
       security: tab.failed ? 'local' : securityState(tab.url, this.options.hasCertificateException(tab.url)),
       blockedPopups: tab.blockedPopups.length,
       overrides: tab.overrides,

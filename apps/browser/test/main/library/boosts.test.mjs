@@ -6,10 +6,20 @@ import { test } from 'node:test';
 import boosts from '../../../dist/main/library/boosts.js';
 import { IS_POSIX } from '../../../dist/main/platform.js';
 
-const { BoostStore, boostOrigin, boostSelector, boostStyles, darkApplies, pageStyles, sanitizeBoost } = boosts;
+const {
+  BoostStore,
+  boostOrigin,
+  boostSelector,
+  boostStyles,
+  darkApplies,
+  darkChoice,
+  darkChoicePatch,
+  fetchDarkResource,
+  migrateDarkOptOuts,
+  sanitizeBoost,
+} = boosts;
 const full = {
   enabled: true,
-  dark: true,
   accent: '#AABBCC',
   background: null,
   font: 'serif',
@@ -83,25 +93,69 @@ test('styles hide each selector in its own rule and keep custom CSS last', () =>
   assert.match(css, /font-family:Georgia/);
   assert.ok(css.indexOf('.a{display:none!important}') < css.indexOf('#b{display:none!important}'));
   assert.ok(css.endsWith('a{x:y}'));
-  assert.equal(
-    boostStyles({ enabled: true, dark: true, accent: null, background: null, font: null, hidden: [], css: '' }),
-    '',
-  );
+  assert.equal(boostStyles({ enabled: true, accent: null, background: null, font: null, hidden: [], css: '' }), '');
 });
 
-test('dark appearance applies when set for all sites unless the site opts out', () => {
-  assert.equal(darkApplies(true, null), true);
-  assert.equal(darkApplies(true, full), true);
-  assert.equal(darkApplies(true, { ...full, dark: false }), false);
-  assert.equal(darkApplies(false, full), false);
-  assert.equal(darkApplies(false, null), false);
-  assert.equal(sanitizeBoost({ ...full, dark: undefined }).dark, true);
-  assert.equal(sanitizeBoost({ ...full, dark: 'no' }), null);
-  assert.match(pageStyles(true, null), /invert\(1\)/);
-  assert.match(pageStyles(true, { ...full, enabled: false }), /invert\(1\)/);
-  assert.doesNotMatch(pageStyles(true, { ...full, dark: false }), /invert/);
-  assert.equal(pageStyles(false, { ...full, enabled: false }), '');
-  assert.ok(pageStyles(true, full).endsWith('a{x:y}'));
+test('a site choice overrides the general dark setting', () => {
+  const settings = { darkSites: true, darkSitesAlways: ['https://a.example'], darkSitesNever: ['https://b.example'] };
+  assert.equal(darkChoice(settings, 'https://a.example/page'), 'always');
+  assert.equal(darkChoice(settings, 'https://b.example/'), 'never');
+  assert.equal(darkChoice(settings, 'https://c.example/'), 'default');
+  assert.equal(darkChoice(settings, 'yalqen://settings/'), 'default');
+  assert.equal(darkApplies(settings, 'https://b.example/'), false);
+  assert.equal(darkApplies(settings, 'https://c.example/'), true);
+  assert.equal(darkApplies({ ...settings, darkSites: false }, 'https://a.example/'), true);
+  assert.equal(darkApplies({ ...settings, darkSites: false }, 'https://c.example/'), false);
+  assert.deepEqual(darkChoicePatch(settings, 'https://a.example/x', 'never'), {
+    darkSitesAlways: [],
+    darkSitesNever: ['https://b.example', 'https://a.example'],
+  });
+  assert.deepEqual(darkChoicePatch(settings, 'https://b.example/', 'default'), {
+    darkSitesAlways: ['https://a.example'],
+    darkSitesNever: [],
+  });
+  assert.equal(darkChoicePatch(settings, 'about:blank', 'always'), null);
+  assert.equal(sanitizeBoost({ ...full, dark: false }).dark, undefined);
+});
+
+test('old per-site dark opt-outs move to the settings once', () =>
+  withDir((directory) => {
+    fs.writeFileSync(
+      path.join(directory, 'boosts.json'),
+      JSON.stringify({ 'https://a.example': { ...full, dark: false }, 'https://b.example': { ...full, dark: true } }),
+    );
+    let values = { darkSites: true, darkSitesAlways: [], darkSitesNever: ['https://z.example'] };
+    const settings = { get: () => values, update: (patch) => (values = { ...values, ...patch }) };
+    migrateDarkOptOuts(new BoostStore(directory), settings);
+    assert.deepEqual(values.darkSitesNever, ['https://z.example', 'https://a.example']);
+    const reloaded = new BoostStore(directory);
+    assert.deepEqual(reloaded.darkOptOuts, []);
+    assert.equal(reloaded.get('https://a.example').css, 'a{x:y}');
+  }));
+
+test('dark mode fetches only css and images, without cookies', async () => {
+  const calls = [];
+  const host = (type, body = 'a{}') => ({
+    session: {
+      fetch: async (url, init) => {
+        calls.push([url, init]);
+        return new Response(body, { headers: { 'content-type': type } });
+      },
+    },
+  });
+  const css = await fetchDarkResource(host('text/css; charset=utf-8'), 'https://cdn.example/a.css');
+  assert.equal(new TextDecoder().decode(css.body), 'a{}');
+  assert.equal(calls[0][1].credentials, 'omit');
+  assert.ok(await fetchDarkResource(host('image/png'), 'https://cdn.example/a.png'));
+  assert.equal(await fetchDarkResource(host('application/json'), 'https://api.example/me'), null);
+  assert.equal(await fetchDarkResource(host('text/html'), 'https://a.example/'), null);
+  assert.equal(await fetchDarkResource(host('text/css'), 'file:///etc/passwd'), null);
+  assert.equal(await fetchDarkResource(host('text/css'), 42), null);
+  assert.equal(
+    await fetchDarkResource(host('text/css', 'x'.repeat(8 * 1024 * 1024 + 1)), 'https://a.example/b.css'),
+    null,
+  );
+  assert.equal(calls.length, 5);
 });
 
 test('the store persists per origin, appends hidden elements and caps its size', () =>

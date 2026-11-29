@@ -24,7 +24,7 @@ function gesturePage(platform = 'darwin') {
     exports: {},
     require: () => ({
       ipcRenderer: { send: (...args) => sent.push(args), on() {}, sendSync() {} },
-      contextBridge: { exposeInMainWorld() {} },
+      contextBridge: { exposeInMainWorld() {}, exposeInIsolatedWorld() {} },
       webFrame: { executeJavaScript: async () => {} },
     }),
     location: { href: 'https://example.com/' },

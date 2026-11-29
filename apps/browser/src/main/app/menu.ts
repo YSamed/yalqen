@@ -32,6 +32,8 @@ interface MenuActions {
   reload(): void;
   hardReload(): void;
   toggleReader(): void;
+  darkSites: boolean;
+  toggleDarkSites(): void;
   zoom(direction: 1 | -1 | 0): void;
   togglePanel(): void;
   toggleFullScreen(): void;
@@ -211,6 +213,12 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
         { label: t('menu.reload'), accelerator: key('reload'), click: actions.reload },
         { label: t('menu.hardReload'), accelerator: key('hardReload'), click: actions.hardReload },
         { label: t('reader.toggle'), accelerator: key('toggleReader'), click: actions.toggleReader },
+        {
+          label: t('settings.darkSites'),
+          type: 'checkbox',
+          checked: actions.darkSites,
+          click: actions.toggleDarkSites,
+        },
         { label: t('menu.toggleCache'), click: () => actions.devCommand('toggle-cache') },
         {
           label: t('menu.autoReload'),

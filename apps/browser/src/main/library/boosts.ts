@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { BOOST_FONTS, type Boost, type BoostFont, type BoostSite } from '../../shared/boosts.js';
+import { BOOST_FONTS, type Boost, type BoostFont, type BoostSite, type DarkFetchResult } from '../../shared/boosts.js';
 import { readingUrl } from '../../shared/reading-list.js';
 import { writeFileAtomic } from '../storage/json-file.js';
+import { protectionOrigin } from '../privacy/site-protections.js';
+import type { SettingsValues } from '../../shared/types.js';
 
 const MAX_SITES = 200;
 const MAX_HIDDEN = 50;
@@ -47,11 +49,10 @@ const color = (value: unknown): string | null | undefined =>
 
 export function sanitizeBoost(value: unknown): Boost | null {
   if (!value || typeof value !== 'object') return null;
-  const { enabled, dark = true, accent, background, font, hidden, css } = value as Record<string, unknown>;
+  const { enabled, accent, background, font, hidden, css } = value as Record<string, unknown>;
   const selectors = Array.isArray(hidden) && hidden.length <= MAX_HIDDEN ? hidden.map(boostSelector) : null;
   if (
     typeof enabled !== 'boolean' ||
-    typeof dark !== 'boolean' ||
     color(accent) === undefined ||
     color(background) === undefined ||
     (font !== null && !BOOST_FONTS.includes(font as BoostFont)) ||
@@ -63,7 +64,6 @@ export function sanitizeBoost(value: unknown): Boost | null {
     return null;
   return {
     enabled,
-    dark,
     accent: color(accent) as string | null,
     background: color(background) as string | null,
     font: font as BoostFont | null,
@@ -72,17 +72,51 @@ export function sanitizeBoost(value: unknown): Boost | null {
   };
 }
 
-// shortcut: inverts every page, so sites with their own dark theme need the per-site opt-out
-const DARK_STYLES =
-  'html{background:#fff!important;color-scheme:dark;filter:invert(1) hue-rotate(180deg)!important}' +
-  'img,picture,video,canvas,iframe,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+export type DarkChoice = 'default' | 'always' | 'never';
+type DarkSettings = Pick<SettingsValues, 'darkSites' | 'darkSitesAlways' | 'darkSitesNever'>;
 
-export const darkApplies = (everywhere: boolean, boost: Boost | null): boolean => everywhere && boost?.dark !== false;
+export function darkChoice(settings: DarkSettings, url: string): DarkChoice {
+  const origin = protectionOrigin(url);
+  if (!origin) return 'default';
+  if (settings.darkSitesAlways.includes(origin)) return 'always';
+  return settings.darkSitesNever.includes(origin) ? 'never' : 'default';
+}
 
-export function pageStyles(everywhere: boolean, boost: Boost | null): string {
-  return [darkApplies(everywhere, boost) ? DARK_STYLES : '', boost?.enabled ? boostStyles(boost) : '']
-    .filter(Boolean)
-    .join('\n');
+export function darkApplies(settings: DarkSettings, url: string): boolean {
+  const choice = darkChoice(settings, url);
+  return choice === 'default' ? settings.darkSites : choice === 'always';
+}
+
+export function darkChoicePatch(
+  settings: DarkSettings,
+  url: string,
+  choice: DarkChoice,
+): Pick<DarkSettings, 'darkSitesAlways' | 'darkSitesNever'> | null {
+  const origin = protectionOrigin(url);
+  if (!origin) return null;
+  const without = (list: string[]) => list.filter((entry) => entry !== origin);
+  return {
+    darkSitesAlways: [...without(settings.darkSitesAlways), ...(choice === 'always' ? [origin] : [])],
+    darkSitesNever: [...without(settings.darkSitesNever), ...(choice === 'never' ? [origin] : [])],
+  };
+}
+
+interface DarkFetchHost {
+  session: { fetch(url: string, init: RequestInit): Promise<Response> };
+}
+
+export async function fetchDarkResource(contents: DarkFetchHost, url: unknown): Promise<DarkFetchResult | null> {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
+  try {
+    const response = await contents.session.fetch(url, { credentials: 'omit', redirect: 'follow' });
+    const type = response.headers.get('content-type') ?? '';
+    if (!/^(text\/css|image\/)/i.test(type)) return null;
+    if (Number(response.headers.get('content-length') ?? 0) > MAX_FILE) return null;
+    const body = new Uint8Array(await response.arrayBuffer());
+    return body.byteLength > MAX_FILE ? null : { status: response.status, type, body };
+  } catch {
+    return null;
+  }
 }
 
 export function boostStyles(boost: Boost): string {
@@ -102,6 +136,7 @@ export function boostStyles(boost: Boost): string {
 export class BoostStore {
   readonly file: string;
   private sites = new Map<string, Boost>();
+  readonly darkOptOuts: string[] = [];
   constructor(directory: string) {
     this.file = path.join(directory, 'boosts.json');
     try {
@@ -112,6 +147,7 @@ export class BoostStore {
         const origin = boostOrigin(key),
           boost = sanitizeBoost(value);
         if (origin === key && boost) this.sites.set(origin, boost);
+        if (origin === key && (value as { dark?: unknown }).dark === false) this.darkOptOuts.push(origin);
       }
     } catch {}
   }
@@ -134,7 +170,6 @@ export class BoostStore {
     if (!key || !hidden) return false;
     const current = this.get(key) ?? {
       enabled: true,
-      dark: true,
       accent: null,
       background: null,
       font: null,
@@ -142,6 +177,9 @@ export class BoostStore {
       css: '',
     };
     return this.save(key, { ...current, enabled: true, hidden: [...current.hidden, hidden] });
+  }
+  rewrite(): boolean {
+    return this.replace(new Map(this.sites));
   }
   remove(origin: unknown): boolean {
     const key = boostOrigin(origin);
@@ -156,4 +194,15 @@ export class BoostStore {
     if (saved) this.sites = sites;
     return saved;
   }
+}
+
+export function migrateDarkOptOuts(
+  store: BoostStore,
+  settings: { get(): DarkSettings; update(patch: Partial<DarkSettings>): unknown },
+): void {
+  if (!store.darkOptOuts.length) return;
+  const { darkSitesAlways, darkSitesNever } = settings.get(),
+    added = store.darkOptOuts.filter((origin) => !darkSitesAlways.includes(origin) && !darkSitesNever.includes(origin));
+  if (added.length && !settings.update({ darkSitesNever: [...darkSitesNever, ...added] })) return;
+  store.rewrite();
 }

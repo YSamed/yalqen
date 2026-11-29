@@ -77,6 +77,7 @@ export type UiAction =
   | { type: 'set-tab-mode'; mode: import('./tab-modes').TabMode }
   | { type: 'open-blocked-popups' }
   | { type: 'toggle-bookmark' }
+  | { type: 'toggle-site-dark' }
   | { type: 'open-bookmarks-menu' }
   | { type: 'toggle-bookmarks-panel' }
   | { type: 'open-bookmark'; url: string }

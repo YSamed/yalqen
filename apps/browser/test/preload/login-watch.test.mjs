@@ -38,8 +38,8 @@ function page() {
   const context = {
     exports: {},
     require: () => ({
-      ipcRenderer: { on() {}, invoke: async () => ({ choices: [] }) },
-      contextBridge: { exposeInMainWorld() {} },
+      ipcRenderer: { on() {}, invoke: async () => ({ choices: [] }), sendSync: () => null },
+      contextBridge: { exposeInMainWorld() {}, exposeInIsolatedWorld() {} },
       webFrame: { executeJavaScript: async () => {} },
     }),
     location: { href: 'https://example.com/', protocol: 'https:', hostname: 'example.com' },

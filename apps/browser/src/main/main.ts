@@ -112,7 +112,7 @@ import { installWorkspaceHandlers } from './library/workspace-handlers.js';
 import { spaceForUrl } from '../shared/space-rules.js';
 import { DEFAULT_SPACE_ID, WorkspaceChannel, WORKSPACES_URL } from '../shared/workspaces.js';
 import { WebAppStore } from './library/web-apps.js';
-import { BoostStore, boostOrigin } from './library/boosts.js';
+import { BoostStore, boostOrigin, darkApplies, migrateDarkOptOuts } from './library/boosts.js';
 import { installBoosts } from './library/boost-handlers.js';
 import { EaselStore } from './library/easels.js';
 import { installEasels } from './library/easel-handlers.js';
@@ -300,12 +300,14 @@ function startBrowser(): void {
     isRegularSession(sessions, contents.session) &&
     windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents));
   const owned = (contents: WebContents) => windows.some((window) => window.tabs.hasContents(contents));
+  const boostStore = new BoostStore(userData);
+  migrateDarkOptOuts(boostStore, settings);
   const boosts = installBoosts({
-    store: new BoostStore(userData),
+    store: boostStore,
     owned,
     writable: regularPage,
     styled: regularPage,
-    darkSites: () => settings.get().darkSites,
+    darkSite: (url) => darkApplies(settings.get(), url),
   });
   const easels = installEasels({
     store: new EaselStore(userData),
@@ -809,7 +811,13 @@ function startBrowser(): void {
     if (next.defaultZoom !== previous.defaultZoom) eachWindow((window) => window.tabs.applyDefaultZoom());
     if (next.secureDns !== previous.secureDns) app.configureHostResolver(hostResolverOptions(next.secureDns));
     nativeTheme.themeSource = next.theme;
-    if (next.darkSites !== previous.darkSites) boosts.refreshAll();
+    if (next.darkSites !== previous.darkSites) refreshAppMenu();
+    if (
+      next.darkSites !== previous.darkSites ||
+      JSON.stringify([next.darkSitesAlways, next.darkSitesNever]) !==
+        JSON.stringify([previous.darkSitesAlways, previous.darkSitesNever])
+    )
+      boosts.refreshAll();
     if (next.accentColor !== previous.accentColor) {
       setPageAccent(accentHex(next.accentColor));
       eachWindow((window) => window.tabs.syncNewTabMarkColors());
