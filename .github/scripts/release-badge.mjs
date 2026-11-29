@@ -89,12 +89,13 @@ async function stableReleases() {
 }
 
 const isDmg = (asset) => asset.name.endsWith('.dmg')
+const isInstaller = (asset) => isDmg(asset) || asset.name.endsWith('.exe')
 const releases = await stableReleases()
 const latest = releases
   .filter((release) => release.assets.some(isDmg))
   .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0]
 if (!latest) throw new Error('no published release has a .dmg asset')
-const downloads = releases.flatMap((release) => release.assets).filter(isDmg).reduce((sum, asset) => sum + asset.download_count, 0)
+const downloads = releases.flatMap((release) => release.assets).filter(isInstaller).reduce((sum, asset) => sum + asset.download_count, 0)
 
 async function uniqueDownloads() {
   try {
@@ -116,4 +117,4 @@ const groups = [
 ]
 mkdirSync(outDir, { recursive: true })
 for (const theme of ['light', 'dark']) writeFileSync(join(outDir, `release-${theme}.svg`), renderBadge(groups, theme))
-console.log(`${latest.tag_name}, ${downloads} GitHub DMG downloads, ${unique ?? 'no'} unique downloads, ${displayedDownloads} displayed downloads (historical baseline: ${historicalDownloads})`)
+console.log(`${latest.tag_name}, ${downloads} GitHub DMG and EXE downloads, ${unique ?? 'no'} unique downloads, ${displayedDownloads} displayed downloads (historical baseline: ${historicalDownloads})`)

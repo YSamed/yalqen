@@ -4,7 +4,7 @@ These counters describe two different things:
 
 | Counter | Definition |
 | --- | --- |
-| DMG downloads | Sum of GitHub `download_count` for `.dmg` assets in every published stable release, with pagination. Excludes ZIPs, YAML, blockmaps, drafts and prereleases. Repeated downloads still count. |
+| DMG and EXE downloads | Sum of GitHub `download_count` for `.dmg` and `.exe` assets in every published stable release, with pagination. Excludes ZIPs, YAML, blockmaps, drafts and prereleases. Repeated downloads still count. |
 | Active installs (30d, opt-in) | Distinct participating profile IDs with an accepted heartbeat in the last rolling 30 days. Includes only builds supporting the counter, with the setting enabled and an internet connection. |
 
 Neither counter measures unique people. A person can use multiple Macs or profiles; deleting the profile creates another ID. Installation activity means an open non-private browser window when the daily heartbeat runs, not time spent browsing. The active count can be lower than total usage, and historical usage cannot be reconstructed from downloads or update checks. These are observed events, not authenticated accounts: the endpoint cannot prove that a caller is a real person or prevent a determined client from inventing IDs.
@@ -41,7 +41,7 @@ The README badges depend on these live endpoints. Local code preparation alone d
 
 ## README release badge
 
-The site's download redirect counts distinct IP and user-agent combinations (see [unique-downloads-spec.md](decisions/unique-downloads-spec.md)). The README badge preserves a fixed historical baseline of **103** downloads and adds `uniqueDownloads` to it. It is labelled "downloads", because the historical baseline was not deduplicated. For example, 0 new unique downloads displays 103; 5 displays 108. The API continues to expose the actual unique counter separately, without adding the historical baseline. If storage is unavailable and the endpoint omits that field, the badge falls back to the DMG total above labelled "downloads". This measures download redirects, not completed installations or distinct people; Homebrew and direct GitHub downloads bypass it. Historic GitHub downloads cannot be deduplicated retroactively.
+The site's download redirect counts distinct IP and user-agent combinations (see [unique-downloads-spec.md](decisions/unique-downloads-spec.md)). The README badge preserves a fixed historical baseline of **103** downloads and adds `uniqueDownloads` to it. It is labelled "downloads", because the historical baseline was not deduplicated. For example, 0 new unique downloads displays 103; 5 displays 108. The API continues to expose the actual unique counter separately, without adding the historical baseline. If storage is unavailable and the endpoint omits that field, the badge falls back to the DMG and EXE total above labelled "downloads". This measures download redirects, not completed installations or distinct people; Homebrew and direct GitHub downloads bypass it. Historic GitHub downloads cannot be deduplicated retroactively.
 
 The release badge under the README's download buttons is not served by the site. The `Release badge` workflow in this repository renders it every fifteen minutes and after each release with `.github/scripts/release-badge.mjs`, adding the historical baseline to the unique counter from `/api/downloads` and including the newest stable release that has a DMG. It deploys the light and dark SVGs to GitHub Pages.
 
