@@ -25,7 +25,7 @@ The implementation is in the `YSamed/yalqenweb` repository:
 - The storage layer HMAC-hashes the ID before writing it to Upstash Redis. Only the hash and server-side last-seen time are persisted. Repeated reports update a sorted-set member instead of increasing its cardinality. Server timestamps determine the 30-day window.
 - Old observations are pruned on every successful read and write. The entire set expires after 35 days without new reports. Preview deployments use a separate key from production.
 - `GET /api/usage` exposes only the aggregate count and Shields endpoint metadata. Unconfigured or unavailable storage displays `unavailable`, never a fabricated zero. Successful results are cached for five minutes.
-- `GET /api/downloads` exposes the DMG-only total and Shields endpoint metadata, cached for one minute. It paginates GitHub releases instead of silently limiting the count to the first page.
+- `GET /api/downloads` exposes the DMG and EXE total and Shields endpoint metadata, cached for one minute. It paginates GitHub releases instead of silently limiting the count to the first page.
 
 The collector does not log request bodies, IDs, cookies or IPs. Vercel necessarily receives IP addresses to deliver requests and may retain infrastructure request logs independently of this storage. Do not describe the system as absolutely anonymous or as having no telemetry. Website visit/click analytics remain a separate metric.
 
