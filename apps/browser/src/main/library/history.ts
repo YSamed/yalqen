@@ -110,6 +110,20 @@ export class HistoryStore {
     if (this.entries.length !== before) this.changed();
   }
 
+  removeSite(host: string, withSubdomains = false): number {
+    const before = this.entries.length;
+    this.entries = this.entries.filter((entry) => {
+      const entryHost = hostname(entry.url);
+      return !(entryHost === host || (withSubdomains && entryHost.endsWith(`.${host}`)));
+    });
+    const removed = before - this.entries.length;
+    if (removed) {
+      this.changed();
+      this.saveNow();
+    }
+    return removed;
+  }
+
   removeRange(start: number, end: number): void {
     const before = this.entries.length;
     this.entries = this.entries.filter((entry) => entry.visitedAt < start || entry.visitedAt >= end);
@@ -170,4 +184,12 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
     Number.isFinite(entry.visitedAt) &&
     (entry.faviconUrl === undefined || typeof entry.faviconUrl === 'string')
   );
+}
+
+function hostname(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
 }
