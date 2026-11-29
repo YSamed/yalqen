@@ -48,7 +48,7 @@ Yalqen klavye öncelikli çalışır. Aşağıda güncel sürümdeki macOS kısa
 | Yakınlaştır              | ⌘+ veya ⌘= |
 | Uzaklaştır               | ⌘-         |
 | Varsayılan boyut         | ⌘0         |
-| PDF olarak kaydet        | ⇧⌘S        |
+| PDF olarak kaydet        | ⌥⇧⌘S       |
 | Yazdır                   | ⌘P         |
 | Geri al                  | ⌘Z         |
 | Yinele                   | ⇧⌘Z        |

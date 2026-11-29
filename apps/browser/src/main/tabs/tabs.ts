@@ -119,6 +119,7 @@ import { tabForBookmark } from '../../shared/bookmarks-panel.js';
 
 const STORAGE_WORLD_ID = 1001;
 const MAX_PINCH_ZOOM = 3;
+const NO_PAGE_DRAG_CSS = '* { -webkit-app-region: no-drag !important; }';
 // Lets the page paint its top edge before the toolbar samples it.
 const PAGE_COLOR_DELAYS_MS = [300, 1500];
 // Samples at most this often while the page scrolls, plus once after it stops.
@@ -2519,7 +2520,11 @@ export class TabManager {
 
   private listenForPageChrome(tab: Tab, view: WebContentsView, listen: Listen): void {
     const contents = view.webContents;
-    listen('dom-ready', () => this.syncNewTabMarkColor(tab));
+    listen('dom-ready', () => {
+      this.syncNewTabMarkColor(tab);
+      // Electron honors -webkit-app-region in pages (Chrome ignores it), so sites built for their own desktop apps turn into window drag areas.
+      void contents.insertCSS(NO_PAGE_DRAG_CSS, { cssOrigin: 'user' }).catch(() => {});
+    });
     listen('did-navigate', (_event, url) => {
       tab.edited = false;
       tab.interacted = false;
