@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getDomain } from 'tldts';
 import { BOOST_FONTS, type Boost, type BoostFont, type BoostSite, type DarkFetchResult } from '../../shared/boosts.js';
 import { readingUrl } from '../../shared/reading-list.js';
 import { writeFileAtomic } from '../storage/json-file.js';
@@ -75,11 +76,21 @@ export function sanitizeBoost(value: unknown): Boost | null {
 export type DarkChoice = 'default' | 'always' | 'never';
 type DarkSettings = Pick<SettingsValues, 'darkSites' | 'darkSitesAlways' | 'darkSitesNever'>;
 
+function darkSite(origin: string): string {
+  const { hostname } = new URL(origin);
+  return getDomain(hostname) ?? hostname;
+}
+
+// A choice made on one page covers its whole site, so www.shop.com and checkout.shop.com share it.
 export function darkChoice(settings: DarkSettings, url: string): DarkChoice {
   const origin = protectionOrigin(url);
   if (!origin) return 'default';
   if (settings.darkSitesAlways.includes(origin)) return 'always';
-  return settings.darkSitesNever.includes(origin) ? 'never' : 'default';
+  if (settings.darkSitesNever.includes(origin)) return 'never';
+  const site = darkSite(origin),
+    sameSite = (entry: string) => darkSite(entry) === site;
+  if (settings.darkSitesAlways.some(sameSite)) return 'always';
+  return settings.darkSitesNever.some(sameSite) ? 'never' : 'default';
 }
 
 export function darkApplies(settings: DarkSettings, url: string): boolean {
@@ -94,7 +105,8 @@ export function darkChoicePatch(
 ): Pick<DarkSettings, 'darkSitesAlways' | 'darkSitesNever'> | null {
   const origin = protectionOrigin(url);
   if (!origin) return null;
-  const without = (list: string[]) => list.filter((entry) => entry !== origin);
+  const site = darkSite(origin),
+    without = (list: string[]) => list.filter((entry) => darkSite(entry) !== site);
   return {
     darkSitesAlways: [...without(settings.darkSitesAlways), ...(choice === 'always' ? [origin] : [])],
     darkSitesNever: [...without(settings.darkSitesNever), ...(choice === 'never' ? [origin] : [])],
