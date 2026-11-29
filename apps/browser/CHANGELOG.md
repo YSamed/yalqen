@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.7](https://github.com/YSamed/yalqen/compare/v0.5.6...v0.5.7) (2026-11-29)
+
+
+### Features
+
+* replace dark sites filter with dark reader engine ([#527](https://github.com/YSamed/yalqen/issues/527)) ([ea4e740](https://github.com/YSamed/yalqen/commit/ea4e740ac226e4a89b96f303c85d8bcf8625a2fa))
+
+
+### Bug Fixes
+
+* keep pinned tabs on their site by default ([#526](https://github.com/YSamed/yalqen/issues/526)) ([2a5e7c2](https://github.com/YSamed/yalqen/commit/2a5e7c2994390450fdb2dde5bc04ea29a9ed94d9))
+* keep shared cookies when clearing site data ([#524](https://github.com/YSamed/yalqen/issues/524)) ([aef8b9f](https://github.com/YSamed/yalqen/commit/aef8b9f9e147eb1a47ef4dfe6f845bafa6d760a8))
+* page drag regions and claude extension worker startup ([#522](https://github.com/YSamed/yalqen/issues/522)) ([784c346](https://github.com/YSamed/yalqen/commit/784c346dac8049563f0f3875794e09d5f6bc00a4))
+
 ## [0.5.6](https://github.com/YSamed/yalqen/compare/v0.5.5...v0.5.6) (2026-11-28)
 
 
