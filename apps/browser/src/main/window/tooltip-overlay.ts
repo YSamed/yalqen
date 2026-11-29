@@ -37,16 +37,14 @@ const PAGE = `<!doctype html>
   .tip.keyed { padding-right: 5px; }
   .tip.on { opacity: 1; transform: none; transition: opacity 90ms ease-out, transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
   .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .keys { display: flex; flex: none; gap: 3px; }
+  .keys { display: flex; flex: none; gap: 2px; }
   .keys:empty { display: none; }
   kbd {
     display: grid; place-items: center; box-sizing: border-box;
     min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px;
-    font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    color: color-mix(in srgb, var(--accent) 72%, var(--text));
-    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 38%, transparent),
-      0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+    font-family: inherit; font-size: 11px; font-weight: 500; line-height: 1;
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: color-mix(in srgb, var(--text) 62%, transparent);
   }
   @media (prefers-reduced-motion: reduce) { .tip, .tip.on { transform: none; transition: none; } }
 </style>

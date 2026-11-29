@@ -329,6 +329,7 @@ export const tr: Record<MessageKey, string> = {
   'profiles.dataSharing': 'Profil verileri',
   'profiles.dataSharingHint':
     'Oturumlar, çerezler, parolalar, kartlar ve site izinleri bu seçime göre ayrılır. Geçmiş ve yer imleri tüm profillerde ortaktır.',
+  'profiles.dataScopeTitle': 'Profil verileri',
   'profiles.dataScope': 'Profil',
   'profiles.dataScopeHint':
     'Her profilin parolaları, kartları ve site izinleri ayrıdır. Hangi profilin verilerinin gösterileceğini seçin.',
@@ -892,6 +893,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.paneGeneral': 'Genel',
   'settings.paneTabs': 'Sekmeler',
   'settings.paneAdvanced': 'Gelişmiş',
+  'settings.paneAbout': 'Hakkında',
   'settings.network': 'Ağ',
   'settings.panePrivacy': 'Gizlilik',
   'settings.paneExtensions': 'Uzantılar',
@@ -994,9 +996,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler yeni sekmede açılır.',
-  'settings.tabCleanup': 'Elle sekme temizliği',
+  'settings.tabCleanup': 'Sekme temizleme kısayolu',
   'settings.tabCleanupHint':
-    'Kenar çubuğuna bir düğme ve ⌘⇧K kısayolunu ekler; bellek tasarrufunun uyuttuğu sabitlenmemiş sekmeleri kapatır. Onları Geçmiş’ten yeniden açabilirsiniz.',
+    '⌘⇧K kısayolunu açar; bellek tasarrufunun uyuttuğu sabitlenmemiş sekmeleri kapatır. Sekmeleri temizle komutu kenar çubuğu menüsünde de vardır ve alt kısma sürüklenebilir. Kapanan sekmeleri Geçmiş’ten yeniden açabilirsiniz.',
   'settings.tabModes': 'Sekme modları',
   'settings.tabModesHint':
     'Adres çubuğuna Normal, Geliştirici ve Gizli seçicisi ekler. Sekme seçilen modda aynı pencerede yeniden yüklenir ve pencere onun görünümünü alır.',
@@ -1350,10 +1352,7 @@ export const tr: Record<MessageKey, string> = {
   'tabPanel.selected': '{count} sekme seçildi',
   'tabPanel.clearSelection': 'Sekme seçimini temizle',
   'tabPanel.cleanTabs': '{count} sekmeyi temizle',
-  'tabPanel.tidy': 'Topla',
   'tabPanel.cleanTabs.one': '1 sekmeyi temizle',
-  'tabPanel.cleanTabsTitle': '{count} sekmeyi temizle (⌘⇧K)',
-  'tabPanel.cleanTabsTitle.one': '1 sekmeyi temizle (⌘⇧K)',
   'tabPanel.noTabsToClean': 'Temizlenecek sekme yok',
   'tabPanel.updateReady': 'Güncelleme hazır',
   'tabPanel.restart': 'Yeniden başlat',
@@ -1739,6 +1738,8 @@ export const tr: Record<MessageKey, string> = {
   'sidebarMenu.showAllHistory': 'Tüm geçmişi göster',
   'sidebarMenu.showAllBookmarks': 'Tüm yer imlerini göster',
   'sidebarMenu.editSpace': 'Alanı düzenle…',
+  'sidebarMenu.cleanTabs': 'Sekmeleri temizle',
+  'sidebarMenu.zoom': 'Yakınlaştırma',
   'sidebarMenu.noChats': 'Henüz sohbet yok',
   'sidebarMenu.noResults': 'Sonuç yok',
 };

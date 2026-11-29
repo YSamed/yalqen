@@ -10,6 +10,7 @@
 
   let {
     menu,
+    zoom,
     query,
     flyout,
     onaction,
@@ -17,6 +18,7 @@
     ondragitem,
   }: {
     menu: SidebarMenu;
+    zoom: number;
     query: string;
     flyout: SidebarFlyout | null;
     onaction: (action: CommandBarAction) => void;
@@ -174,6 +176,27 @@
         false,
         'screenshot',
       )}{/if}
+    {#if has('clean-tabs')}{@render row(
+        'broom',
+        t('sidebarMenu.cleanTabs'),
+        () => run('clean-tabs'),
+        '',
+        false,
+        'clean-tabs',
+      )}{/if}
+    {#if has('zoom-in')}
+      <div class="item zoom" role="group" aria-label={t('sidebarMenu.zoom')} onmouseenter={() => onflyout(null)}>
+        <span class="icon"><Icon name="search" /></span>
+        <span class="label">{t('sidebarMenu.zoom')}</span>
+        <span class="trail">
+          <button type="button" aria-label={t('menu.zoomOut')} onclick={() => run('zoom-out')}>−</button>
+          <button type="button" class="level" title={t('menu.actualSize')} onclick={() => run('zoom-reset')}>
+            {t('settings.zoomPercent', { percent: Math.round(zoom * 100) })}
+          </button>
+          <button type="button" aria-label={t('menu.zoomIn')} onclick={() => run('zoom-in')}>+</button>
+        </span>
+      </div>
+    {/if}
     {#if has('settings')}{@render row(
         'settings',
         t('toolbar.settings'),
@@ -187,6 +210,33 @@
 {/if}
 
 <style>
+  .item.zoom.zoom:hover {
+    background: transparent;
+    cursor: default;
+  }
+
+  .zoom .trail button {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+  }
+
+  .zoom .trail button:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--menu-hover);
+  }
+
+  .zoom .level {
+    min-width: 44px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
   .dot {
     width: 7px;
     height: 7px;

@@ -30,6 +30,10 @@ export const SIDEBAR_MENU_COMMANDS = [
   'downloads',
   'extensions',
   'screenshot',
+  'zoom-in',
+  'zoom-out',
+  'zoom-reset',
+  'clean-tabs',
   'settings',
   'profile',
   'create-space',
@@ -51,6 +55,7 @@ export interface SidebarMenu {
   chats: AgentChatSession[];
   commands: SidebarMenuCommand[];
   downloadsActive: number;
+  zoom: number;
   history: SidebarMenuLink[];
   bookmarks: SidebarMenuLink[];
   downloads: { id: string; filename: string; status: string }[];
@@ -97,6 +102,7 @@ export const CommandBarChannel = {
   open: 'yalqen-command:open',
   suggestions: 'yalqen-command:suggestions',
   area: 'yalqen-command:area',
+  zoom: 'yalqen-command:zoom',
   action: 'yalqen-command:action',
 } as const;
 
@@ -104,5 +110,6 @@ export interface CommandBarApi {
   onOpen(listener: (open: CommandBarOpen) => void): () => void;
   onSuggestions(listener: (suggestions: CommandBarSuggestions) => void): () => void;
   onArea(listener: (area: CommandBarArea) => void): () => void;
+  onZoom(listener: (zoom: number) => void): () => void;
   send(action: CommandBarAction): void;
 }

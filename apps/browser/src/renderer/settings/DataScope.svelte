@@ -8,6 +8,7 @@
 </script>
 
 {#if spaces.length > 1}
+  <h2>{t('profiles.dataScopeTitle')}</h2>
   <SettingRow title={t('profiles.dataScope')} hint={t('profiles.dataScopeHint')}>
     <Select
       variant="ghost"
