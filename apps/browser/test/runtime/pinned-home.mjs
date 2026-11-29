@@ -17,9 +17,15 @@ process.on('uncaughtException', (error) => {
 
 const server = http.createServer((req, res) => {
   const port = server.address().port;
+  if (req.url === '/bounce') {
+    res.writeHead(302, { Location: `http://localhost:${port}/redirected` });
+    res.end();
+    return;
+  }
   res.setHeader('Content-Type', 'text/html');
   res.end(`<title>Pinned home test</title>
     <a id="same" href="/inbox/1">same site</a>
+    <a id="bounce" href="/bounce">redirect</a>
     <a id="away" href="http://localhost:${port}/elsewhere">other site</a>`);
 });
 
@@ -66,6 +72,7 @@ app
     const clicks = {
       same: "setTimeout(() => document.getElementById('same').click())",
       away: "setTimeout(() => document.getElementById('away').click())",
+      bounce: "setTimeout(() => document.getElementById('bounce').click())",
     };
     const click = (id, link) => tabManager.find(id).view.webContents.executeJavaScript(clicks[link]);
 
@@ -90,6 +97,14 @@ app
 
     tabManager.close(away);
     await eventually(() => tabManager.activeId === pinned, 'back on the pinned tab');
+
+    await click(pinned, 'bounce');
+    await eventually(() => tabManager.activeId !== pinned, 'a new tab for the redirect');
+    const bounced = tabManager.activeId;
+    await loaded(bounced, `http://localhost:${port}/redirected`);
+    assert.equal(urlOf(pinned), `http://127.0.0.1:${port}/inbox/1`);
+    tabManager.close(bounced);
+    await eventually(() => tabManager.activeId === pinned, 'back on the pinned tab after the redirect');
 
     tabManager.navigate(`http://localhost:${port}/typed`);
     await eventually(() => tabManager.activeId !== pinned, 'a new tab for the typed address');
@@ -116,7 +131,7 @@ app
     await loaded(pinned, `http://localhost:${port}/elsewhere`);
 
     console.log(
-      'PASS: pinned tabs keep their site: links and typed addresses for other sites open new tabs, reloads start at the pinned address, and the setting turns it off',
+      'PASS: pinned tabs keep their site: links, redirects and typed addresses for other sites open new tabs, reloads start at the pinned address, and the setting turns it off',
     );
   })
   .catch((error) => {
