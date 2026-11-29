@@ -37,7 +37,7 @@ const DEFAULTS: Settings = {
   startupUrls: [],
   spaceRules: [],
   panelCollapsed: false,
-  pinnedTabsStayHome: false,
+  pinnedTabsStayHome: true,
   manualTabCleanup: false,
   tabModes: false,
   autoDeveloperMode: true,

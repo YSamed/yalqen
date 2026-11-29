@@ -140,6 +140,19 @@ app
     await run(`${rowOf('Inbox (2)')}.dispatchEvent(new PointerEvent('pointerenter'))`);
     assert.equal(actions.slice(back).at(0)?.type, 'show-preview');
     await run(`${rowOf('Inbox (2)')}.dispatchEvent(new PointerEvent('pointerleave'))`);
+    const crossing = actions.length;
+    await run(`${rowOf('Tab a')}.dispatchEvent(new PointerEvent('pointerenter'))`);
+    await wait(50);
+    await run(`${rowOf('Tab a')}.dispatchEvent(new PointerEvent('pointerleave'))`);
+    await wait(300);
+    assert.equal(
+      actions.slice(crossing).some((action) => action.type === 'show-preview'),
+      false,
+    );
+    await run(`${rowOf('Tab a')}.dispatchEvent(new PointerEvent('pointerenter'))`);
+    await wait(300);
+    assert.equal(actions.findLast((action) => action.type === 'show-preview').preview.tabId, 'a');
+    await run(`${rowOf('Tab a')}.dispatchEvent(new PointerEvent('pointerleave'))`);
     await run(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
     assert.equal(actions.at(-1).type, 'hide-preview');
     const before = actions.length;

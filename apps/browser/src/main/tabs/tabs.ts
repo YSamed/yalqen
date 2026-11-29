@@ -2717,6 +2717,11 @@ export class TabManager {
         event.preventDefault();
         return;
       }
+      if (this.keepsPinnedHome(tab, event.url)) {
+        event.preventDefault();
+        this.openFromPinned(tab, event.url);
+        return;
+      }
       if (!this.options.upgradeHttp(event.url)) return;
       event.preventDefault();
       const http = event.url;
