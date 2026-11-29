@@ -269,3 +269,26 @@ test('imported visits share the history cap with the newest visits winning', () 
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('a site is removed by host, with subdomains only when asked', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-history-'));
+  try {
+    const store = new HistoryStore(directory);
+    for (const url of [
+      'https://mail.google.com/a',
+      'https://www.google.com/b',
+      'https://google.com/c',
+      'https://notgoogle.com/d',
+    ])
+      store.visit(url, url);
+    assert.equal(store.removeSite('www.google.com'), 1);
+    assert.equal(store.removeSite('www.google.com'), 0);
+    assert.equal(store.removeSite('google.com', true), 2);
+    assert.deepEqual(
+      new HistoryStore(directory).list().map(({ url }) => url),
+      ['https://notgoogle.com/d'],
+    );
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

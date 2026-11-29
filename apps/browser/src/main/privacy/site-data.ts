@@ -10,11 +10,11 @@ export interface StorageUsage {
 
 export interface SiteData {
   cookies: number;
+  shared: { domain: string; count: number } | null;
   storage: StorageUsage | null;
 }
 
 export interface SiteDataActions {
-  clearCookies(): void;
   clearSiteData(): void;
 }
 
@@ -67,14 +67,30 @@ export function cookieUrl(cookie: Pick<Cookie, 'domain' | 'path' | 'secure'>): s
   return `${cookie.secure ? 'https' : 'http'}://${host}${cookie.path ?? '/'}`;
 }
 
-export function cookiesForHost<T extends Pick<Cookie, 'domain' | 'hostOnly'>>(
-  cookies: readonly T[],
-  host: string,
-): T[] {
-  return cookies.filter((cookie) => {
-    const domain = (cookie.domain ?? '').replace(/^\./, '').toLowerCase();
-    return host === domain || (!cookie.hostOnly && host.endsWith(`.${domain}`));
-  });
+type CookieScope = Pick<Cookie, 'domain' | 'hostOnly'>;
+
+function cookieDomain(cookie: CookieScope): string {
+  return (cookie.domain ?? '').replace(/^\./, '').toLowerCase();
+}
+
+export function siteCookies<T extends CookieScope>(cookies: readonly T[], host: string): { own: T[]; shared: T[] } {
+  const own: T[] = [];
+  const shared: T[] = [];
+  for (const cookie of cookies) {
+    const domain = cookieDomain(cookie);
+    if (cookie.hostOnly) {
+      if (domain === host) own.push(cookie);
+    } else if (host === domain || host.endsWith(`.${domain}`)) {
+      shared.push(cookie);
+    }
+  }
+  return { own, shared };
+}
+
+export function sharedDomain(shared: readonly CookieScope[]): string | null {
+  return shared
+    .map(cookieDomain)
+    .reduce<string | null>((top, domain) => (!top || domain.length < top.length ? domain : top), null);
 }
 
 export function siteDataItems(data: SiteData, actions: SiteDataActions): MenuItemConstructorOptions[] {
@@ -97,16 +113,23 @@ export function siteDataItems(data: SiteData, actions: SiteDataActions): MenuIte
         label: t('siteData.usage', { label, size: formatBytes(size) }),
         enabled: false,
       })),
+    ...(data.shared
+      ? [
+          {
+            label: t('siteData.sharedCookies', { domain: data.shared.domain, count: data.shared.count }),
+            enabled: false,
+          },
+        ]
+      : []),
     ...(storage ? [] : [{ label: t('siteData.unmeasurable'), enabled: false }]),
-    { label: t('siteData.deleteCookies'), enabled: data.cookies > 0, click: actions.clearCookies },
     { label: t('siteData.clear'), click: actions.clearSiteData },
   ];
 }
 
-export async function clearSiteData(browsing: Session, origin: string): Promise<void> {
-  const cookies = cookiesForHost(await browsing.cookies.get({}), new URL(origin).hostname);
-  await Promise.allSettled([
-    browsing.clearStorageData({ origin }),
-    ...cookies.map((cookie) => browsing.cookies.remove(cookieUrl(cookie), cookie.name)),
-  ]);
+// cookies.remove(url, name) also drops same-named cookies of parent domains, so only clearStorageData({ origin }) keeps shared sign-ins.
+export async function clearSiteData(browsing: Session, origin: string, sharedToo = false): Promise<void> {
+  const { shared } = siteCookies(await browsing.cookies.get({}), new URL(origin).hostname);
+  await browsing.clearStorageData({ origin });
+  if (sharedToo)
+    await Promise.allSettled(shared.map((cookie) => browsing.cookies.remove(cookieUrl(cookie), cookie.name)));
 }

@@ -1651,8 +1651,16 @@ export const tr: Record<MessageKey, string> = {
   'siteData.usage': '{label}: {size}',
   'siteData.cookies': 'Çerezler: {count}',
   'siteData.unmeasurable': 'Depolama boyutu ölçülemedi',
-  'siteData.deleteCookies': 'Çerezleri sil',
-  'siteData.clear': 'Site verilerini temizle',
+  'siteData.sharedCookies': '{domain} ortak çerezleri: {count}',
+  'siteData.clear': 'Site verilerini ve çerezleri sil…',
+  'siteData.confirmTitle': '{host} için veriler silinsin mi?',
+  'siteData.confirmDetail': 'Bu sitenin çerezleri ({count}) ve depolaması silinir. Bu sitedeki oturumunuz kapanabilir.',
+  'siteData.confirmShared':
+    '{domain} alanının {count} ortak çerezi korunur. Bu çerezler {domain} adresinin bütün sitelerinde oturumunuzu açık tutar. Bunları da silerseniz bütün {domain} sitelerinden çıkış yaparsınız.',
+  'siteData.cancel': 'Vazgeç',
+  'siteData.confirmClear': 'Sil',
+  'siteData.confirmClearShared': 'Sil ve {domain} oturumlarını kapat',
+  'siteData.alsoHistory': 'Bu sitenin geçmişini de sil',
 
   'extensions.openStore': 'Chrome Web Mağazası’nı aç',
   'extensions.manage': 'Uzantıları yönet…',

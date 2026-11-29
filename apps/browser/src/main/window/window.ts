@@ -20,6 +20,7 @@ import { getLocale, t } from '../../shared/i18n.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { preloadPath, rendererPath } from '../app/paths.js';
 import {
+  HISTORY_URL,
   NEW_TAB_URL,
   IpcChannel,
   placeSidebarFooterItem,
@@ -124,7 +125,7 @@ import {
 import { SEARCH_ENGINES, buildSearchUrl, resolveSearchEngine, type SearchEngine } from '../address-bar/search.js';
 import type { SettingsStore } from '../app/settings.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
-import { clearSiteData } from '../privacy/site-data.js';
+import { clearSiteData, sharedDomain, siteCookies } from '../privacy/site-data.js';
 import { EMPTY_HISTORY_INDEX, suggest } from '../address-bar/suggestions.js';
 import { MAX_SPLIT_PANES, TabManager, type CloseApproval, type DetachedTab, type PageReader } from '../tabs/tabs.js';
 import { WindowClose } from './close-windows.js';
@@ -1745,10 +1746,44 @@ export class YalqenWindow {
         break;
       case 'clear-site-data': {
         const origin = permissionOrigin(tabs.activeUrl);
-        if (origin) void clearSiteData(browsing, origin).then(() => tabs.reloadIgnoringCache());
+        if (origin) void this.confirmClearSiteData(browsing, origin, tabs.activeIsPrivate);
         break;
       }
     }
+  }
+
+  private async confirmClearSiteData(browsing: Session, origin: string, isPrivate: boolean): Promise<void> {
+    const host = new URL(origin).hostname;
+    const { own, shared } = siteCookies(await browsing.cookies.get({}).catch(() => []), host);
+    const domain = sharedDomain(shared);
+    const lines = [t('siteData.confirmDetail', { count: own.length })];
+    if (domain) lines.push(t('siteData.confirmShared', { domain, count: shared.length }));
+    const buttons = [t('siteData.cancel'), t('siteData.confirmClear')];
+    if (domain) buttons.push(t('siteData.confirmClearShared', { domain }));
+    const { response, checkboxChecked } = await dialog.showMessageBox(this.window, {
+      type: 'warning',
+      message: t('siteData.confirmTitle', { host }),
+      detail: lines.join('\n\n'),
+      buttons,
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      ...(isPrivate ? {} : { checkboxLabel: t('siteData.alsoHistory'), checkboxChecked: false }),
+    });
+    if (response === 0) return;
+    const sharedToo = response === 2 && domain !== null;
+    await clearSiteData(browsing, origin, sharedToo);
+    if (checkboxChecked && !isPrivate) {
+      const removeHistory = () => {
+        if (!this.app.history.removeSite(sharedToo ? domain : host, sharedToo)) return;
+        this.tabs.reloadPages(HISTORY_URL);
+        this.tabs.reloadPages(NEW_TAB_URL);
+      };
+      removeHistory();
+      // The reload below records a fresh visit of the same site; drop that one too.
+      this.tabs.activeContents()?.once('did-navigate', removeHistory);
+    }
+    this.tabs.reloadIgnoringCache();
   }
 
   private focusNewTabSearch(): boolean {

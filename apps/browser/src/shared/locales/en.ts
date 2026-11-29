@@ -1639,8 +1639,17 @@ export const en = {
   'siteData.usage': '{label}: {size}',
   'siteData.cookies': 'Cookies: {count}',
   'siteData.unmeasurable': "Couldn't Measure Storage Size",
-  'siteData.deleteCookies': 'Delete Cookies',
-  'siteData.clear': 'Clear Site Data',
+  'siteData.sharedCookies': 'Shared {domain} cookies: {count}',
+  'siteData.clear': 'Delete Site Data and Cookies…',
+  'siteData.confirmTitle': 'Delete data for {host}?',
+  'siteData.confirmDetail':
+    "This site's cookies ({count}) and storage will be deleted. You may be signed out of this site.",
+  'siteData.confirmShared':
+    'The {count} shared cookies of {domain} are kept. They keep you signed in across all {domain} sites. Deleting them too signs you out of every {domain} site.',
+  'siteData.cancel': 'Cancel',
+  'siteData.confirmClear': 'Delete',
+  'siteData.confirmClearShared': 'Delete and Sign Out of {domain}',
+  'siteData.alsoHistory': "Also delete this site's history",
 
   'extensions.openStore': 'Open Chrome Web Store',
   'extensions.manage': 'Manage Extensions…',

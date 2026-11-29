@@ -5,7 +5,7 @@ import { bookmarksMenuTemplate, type BookmarkStore } from '../library/bookmarks.
 import { arcSidebarSources, chromiumProfiles, firefoxProfiles, historyImportMenu } from '../library/browser-import.js';
 import type { CertificateExceptions } from '../privacy/certificates.js';
 import { permissionOrigin, type PermissionStore } from '../privacy/permissions.js';
-import { cookieUrl, cookiesForHost } from '../privacy/site-data.js';
+import { sharedDomain, siteCookies } from '../privacy/site-data.js';
 import { siteInfoTemplate } from '../privacy/site-info.js';
 import type { TabManager } from '../tabs/tabs.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
@@ -223,12 +223,12 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
   const [cookies, storage] = origin
     ? await Promise.all([
         browsing.cookies.get({}).then(
-          (all) => cookiesForHost(all, new URL(origin).hostname),
-          () => [],
+          (all) => siteCookies(all, new URL(origin).hostname),
+          () => ({ own: [], shared: [] }),
         ),
         tabs.measureActiveStorage(),
       ])
-    : [[], null];
+    : [{ own: [], shared: [] }, null];
   if (tabs.activeTabId !== tab.id || tabs.snapshotFor()?.url !== tab.url) return null;
   return siteInfoTemplate(
     {
@@ -248,7 +248,15 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
             }
           : undefined,
       permissions: origin ? (store?.list(origin) ?? []) : [],
-      data: origin ? { cookies: cookies.length, storage } : undefined,
+      data: origin
+        ? {
+            cookies: cookies.own.length,
+            shared: cookies.shared.length
+              ? { domain: sharedDomain(cookies.shared) ?? '', count: cookies.shared.length }
+              : null,
+            storage,
+          }
+        : undefined,
     },
     {
       showCertificateDetails: host.showCertificateDetails
@@ -267,11 +275,6 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
       revokeCertificateException: () => {
         host.certificates.revoke(tab.url);
         void browsing.closeAllConnections().then(() => tabs.reload());
-      },
-      clearCookies: () => {
-        void Promise.allSettled(cookies.map((cookie) => browsing.cookies.remove(cookieUrl(cookie), cookie.name))).then(
-          () => tabs.reloadIgnoringCache(),
-        );
       },
       clearSiteData: host.clearSiteData,
     },
