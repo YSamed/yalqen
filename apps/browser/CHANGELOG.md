@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.8](https://github.com/YSamed/yalqen/compare/v0.5.7...v0.5.8) (2026-11-29)
+
+
+### Features
+
+* add about pane, menu zoom and footer clean tabs button ([#530](https://github.com/YSamed/yalqen/issues/530)) ([b33e94a](https://github.com/YSamed/yalqen/commit/b33e94aa3326669c9989f64fcbc40ebc0970f279))
+
+
+### Bug Fixes
+
+* keep dark mode on after a page reload ([#528](https://github.com/YSamed/yalqen/issues/528)) ([94a342c](https://github.com/YSamed/yalqen/commit/94a342cfcaafcba99049df2e33e0bdeb3acc2692))
+
 ## [0.5.7](https://github.com/YSamed/yalqen/compare/v0.5.6...v0.5.7) (2026-11-29)
 
 
