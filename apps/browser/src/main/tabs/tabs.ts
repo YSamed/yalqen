@@ -103,7 +103,7 @@ import {
   type TabGroup,
 } from '../../shared/tab-groups.js';
 import { DEFAULT_SPACE_ID, WORKSPACES_URL } from '../../shared/workspaces.js';
-import { BOOSTS_URL } from '../../shared/boosts.js';
+import { BOOSTS_URL, DARK_BACKGROUND } from '../../shared/boosts.js';
 import { EASELS_URL } from '../../shared/easels.js';
 import { boostOrigin } from '../library/boosts.js';
 import { webAppContains } from '../../shared/web-apps.js';
@@ -199,17 +199,18 @@ export type DetachedTab = Tab;
 
 export const DARK_START_ARG = '--yalqen-dark-start';
 
+function pageWebPreferences(preload: string, darkStart: boolean) {
+  return {
+    preload,
+    sandbox: true,
+    contextIsolation: true,
+    nodeIntegration: false,
+    additionalArguments: darkStart ? [DARK_START_ARG] : [],
+  };
+}
+
 export function createPageView(preload: string, session: Session, darkStart = false): WebContentsView {
-  return new WebContentsView({
-    webPreferences: {
-      preload,
-      session,
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      additionalArguments: darkStart ? [DARK_START_ARG] : [],
-    },
-  });
+  return new WebContentsView({ webPreferences: { ...pageWebPreferences(preload, darkStart), session } });
 }
 
 interface GroupState {
@@ -2340,8 +2341,14 @@ export class TabManager {
     this.activate(tab.id);
   }
 
+  // A dark site keeps a dark view behind it, so reloads and navigations do not flash white before the first paint.
+  private pageBackground(url: string): string {
+    if (url === NEW_TAB_URL) return '#00000000';
+    return /^https?:/.test(url) && this.options.siteDark?.(url) ? DARK_BACKGROUND : '#ffffff';
+  }
+
   private mount(tab: Tab, view: WebContentsView): Promise<void> | null {
-    view.setBackgroundColor(tab.url === NEW_TAB_URL ? '#00000000' : '#ffffff');
+    view.setBackgroundColor(this.pageBackground(tab.url));
     if (tab.muted) view.webContents.setAudioMuted(true);
     tab.view = view;
     this.attachListeners(tab, view);
@@ -2543,7 +2550,7 @@ export class TabManager {
     listen('did-navigate', (_event, url) => {
       tab.edited = false;
       tab.interacted = false;
-      view.setBackgroundColor(url === NEW_TAB_URL ? '#00000000' : '#ffffff');
+      view.setBackgroundColor(this.pageBackground(url));
       const factor = this.options.zoomFor(url, tab.isPrivate);
       if (Math.abs(contents.getZoomFactor() - factor) > 0.001) contents.setZoomFactor(factor);
     });
@@ -2625,6 +2632,10 @@ export class TabManager {
           return {
             action: 'allow',
             outlivesOpener: true,
+            // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
+            overrideBrowserWindowOptions: {
+              webPreferences: pageWebPreferences(this.options.pagePreload, this.options.darkStart ?? false),
+            },
             createWindow: (options) => this.openChild(url, tab, (options as { webContents?: WebContents }).webContents),
           };
         }

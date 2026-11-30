@@ -43,7 +43,18 @@ import { setupTabTransition } from './tab-transition.js';
 import { setupMediaSession } from './media-session.js';
 import { SiteStorageChannel } from '../shared/site-storage.js';
 import { READING_LIST_URL, ReadingListChannel, type ReadingListApi } from '../shared/reading-list.js';
-import { BOOSTS_URL, BoostChannel, DARK_FETCH_KEY, DARK_WORLD, type BoostApi } from '../shared/boosts.js';
+import {
+  BOOSTS_URL,
+  BoostChannel,
+  DARK_BORDER,
+  DARK_EARLY_STYLE_ID,
+  DARK_FETCH_KEY,
+  DARK_TEXT,
+  DARK_TONE_KEY,
+  DARK_WORLD,
+  type BoostApi,
+  type DarkStart,
+} from '../shared/boosts.js';
 import { EASELS_URL, EaselChannel, type EaselApi } from '../shared/easels.js';
 import { WORKSPACES_URL, WorkspaceChannel, type WorkspaceApi } from '../shared/workspaces.js';
 import { accentHex } from '../shared/accent.js';
@@ -55,12 +66,34 @@ if (window === window.top && /^https?:/.test(location.protocol)) {
   contextBridge.exposeInIsolatedWorld(DARK_WORLD, DARK_FETCH_KEY, (url: string) =>
     ipcRenderer.invoke(BoostChannel.darkFetch, url),
   );
+  contextBridge.exposeInIsolatedWorld(DARK_WORLD, DARK_TONE_KEY, (tone: string) =>
+    ipcRenderer.send(BoostChannel.darkTone, tone),
+  );
 }
 if (window === window.top && typeof process !== 'undefined' && process.argv?.includes('--yalqen-dark-start')) {
   // Only tab views get the flag, because a sync message without a main-process listener never returns.
   // Sync so the dark theme is in place before the first paint instead of after dom-ready.
-  const darkCode = ipcRenderer.sendSync(BoostChannel.darkStart) as string | null;
-  if (darkCode) void webFrame.executeJavaScriptInIsolatedWorld(DARK_WORLD, [{ code: darkCode }]);
+  const dark = ipcRenderer.sendSync(BoostChannel.darkStart) as DarkStart | null;
+  if (dark) {
+    coverUntilDark(dark.tone);
+    webFrame
+      .executeJavaScriptInIsolatedWorld(DARK_WORLD, [{ code: dark.code }])
+      .catch(() => document.getElementById(DARK_EARLY_STYLE_ID)?.remove());
+  }
+}
+
+// The dark engine takes a moment to compile on every load, so a small dark cover keeps the first paint from flashing white.
+function coverUntilDark(tone: string): void {
+  const style = document.createElement('style');
+  style.id = DARK_EARLY_STYLE_ID;
+  style.textContent = `html,body,body :not(iframe){background-color:${tone}!important;color:${DARK_TEXT}!important;border-color:${DARK_BORDER}!important}`;
+  if (document.documentElement) return void document.documentElement.append(style);
+  const observer = new MutationObserver(() => {
+    if (!document.documentElement) return;
+    observer.disconnect();
+    document.documentElement.append(style);
+  });
+  observer.observe(document, { childList: true });
 }
 
 if (location.href.split('#')[0] === NEW_TAB_URL && window === window.top) {

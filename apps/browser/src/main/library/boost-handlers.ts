@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import { app, ipcMain, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron';
-import { BOOSTS_URL, BoostChannel, DARK_WORLD } from '../../shared/boosts.js';
+import { BOOSTS_URL, BoostChannel, DARK_BACKGROUND, DARK_WORLD, type DarkStart } from '../../shared/boosts.js';
 import { pageScriptPath } from '../app/paths.js';
 import { isLibraryFrame } from './reading-list-handlers.js';
 import { boostOrigin, boostStyles, fetchDarkResource, type BoostStore } from './boosts.js';
 
+const MAX_TONES = 200;
 let darkScript: string | undefined;
 
 function darkCode(on: boolean): string {
@@ -30,6 +31,8 @@ interface Host {
 export function installBoosts(host: Host): { hide(origin: string, selector: string): boolean; refreshAll(): void } {
   const keys = new WeakMap<WebContents, string>();
   const darkened = new WeakSet<WebContents>();
+  // The engine's tone for a site differs from the plain dark cover, so remember each site's last tone for its next load.
+  const tones = new Map<string, string>();
   const pageState = (contents: WebContents, url: string) => {
     const styled = host.styled(contents) && /^https?:/.test(url),
       origin = boostOrigin(url),
@@ -61,7 +64,18 @@ export function installBoosts(host: Host): { hide(origin: string, selector: stri
       dark = !!frame && frame === event.sender.mainFrame && pageState(event.sender, frame.url).dark;
     if (dark) darkened.add(event.sender);
     else darkened.delete(event.sender);
-    event.returnValue = dark ? darkCode(true) : null;
+    const start: DarkStart | null = dark
+      ? { code: darkCode(true), tone: tones.get(boostOrigin(frame.url) ?? '') ?? DARK_BACKGROUND }
+      : null;
+    event.returnValue = start;
+  });
+  ipcMain.on(BoostChannel.darkTone, (event, tone: unknown) => {
+    const frame = event.senderFrame,
+      origin = frame && frame === event.sender.mainFrame && darkened.has(event.sender) && boostOrigin(frame.url);
+    if (!origin || typeof tone !== 'string' || !/^#[0-9a-f]{6}$/i.test(tone)) return;
+    tones.delete(origin);
+    tones.set(origin, tone);
+    if (tones.size > MAX_TONES) tones.delete(tones.keys().next().value!);
   });
   ipcMain.handle(BoostChannel.darkFetch, (event, url: unknown) =>
     darkened.has(event.sender) && event.senderFrame === event.sender.mainFrame
