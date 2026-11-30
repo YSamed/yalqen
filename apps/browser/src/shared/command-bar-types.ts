@@ -69,7 +69,7 @@ export interface SidebarMenuLink {
   faviconUrl: string | null;
 }
 export interface AddressSuggestion {
-  kind: 'tab' | 'bookmark' | 'history' | 'command';
+  kind: 'tab' | 'bookmark' | 'history' | 'command' | 'answer';
   title: string;
   url: string;
   tabId?: TabId;

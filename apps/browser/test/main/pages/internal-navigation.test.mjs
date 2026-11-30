@@ -20,6 +20,15 @@ test('command addresses are recognised with their arguments', () => {
   assert.equal(internalNavigation('yalqen://archive/'), null);
   assert.deepEqual(internalNavigation('yalqen://newtab/search?q=%C3%A7ay'), { type: 'new-tab-search', query: 'çay' });
   assert.deepEqual(internalNavigation('yalqen://newtab/search'), { type: 'new-tab-search', query: '' });
+  assert.deepEqual(internalNavigation('yalqen://newtab/search?q=hi&engine=chatgpt'), {
+    type: 'new-tab-search',
+    query: 'hi',
+    engine: 'chatgpt',
+  });
+  assert.deepEqual(internalNavigation('yalqen://newtab/search?q=hi&engine=evil'), {
+    type: 'new-tab-search',
+    query: 'hi',
+  });
   assert.equal(internalNavigation('yalqen://newtab/forget?url=https%3A%2F%2Fa.com%2F'), null);
   assert.deepEqual(internalNavigation('yalqen://newtab/repo?action=star'), { type: 'new-tab-repo', action: 'star' });
   assert.equal(internalNavigation('yalqen://newtab/repo?action=bogus'), null);

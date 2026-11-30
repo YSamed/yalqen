@@ -3,6 +3,7 @@ import { PROCEED_URL } from '../privacy/certificates.js';
 import { PROCEED_HTTP_URL } from '../privacy/https-only.js';
 import { PROCEED_THREAT_URL } from '../privacy/threat-guard.js';
 import type { RepoPromptAction } from '../app/repo-prompt.js';
+import { SEARCH_ENGINES, type SearchEngineId } from '../address-bar/search.js';
 
 const NEW_TAB_SEARCH_URL = `${NEW_TAB_URL}search`;
 const NEW_TAB_REPO_URL = `${NEW_TAB_URL}repo`;
@@ -24,7 +25,7 @@ export type InternalNavigation =
   | { type: 'history-delete'; id: string }
   | { type: 'history-clear' }
   | { type: 'archive-restore'; id: string }
-  | { type: 'new-tab-search'; query: string }
+  | { type: 'new-tab-search'; query: string; engine?: SearchEngineId }
   | { type: 'new-tab-repo'; action: RepoPromptAction }
   | { type: 'new-tab-update'; action: UpdateCardAction }
   | { type: 'new-tab-default-browser'; action: DefaultBrowserCardAction };
@@ -56,7 +57,10 @@ export function internalNavigation(url: string): InternalNavigation | null {
   if (url === `${HISTORY_URL}clear`) return { type: 'history-clear' };
   if (url.startsWith(`${ARCHIVE_URL}restore?`)) return { type: 'archive-restore', id: param(url, 'id') };
   if (url === NEW_TAB_SEARCH_URL || url.startsWith(`${NEW_TAB_SEARCH_URL}?`)) {
-    return { type: 'new-tab-search', query: param(url, 'q') };
+    const engine = SEARCH_ENGINES.find(({ id }) => id === param(url, 'engine'))?.id;
+    return engine
+      ? { type: 'new-tab-search', query: param(url, 'q'), engine }
+      : { type: 'new-tab-search', query: param(url, 'q') };
   }
   if (url.startsWith(`${NEW_TAB_REPO_URL}?`)) {
     const action = param(url, 'action');

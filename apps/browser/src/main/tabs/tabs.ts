@@ -18,6 +18,7 @@ import {
   type DeviceId,
   type FindResult,
   type PageLanguage,
+  type SearchEngineId,
   type PageOverrides,
   type RequestRule,
   type TabId,
@@ -156,7 +157,7 @@ interface TabManagerOptions {
   spaceSeed?: (id: string) => SavedWindow | null;
   spaceSession?: (space: string) => Session | null;
   onPageSwipe: (direction: 'back' | 'forward') => void;
-  onNewTabSearch: (query: string) => void;
+  onNewTabSearch: (query: string, engine?: SearchEngineId) => void;
   onRepoPrompt: (action: RepoPromptAction) => void;
   onUpdateCard: (action: UpdateCardAction) => void;
   onDefaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
@@ -2879,7 +2880,7 @@ export class TabManager {
         void contents.loadURL(HISTORY_URL);
         return;
       case 'new-tab-search':
-        this.options.onNewTabSearch(navigation.query);
+        this.options.onNewTabSearch(navigation.query, navigation.engine);
         return;
       case 'new-tab-repo':
         this.options.onRepoPrompt(navigation.action);

@@ -154,6 +154,7 @@ import {
 } from './app/sessions.js';
 import { isDefaultBrowser, makeDefaultBrowser, refreshDefaultBrowser } from './app/default-browser.js';
 import { EMPTY_HISTORY_INDEX, suggest } from './address-bar/suggestions.js';
+import { ExchangeRates, RATES_ENDPOINT, answerFor, conversionOf } from './address-bar/answers.js';
 import { appIconPath, preloadPath, rendererPath } from './app/paths.js';
 import { Updater, loadAutoUpdater } from './app/updater.js';
 import { QuitController } from './app/quit.js';
@@ -872,6 +873,7 @@ function startBrowser(): void {
     },
   });
 
+  const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT });
   const context: AppContext = {
     icon: appIcon,
     daily,
@@ -929,6 +931,7 @@ function startBrowser(): void {
     },
     zoomFor: (isPrivate) => (isPrivate ? privateZoom : zoom),
     searchEngine,
+    exchangeRates,
     downloadActions: (window) => downloadManager.actions(() => window.tabs.openDownloads()),
     downloadsChanged,
     toggleBookmark: (url, title) => {
@@ -1056,12 +1059,17 @@ function startBrowser(): void {
       showRepoPrompt: () => !isPrivate && repoPrompt.take(),
       engine: () => searchEngine().label,
       accent: () => accentHex(settings.get().accentColor),
-      suggestions: (query) =>
-        suggest(query, {
+      suggestions: (query) => {
+        const matches = suggest(query, {
           tabs: [],
           bookmarks: bookmarks.suggestions(),
           history: isPrivate ? EMPTY_HISTORY_INDEX : history.index(),
-        }),
+        });
+        // shortcut: the page sees freshly loaded rates on its next keystroke, push them to it if that feels slow.
+        if (conversionOf(query, getLocale())) exchangeRates.refresh(() => {});
+        const answer = answerFor(query, exchangeRates.table(), getLocale());
+        return answer ? [answer, ...matches] : matches;
+      },
     });
   servePages(daily, false);
   servePages(privateBrowsing, true);
