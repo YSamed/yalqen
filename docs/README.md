@@ -4,7 +4,6 @@
   <a href="https://github.com/YSamed/yalqen/actions/workflows/ci.yml"><img src="https://github.com/YSamed/yalqen/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/YSamed/yalqen/actions/workflows/codeql.yml"><img src="https://github.com/YSamed/yalqen/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/YSamed/yalqen"><img src="https://api.scorecard.dev/projects/github.com/YSamed/yalqen/badge" alt="OpenSSF Scorecard"></a>
-  <a href="https://yalqen.com/privacy#active-installations"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fyalqen.com%2Fapi%2Fusage" alt="Active installations in the last 30 days, opt-in only"></a>
 </p>
 
 [README](../README.md) · English · [Türkçe](README.tr.md) · [简体中文](README.zh-CN.md)
@@ -91,10 +90,6 @@ brew uninstall --zap --cask yalqen
 
 Without Homebrew, quit Yalqen and move it to the Trash. Its profile data lives in `~/Library/Application Support/yalqen-electron-prototype`.
 
-## Usage counting
-
-Active-install counting is off by default and can be enabled in **Settings → Privacy**. When enabled, Yalqen sends only a random installation ID, at most once per UTC day while a non-private window is open. The README's download count includes repeat downloads, and none of these counters measures individual people. See [how the counters work](usage-measurement.md).
-
 ## Development
 
 The app lives in `apps/browser`. Use Node.js 24 on macOS or Linux to match the contribution setup and CI.
@@ -122,7 +117,7 @@ Read [CONTRIBUTING.md](../.github/CONTRIBUTING.md) for Git hooks, commit message
 - [Architecture](architecture.md)
 - [Benchmarks](benchmarks.md)
 - [Performance reports](performance/)
-- [Download and active-install measurements](usage-measurement.md)
+- [Download measurements](usage-measurement.md)
 - [Security policy](../.github/SECURITY.md)
 
 ## License

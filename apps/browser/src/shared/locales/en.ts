@@ -1046,9 +1046,6 @@ export const en = {
   'settings.chooseDownloadDirectory': 'Choose download folder',
   'settings.changeDownloadDirectory': 'Change…',
   'settings.resetDownloadDirectory': 'Use default',
-  'settings.usageCounting': 'Help count active installations',
-  'settings.usageCountingHint':
-    'Sends only a random installation ID to yalqen.com once a day to count active installations. No browsing history or account information is sent. Separately, once per profile, Yalqen sends an empty request that adds one to an anonymous counter; this setting does not affect it.',
   'settings.askBeforeDownloadHint':
     'Asks before each file downloads. You can download, save under another name or folder, or cancel.',
   'settings.secureDns': 'Secure DNS',

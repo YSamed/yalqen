@@ -158,7 +158,6 @@ import { ExchangeRates, RATES_ENDPOINT, answerFor, conversionOf } from './addres
 import { appIconPath, preloadPath, rendererPath } from './app/paths.js';
 import { Updater, loadAutoUpdater } from './app/updater.js';
 import { QuitController } from './app/quit.js';
-import { UsageReporter, USAGE_ENDPOINT } from './app/usage.js';
 import { ChatPreferenceStore } from './agent-bridge/chat-preferences.js';
 import { YalqenWindow, type AppContext, type WindowOptions } from './window/window.js';
 import { createPageView } from './tabs/tabs.js';
@@ -827,7 +826,6 @@ function startBrowser(): void {
       eachWindow((window) => window.tabs.applyFreezeSetting());
     if (next.autoUpdate !== previous.autoUpdate) updater.schedule();
     if (next.autoUpdateExtensions !== previous.autoUpdateExtensions && !bench) extensions.scheduleUpdates();
-    if (next.usageCounting !== previous.usageCounting) usage.schedule();
     if (process.platform === 'darwin') screenshots.setEnabled(next.screenshotsInDownloads);
     if (next.agentBridge !== previous.agentBridge) void agentBridge.sync();
     else if (next.agentOrigins !== previous.agentOrigins) eachWindow((window) => window.tabs.syncAgent());
@@ -873,13 +871,6 @@ function startBrowser(): void {
       }
       return true;
     },
-  });
-
-  const usage = new UsageReporter({
-    directory: userData,
-    endpoint: app.isPackaged && !bench ? USAGE_ENDPOINT : null,
-    enabled: () => settings.get().usageCounting,
-    active: () => windows.some((window) => !window.isPrivate && !window.window.isDestroyed()),
   });
 
   const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT });
@@ -1398,7 +1389,6 @@ function startBrowser(): void {
     stopLiveFolders();
     void agentBridge.stop();
     updater.stop();
-    usage.stop();
     downloadManager.destroy();
     screenshots.setEnabled(false);
     adBlocker.destroy();
@@ -1507,7 +1497,6 @@ function startBrowser(): void {
     if (!bench) extensions.scheduleUpdates();
     openInitialWindows();
     folderSync?.start();
-    usage.schedule();
     void agentBridge.sync();
     prewarmCommandBar();
     if (!bench) return;
