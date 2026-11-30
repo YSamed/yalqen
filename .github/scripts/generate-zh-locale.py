@@ -77,9 +77,12 @@ for index, chunk in enumerate(chunks):
     translated = translate(query)
     parts = translated.split(SEP)
     if len(parts) != len(chunk):
-        raise RuntimeError(f'chunk {index}: expected {len(chunk)} parts, got {len(parts)}')
-    for (key, _), value in zip(chunk, parts):
-        result[key] = value.strip()
+        print(f'chunk {index}: fallback to single strings', flush=True)
+        for key, value in chunk:
+            result[key] = translate(value).strip()
+    else:
+        for (key, _), value in zip(chunk, parts):
+            result[key] = value.strip()
     print(f'chunk {index + 1}/{len(chunks)}', flush=True)
     time.sleep(0.5)
 
