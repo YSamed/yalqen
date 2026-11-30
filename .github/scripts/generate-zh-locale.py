@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EN = ROOT / 'apps/browser/src/shared/locales/en.ts'
 ZH = ROOT / 'apps/browser/src/shared/locales/zh.ts'
 SEP = '|||'
-EMAIL = 'yalqen-zh-gha@example.com'
+ENDPOINT = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t'
 
 lines = EN.read_text(encoding='utf-8').splitlines()
 items = []
@@ -49,18 +49,20 @@ TERMS = [
 ]
 
 def translate(query: str) -> str:
-    url = 'https://api.mymemory.translated.net/get?' + urllib.parse.urlencode(
-        {'q': query, 'langpair': 'en|zh-CN', 'de': EMAIL}
+    body = urllib.parse.urlencode({'q': query}).encode('utf-8')
+    request = urllib.request.Request(
+        ENDPOINT,
+        data=body,
+        headers={'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
     )
     for attempt in range(8):
         try:
-            with urllib.request.urlopen(url, timeout=45) as response:
+            with urllib.request.urlopen(request, timeout=45) as response:
                 data = json.load(response)
-            if data.get('responseStatus') == 200:
-                return data['responseData']['translatedText']
-            raise RuntimeError(str(data.get('responseStatus')))
-        except Exception:
-            time.sleep(5 * (attempt + 1))
+            return ''.join(segment[0] for segment in data[0] if isinstance(segment, list) and segment)
+        except Exception as error:
+            print('translate retry', attempt, repr(error), flush=True)
+            time.sleep(3 * (attempt + 1))
     raise RuntimeError('translation failed for chunk')
 
 result = {}
