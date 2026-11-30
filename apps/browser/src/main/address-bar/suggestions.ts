@@ -62,7 +62,13 @@ interface SuggestionSources {
 export const EMPTY_HISTORY_INDEX: HistoryIndex = { pages: [], favicons: new Map() };
 
 export const MAX_SUGGESTIONS = 6;
-const KIND_ORDER: Record<AddressSuggestion['kind'], number> = { command: 0, tab: 1, bookmark: 2, history: 3 };
+const KIND_ORDER: Record<AddressSuggestion['kind'], number> = {
+  answer: 0,
+  command: 0,
+  tab: 1,
+  bookmark: 2,
+  history: 3,
+};
 
 function bareUrl(url: string): string {
   return searchKey(url.replace(/^[a-z][a-z\d+\-.]*:\/\/(www\.)?/i, ''));

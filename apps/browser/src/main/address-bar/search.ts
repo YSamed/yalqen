@@ -77,6 +77,14 @@ export const SEARCH_ENGINES: readonly SearchEngine[] = [
     },
     template: 'https://kagi.com/search?q=%s',
   },
+  {
+    id: 'chatgpt',
+    label: 'ChatGPT',
+    get placeholder() {
+      return t('search.placeholderChatgpt');
+    },
+    template: 'https://chatgpt.com/?q=%s',
+  },
 ];
 
 export function isValidSearchTemplate(template: string | null | undefined): template is string {

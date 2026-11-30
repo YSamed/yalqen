@@ -403,6 +403,10 @@ export const tr: Record<MessageKey, string> = {
 
   'commandBar.placeholder': 'Ara veya adres yaz',
   'commandBar.switchToTab': 'Sekmeye geç',
+  'commandBar.copyAnswer': 'Kopyala',
+  'commandBar.askChatgpt': "ChatGPT'ye sor",
+  'commandBar.askChatgptPlaceholder': "ChatGPT'ye bir şey sor",
+  'commandBar.exchangeRateDate': 'ECB kuru, {date}',
   'commandBar.suggestions': 'Öneriler',
   'commandBar.pageTitle': 'Ara',
 
@@ -1401,6 +1405,7 @@ export const tr: Record<MessageKey, string> = {
   'search.placeholderEcosia': "Ecosia'da ara veya adres yaz",
   'search.placeholderStartpage': "Startpage'de ara veya adres yaz",
   'search.placeholderKagi': "Kagi'de ara veya adres yaz",
+  'search.placeholderChatgpt': "ChatGPT'ye sor veya adres yaz",
   'search.placeholderCustom': 'Ara veya adres yaz',
   'search.customLabel': 'Özel',
 

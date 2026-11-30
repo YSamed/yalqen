@@ -8,8 +8,15 @@
   import { displayHost } from '../../shared/hosts';
   import Icon from '../ui/Icon.svelte';
   import SidebarMenu from './SidebarMenu.svelte';
+  import ChatgptLogo from './ChatgptLogo.svelte';
 
-  const KIND_ICON = { tab: 'sidebar', bookmark: 'star', history: 'history', command: 'gauge' } as const;
+  const KIND_ICON = {
+    tab: 'sidebar',
+    bookmark: 'star',
+    history: 'history',
+    command: 'gauge',
+    answer: 'calculator',
+  } as const;
 
   let input: HTMLInputElement | undefined = $state();
   let value = $state('');
@@ -17,12 +24,15 @@
   let suggestions: AddressSuggestion[] = $state([]);
   let selected = $state(-1);
   let engines: CommandBarOpen['engines'] = $state([]);
-  let engine: CommandBarOpen['engines'][number] | null = $state(null);
+  let engine = $state<CommandBarOpen['engines'][number] | null>(null);
   let menu: CommandBarOpen['menu'] | null = $state.raw(null);
   let zoom = $state(1);
   let tint: string | null = $state(null);
   let area: CommandBarOpen['area'] | null = $state(null);
   let shown = $state(false);
+  const chatgpt = $derived(engines.find(({ id }) => id === 'chatgpt'));
+  const aiMode = $derived(engine?.id === 'chatgpt');
+  const askShortcut = navigator.platform.startsWith('Mac') ? '⌘↵' : 'Ctrl+↵';
 
   function finish(action: CommandBarAction): void {
     if (action.type === 'sidebar-command' && isZoomCommand(action.command)) return window.yalqenCommand.send(action);
@@ -38,14 +48,29 @@
   }
 
   function pick(suggestion: AddressSuggestion): void {
-    if (suggestion.commandId) finish({ type: 'run-command', id: suggestion.commandId });
+    if (suggestion.kind === 'answer') {
+      void navigator.clipboard.writeText(suggestion.url).catch(() => undefined);
+      finish({ type: 'dismiss' });
+    } else if (suggestion.commandId) finish({ type: 'run-command', id: suggestion.commandId });
     else if (suggestion.tabId) finish({ type: 'switch-tab', id: suggestion.tabId });
     else finish({ type: 'submit', input: suggestion.url });
   }
 
   function detail(suggestion: AddressSuggestion): string {
-    if (suggestion.kind === 'command') return suggestion.hint ?? '';
+    if (suggestion.kind === 'command' || suggestion.kind === 'answer') return suggestion.hint ?? '';
     return suggestion.kind === 'tab' ? t('commandBar.switchToTab') : displayHost(suggestion.url);
+  }
+
+  function askChatgpt(): void {
+    if (chatgpt && value.trim() !== '') finish({ type: 'submit', input: value, engine: chatgpt.id });
+  }
+
+  function enterChatgpt(): void {
+    if (!chatgpt) return;
+    engine = chatgpt;
+    suggestions = [];
+    selected = -1;
+    input?.focus();
   }
 
   function submit(event: SubmitEvent): void {
@@ -67,7 +92,10 @@
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && chatgpt) {
+      event.preventDefault();
+      askChatgpt();
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       finish({ type: 'dismiss' });
     } else if (event.key === 'Tab' && !event.shiftKey && !engine) {
@@ -142,7 +170,8 @@
   <div class="backdrop">
     <div
       class="panel"
-      class:tinted={tint !== null}
+      class:ai={aiMode}
+      class:tinted={tint !== null && !aiMode}
       class:placed={area !== null}
       style:--menu-tint={tint}
       style:--area-x={area ? `${area.x}px` : null}
@@ -151,7 +180,7 @@
       style:--area-height={area ? `${area.height}px` : null}
     >
       <form class="search" role="search" onsubmit={submit}>
-        <Icon name="search" size={16} />
+        {#if aiMode}<span class="ai-icon"><ChatgptLogo /></span>{:else}<Icon name="search" size={16} />{/if}
         <input
           bind:this={input}
           bind:value
@@ -159,19 +188,33 @@
           type="text"
           spellcheck="false"
           autocomplete="off"
-          placeholder={engine ? t('commandBar.searchOn', { engine: engine.label }) : placeholder}
+          placeholder={aiMode
+            ? t('commandBar.askChatgptPlaceholder')
+            : engine
+              ? t('commandBar.searchOn', { engine: engine.label })
+              : placeholder}
           aria-label={t('commandBar.placeholder')}
           role="combobox"
           aria-expanded={suggestions.length > 0}
           aria-controls="suggestions"
           aria-activedescendant={selected >= 0 ? `suggestion-${selected}` : undefined}
         />
-        {#if engine}<span class="engine">{engine.label}</span>{/if}
+        {#if engine}<span class="engine" class:ai-chip={aiMode}>{engine.label}</span>{:else if chatgpt}<button
+            type="button"
+            class="ask-pill"
+            title={t('commandBar.askChatgpt')}
+            onmousedown={(event) => event.preventDefault()}
+            onclick={enterChatgpt}
+          >
+            <span class="ai-icon"><ChatgptLogo size={14} /></span><span class="ai-label">ChatGPT</span><kbd>
+              {askShortcut}
+            </kbd>
+          </button>{/if}
       </form>
       {#if suggestions.length > 0}
         <div class="divider"></div>
         <ul class="suggestions" id="suggestions" role="listbox" aria-label={t('commandBar.suggestions')}>
-          {#each suggestions as suggestion, index (suggestion.url)}
+          {#each suggestions as suggestion, index (`${suggestion.kind}:${suggestion.url}`)}
             <li
               id="suggestion-{index}"
               role="option"
@@ -221,6 +264,7 @@
     --menu-hover: light-dark(rgb(16 18 24 / 0.06), rgb(255 255 255 / 0.08));
     --menu-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
     display: flex;
+    position: relative;
     flex-direction: column;
     width: min(640px, 100%);
     overflow: hidden;
@@ -242,6 +286,132 @@
     top: calc(var(--area-y) + var(--area-height) * 0.24 + 98px);
     left: calc(var(--area-x) + (var(--area-width) - var(--panel-width)) / 2);
     width: var(--panel-width);
+  }
+
+  /* A silver light runs around the ring in ChatGPT mode, so the AI mode reads without loud colors. */
+  .panel.ai {
+    box-shadow:
+      0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
+      0 0 22px light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.12)),
+      0 18px 48px rgb(0 0 0 / 0.32);
+  }
+
+  .panel.ai::before {
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--ai-angle),
+      transparent 0deg,
+      var(--ai-silver) 40deg,
+      transparent 90deg,
+      transparent 360deg
+    );
+    content: '';
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    animation: ai-spin 4s linear infinite;
+  }
+
+  .ai-icon {
+    display: grid;
+    place-items: center;
+    color: var(--text);
+  }
+
+  .ai-label {
+    background: linear-gradient(90deg, var(--text-muted) 20%, light-dark(#111, #fff) 50%, var(--text-muted) 80%);
+    background-size: 200% 100%;
+    background-clip: text;
+    color: transparent;
+    font-weight: 600;
+    white-space: nowrap;
+    animation: ai-shimmer 3s linear infinite;
+  }
+
+  .engine.ai-chip {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .panel {
+    --ai-silver: light-dark(rgb(16 18 24 / 0.55), #fff);
+  }
+
+  .ask-pill {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.05));
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: default;
+  }
+
+  .ask-pill:hover {
+    background: var(--menu-hover);
+  }
+
+  .ask-pill::before {
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background:
+      conic-gradient(
+        from var(--ai-angle),
+        transparent 0deg,
+        var(--ai-silver) 60deg,
+        transparent 120deg,
+        transparent 360deg
+      ),
+      light-dark(rgb(16 18 24 / 0.12), rgb(255 255 255 / 0.12));
+    content: '';
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    animation: ai-spin 3s linear infinite;
+  }
+
+  .ask-pill kbd {
+    padding: 0 4px;
+    border: 0.5px solid var(--menu-line);
+    border-radius: 5px;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11px;
+  }
+
+  @property --ai-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+  }
+
+  @keyframes ai-spin {
+    to {
+      --ai-angle: 360deg;
+    }
+  }
+
+  @keyframes ai-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
   }
 
   .panel.tinted {
@@ -352,7 +522,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .panel {
+    .panel,
+    .panel.ai::before,
+    .ask-pill::before,
+    .ai-label {
       animation: none;
     }
   }

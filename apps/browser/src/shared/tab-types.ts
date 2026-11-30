@@ -13,7 +13,7 @@ export const SETTINGS_URL = 'yalqen://settings/';
 export type CommandPage = 'downloads' | 'bookmarks';
 
 export type SearchEngineId =
-  'google' | 'yandex' | 'duckduckgo' | 'bing' | 'brave' | 'ecosia' | 'startpage' | 'kagi' | 'custom';
+  'google' | 'yandex' | 'duckduckgo' | 'bing' | 'brave' | 'ecosia' | 'startpage' | 'kagi' | 'chatgpt' | 'custom';
 export type ThemeSource = 'system' | 'light' | 'dark';
 export type SecureDnsSetting = 'off' | 'automatic' | 'cloudflare' | 'google' | 'quad9';
 export type PageLanguage = 'tr' | 'en';

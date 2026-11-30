@@ -396,6 +396,10 @@ export const en = {
 
   'commandBar.placeholder': 'Search or enter address',
   'commandBar.switchToTab': 'Switch to tab',
+  'commandBar.copyAnswer': 'Copy',
+  'commandBar.askChatgpt': 'Ask ChatGPT',
+  'commandBar.askChatgptPlaceholder': 'Ask ChatGPT anything',
+  'commandBar.exchangeRateDate': 'ECB rate, {date}',
   'commandBar.suggestions': 'Suggestions',
   'commandBar.pageTitle': 'Search',
 
@@ -1389,6 +1393,7 @@ export const en = {
   'search.placeholderEcosia': 'Search Ecosia or enter address',
   'search.placeholderStartpage': 'Search Startpage or enter address',
   'search.placeholderKagi': 'Search Kagi or enter address',
+  'search.placeholderChatgpt': 'Ask ChatGPT or enter address',
   'search.placeholderCustom': 'Search or enter address',
   'search.customLabel': 'Custom',
 

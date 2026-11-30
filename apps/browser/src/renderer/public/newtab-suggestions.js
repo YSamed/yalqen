@@ -1,10 +1,16 @@
 const field = document.getElementById('q');
 const form = document.getElementById('search-form');
 const list = document.getElementById('suggestions');
-const engineName = form.querySelector('.engine-name')?.textContent.trim() ?? '';
+const engineLabel = form.querySelector('.engine-name');
+const engineName = engineLabel?.textContent.trim() ?? '';
+const engineField = document.getElementById('engine');
+const askPill = form.querySelector('.ask-pill');
+const searchPlaceholder = field.placeholder;
+const isMac = navigator.platform.startsWith('Mac');
 const SVG = 'http://www.w3.org/2000/svg';
 const ICONS = {
   search: 'M7.3 12.1a4.8 4.8 0 1 0 0-9.6 4.8 4.8 0 0 0 0 9.6zM11 11l3.5 3.5',
+  calculator: 'M3.5 2.5h9v11h-9zM5.5 4.5h5v2h-5zM5.5 9h.01M8 9h.01M10.5 9h.01M5.5 11.5h.01M8 11.5h.01M10.5 11.5h.01',
   globe:
     'M8 14.2A6.2 6.2 0 1 0 8 1.8a6.2 6.2 0 0 0 0 12.4zM1.8 8h12.4M8 1.8c1.6 1.7 2.4 3.8 2.4 6.2S9.6 12.5 8 14.2C6.4 12.5 5.6 10.4 5.6 8S6.4 3.5 8 1.8z',
 };
@@ -94,11 +100,25 @@ function actionRow(name, url, query, detail) {
   return { url, parts: [kind, title, label] };
 }
 
+function answerRow(answer) {
+  const row = actionRow('calculator', '#', answer.title, answer.hint ?? '');
+  return { ...row, copy: answer.url };
+}
+
+function copyAnswer(row, item) {
+  void navigator.clipboard.writeText(row.copy).catch(() => undefined);
+  const detail = item.querySelector('.detail');
+  if (detail) detail.textContent = '— ✓';
+}
+
 function render(query, results) {
   clear();
+  const answers = results.filter((result) => result.kind === 'answer').slice(0, 1);
+  const sites = results.filter((result) => result.kind !== 'answer');
   rows = [
+    ...answers.map(answerRow),
     actionRow('search', `yalqen://newtab/search?q=${encodeURIComponent(query)}`, query, engineName),
-    ...results.slice(0, MAX_SITE_ROWS).map(localRow),
+    ...sites.slice(0, MAX_SITE_ROWS).map(localRow),
   ];
   for (const [index, row] of rows.entries()) {
     const item = document.createElement('li');
@@ -108,19 +128,41 @@ function render(query, results) {
     const link = document.createElement('a');
     link.href = row.url;
     link.addEventListener('mousedown', (event) => event.preventDefault());
+    if (row.copy !== undefined) {
+      link.classList.add('answer');
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        copyAnswer(row, item);
+      });
+    }
     link.append(...row.parts);
     item.append(link);
     list.append(item);
   }
   list.hidden = false;
   field.setAttribute('aria-expanded', 'true');
-  select(0);
+  select(answers.length);
+}
+
+function setChatgpt(on) {
+  form.classList.toggle('ai', on);
+  engineField.disabled = !on;
+  if (engineLabel) engineLabel.textContent = on ? 'ChatGPT' : engineName;
+  field.placeholder = on ? field.dataset.aiPlaceholder : searchPlaceholder;
+  ++requestId;
+  clear();
+  field.focus();
+}
+
+function askChatgpt() {
+  const query = field.value.trim();
+  if (query) location.assign(`yalqen://newtab/search?q=${encodeURIComponent(query)}&engine=chatgpt`);
 }
 
 async function update() {
   const query = field.value.trim();
   const current = ++requestId;
-  if (!query) {
+  if (!query || form.classList.contains('ai')) {
     clear();
     return;
   }
@@ -137,8 +179,19 @@ async function update() {
 
 field.addEventListener('input', update);
 field.addEventListener('focus', update);
+if (!isMac) askPill.querySelector('kbd').textContent = 'Ctrl+↵';
+askPill.addEventListener('mousedown', (event) => event.preventDefault());
+askPill.addEventListener('click', () => setChatgpt(true));
+
 field.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
+  const inChatgpt = form.classList.contains('ai');
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    askChatgpt();
+  } else if (inChatgpt && (event.key === 'Escape' || (event.key === 'Backspace' && field.value === ''))) {
+    event.preventDefault();
+    setChatgpt(false);
+  } else if (event.key === 'Escape') {
     ++requestId;
     clear();
   } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && rows.length > 0) {
@@ -151,5 +204,6 @@ field.addEventListener('keydown', (event) => {
 form.addEventListener('submit', (event) => {
   if (selected < 0 || !rows[selected]) return;
   event.preventDefault();
-  location.assign(rows[selected].url);
+  if (rows[selected].copy !== undefined) copyAnswer(rows[selected], list.children[selected]);
+  else location.assign(rows[selected].url);
 });

@@ -129,6 +129,7 @@ import type { SettingsStore } from '../app/settings.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
 import { clearSiteData, sharedDomain, siteCookies } from '../privacy/site-data.js';
 import { EMPTY_HISTORY_INDEX, suggest } from '../address-bar/suggestions.js';
+import { answerFor, conversionOf, type ExchangeRates } from '../address-bar/answers.js';
 import { MAX_SPLIT_PANES, TabManager, type CloseApproval, type DetachedTab, type PageReader } from '../tabs/tabs.js';
 import { WindowClose } from './close-windows.js';
 import { resolveInput, withoutHash } from '../address-bar/url.js';
@@ -250,6 +251,7 @@ export interface AppContext {
   openAppLink(contents: WebContents, url: string, isPrivate: boolean): void;
   zoomFor(isPrivate: boolean): ZoomStore;
   searchEngine(): SearchEngine;
+  exchangeRates: ExchangeRates;
   downloadActions(window: YalqenWindow): DownloadActions;
   downloadsChanged(): void;
   toggleBookmark(url: string, title: string): void;
@@ -421,15 +423,17 @@ export class YalqenWindow {
           return;
         }
         this.preconnector.typed(input, app.searchEngine());
-        this.commandBar.showSuggestions(
-          this.window,
-          input,
-          suggest(input, {
-            tabs: this.tabs.suggestionTabs(),
-            bookmarks: app.bookmarks.suggestions(),
-            history: this.tabs.activeIsPrivate ? EMPTY_HISTORY_INDEX : app.history.index(),
-          }),
-        );
+        const matches = suggest(input, {
+          tabs: this.tabs.suggestionTabs(),
+          bookmarks: app.bookmarks.suggestions(),
+          history: this.tabs.activeIsPrivate ? EMPTY_HISTORY_INDEX : app.history.index(),
+        });
+        const show = () => {
+          const answer = answerFor(input, app.exchangeRates.table(), getLocale());
+          this.commandBar.showSuggestions(this.window, input, answer ? [answer, ...matches] : matches);
+        };
+        show();
+        if (conversionOf(input, getLocale())) app.exchangeRates.refresh(show);
       },
       onSwitchTab: (id) => this.tabs.activate(id),
       onRunCommand: (id) => this.runDevCommand(id),
@@ -532,8 +536,9 @@ export class YalqenWindow {
         app.onWindowChange(persist);
       },
       onPageSwipe: (direction) => this.navigateByGesture(direction, 'page'),
-      onNewTabSearch: (query) => {
+      onNewTabSearch: (query, engine) => {
         if (query.trim() === '') this.openAddress();
+        else if (engine) this.tabs.navigate(buildSearchUrl(resolveSearchEngine(engine, null), query.trim()));
         else this.tabs.navigate(resolveInput(query, app.searchEngine()));
       },
       onRepoPrompt: (action) => app.repoPrompt.respond(action),
