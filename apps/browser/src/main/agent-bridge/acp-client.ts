@@ -141,7 +141,9 @@ export class AcpQuery implements ChatQuery {
     }
   }
 
-  async setPermissionMode(): Promise<void> {}
+  async setPermissionMode(): Promise<undefined> {
+    return undefined;
+  }
   async setModel(): Promise<void> {}
   async applyFlagSettings(): Promise<void> {}
   async supportedModels() {
