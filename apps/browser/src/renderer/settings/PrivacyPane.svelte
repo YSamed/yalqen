@@ -109,14 +109,6 @@
     />
   </SettingRow>
 
-  <SettingRow title={t('settings.usageCounting')} hint={t('settings.usageCountingHint')}>
-    <Switch
-      label={t('settings.usageCounting')}
-      checked={values.usageCounting}
-      onchange={(checked) => update({ usageCounting: checked })}
-    />
-  </SettingRow>
-
   <h2>{t('settings.browsingData')}</h2>
   <SettingRow title={t('settings.clearBrowsingData')} hint={t('settings.clearBrowsingDataRowHint')}>
     <Button variant="tonal" onclick={openClear}>{t('settings.clearDataEllipsis')}</Button>

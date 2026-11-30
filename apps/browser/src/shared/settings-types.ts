@@ -50,7 +50,6 @@ export interface SettingsValues {
   pictureInPicture: boolean;
   autoUpdate: boolean;
   autoUpdateExtensions: boolean;
-  usageCounting: boolean;
   askBeforeDownload: boolean;
   screenshotsInDownloads: boolean;
   downloadDirectory: string | null;
