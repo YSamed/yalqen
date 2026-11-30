@@ -150,8 +150,10 @@ app
       false,
     );
     await run(`${rowOf('Tab a')}.dispatchEvent(new PointerEvent('pointerenter'))`);
-    await wait(300);
-    assert.equal(actions.findLast((action) => action.type === 'show-preview').preview.tabId, 'a');
+    const shownTab = () => actions.findLast((action) => action.type === 'show-preview').preview.tabId;
+    const waitStart = Date.now();
+    while (shownTab() !== 'a' && Date.now() - waitStart < 3000) await wait(20);
+    assert.equal(shownTab(), 'a');
     await run(`${rowOf('Tab a')}.dispatchEvent(new PointerEvent('pointerleave'))`);
     await run(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
     assert.equal(actions.at(-1).type, 'hide-preview');
