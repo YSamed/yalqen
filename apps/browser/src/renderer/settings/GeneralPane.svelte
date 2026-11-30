@@ -37,6 +37,7 @@
     { value: 'system' as const, label: t('settings.interfaceLanguageSystem') },
     { value: 'tr' as const, label: 'Türkçe' },
     { value: 'en' as const, label: 'English' },
+    { value: 'zh' as const, label: '简体中文' },
   ]);
   const startupInterfaceLanguage = untrack(() => view.values.interfaceLanguage);
 

@@ -6,30 +6,34 @@ import { fileURLToPath } from 'node:url';
 import i18n from '../../dist/shared/i18n.js';
 import english from '../../dist/shared/locales/en.js';
 import turkish from '../../dist/shared/locales/tr.js';
+import chinese from '../../dist/shared/locales/zh.js';
 
 const { getLocale, pickLocale, setLocale, t } = i18n;
 const { en } = english;
 const { tr } = turkish;
+const { zh } = chinese;
 const renderer = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/renderer');
 const placeholders = (message) => [...message.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
 test('the first device language with a translation wins, otherwise English', () => {
   assert.equal(pickLocale(['tr-TR', 'en-US']), 'tr');
   assert.equal(pickLocale(['en-GB', 'tr-TR']), 'en');
-  assert.equal(pickLocale(['zh-Hans-CN', 'tr-TR']), 'tr');
-  assert.equal(pickLocale(['zh-Hans-CN', 'de-DE']), 'en');
+  assert.equal(pickLocale(['zh-Hans-CN', 'tr-TR']), 'zh');
+  assert.equal(pickLocale(['zh-Hans-CN', 'de-DE']), 'zh');
   assert.equal(pickLocale(['TR_tr']), 'tr');
   assert.equal(pickLocale([]), 'en');
   assert.equal(pickLocale([null, '']), 'en');
 });
 
-test('both languages have the same messages and placeholders', () => {
-  assert.deepEqual(Object.keys(tr).sort(), Object.keys(en).sort());
-  for (const [key, message] of Object.entries(en)) {
-    if (key.endsWith('.one')) {
-      for (const name of placeholders(message)) assert.ok(placeholders(tr[key]).includes(name), key);
-    } else {
-      assert.deepEqual(placeholders(tr[key]), placeholders(message), key);
+test('all languages have the same messages and placeholders', () => {
+  for (const locale of [tr, zh]) {
+    assert.deepEqual(Object.keys(locale).sort(), Object.keys(en).sort());
+    for (const [key, message] of Object.entries(en)) {
+      if (key.endsWith('.one')) {
+        for (const name of placeholders(message)) assert.ok(placeholders(locale[key]).includes(name), key);
+      } else {
+        assert.deepEqual(placeholders(locale[key]), placeholders(message), key);
+      }
     }
   }
 });
@@ -44,6 +48,8 @@ test('messages fill placeholders and use the singular form for a count of one', 
   assert.equal(t(base, { count: 3 }), en[base].replace('{count}', '3'));
   setLocale('tr');
   assert.equal(t(base, { count: 3 }), tr[base].replace('{count}', '3'));
+  setLocale('zh');
+  assert.equal(t(base, { count: 3 }), zh[base].replace('{count}', '3'));
 });
 
 test('page templates only reference existing messages', () => {

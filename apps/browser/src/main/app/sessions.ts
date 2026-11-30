@@ -1,5 +1,5 @@
 import { nativeTheme, session, type Session } from 'electron';
-import type { PageLanguage } from '../../shared/types.js';
+import type { Locale } from '../../shared/i18n.js';
 import { forgetCertificates, rememberCertificates } from '../privacy/certificate-details.js';
 import { rewriteSignInHeaders } from '../privacy/sign-in-headers.js';
 import { setThirdPartyCookieBlocking } from '../privacy/third-party-cookies.js';
@@ -43,7 +43,7 @@ export function isRegularSession({ daily, spaces }: BrowsingSessions, browsing: 
   return browsing === daily || [...spaces.values()].includes(browsing);
 }
 
-export function applyPageLanguage(sessions: BrowsingSessions, language: PageLanguage): void {
+export function applyPageLanguage(sessions: BrowsingSessions, language: Locale): void {
   for (const browsing of eachSession(sessions)) {
     browsing.setUserAgent(browsing.getUserAgent(), acceptLanguages(language));
     if (process.platform !== 'darwin') browsing.setSpellCheckerLanguages(spellCheckerLanguages(language));
