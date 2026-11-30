@@ -6,9 +6,19 @@ export const BoostChannel = {
   changed: 'yalqen-boosts:changed',
   darkFetch: 'yalqen-boosts:dark-fetch',
   darkStart: 'yalqen-boosts:dark-start',
+  darkTone: 'yalqen-boosts:dark-tone',
 } as const;
 export const DARK_WORLD = 1030;
 export const DARK_FETCH_KEY = 'yalqenDarkFetch';
+export const DARK_TONE_KEY = 'yalqenDarkTone';
+export const DARK_BACKGROUND = '#1e1f21';
+export const DARK_TEXT = '#e8e6e3';
+export const DARK_BORDER = '#3f4246';
+export const DARK_EARLY_STYLE_ID = 'yalqen-dark-early';
+export interface DarkStart {
+  code: string;
+  tone: string;
+}
 export interface DarkFetchResult {
   status: number;
   type: string;
