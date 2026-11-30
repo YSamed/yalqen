@@ -13,20 +13,26 @@ ENDPOINT = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en
 
 lines = EN.read_text(encoding='utf-8').splitlines()
 items = []
-for line in lines:
-    match = re.match(r"^  '([^']+)':\s*(.*)$", line)
+index = 0
+while index < len(lines):
+    match = re.match(r"^  '([^']+)':\s*(.*)$", lines[index])
     if not match:
+        index += 1
         continue
     key, rest = match.group(1), match.group(2).strip()
     if not rest:
-        continue
-    quote = rest[0]
+        index += 1
+        rest = lines[index].strip()
+    quote = rest[0] if rest else ''
     if quote not in ("'", '"'):
+        index += 1
         continue
     end = rest.find(quote, 1)
     if end == -1:
+        index += 1
         continue
     items.append((key, rest[1:end]))
+    index += 1
 
 chunks = []
 batch = []
