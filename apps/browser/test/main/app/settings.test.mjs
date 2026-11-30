@@ -25,7 +25,6 @@ test('unknown or mistyped fields fall back', () => {
       secureDns: 'opendns',
       defaultZoom: 1.3,
       autoUpdate: 'no',
-      usageCounting: 'yes',
       agentBridge: 'on',
       agentOrigins: 'https://x.test',
       agentActions: 'always',
@@ -73,7 +72,6 @@ test('unknown or mistyped fields fall back', () => {
       pictureInPicture: false,
       autoUpdate: true,
       autoUpdateExtensions: true,
-      usageCounting: false,
       askBeforeDownload: true,
       screenshotsInDownloads: false,
       downloadDirectory: null,
@@ -368,7 +366,7 @@ test('settings files carry portable values and leave local ones out', () => {
   const patch = parseSettingsFile(
     JSON.stringify({
       format: 'yalqen-settings',
-      settings: { theme: 'light', agentActions: 'allow', usageCounting: true },
+      settings: { theme: 'light', agentActions: 'allow' },
     }),
   );
   assert.deepEqual(patch, { theme: 'light' });

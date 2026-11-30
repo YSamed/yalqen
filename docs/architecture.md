@@ -20,35 +20,35 @@ The main process pushes a complete `BrowserState` to each window interface as a 
 
 `src/main/main.ts` creates the stores and sessions, then wires them together. Everything else lives in a domain folder:
 
-| Folder         | Contents                                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------------------- |
-| `app/`         | Application wiring: sessions, settings store and IPC, menu, paths, default browser, updater, usage counter |
-| `window/`      | `YalqenWindow`, its menus, page capture, import dialogs, find bar, navigation hint, wallpaper and glass    |
-| `tabs/`        | `TabManager` and its parts: tab records, freezing, auto reload, translation, page placement, persistence   |
-| `address-bar/` | Command bar view, input resolution, search engines, suggestions and preconnect                             |
-| `pages/`       | `yalqen://` router, one module per internal page, error pages and internal navigation commands             |
-| `library/`     | History, bookmarks, downloads, browser import and data clearing                                            |
-| `privacy/`     | Ad blocking, HTTPS-only, certificate exceptions, third-party cookies, permissions and passwords            |
-| `extensions/`  | Unpacked and Chrome Web Store extensions, their popup, IPC and ZIP extraction                              |
-| `agent-bridge/` | Agent connections, projects, conversations, terminal sessions, floating chat and page inspection tools |
-| `devtools/`    | Developer commands, device emulation, page overrides through the DevTools protocol and request rules       |
-| `storage/`     | Debounced, atomic JSON files used by every store                                                           |
-| `bench/`       | Instrumentation enabled only by the benchmark harness                                                      |
+| Folder          | Contents                                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `app/`          | Application wiring: sessions, settings store and IPC, menu, paths, default browser, updater              |
+| `window/`       | `YalqenWindow`, its menus, page capture, import dialogs, find bar, navigation hint, wallpaper and glass  |
+| `tabs/`         | `TabManager` and its parts: tab records, freezing, auto reload, translation, page placement, persistence |
+| `address-bar/`  | Command bar view, input resolution, search engines, suggestions and preconnect                           |
+| `pages/`        | `yalqen://` router, one module per internal page, error pages and internal navigation commands           |
+| `library/`      | History, bookmarks, downloads, browser import and data clearing                                          |
+| `privacy/`      | Ad blocking, HTTPS-only, certificate exceptions, third-party cookies, permissions and passwords          |
+| `extensions/`   | Unpacked and Chrome Web Store extensions, their popup, IPC and ZIP extraction                            |
+| `agent-bridge/` | Agent connections, projects, conversations, terminal sessions, floating chat and page inspection tools   |
+| `devtools/`     | Developer commands, device emulation, page overrides through the DevTools protocol and request rules     |
+| `storage/`      | Debounced, atomic JSON files used by every store                                                         |
+| `bench/`        | Instrumentation enabled only by the benchmark harness                                                    |
 
 Modules depend on interfaces they are handed rather than on `main.ts`, for example `SettingsIpcHost` or `AppMenuHost`. Files that need the compiled preloads or renderer pages resolve them through `app/paths.ts`.
 
 ## Renderer
 
-| Folder         | Contents                                                                      |
-| -------------- | ----------------------------------------------------------------------------- |
-| `ui/`          | Primitives shared by every page: buttons, fields, selects, switches and icons |
+| Folder         | Contents                                                                               |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `ui/`          | Primitives shared by every page: buttons, fields, selects, switches and icons          |
 | `chrome/`      | State subscription and root theme shared by the window interface and the floating chat |
-| `window/`      | The window interface: `App`, `TabPanel`, `Toolbar` and device controls        |
-| `agent/` | Chat, terminal, project controls and the floating panel |
-| `settings/`    | The settings shell, one component per pane and `SettingRow`                   |
-| `command-bar/` | Address bar overlay                                                           |
-| `find-bar/`    | Find-in-page overlay                                                          |
-| `public/`      | Templates and scripts for the internal pages served by the main process       |
+| `window/`      | The window interface: `App`, `TabPanel`, `Toolbar` and device controls                 |
+| `agent/`       | Chat, terminal, project controls and the floating panel                                |
+| `settings/`    | The settings shell, one component per pane and `SettingRow`                            |
+| `command-bar/` | Address bar overlay                                                                    |
+| `find-bar/`    | Find-in-page overlay                                                                   |
+| `public/`      | Templates and scripts for the internal pages served by the main process                |
 
 Vite builds eight renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `welcome.html`, `confirm.html` and `peek.html`. Docked and floating chat views share each conversation’s in-memory draft through the main process.
 
