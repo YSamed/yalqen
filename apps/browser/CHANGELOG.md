@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.10](https://github.com/YSamed/yalqen/compare/v0.5.9...v0.5.10) (2026-11-30)
+
+
+### Features
+
+* add chatgpt search and calculator answers to the search bar ([#537](https://github.com/YSamed/yalqen/issues/537)) ([f0df7f5](https://github.com/YSamed/yalqen/commit/f0df7f5cd3894061eab0d40638998c2afc329ad4))
+
+
+### Bug Fixes
+
+* apply dark mode fully and stop white flashes on reload ([#538](https://github.com/YSamed/yalqen/issues/538)) ([00e7481](https://github.com/YSamed/yalqen/commit/00e7481fb6d5415f7b21537624c9bcc58bae6c95))
+
 ## [0.5.9](https://github.com/YSamed/yalqen/compare/v0.5.8...v0.5.9) (2026-11-29)
 
 
