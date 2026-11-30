@@ -607,10 +607,13 @@ export class YalqenWindow {
       onContextMenu: (contents, params) => this.showContextMenu(contents, params),
       onPeek: (url, isPrivate, developer) => this.peek.open(url, isPrivate, this.peekOwner(), developer),
       requestRules: () => app.requestRules.list(),
-      translation: () => ({
-        enabled: app.settings.get().pageTranslation,
-        language: getLocale(),
-      }),
+      translation: () => {
+        const locale = getLocale();
+        return {
+          enabled: app.settings.get().pageTranslation,
+          language: locale === 'zh' ? 'en' : locale,
+        };
+      },
       agentScope: (tab) => app.agentScope(tab.url, tab.isPrivate && !this.isDeveloper),
       agentTracing: () => app.settings.get().agentBridge && app.settings.get().agentTracing,
     });
