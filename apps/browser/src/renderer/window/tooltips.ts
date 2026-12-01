@@ -2,6 +2,7 @@ import { splitShortcut, type TooltipTheme } from '../../shared/tooltip';
 import type { UiAction } from '../../shared/types';
 import { darkScheme } from '../chrome/root-theme.svelte';
 import { anchorRect } from './anchor';
+import { IS_MAC } from '../platform';
 
 const DELAY_MS = 500;
 const WARM_MS = 300;
@@ -27,7 +28,7 @@ export function installTooltips(send: (action: UiAction) => void, root: Document
 
   function show(): void {
     if (!target?.isConnected || target.closest('[data-hover-preview]')) return;
-    const { text, keys } = splitShortcut(title);
+    const { text, keys } = splitShortcut(title, IS_MAC);
     if (!text) return;
     const anchor = anchorRect(target);
     if (anchor.width === 0 || anchor.height === 0) return;

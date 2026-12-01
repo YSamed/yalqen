@@ -30,7 +30,7 @@ const PAGE = `<!doctype html>
     padding: 5px 10px; border-radius: 9px;
     background: var(--surface); color: var(--text);
     box-shadow: 0 0 0 0.5px var(--border), 0 ${SHADOW.y}px ${SHADOW.blur}px var(--drop);
-    font: 500 12px/16px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', sans-serif;
+    font: 500 12px/16px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Inter', 'Helvetica Neue', sans-serif;
     white-space: nowrap; user-select: none; cursor: default;
     opacity: 0; transform: translateY(-2px);
   }

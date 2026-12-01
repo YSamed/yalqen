@@ -37,6 +37,7 @@
   const PANEL_WIDTH = 190;
   const PAGE_RADIUS = 4;
   const CARD_PAGE_INSET = 7;
+  const AGENT_SLOT_MARGIN = 8;
   const CHROME_HEIGHT = 47;
   const DEVICE_BEZEL = 10;
   // Measured from Dia: the full-width sidebar slides out and back in, with no squeeze or fade.
@@ -149,7 +150,9 @@
   const windowFullScreen = $derived(browser.windowFullScreen);
   const windowMenu = $derived(browser.windowMenu ?? false);
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
-  const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : CARD_PAGE_INSET);
+  // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
+  const edgeInset = $derived(!IS_MAC && browser.windowMaximized ? 0 : CARD_PAGE_INSET);
+  const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const agentReservedWidth = $derived(
     agentVisible ? agentWidth + CARD_PAGE_INSET : bookmarksVisible ? BOOKMARKS_PANEL_WIDTH + CARD_PAGE_INSET : 0,
@@ -187,6 +190,7 @@
   let wcoTbUsable = $derived(wcoVisible && wcoTbRect.width > 0);
   let wcoTbleftInset = $derived(wcoTbUsable ? wcoTbRect.x : IS_MAC ? MAC_TLIGHTS_WIDTH : 0);
   let wcoTbrightInset = $derived(wcoTbUsable ? Math.max(0, windowWidth - wcoTbRect.x - wcoTbRect.width) : 0);
+  const titlebarControls = $derived(`${Math.max(0, wcoTbrightInset - AGENT_SLOT_MARGIN)}px`);
 
   $effect(() => {
     if (!agentVisible || AgentPanelComponent || agentPanelLoading || agentPanelLoadFailed) return;
@@ -252,7 +256,7 @@
     const bounds = {
       x: pageLeft,
       y: 0,
-      width: Math.max(0, windowWidth - panelWidth - CARD_PAGE_INSET - agentReservedWidth),
+      width: Math.max(0, windowWidth - panelWidth - edgeInset - agentReservedWidth),
       height: 0,
     };
     return ids.map((id, index) => {
@@ -260,7 +264,7 @@
       return { tab: tabs.find((tab) => tab.id === id) ?? null, x, width };
     });
   });
-  const menuInset = $derived(windowMenu && !pageFullScreen && !sidebarVisible ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
+  const menuInset = $derived(windowMenu && !pageFullScreen ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
   const blank = $derived(activeTab !== null && isNewTab(activeTab.url));
   syncRootTheme(
     () => browser,
@@ -273,7 +277,7 @@
       panelWidth,
       panelSlide,
       chromeHeight: CHROME_HEIGHT,
-      pageInset: CARD_PAGE_INSET,
+      pageInset: edgeInset,
       pageRadius: PAGE_RADIUS,
       agentPanelWidth: agentReservedWidth,
     });
@@ -298,6 +302,7 @@
 
 <div
   class="shell"
+  style:--edge-inset="{edgeInset}px"
   class:fullscreen={pageFullScreen}
   class:with-agent={sideVisible}
   style:grid-template-columns={pageFullScreen
@@ -340,6 +345,7 @@
       {developer}
       modeSwitch={browser.modeSwitch ?? false}
       bookmarksPanelOpen={bookmarksVisible}
+      sidePanelVisible={sideVisible}
       {activeTab}
       {downloads}
       ready={stateReceived}
@@ -354,7 +360,7 @@
         ? Math.max(wcoTbleftInset, menuInset)
         : Math.max(Math.max(0, wcoTbleftInset - shownWidth), menuInset)}
       alignLeading={!sidebarVisible && !IS_MAC}
-      trailingInset={CARD_PAGE_INSET + wcoTbrightInset}
+      trailingInset={edgeInset + (sideVisible ? 0 : wcoTbrightInset)}
       centerOffset={spanToolbar ? 0 : -shownWidth / 2}
     />
   {/if}
@@ -417,7 +423,7 @@
     class="page"
     class:blank
     class:split={splitPanes.length > 1}
-    style:margin={pageFullScreen ? '0' : `0 ${CARD_PAGE_INSET}px ${CARD_PAGE_INSET}px 0`}
+    style:margin={pageFullScreen ? '0' : `0 ${edgeInset}px ${edgeInset}px 0`}
     style:border-radius={pageFullScreen || splitPanes.length > 1
       ? '0'
       : blank
@@ -462,11 +468,11 @@
     {/if}
   </section>
   {#if bookmarksVisible && bookmarksPanel}
-    <div class="agent-slot" id="bookmarks-panel">
+    <div class="agent-slot" id="bookmarks-panel" style:--titlebar-controls={titlebarControls}>
       <BookmarksPanel view={bookmarksPanel} {tabs} {activeTabId} />
     </div>
   {/if}
-  <div class="agent-slot" id="agent-panel" hidden={!agentVisible}>
+  <div class="agent-slot" id="agent-panel" hidden={!agentVisible} style:--titlebar-controls={titlebarControls}>
     <!-- A floating panel lives in its own view; mounting it here too would run a second chat and terminal. -->
     {#if floatingAgent}{:else if AgentPanelComponent}
       <AgentPanelComponent

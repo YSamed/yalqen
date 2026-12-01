@@ -246,7 +246,11 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
         },
         { label: t('menu.zoomOut'), accelerator: key('zoomOut'), click: () => actions.zoom(-1) },
         { label: t('menu.togglePanel'), accelerator: key('togglePanel'), click: actions.togglePanel },
-        { label: t('menu.toggleFullScreen'), accelerator: 'Ctrl+Command+F', click: actions.toggleFullScreen },
+        {
+          label: t('menu.toggleFullScreen'),
+          accelerator: isMac ? 'Ctrl+Command+F' : 'F11',
+          click: actions.toggleFullScreen,
+        },
         { label: t('agentPanel.toggle'), accelerator: key('toggleAgentPanel'), click: actions.toggleAgentPanel },
         { type: 'separator' },
         { label: t('menu.viewSource'), accelerator: key('viewSource'), click: actions.viewSource },

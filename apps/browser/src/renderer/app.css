@@ -19,7 +19,9 @@
 
   --radius: 10px;
   --chrome-control-size: 34px;
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', sans-serif;
+  --font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Inter',
+    'Helvetica Neue', sans-serif;
   --font-size: 13px;
   --font-size-small: 11px;
   --transition: 120ms ease-out;

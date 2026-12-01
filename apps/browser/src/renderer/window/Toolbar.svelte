@@ -62,6 +62,7 @@
     agentStatus,
     modeSwitch = false,
     bookmarksPanelOpen = false,
+    sidePanelVisible = false,
   }: {
     sidebarMenu?: boolean;
     panelCollapsed?: boolean;
@@ -83,6 +84,7 @@
     agentStatus: AgentSessionState['status'];
     modeSwitch?: boolean;
     bookmarksPanelOpen?: boolean;
+    sidePanelVisible?: boolean;
   } = $props();
 
   let toolbar: HTMLElement | undefined = $state();
@@ -104,8 +106,9 @@
   const surface = $derived(span && activeTab && !isNewTab(activeTab.url) ? (activeTab.pageColor ?? null) : null);
   const surfaceTone = $derived(surface === null ? null : toneScheme(surface));
   $effect(() => {
-    // Windows draws its caption buttons over the toolbar, so their glyphs must follow the page-tinted surface.
-    if (!IS_MAC) send({ type: 'set-titlebar-tone', tone: surfaceTone });
+    // Windows draws its caption buttons over the toolbar, so their glyphs must follow the page-tinted surface;
+    // an open side panel takes that corner instead, and it uses the interface theme.
+    if (!IS_MAC) send({ type: 'set-titlebar-tone', tone: sidePanelVisible ? null : surfaceTone });
   });
   const chatPill = $derived(span && agentAvailable && activeTab !== null && !isNewTab(activeTab.url));
 
@@ -548,7 +551,7 @@
   /* Extends under the page view's top corners. */
   .toolbar.card.span::before {
     position: absolute;
-    right: 7px;
+    right: var(--edge-inset, 7px);
     left: var(--bar-card-left);
     content: '';
     pointer-events: none;

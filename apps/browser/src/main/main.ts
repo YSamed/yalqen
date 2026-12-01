@@ -181,6 +181,8 @@ const appIcon = appIconPath();
 
 registerInternalScheme();
 app.setName('Yalqen');
+// Windows ties notifications to the installer's shortcut through this id (electron-builder appId).
+if (process.platform === 'win32') app.setAppUserModelId('com.yalqen.browser');
 setLocale(pickLocale(app.getPreferredSystemLanguages()));
 
 const selectedProfile = (() => {

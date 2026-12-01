@@ -70,7 +70,9 @@
   const runActive = $derived(run.status === 'starting' || run.status === 'running');
   const runFailed = $derived(run.status === 'error');
   const projectLocked = $derived(active || runActive || Boolean(chat.id && chat.status !== 'stopped'));
-  const projectName = $derived(session.directory?.split('/').filter(Boolean).pop() ?? t('agentPanel.chooseProject'));
+  const projectName = $derived(
+    session.directory?.split(/[\\/]/).filter(Boolean).pop() ?? t('agentPanel.chooseProject'),
+  );
   const statusLabels = {
     idle: t('agentPanel.ready'),
     starting: t('agentPanel.starting'),
@@ -350,7 +352,7 @@
     --ai-small: 12px;
     --ai-meta: 11px;
     --ai-mono: 11.5px;
-    --ai-mono-font: 'SF Mono', Menlo, monospace;
+    --ai-mono-font: 'SF Mono', Menlo, 'Cascadia Mono', Consolas, monospace;
     --ai-radius: 12px;
     container: agent-panel / inline-size;
     position: relative;
@@ -403,7 +405,7 @@
     justify-content: space-between;
     gap: 8px;
     height: 41px;
-    padding: 0 6px;
+    padding: 0 calc(6px + var(--titlebar-controls, 0px)) 0 6px;
     -webkit-app-region: drag;
   }
   header :global(.new-chat) {

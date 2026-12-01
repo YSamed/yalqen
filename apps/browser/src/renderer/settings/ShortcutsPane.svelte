@@ -10,6 +10,7 @@
     type ShortcutOverrides,
   } from '../../shared/shortcuts';
   import { IS_MAC } from '../platform';
+  import { acceleratorLabel } from '../../shared/tooltip';
   import TextField from '../ui/TextField.svelte';
   import SettingRow from './SettingRow.svelte';
 
@@ -17,10 +18,9 @@
     $props();
 
   const effective = (overrides: ShortcutOverrides) =>
-    Object.fromEntries(SHORTCUTS.map(({ id }) => [id, shortcutAccelerator(id, overrides)])) as Record<
-      ShortcutId,
-      string
-    >;
+    Object.fromEntries(
+      SHORTCUTS.map(({ id }) => [id, acceleratorLabel(shortcutAccelerator(id, overrides), IS_MAC)]),
+    ) as Record<ShortcutId, string>;
   let drafts = $derived(effective(values.shortcuts));
   const conflicts = $derived(shortcutConflicts(values.shortcuts, IS_MAC));
   const invalid = (id: ShortcutId) => drafts[id].trim() !== '' && !normalizeAccelerator(drafts[id]);
@@ -30,7 +30,7 @@
     const draft = drafts[id].trim();
     const rest = Object.fromEntries(Object.entries(values.shortcuts).filter(([key]) => key !== id));
     await update({ shortcuts: draft ? { ...rest, [id]: draft } : rest });
-    drafts = { ...drafts, [id]: shortcutAccelerator(id, values.shortcuts) };
+    drafts = { ...drafts, [id]: acceleratorLabel(shortcutAccelerator(id, values.shortcuts), IS_MAC) };
   }
 </script>
 
@@ -42,7 +42,7 @@
         id="shortcut-{shortcut.id}"
         spellcheck="false"
         autocomplete="off"
-        placeholder={shortcut.accelerator}
+        placeholder={acceleratorLabel(shortcut.accelerator, IS_MAC)}
         invalid={invalid(shortcut.id) || conflicts.has(shortcut.id)}
         value={drafts[shortcut.id]}
         oninput={(event) => (drafts = { ...drafts, [shortcut.id]: event.currentTarget.value })}
