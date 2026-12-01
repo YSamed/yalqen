@@ -1246,7 +1246,6 @@ function startBrowser(): void {
     IpcChannel.agentChatContinueBackground,
     (event, id: unknown) => agentSenderWindow(event)?.continueAgentChatInProject(id) ?? false,
   );
-  ipcMain.handle(IpcChannel.agentChatReset, (event, id: unknown) => agentSenderWindow(event)?.agentChat.reset(id));
   ipcMain.handle(
     IpcChannel.agentChatPermission,
     (event, id: unknown, requestId: unknown, allow: unknown, answers: unknown, always: unknown) =>
@@ -1272,15 +1271,6 @@ function startBrowser(): void {
   ipcMain.handle(
     IpcChannel.agentChatProvider,
     (event, provider: unknown) => agentSenderWindow(event)?.selectAgentProvider(provider) ?? false,
-  );
-  ipcMain.handle(IpcChannel.agentProjectAdd, (event) => agentSenderWindow(event)?.newAgentProject() ?? false);
-  ipcMain.handle(
-    IpcChannel.agentProjectSelect,
-    (event, id: unknown) => agentSenderWindow(event)?.selectAgentProject(id) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentProjectClose,
-    (event, id: unknown) => agentSenderWindow(event)?.closeAgentProject(id) ?? false,
   );
   ipcMain.handle(
     IpcChannel.agentChatFiles,

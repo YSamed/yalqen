@@ -1,23 +1,5 @@
 import { getDomain } from 'tldts';
 
-export const RESOURCE_TYPES = [
-  'main_frame',
-  'sub_frame',
-  'stylesheet',
-  'script',
-  'image',
-  'font',
-  'object',
-  'xmlhttprequest',
-  'ping',
-  'csp_report',
-  'media',
-  'websocket',
-  'webtransport',
-  'webbundle',
-  'other',
-] as const;
-
 const CONDITION_KEYS = new Set([
   'urlFilter',
   'regexFilter',

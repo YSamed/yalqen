@@ -1107,11 +1107,6 @@ export class YalqenWindow {
     return project;
   }
 
-  newAgentProject(): boolean {
-    if ((this.isPrivate && !this.isDeveloper) || this.agentProjects.length >= MAX_AGENT_PROJECTS) return false;
-    return this.selectAgentProject(this.addProject().id);
-  }
-
   selectAgentProject(id: unknown): boolean {
     if (!this.agentProjects.some((project) => project.id === id)) return false;
     this.projectTabs.bind(this.tabs.snapshotFor(), id as string, this.isDeveloper);
