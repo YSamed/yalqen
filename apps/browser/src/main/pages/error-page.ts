@@ -63,7 +63,7 @@ const ICON_PATHS = {
 
 function iconFor(code: number, warning: boolean): string {
   const kind = code === -106 ? 'offline' : warning ? 'shield' : 'unreachable';
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[kind]}</svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[kind]}</svg>`;
 }
 
 const RETRY_ICON =
@@ -83,41 +83,38 @@ export function errorPageHtml(
   const warning = proceedUrl !== null || isCertificateError(code);
   return `<head><meta charset="utf-8"><title>${escapeHtml(hostOf(url) ?? url)}</title><style>
 ${theme}
-:root { color-scheme: light dark; --tone: ${warning ? 'var(--warn)' : 'var(--accent)'}; }
+:root { color-scheme: light dark; --tone: ${warning ? 'var(--warn)' : 'var(--text-muted)'}; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; place-items: center; padding: 24px; box-sizing: border-box; color: var(--text);
-  background: radial-gradient(60% 45% at 50% 42%, color-mix(in srgb, var(--tone) 7%, transparent), transparent 70%), var(--page);
+body { display: grid; place-items: center; padding: 32px 24px; box-sizing: border-box; color: var(--text); background: var(--page);
   font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
-main { display: flex; flex-direction: column; align-items: center; max-width: 440px; text-align: center; animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
-.icon { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 20px; border-radius: 20px; color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--border)); }
-.icon svg { width: 30px; height: 30px; }
-h1 { margin: 0 0 8px; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
-p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
-code { margin-top: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
-  font: 11px/1.6 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--text-muted); letter-spacing: .02em; }
-.actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 24px; }
-button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--accent); color: #fff; font: inherit; font-weight: 600; transition: filter .15s, transform .15s; }
-button svg { width: 15px; height: 15px; transition: transform .4s; }
-button:hover { filter: brightness(1.08); }
+main { width: min(480px, 100%); margin-bottom: 6vh; animation: rise .3s cubic-bezier(.2,.8,.2,1) both; }
+.icon { display: block; width: 30px; height: 30px; margin-bottom: 18px; color: var(--tone); }
+h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; }
+p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; text-wrap: pretty; }
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+  margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
+code { font: 11.5px/1.6 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--text-muted); letter-spacing: .02em; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px;
+  cursor: pointer; background: var(--text); color: var(--page); font: inherit; font-size: 13px; font-weight: 600; transition: opacity .15s, transform .15s; }
+button svg { width: 14px; height: 14px; transition: transform .4s; }
+button:hover { opacity: .88; }
 button:hover svg { transform: rotate(90deg); }
 button:active { transform: scale(.97); }
-button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 3px; }
-button.link { padding: 4px 8px; background: none; color: var(--text-muted); font-weight: 400; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-button.link:hover { color: var(--text); filter: none; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+button.link { padding: 0 10px; background: none; color: var(--text-muted); font-weight: 500; }
+button.link:hover { opacity: 1; color: var(--tone); }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { main, button, button svg { animation: none; transition: none; } }
 </style></head><body><main>
 <div class="icon">${iconFor(code, warning)}</div>
 <h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(message)}</p>
-<code>${escapeHtml(name)}</code>
-<div class="actions">${
+<footer><code>${escapeHtml(name)}</code><div class="actions">${
     proceedUrl
-      ? `<button id="back" type="button">${escapeHtml(t('errorPage.backToSafety'))}</button><button id="proceed" class="link" type="button">${proceedLabel}</button>`
+      ? `<button id="proceed" class="link" type="button">${proceedLabel}</button><button id="back" type="button">${escapeHtml(t('errorPage.backToSafety'))}</button>`
       : `<button id="retry" type="button">${RETRY_ICON}${escapeHtml(t('errorPage.retry'))}</button>`
-  }</div>
+  }</div></footer>
 </main></body>`;
 }
 
