@@ -17,7 +17,7 @@ export type SearchEngineId =
 export type ThemeSource = 'system' | 'light' | 'dark';
 export type SecureDnsSetting = 'off' | 'automatic' | 'cloudflare' | 'google' | 'quad9';
 export type PageLanguage = 'tr' | 'en';
-export type InterfaceLanguage = 'system' | 'tr' | 'en';
+export type InterfaceLanguage = 'system' | 'tr' | 'en' | 'zh';
 export type SecurityState = 'secure' | 'insecure' | 'dangerous' | 'local';
 export type TranslationStatus = 'idle' | 'translating' | 'translated' | 'failed';
 

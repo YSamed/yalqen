@@ -1,7 +1,9 @@
-import type { PageLanguage } from '../../shared/types.js';
+import type { Locale } from '../../shared/i18n.js';
 
-export function acceptLanguages(language: PageLanguage): string {
-  return language === 'en' ? 'en-US,en,tr-TR,tr' : 'tr-TR,tr,en-US,en';
+export function acceptLanguages(language: Locale): string {
+  if (language === 'en') return 'en-US,en,tr-TR,tr';
+  if (language === 'zh') return 'zh-CN,zh,en-US,en';
+  return 'tr-TR,tr,en-US,en';
 }
 
 export function chromeUserAgent(userAgent: string): string {
@@ -33,6 +35,8 @@ export function signInUserAgent(url: string, platform: NodeJS.Platform, now = Da
   return `Mozilla/5.0 (${system}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
 }
 
-export function spellCheckerLanguages(language: PageLanguage): string[] {
-  return language === 'en' ? ['en-US', 'tr'] : ['tr', 'en-US'];
+export function spellCheckerLanguages(language: Locale): string[] {
+  if (language === 'en') return ['en-US', 'tr'];
+  if (language === 'zh') return ['en-US'];
+  return ['tr', 'en-US'];
 }
