@@ -1038,7 +1038,7 @@ export const zh = {
   'menu.checkForUpdates': '检查更新…',
   'menu.services': '服务',
   'menu.hide': '隐藏 Yalqen',
-  'menu.hideOthers': '隐藏其他人',
+  'menu.hideOthers': '隐藏其他应用',
   'menu.showAll': '显示全部',
   'menu.quit': '退出 Yalqen',
   'menu.file': '文件',
