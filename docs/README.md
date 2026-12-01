@@ -112,12 +112,7 @@ Read [CONTRIBUTING.md](../.github/CONTRIBUTING.md) for Git hooks, commit message
 
 ## Further reading
 
-- [Keyboard shortcuts](keyboard-shortcuts.md)
-- [Why Electron?](decisions/why-electron.md)
 - [Architecture](architecture.md)
-- [Benchmarks](benchmarks.md)
-- [Performance reports](performance/)
-- [Download measurements](usage-measurement.md)
 - [Security policy](../.github/SECURITY.md)
 
 ## License
