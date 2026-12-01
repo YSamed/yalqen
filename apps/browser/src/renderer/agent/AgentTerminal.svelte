@@ -6,6 +6,7 @@
   import type { TabSnapshot } from '../../shared/types';
   import type { AgentSessionState, AgentTerminalOutput } from '../../shared/agent';
   import { t } from '../../shared/i18n';
+  import { IS_MAC } from '../platform';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
 
@@ -135,7 +136,7 @@
 
   onMount(() => {
     terminal = new Terminal({
-      fontFamily: '"SF Mono", Menlo, Monaco, monospace',
+      fontFamily: '"SF Mono", Menlo, Monaco, "Cascadia Mono", Consolas, monospace',
       fontSize: 12,
       allowTransparency: true,
       lineHeight: 1.3,
@@ -172,6 +173,8 @@
         void navigator.clipboard.writeText(terminal.getSelection()).catch(() => undefined);
         return false;
       }
+      // Off macOS, Ctrl+V and Ctrl+Shift+V fall through to the browser's paste instead of sending ^V.
+      if (!IS_MAC && event.ctrlKey && event.key.toLowerCase() === 'v') return false;
       return !event.metaKey;
     });
     const input = terminal.onData((data) => {

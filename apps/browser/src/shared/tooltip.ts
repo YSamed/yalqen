@@ -34,10 +34,34 @@ export const TOOLTIP_MAX_TEXT = 200;
 
 const SHORTCUT = /^(.*\S)\s*\(([⌃⌥⇧⌘]+)([^\s()]{1,6})\)$/u;
 
-export function splitShortcut(title: string): { text: string; keys: string[] } {
+const PC_MODIFIERS: [string, string][] = [
+  ['⌃', 'Ctrl'],
+  ['⌘', 'Ctrl'],
+  ['⌥', 'Alt'],
+  ['⇧', 'Shift'],
+];
+
+function pcModifiers(symbols: string): string[] {
+  return [...new Set(PC_MODIFIERS.filter(([symbol]) => symbols.includes(symbol)).map(([, name]) => name))];
+}
+
+export function splitShortcut(title: string, mac = true): { text: string; keys: string[] } {
   const match = SHORTCUT.exec(title.trim());
   if (!match) return { text: title.trim(), keys: [] };
-  return { text: match[1], keys: [...match[2], match[3].toUpperCase()] };
+  const key = match[3].toUpperCase();
+  if (mac) return { text: match[1], keys: [...match[2], key] };
+  return { text: match[1], keys: [...pcModifiers(match[2]), key] };
+}
+
+export function platformKeys(text: string, mac: boolean): string {
+  if (mac) return text;
+  return text.replace(/([⌃⌥⇧⌘]+)(\S)/gu, (_match, symbols: string, key: string) =>
+    [...pcModifiers(symbols), key.toUpperCase()].join('+'),
+  );
+}
+
+export function acceleratorLabel(accelerator: string, mac: boolean): string {
+  return accelerator.replace('CmdOrCtrl', mac ? 'Cmd' : 'Ctrl');
 }
 
 export function placeTooltip(anchor: AnchorRect, size: TooltipSize, area: TooltipSize): { x: number; y: number } {

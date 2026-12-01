@@ -808,7 +808,7 @@ export const tr: Record<MessageKey, string> = {
 
   'toolbar.bookmarks': 'Yer imleri',
   'toolbar.history': 'Geçmiş',
-  'toolbar.historyTitle': 'Geçmiş (⌘Y)',
+  'toolbar.historyTitle': 'Geçmiş',
   'toolbar.extensions': 'Uzantılar',
   'toolbar.profile': 'Profil',
   'toolbar.settings': 'Ayarlar',
@@ -1514,6 +1514,7 @@ export const tr: Record<MessageKey, string> = {
   'downloads.resume': 'Devam et',
   'downloads.open': 'Aç',
   'downloads.showInFolder': 'Klasörde göster',
+  'downloads.showInFinder': 'Klasörde göster',
   'downloads.removeFromList': 'Listeden kaldır',
   'downloads.retry': 'Yeniden dene',
   'downloads.menuNone': 'Henüz indirme yok',

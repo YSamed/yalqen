@@ -86,14 +86,14 @@ ${theme}
 :root { color-scheme: light dark; --tone: ${warning ? 'var(--warn)' : 'var(--text-muted)'}; }
 html, body { height: 100%; margin: 0; }
 body { display: grid; place-items: center; padding: 32px 24px; box-sizing: border-box; color: var(--text); background: var(--page);
-  font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
 main { width: min(480px, 100%); margin-bottom: 6vh; animation: rise .3s cubic-bezier(.2,.8,.2,1) both; }
 .icon { display: block; width: 30px; height: 30px; margin-bottom: 18px; color: var(--tone); }
 h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; }
 p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; text-wrap: pretty; }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
   margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
-code { font: 11.5px/1.6 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--text-muted); letter-spacing: .02em; overflow-wrap: anywhere; }
+code { font: 11.5px/1.6 ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', Consolas, monospace; color: var(--text-muted); letter-spacing: .02em; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px;
   cursor: pointer; background: var(--text); color: var(--page); font: inherit; font-size: 13px; font-weight: 600; transition: opacity .15s, transform .15s; }

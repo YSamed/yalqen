@@ -231,7 +231,7 @@
     align-items: center;
     justify-content: space-between;
     height: 48px;
-    padding: 0 10px 0 16px;
+    padding: 0 calc(10px + var(--titlebar-controls, 0px)) 0 16px;
   }
 
   .list {

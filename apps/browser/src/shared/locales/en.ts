@@ -800,7 +800,7 @@ export const en = {
 
   'toolbar.bookmarks': 'Bookmarks',
   'toolbar.history': 'History',
-  'toolbar.historyTitle': 'History (⌘Y)',
+  'toolbar.historyTitle': 'History',
   'toolbar.extensions': 'Extensions',
   'toolbar.profile': 'Profile',
   'toolbar.settings': 'Settings',
@@ -1501,7 +1501,8 @@ export const en = {
   'downloads.cancel': 'Cancel',
   'downloads.resume': 'Resume',
   'downloads.open': 'Open',
-  'downloads.showInFolder': 'Show in Finder',
+  'downloads.showInFolder': 'Show in folder',
+  'downloads.showInFinder': 'Show in Finder',
   'downloads.removeFromList': 'Remove from list',
   'downloads.retry': 'Retry',
   'downloads.menuNone': 'No Downloads Yet',

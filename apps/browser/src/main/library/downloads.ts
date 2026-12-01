@@ -217,14 +217,14 @@ export function downloadCommands(entry: DownloadEntry): [keyof DownloadActions &
     case 'completed':
       return [
         ['open', t('downloads.open')],
-        ['show', t('downloads.showInFolder')],
+        ['show', t(process.platform === 'darwin' ? 'downloads.showInFinder' : 'downloads.showInFolder')],
         ['remove', t('downloads.removeFromList')],
       ];
     case 'checking':
       return [];
     case 'blocked':
       return [
-        ['show', t('downloads.showInFolder')],
+        ['show', t(process.platform === 'darwin' ? 'downloads.showInFinder' : 'downloads.showInFolder')],
         ['remove', t('downloads.removeFromList')],
       ];
     case 'cancelled':

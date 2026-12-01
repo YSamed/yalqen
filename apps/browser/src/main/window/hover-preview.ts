@@ -41,7 +41,7 @@ const PAGE = `<!doctype html>
     box-sizing: border-box; width: ${CARD_WIDTH}px; padding: 6px; border-radius: 14px;
     background: var(--surface); color: var(--text);
     box-shadow: 0 0 0 0.5px var(--border), 0 ${SHADOW.y}px ${SHADOW.blur}px var(--drop);
-    font: 13px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', sans-serif;
+    font: 13px/1.3 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Inter', 'Helvetica Neue', sans-serif;
     user-select: none; cursor: default;
     opacity: 0; transform: translateY(-2px) scale(0.985); transform-origin: top left;
   }
