@@ -102,7 +102,7 @@ button:hover { opacity: .88; }
 button:hover svg { transform: rotate(90deg); }
 button:active { transform: scale(.97); }
 button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
-button.link { order: -1; padding: 0 10px; background: none; color: var(--text-muted); font-weight: 500; }
+button.link { padding: 0 10px; background: none; color: var(--text-muted); font-weight: 500; }
 button.link:hover { opacity: 1; color: var(--tone); }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { main, button, button svg { animation: none; transition: none; } }
@@ -112,7 +112,7 @@ button.link:hover { opacity: 1; color: var(--tone); }
 <p>${escapeHtml(message)}</p>
 <footer><code>${escapeHtml(name)}</code><div class="actions">${
     proceedUrl
-      ? `<button id="back" type="button">${escapeHtml(t('errorPage.backToSafety'))}</button><button id="proceed" class="link" type="button">${proceedLabel}</button>`
+      ? `<button id="proceed" class="link" type="button">${proceedLabel}</button><button id="back" type="button">${escapeHtml(t('errorPage.backToSafety'))}</button>`
       : `<button id="retry" type="button">${RETRY_ICON}${escapeHtml(t('errorPage.retry'))}</button>`
   }</div></footer>
 </main></body>`;
