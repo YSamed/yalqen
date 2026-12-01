@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.11](https://github.com/YSamed/yalqen/compare/v0.5.10...v0.5.11) (2026-12-01)
+
+
+### Features
+
+* **i18n:** add Simplified Chinese locale ([#546](https://github.com/YSamed/yalqen/issues/546)) ([ebdb973](https://github.com/YSamed/yalqen/commit/ebdb9737d1602f4061810be100423c79aa697868)), closes [#540](https://github.com/YSamed/yalqen/issues/540)
+
 ## [0.5.10](https://github.com/YSamed/yalqen/compare/v0.5.9...v0.5.10) (2026-11-30)
 
 
