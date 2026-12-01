@@ -151,7 +151,6 @@ export const IpcChannel = {
   agentChatInterrupt: 'yalqen:agent-chat-interrupt',
   agentChatSignIn: 'yalqen:agent-chat-sign-in',
   agentChatSignOut: 'yalqen:agent-chat-sign-out',
-  agentChatReset: 'yalqen:agent-chat-reset',
   agentChatNew: 'yalqen:agent-chat-new',
   agentChatShowBackground: 'yalqen:agent-chat-show-background',
   agentChatDismissBackground: 'yalqen:agent-chat-dismiss-background',
@@ -170,9 +169,6 @@ export const IpcChannel = {
   agentChatProvider: 'yalqen:agent-chat-provider',
   agentChatCancelQueued: 'yalqen:agent-chat-cancel-queued',
   agentChatUpdate: 'yalqen:agent-chat-update',
-  agentProjectAdd: 'yalqen:agent-project-add',
-  agentProjectSelect: 'yalqen:agent-project-select',
-  agentProjectClose: 'yalqen:agent-project-close',
   agentElementRemove: 'yalqen:agent-element-remove',
   agentElementHighlight: 'yalqen:agent-element-highlight',
   projectRunStart: 'yalqen:project-run-start',
@@ -213,7 +209,6 @@ export interface YalqenApi extends VisualComparisonApi, ResponsiveScanApi {
   openBackgroundAgentChatInTab(id: string): Promise<boolean>;
   continueAgentChatInProject(id: string): Promise<boolean>;
   signOutAgent(): Promise<boolean>;
-  resetAgentChat(sessionId: string | null): Promise<void>;
   respondAgentChat(
     sessionId: string,
     requestId: string,
@@ -229,9 +224,6 @@ export interface YalqenApi extends VisualComparisonApi, ResponsiveScanApi {
   deleteAgentChat(sessionId: string): Promise<boolean>;
   searchAgentFiles(query: string): Promise<string[]>;
   selectAgentProvider(provider: AgentProviderId): Promise<boolean>;
-  newAgentProject(): Promise<boolean>;
-  selectAgentProject(id: string): Promise<boolean>;
-  closeAgentProject(id: string): Promise<boolean>;
   cancelQueuedAgentChat(sessionId: string, messageId: string): Promise<void>;
   onAgentChat(listener: (serializedSnapshot: string) => void): () => void;
   onPagePress(listener: () => void): () => void;

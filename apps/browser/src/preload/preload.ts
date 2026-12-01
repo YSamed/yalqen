@@ -65,7 +65,6 @@ const api: YalqenApi = {
   openBackgroundAgentChatInTab: (id) => ipcRenderer.invoke(channel.agentChatOpenBackground, id) as Promise<boolean>,
   continueAgentChatInProject: (id) => ipcRenderer.invoke(channel.agentChatContinueBackground, id) as Promise<boolean>,
   signOutAgent: () => ipcRenderer.invoke(channel.agentChatSignOut) as Promise<boolean>,
-  resetAgentChat: (id) => ipcRenderer.invoke(channel.agentChatReset, id) as Promise<void>,
   respondAgentChat: (id, requestId, allow, answers, always) =>
     ipcRenderer.invoke(channel.agentChatPermission, id, requestId, allow, answers, always) as Promise<void>,
   configureAgentChat: (id, settings) => ipcRenderer.invoke(channel.agentChatConfigure, id, settings) as Promise<void>,
@@ -77,9 +76,6 @@ const api: YalqenApi = {
   deleteAgentChat: (sessionId) => ipcRenderer.invoke(channel.agentChatDelete, sessionId) as Promise<boolean>,
   searchAgentFiles: (query) => ipcRenderer.invoke(channel.agentChatFiles, query) as Promise<string[]>,
   selectAgentProvider: (provider) => ipcRenderer.invoke(channel.agentChatProvider, provider) as Promise<boolean>,
-  newAgentProject: () => ipcRenderer.invoke(channel.agentProjectAdd) as Promise<boolean>,
-  selectAgentProject: (id) => ipcRenderer.invoke(channel.agentProjectSelect, id) as Promise<boolean>,
-  closeAgentProject: (id) => ipcRenderer.invoke(channel.agentProjectClose, id) as Promise<boolean>,
   cancelQueuedAgentChat: (id, messageId) =>
     ipcRenderer.invoke(channel.agentChatCancelQueued, id, messageId) as Promise<void>,
   onAgentChat: (listener) => subscribe<string>(channel.agentChatUpdate, listener),
