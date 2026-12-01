@@ -78,26 +78,33 @@ finish(
     console.log('PASS: footer buttons run their action and anchor the menu');
 
     const drop = (from, slot, dropped = true) =>
-      ui.run(`(() => {
+      ui.run(`(async () => {
+        const frame = () => new Promise(requestAnimationFrame);
         const tools = document.querySelector('.footer-tools');
         const button = tools.querySelectorAll('.tool-button')[${from}];
         const dataTransfer = new DataTransfer();
-        const clientX = tools.getBoundingClientRect().left + ${slot} * 35 + 5;
-        const fire = (node, type) => node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX }));
+        // A constructed DataTransfer ignores dropEffect writes outside a real drag, so make it behave like one.
+        Object.defineProperty(dataTransfer, 'dropEffect', { value: 'none', writable: true });
+        const rect = tools.getBoundingClientRect();
+        const clientX = rect.left + ${slot} * 35 + 5;
+        const fire = (node, type, clientY = rect.top + rect.height / 2) =>
+          node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX, clientY }));
         fire(button, 'dragstart');
-        if (${dropped}) {
-          fire(tools, 'dragover');
-          fire(tools, 'drop');
-        }
+        await frame();
+        const at = ${dropped} ? undefined : rect.top - 100;
+        const target = ${dropped} ? tools : document.body;
+        fire(target, 'dragover', at);
+        await frame();
+        fire(target, 'drop', at);
+        await frame();
         fire(button, 'dragend');
       })()`);
+    const reordered = placeSidebarFooterItem(footerItems, 'history', 2);
     await drop(0, 2);
-    assert.deepEqual(taken('set-sidebar-footer-items'), [
-      { type: 'set-sidebar-footer-items', items: placeSidebarFooterItem(footerItems, 'history', 2) },
-    ]);
+    assert.deepEqual(taken('set-sidebar-footer-items'), [{ type: 'set-sidebar-footer-items', items: reordered }]);
     await drop(1, 0, false);
     assert.deepEqual(taken('set-sidebar-footer-items'), [
-      { type: 'set-sidebar-footer-items', items: ['history', 'settings'] },
+      { type: 'set-sidebar-footer-items', items: reordered.filter((_item, index) => index !== 1) },
     ]);
     console.log('PASS: footer buttons reorder on drop and leave the footer when dropped outside');
 

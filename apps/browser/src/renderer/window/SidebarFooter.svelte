@@ -77,12 +77,12 @@
   }
 
   function finishDrag(event: DragEvent): void {
-    const item = dragged;
-    dragged = null;
-    if (!item) return;
+    if (!dragged) return;
     const cancelled = event.dataTransfer?.dropEffect === 'none' && dropSlot !== null;
-    if (!cancelled) setFooterItems([...preview, ...shown.filter((candidate) => !visible.includes(candidate))]);
+    const next = [...preview, ...shown.filter((candidate) => !visible.includes(candidate))];
+    dragged = null;
     dropSlot = null;
+    if (!cancelled) setFooterItems(next);
   }
 
   function insideFooter(event: DragEvent): boolean {
