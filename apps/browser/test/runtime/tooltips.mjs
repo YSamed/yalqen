@@ -136,7 +136,8 @@ app
     assert.equal(await run(`document.querySelector('${toggle}').hasAttribute('title')`), false);
     const shown = await waitFor('show-tooltip');
     assert.equal(shown.tooltip.text, 'Collapse sidebar');
-    assert.deepEqual(shown.tooltip.keys, ['⇧', '⌘', 'P']);
+    const keys = process.platform === 'darwin' ? ['⇧', '⌘', 'P'] : ['Ctrl', 'Shift', 'P'];
+    assert.deepEqual(shown.tooltip.keys, keys);
     assert.ok(shown.tooltip.anchor.width > 0 && shown.tooltip.anchor.height > 0);
     assert.match(shown.tooltip.theme.accent, /\S/);
     await leave(toggle);
@@ -170,7 +171,7 @@ app
       await view().webContents.executeJavaScript(
         "[...document.querySelectorAll('kbd')].map((key) => key.textContent).join(' ')",
       ),
-      '⇧ ⌘ P',
+      keys.join(' '),
     );
     assert.equal(
       await view().webContents.executeJavaScript("document.getElementById('text').textContent"),

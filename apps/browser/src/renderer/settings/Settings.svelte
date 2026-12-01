@@ -21,6 +21,7 @@
   import RequestRules from './RequestRules.svelte';
   import Sites from './Sites.svelte';
   import ShortcutsPane from './ShortcutsPane.svelte';
+  import { IS_MAC } from '../platform';
 
   const api = window.yalqenSettings;
 
@@ -181,6 +182,7 @@
 
   onMount(() => {
     if (new URLSearchParams(location.search).has('window')) document.documentElement.classList.add('window');
+    if (!IS_MAC) document.documentElement.classList.add('native-frame');
     void api.get().then((next) => {
       view = next;
     });
@@ -342,6 +344,10 @@
 
   :global(html.window) .sidebar {
     background: light-dark(#ebebef, #232729);
+  }
+
+  :global(html.window.native-frame) .sidebar {
+    padding-top: 12px;
   }
 
   :global(html.window) .main {

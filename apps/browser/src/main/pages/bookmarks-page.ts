@@ -1,5 +1,6 @@
 import { displayHost } from '../../shared/hosts.js';
 import { t } from '../../shared/i18n.js';
+import { platformKeys } from '../../shared/tooltip.js';
 import { BOOKMARKS_URL } from '../../shared/types.js';
 import {
   bookmarksByFolder,
@@ -74,7 +75,8 @@ export function renderBookmarks(
   };
   if (search)
     return `${header}${bookmarks.length ? `<ol>${bookmarks.map(row).join('')}</ol>` : `<p class="empty">${t('bookmarks.noMatches')}</p>`}${folderOptions}`;
-  if (!bookmarks.length && !folders.length) return `${header}<p class="empty">${t('bookmarks.empty')}</p>`;
+  if (!bookmarks.length && !folders.length)
+    return `${header}<p class="empty">${platformKeys(t('bookmarks.empty'), process.platform === 'darwin')}</p>`;
   const groups = bookmarksByFolder(bookmarks);
   const folderGroups = bookmarkFoldersByParent(folders);
   const sections: string[] = [];

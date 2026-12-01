@@ -175,7 +175,7 @@
   .code {
     height: auto;
     padding: 8px 10px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Mono', Consolas, monospace;
     resize: vertical;
   }
 

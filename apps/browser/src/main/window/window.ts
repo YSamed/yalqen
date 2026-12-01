@@ -182,7 +182,8 @@ const LIVE_FOLDER_LABELS = {
 // Polled at frame rate so the content follows the menu bar while it slides.
 const MENU_BAR_POLL_MS = 16;
 const TITLEBAR_SYMBOL_COLORS = { light: '#1a1b1e', dark: '#f4f4f7' };
-const TITLEBAR_OVERLAY_HEIGHT = 44;
+// Same as CHROME_HEIGHT in App.svelte, so the caption buttons fill the toolbar row.
+const TITLEBAR_OVERLAY_HEIGHT = 47;
 const CASCADE_OFFSET = 24;
 const REVEAL_FALLBACK_MS = 1000;
 const FIRST_PAINT_WAIT_MS = 200;
@@ -684,6 +685,8 @@ export class YalqenWindow {
     this.window.on('enter-full-screen', syncFullScreen);
     this.window.on('leave-full-screen', syncFullScreen);
     this.window.on('minimize', () => this.watchMenuBar());
+    this.window.on('maximize', () => this.pushState());
+    this.window.on('unmaximize', () => this.pushState());
     this.window.on('restore', () => this.watchMenuBar());
     this.window.on('closed', () => this.stopMenuBarWatch());
     this.applyLayout();
@@ -806,6 +809,7 @@ export class YalqenWindow {
       developer: this.isDeveloper,
       pageFullScreen: this.isPageFullScreen(),
       windowFullScreen: this.window.isFullScreen(),
+      windowMaximized: this.window.isMaximized(),
       windowMenu: !IS_MAC,
       panelCollapsed: this.app.settings.get().panelCollapsed,
       tabModes: this.app.settings.get().tabModes,

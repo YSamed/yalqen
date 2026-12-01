@@ -56,7 +56,7 @@ When reporting a Windows issue, include your Windows version and build, CPU arch
 
 ## Measuring performance
 
-Run `npm run bench` in `apps/browser` to measure startup, page loads, the command bar and idle cost from fresh temporary profiles; `npm run bench -- --help` lists the options. Records are appended to `bench/results/` as JSONL and a median summary is printed. Compare against a run on `main` before and after a performance change. Earlier performance passes are written up in [docs/performance](../docs/performance/).
+Run `npm run bench` in `apps/browser` to measure startup, page loads, the command bar and idle cost from fresh temporary profiles; `npm run bench -- --help` lists the options. Records are appended to `bench/results/` as JSONL and a median summary is printed. Compare against a run on `main` before and after a performance change.
 
 ## Releasing
 

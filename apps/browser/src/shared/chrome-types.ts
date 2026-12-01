@@ -78,6 +78,7 @@ export interface BrowserState {
   activeSpaceId: string;
   pageFullScreen: boolean;
   windowFullScreen: boolean;
+  windowMaximized?: boolean;
   windowMenu?: boolean;
   panelCollapsed: boolean;
   tabModes?: boolean;

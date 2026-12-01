@@ -3,13 +3,33 @@ import { test } from 'node:test';
 import tooltip from '../../dist/shared/tooltip.js';
 import previews from '../../dist/shared/previews.js';
 
-const { splitShortcut, placeTooltip, validTooltip, TOOLTIP_EDGE, TOOLTIP_GAP } = tooltip;
+const { splitShortcut, platformKeys, acceleratorLabel, placeTooltip, validTooltip, TOOLTIP_EDGE, TOOLTIP_GAP } =
+  tooltip;
 
 test('a trailing shortcut becomes key caps', () => {
   assert.deepEqual(splitShortcut('Reload (⌘R)'), { text: 'Reload', keys: ['⌘', 'R'] });
   assert.deepEqual(splitShortcut('AI panel (⇧⌘A)'), { text: 'AI panel', keys: ['⇧', '⌘', 'A'] });
   assert.deepEqual(splitShortcut('Settings (⌘,)'), { text: 'Settings', keys: ['⌘', ','] });
   assert.deepEqual(splitShortcut('Sekmeyi kapat (⌘w)'), { text: 'Sekmeyi kapat', keys: ['⌘', 'W'] });
+});
+
+test('off macOS the key caps use Ctrl, Alt and Shift in that order', () => {
+  assert.deepEqual(splitShortcut('Reload (⌘R)', false), { text: 'Reload', keys: ['Ctrl', 'R'] });
+  assert.deepEqual(splitShortcut('AI panel (⇧⌘A)', false), { text: 'AI panel', keys: ['Ctrl', 'Shift', 'A'] });
+  assert.deepEqual(splitShortcut('Screenshot (⌥⌘S)', false), { text: 'Screenshot', keys: ['Ctrl', 'Alt', 'S'] });
+  assert.deepEqual(splitShortcut('Next (⌃⌘N)', false), { text: 'Next', keys: ['Ctrl', 'N'] });
+});
+
+test('off macOS key symbols in running text become Ctrl, Alt and Shift names', () => {
+  assert.equal(platformKeys('or press ⌘D.', false), 'or press Ctrl+D.');
+  assert.equal(platformKeys('Turns on ⌘⇧K to close', false), 'Turns on Ctrl+Shift+K to close');
+  assert.equal(platformKeys('or press ⌘D.', true), 'or press ⌘D.');
+});
+
+test('accelerators show the platform modifier name', () => {
+  assert.equal(acceleratorLabel('CmdOrCtrl+Shift+K', false), 'Ctrl+Shift+K');
+  assert.equal(acceleratorLabel('CmdOrCtrl+,', true), 'Cmd+,');
+  assert.equal(acceleratorLabel('Alt+Home', false), 'Alt+Home');
 });
 
 test('titles without a modifier shortcut stay as text', () => {
