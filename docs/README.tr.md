@@ -85,12 +85,7 @@ Git hook'ları, commit mesajları ve pull request'ler için [CONTRIBUTING.md](..
 
 ## Daha fazlası
 
-- [Klavye kısayolları](keyboard-shortcuts.tr.md)
-- [Neden Electron?](decisions/why-electron.md)
 - [Mimari](architecture.md)
-- [Benchmark'lar](benchmarks.md)
-- [Performans raporları](performance/)
-- [İndirme ölçümü](usage-measurement.md)
 - [Güvenlik politikası](../.github/SECURITY.md)
 
 ## Lisans
