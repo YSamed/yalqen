@@ -1039,7 +1039,7 @@ export const zh = {
   'menu.services': '服务',
   'menu.hide': '隐藏 Yalqen',
   'menu.hideOthers': '隐藏其他应用',
-  'menu.showAll': '显示全部',
+  'menu.showAll': '显示全部应用',
   'menu.quit': '退出 Yalqen',
   'menu.file': '文件',
   'menu.newTab': '新标签',
