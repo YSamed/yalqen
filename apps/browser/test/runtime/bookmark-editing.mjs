@@ -12,6 +12,8 @@ import html from '../../dist/main/pages/html.js';
 import i18n from '../../dist/shared/i18n.js';
 
 internal.registerInternalScheme();
+// Keep the fresh test profile independent of background Widevine installation.
+app.commandLine.appendSwitch('disable-component-update');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-bookmark-editing-'));
 app.setPath('userData', directory);
 const deadline = setTimeout(() => app.exit(1), 30_000);

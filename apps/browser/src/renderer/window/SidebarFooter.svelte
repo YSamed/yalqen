@@ -42,16 +42,76 @@
   const FOOTER_ITEM_TYPE = 'application/x-yalqen-footer-item';
   const FOOTER_SLOT_WIDTH = 35;
   let footerTools: HTMLElement | undefined = $state();
-  let draggedFooterItem: SidebarFooterItem | null = null;
+  // Shows the new order at once instead of waiting for the main process to echo it back.
+  let shown = $derived(footerItems);
+  let dragged = $state<SidebarFooterItem | null>(null);
+  // null while the pointer is outside the footer, where letting go takes the button off.
+  let dropSlot = $state<number | null>(null);
+  let settling = $state(false);
+
+  const visible = $derived(shown.filter((item) => item !== 'spaces' || spaces.length > 0));
+  const preview = $derived(
+    !dragged
+      ? visible
+      : dropSlot === null
+        ? visible.filter((item) => item !== dragged)
+        : placeSidebarFooterItem(visible, dragged, dropSlot),
+  );
+
+  function shift(item: SidebarFooterItem, index: number): string | undefined {
+    const at = preview.indexOf(item);
+    return at < 0 || at === index ? undefined : `${(at - index) * FOOTER_SLOT_WIDTH}px 0`;
+  }
 
   function footerSlot(event: DragEvent): number {
-    return footerTools ? Math.floor((event.clientX - footerTools.getBoundingClientRect().left) / FOOTER_SLOT_WIDTH) : 0;
+    const left = footerTools?.getBoundingClientRect().left ?? 0;
+    return Math.max(0, Math.min(visible.length - 1, Math.floor((event.clientX - left) / FOOTER_SLOT_WIDTH)));
   }
 
   function setFooterItems(items: SidebarFooterItem[]): void {
+    // The buttons already sit where the preview put them, so the reorder must not animate again.
+    settling = true;
+    shown = items;
     send({ type: 'set-sidebar-footer-items', items });
+    requestAnimationFrame(() => requestAnimationFrame(() => (settling = false)));
+  }
+
+  function finishDrag(event: DragEvent): void {
+    const item = dragged;
+    dragged = null;
+    if (!item) return;
+    const cancelled = event.dataTransfer?.dropEffect === 'none' && dropSlot !== null;
+    if (!cancelled) setFooterItems([...preview, ...shown.filter((candidate) => !visible.includes(candidate))]);
+    dropSlot = null;
+  }
+
+  function insideFooter(event: DragEvent): boolean {
+    const rect = footerTools?.getBoundingClientRect();
+    return (
+      !!rect &&
+      event.clientX >= rect.left &&
+      event.clientX < rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY < rect.bottom
+    );
+  }
+
+  // Captured on the window, so the tab list's own drag handlers cannot swallow it.
+  function trackDrag(event: DragEvent): void {
+    if (!dragged) return;
+    // Taking every drop stops macOS from sliding the drag image back before the button moves or goes.
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    dropSlot = insideFooter(event) ? footerSlot(event) : null;
+  }
+
+  // Leaving for the page view sends no more drag events here, so the last word is "outside".
+  function leaveWindow(event: DragEvent): void {
+    if (dragged && !event.relatedTarget) dropSlot = null;
   }
 </script>
+
+<svelte:window ondragovercapture={trackDrag} ondropcapture={trackDrag} ondragleavecapture={leaveWindow} />
 
 <div class="spaces">
   {#if profile === 'developer'}
@@ -62,57 +122,44 @@
   {:else}
     <div
       class="footer-tools"
+      class:settling
       role="toolbar"
       tabindex="-1"
       aria-label={t('sidebarMenu.footerTools')}
       bind:this={footerTools}
-      ondragover={(e) => {
-        if (!draggedFooterItem) return;
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      }}
-      ondrop={(e) => {
-        if (!draggedFooterItem) return;
-        e.preventDefault();
-        setFooterItems(placeSidebarFooterItem(footerItems, draggedFooterItem, footerSlot(e)));
-        draggedFooterItem = null;
-      }}
     >
-      {#each footerItems as item (item)}
-        {#if item !== 'spaces' || spaces.length > 0}
-          {@const button = footerButton(item, send, openSidebarMenu, idleTabs)}
-          <button
-            type="button"
-            class="footer-button tool-button"
-            aria-label={button.label}
-            title={button.label}
-            aria-haspopup={button.popup ? 'dialog' : undefined}
-            disabled={item === 'screenshot' && !activeTabId}
-            draggable="true"
-            ondragstart={(e) => {
-              draggedFooterItem = item;
-              e.dataTransfer?.setData(FOOTER_ITEM_TYPE, item);
-              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-            }}
-            ondragend={(e) => {
-              // Dropped anywhere outside the footer takes the button off it.
-              if (draggedFooterItem === item && e.dataTransfer?.dropEffect === 'none')
-                setFooterItems(footerItems.filter((candidate) => candidate !== item));
-              draggedFooterItem = null;
-            }}
-            onclick={(e) => button.run(e.currentTarget)}
-            oncontextmenu={(e) => {
-              if (item !== 'spaces') return;
-              e.preventDefault();
-              send({ type: 'open-space-menu', id: activeSpaceId });
-            }}
-          >
-            {#if item === 'spaces' && activeSpace?.icon}<span class="space-icon">
-                {activeSpace.icon}
-              </span>{:else}<Icon name={button.icon} size={16} />{/if}
-            {#if item === 'downloads' && downloads.active > 0}<span class="download-dot" aria-hidden="true"></span>{/if}
-          </button>
-        {/if}
+      {#each visible as item, index (item)}
+        {@const button = footerButton(item, send, openSidebarMenu, idleTabs)}
+        <button
+          type="button"
+          class="footer-button tool-button"
+          class:dragging={dragged === item && dropSlot !== null}
+          class:leaving={dragged === item && dropSlot === null}
+          style:translate={shift(item, index)}
+          aria-label={button.label}
+          title={button.label}
+          aria-haspopup={button.popup ? 'dialog' : undefined}
+          disabled={item === 'screenshot' && !activeTabId}
+          draggable="true"
+          ondragstart={(e) => {
+            dragged = item;
+            dropSlot = index;
+            e.dataTransfer?.setData(FOOTER_ITEM_TYPE, item);
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+          }}
+          ondragend={finishDrag}
+          onclick={(e) => button.run(e.currentTarget)}
+          oncontextmenu={(e) => {
+            if (item !== 'spaces') return;
+            e.preventDefault();
+            send({ type: 'open-space-menu', id: activeSpaceId });
+          }}
+        >
+          {#if item === 'spaces' && activeSpace?.icon}<span class="space-icon">
+              {activeSpace.icon}
+            </span>{:else}<Icon name={button.icon} size={16} />{/if}
+          {#if item === 'downloads' && downloads.active > 0}<span class="download-dot" aria-hidden="true"></span>{/if}
+        </button>
       {/each}
     </div>
   {/if}
@@ -183,6 +230,27 @@
     justify-content: center;
     width: 35px;
     padding: 0;
+  }
+  .tool-button {
+    transition:
+      translate 160ms var(--ease-out),
+      scale 160ms var(--ease-out),
+      opacity 160ms var(--ease-out);
+  }
+  .tool-button.dragging {
+    opacity: 0.35;
+  }
+  .tool-button.leaving {
+    opacity: 0;
+    scale: 0.5;
+  }
+  .settling .tool-button {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tool-button {
+      transition: none;
+    }
   }
   .tool-button:disabled {
     opacity: 0.4;
