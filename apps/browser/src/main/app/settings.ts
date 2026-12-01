@@ -223,7 +223,10 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
         ? defaultZoom
         : base.defaultZoom,
     interfaceLanguage:
-      interfaceLanguage === 'system' || interfaceLanguage === 'tr' || interfaceLanguage === 'en'
+      interfaceLanguage === 'system' ||
+      interfaceLanguage === 'tr' ||
+      interfaceLanguage === 'en' ||
+      interfaceLanguage === 'zh'
         ? (interfaceLanguage as InterfaceLanguage)
         : base.interfaceLanguage,
     pageTranslation: typeof pageTranslation === 'boolean' ? pageTranslation : base.pageTranslation,
