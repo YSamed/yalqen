@@ -69,7 +69,10 @@ jobs:
             xvfb-run -a node scripts/test-runtime.mjs
           '
       - name: Package
-        run: npm exec electron-builder -- --linux --x64 --publish never -c.extraMetadata.version="${TAG#v}"
+        run: |
+          npm exec electron-builder -- --linux --x64 --publish never \
+            -c.extraMetadata.version="${TAG#v}" \
+            -c.linux.artifactName="Yalqen-${TAG#v}-x64.AppImage"
       - name: Verify the packaged Chromium sandbox
         run: xvfb-run -a node scripts/test-linux-appimage.mjs "build/release/Yalqen-${TAG#v}-x64.AppImage"
       - id: attest
