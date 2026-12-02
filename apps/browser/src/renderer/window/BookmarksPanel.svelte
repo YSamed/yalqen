@@ -214,7 +214,7 @@
     flex-direction: column;
     height: 100%;
     min-width: 0;
-    border-radius: 16px;
+    border-radius: 16px var(--card-right-radius, 16px) var(--card-right-radius, 16px) 16px;
     background: var(--page);
     box-shadow: var(--page-shadow);
     -webkit-app-region: no-drag;

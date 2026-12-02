@@ -690,6 +690,7 @@ export class YalqenWindow {
 
     const syncTheme = () => {
       this.applyTitleBarTheme();
+      this.tabs.refreshPageColors();
       this.pushState();
     };
     nativeTheme.on('updated', syncTheme);

@@ -361,7 +361,7 @@
     height: 100%;
     min-width: 0;
     overflow: visible;
-    border-radius: 10px;
+    border-radius: 10px var(--card-right-radius, 10px) var(--card-right-radius, 10px) 10px;
     background: var(--page);
     -webkit-app-region: no-drag;
   }

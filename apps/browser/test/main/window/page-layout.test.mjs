@@ -37,6 +37,11 @@ test('normal browsing keeps browser chrome spacing even at full screen window di
   });
 });
 
+test('a page that fills the right window edge keeps its bottom spacing', () => {
+  const { width, height } = pageFrame(1280, 820, { ...layout, pageRightInset: 0 }, false);
+  assert.deepEqual([width, height], [1060, 768]);
+});
+
 test('hidden menus leave no panel rail', () => {
   assert.deepEqual(pageFrame(1280, 820, { ...layout, panelWidth: 8 }, false), {
     x: 8,

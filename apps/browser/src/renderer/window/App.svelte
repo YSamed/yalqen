@@ -28,7 +28,7 @@
     fitAgentPanelWidth,
   } from '../../shared/agent-panel';
   import Button from '../ui/Button.svelte';
-  import { IS_MAC } from '../platform';
+  import { IS_MAC, IS_WINDOWS } from '../platform';
 
   const CONTROL_SIZE = 34;
   const MAC_TLIGHTS_WIDTH = 88;
@@ -37,7 +37,9 @@
   const PANEL_WIDTH = 190;
   const PAGE_RADIUS = 4;
   const CARD_PAGE_INSET = 7;
-  const AGENT_SLOT_MARGIN = 8;
+  const AGENT_SLOT_MARGIN = IS_WINDOWS ? 0 : 8;
+  // Windows draws square caption buttons into the window's top right corner, so the cards there fill it.
+  const CARD_TOP = IS_WINDOWS ? 0 : 6;
   const CHROME_HEIGHT = 47;
   const DEVICE_BEZEL = 10;
   // Measured from Dia: the full-width sidebar slides out and back in, with no squeeze or fade.
@@ -154,9 +156,11 @@
   const edgeInset = $derived(!IS_MAC && browser.windowMaximized ? 0 : CARD_PAGE_INSET);
   const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
+  const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
   const agentReservedWidth = $derived(
-    agentVisible ? agentWidth + CARD_PAGE_INSET : bookmarksVisible ? BOOKMARKS_PANEL_WIDTH + CARD_PAGE_INSET : 0,
+    agentVisible ? agentWidth + sideMargin : bookmarksVisible ? BOOKMARKS_PANEL_WIDTH + sideMargin : 0,
   );
+  const pageRightInset = $derived(IS_WINDOWS ? (sideVisible ? CARD_PAGE_INSET : 0) : edgeInset);
   let shownWidth = $state(PANEL_WIDTH);
   let panelSlide = $state(0);
   let panelMode = '';
@@ -256,7 +260,7 @@
     const bounds = {
       x: pageLeft,
       y: 0,
-      width: Math.max(0, windowWidth - panelWidth - edgeInset - agentReservedWidth),
+      width: Math.max(0, windowWidth - panelWidth - pageRightInset - agentReservedWidth),
       height: 0,
     };
     return ids.map((id, index) => {
@@ -264,7 +268,8 @@
       return { tab: tabs.find((tab) => tab.id === id) ?? null, x, width };
     });
   });
-  const menuInset = $derived(windowMenu && !pageFullScreen ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
+  const menuVisible = $derived(windowMenu && !pageFullScreen && !(sidebarVisible && collapsed));
+  const menuInset = $derived(menuVisible ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
   const blank = $derived(activeTab !== null && isNewTab(activeTab.url));
   syncRootTheme(
     () => browser,
@@ -278,6 +283,7 @@
       panelSlide,
       chromeHeight: CHROME_HEIGHT,
       pageInset: edgeInset,
+      pageRightInset,
       pageRadius: PAGE_RADIUS,
       agentPanelWidth: agentReservedWidth,
     });
@@ -302,7 +308,10 @@
 
 <div
   class="shell"
-  style:--edge-inset="{edgeInset}px"
+  style:--page-right-inset="{pageRightInset}px"
+  style:--card-top="{CARD_TOP}px"
+  class:fills-corner={IS_WINDOWS}
+  class:page-fills-corner={IS_WINDOWS && !sideVisible}
   class:fullscreen={pageFullScreen}
   class:with-agent={sideVisible}
   style:grid-template-columns={pageFullScreen
@@ -360,7 +369,7 @@
         ? Math.max(wcoTbleftInset, menuInset)
         : Math.max(Math.max(0, wcoTbleftInset - shownWidth), menuInset)}
       alignLeading={!sidebarVisible && !IS_MAC}
-      trailingInset={edgeInset + (sideVisible ? 0 : wcoTbrightInset)}
+      trailingInset={pageRightInset + (sideVisible ? 0 : wcoTbrightInset)}
       centerOffset={spanToolbar ? 0 : -shownWidth / 2}
     />
   {/if}
@@ -388,7 +397,7 @@
       </button>
     </div>
   {/if}
-  {#if windowMenu && !pageFullScreen}
+  {#if menuVisible}
     <div class="menu-button" style:height="{CHROME_HEIGHT}px"><MenuButton /></div>
   {/if}
   {#if devToolsDivider}<DevToolsDivider rect={devToolsDivider} />{/if}
@@ -423,7 +432,7 @@
     class="page"
     class:blank
     class:split={splitPanes.length > 1}
-    style:margin={pageFullScreen ? '0' : `0 ${edgeInset}px ${edgeInset}px 0`}
+    style:margin={pageFullScreen ? '0' : `0 ${pageRightInset}px ${edgeInset}px 0`}
     style:border-radius={pageFullScreen || splitPanes.length > 1
       ? '0'
       : blank
@@ -557,6 +566,10 @@
     z-index: 2;
   }
 
+  .menu-button :global(.icon-btn) {
+    border-radius: 8px;
+  }
+
   /* Like Dia, the side panel is a full-height card beside the page, with its header on the toolbar row. */
   .shell.with-agent {
     grid-template-areas:
@@ -628,7 +641,12 @@
   }
 
   .shell.with-agent:not(.fullscreen) .agent-slot {
-    margin-top: 6px;
+    margin-top: var(--card-top);
+  }
+
+  .shell.fills-corner .agent-slot {
+    --card-right-radius: 0;
+    margin-right: 0;
   }
 
   .agent-slot[hidden] {
@@ -640,7 +658,7 @@
     place-content: center;
     height: 100%;
     padding: 20px;
-    border-radius: 16px;
+    border-radius: 16px var(--card-right-radius, 16px) var(--card-right-radius, 16px) 16px;
     background: var(--page);
     box-shadow: var(--page-shadow);
     color: var(--text-muted);
@@ -674,7 +692,7 @@
   /* Outside the toolbar on purpose: a ring inside its drag region would turn page clicks into window drags. */
   .pane-ring {
     position: fixed;
-    top: 6px;
+    top: var(--card-top);
     bottom: 7px;
     z-index: 2;
     border-radius: 10px;
@@ -684,7 +702,7 @@
 
   .split-divider {
     position: fixed;
-    top: 6px;
+    top: var(--card-top);
     bottom: 7px;
     z-index: 5;
     width: 6px;

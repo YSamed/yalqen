@@ -22,7 +22,7 @@ export function pageFrame(
   return {
     x: layout.panelWidth + slide,
     y: layout.chromeHeight,
-    width: Math.max(0, width - panel - layout.pageInset - (layout.agentPanelWidth ?? 0)),
+    width: Math.max(0, width - panel - (layout.pageRightInset ?? layout.pageInset) - (layout.agentPanelWidth ?? 0)),
     height: Math.max(0, height - layout.chromeHeight - layout.pageInset),
     radius: layout.pageRadius,
   };

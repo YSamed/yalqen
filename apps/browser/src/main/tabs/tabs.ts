@@ -2425,6 +2425,14 @@ export class TabManager {
     this.changed();
   }
 
+  // Pages can repaint without navigating when the theme changes; hidden tabs are sampled again once activated.
+  refreshPageColors(): void {
+    for (const tab of this.tabs) {
+      if (tab.id !== this.activeId) tab.pageColor = null;
+      else if (tab.view) this.samplePageColor(tab, tab.view);
+    }
+  }
+
   private samplePageColor(tab: Tab, view: WebContentsView): void {
     for (const delay of PAGE_COLOR_DELAYS_MS) this.samplePageColorAfter(tab, view, delay);
   }

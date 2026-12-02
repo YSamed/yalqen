@@ -818,8 +818,10 @@ function startBrowser(): void {
       next.darkSites !== previous.darkSites ||
       JSON.stringify([next.darkSitesAlways, next.darkSitesNever]) !==
         JSON.stringify([previous.darkSitesAlways, previous.darkSitesNever])
-    )
+    ) {
       boosts.refreshAll();
+      eachWindow((window) => window.tabs.refreshPageColors());
+    }
     if (next.accentColor !== previous.accentColor) {
       setPageAccent(accentHex(next.accentColor));
       eachWindow((window) => window.tabs.syncNewTabMarkColors());

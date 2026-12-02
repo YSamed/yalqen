@@ -126,6 +126,7 @@ export interface ChromeLayout {
   panelSlide: number;
   chromeHeight: number;
   pageInset: number;
+  pageRightInset?: number;
   pageRadius: number;
   agentPanelWidth?: number;
 }
