@@ -179,7 +179,8 @@
     },
     "electronLanguages": [
       "tr",
-      "en"
+      "en",
+      "zh-CN"
     ],
     "electronFuses": {
       "runAsNode": false,
