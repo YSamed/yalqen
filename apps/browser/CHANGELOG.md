@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.12](https://github.com/YSamed/yalqen/compare/v0.5.11...v0.5.12) (2026-12-02)
+
+
+### Bug Fixes
+
+* complete turkish and chinese macos permission texts ([#560](https://github.com/YSamed/yalqen/issues/560)) ([9a79b4e](https://github.com/YSamed/yalqen/commit/9a79b4e682cae7a8be1b78fd22488495f554c561))
+* keep simplified chinese electron locale in packaged builds ([#559](https://github.com/YSamed/yalqen/issues/559)) ([d06cfe8](https://github.com/YSamed/yalqen/commit/d06cfe887f5a27f8550876c8c1247078f7cb71c4))
+* make sidebar footer drag live and restyle error page ([#549](https://github.com/YSamed/yalqen/issues/549)) ([1317fb3](https://github.com/YSamed/yalqen/commit/1317fb379e85479c4cc19daa489a9399785b12e8))
+* move node-gyp tar to tar 8 through local adapter ([#566](https://github.com/YSamed/yalqen/issues/566)) ([b6b8c06](https://github.com/YSamed/yalqen/commit/b6b8c06c13aa49bd52ed2c79567e72f230e16145))
+* scope tar override to app-builder-lib and node-gyp ([#563](https://github.com/YSamed/yalqen/issues/563)) ([39ce894](https://github.com/YSamed/yalqen/commit/39ce894ccb04d92325bcdfa6cea5633a491e55f1))
+* send chatgpt search prompt automatically ([#561](https://github.com/YSamed/yalqen/issues/561)) ([3c6fa4e](https://github.com/YSamed/yalqen/commit/3c6fa4e144f4bd204298634d443d95bbe0282844))
+* stop electron-builder packaging source and test files ([#567](https://github.com/YSamed/yalqen/issues/567)) ([a9c1fd3](https://github.com/YSamed/yalqen/commit/a9c1fd34749cbf60748c7ca34ff11ad303deae26))
+* upgrade transitive tar dependency to 8.0.5 ([#562](https://github.com/YSamed/yalqen/issues/562)) ([7284e31](https://github.com/YSamed/yalqen/commit/7284e3158e93c27f001257808b4bd39a02e85146))
+* windows layout, caption buttons, fonts and shortcut labels ([#554](https://github.com/YSamed/yalqen/issues/554)) ([f9d4525](https://github.com/YSamed/yalqen/commit/f9d4525dbb44ecf4243d2c5cf6b8c6fc06ce2d23))
+
 ## [0.5.11](https://github.com/YSamed/yalqen/compare/v0.5.10...v0.5.11) (2026-12-01)
 
 
