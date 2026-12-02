@@ -11,7 +11,7 @@
 ## 系统要求
 
 - **macOS：**搭载 Apple Silicon 的 macOS 13 Ventura 或更高版本。不支持 Intel Mac。
-- **Linux：**使用 Node.js 24 从源码构建实验性 AppImage。已在 Ubuntu 和 GNOME Wayland 上进行初步测试；Chromium 沙箱需要可用的非特权用户命名空间。
+- **Linux：**实验性 x64 AppImage，也可使用 Node.js 24 从源码构建。已在 Ubuntu 和 GNOME Wayland 上进行初步测试；Chromium 沙箱需要可用的非特权用户命名空间。
 - **Windows：**通过 NSIS 安装程序提供预览版。
 
 ## 安装
@@ -32,7 +32,9 @@ Windows `.exe` 安装程序发布后，可从 [Releases](https://github.com/YSam
 
 ### Linux 预览版
 
-在 Linux 上使用 Node.js 24 和 Git 构建：
+[Releases](https://github.com/YSamed/yalqen/releases) 中提供 `Yalqen-<version>-x64.AppImage` 时，可下载并通过 `chmod +x` 添加可执行权限。旧版本可能没有 Linux 安装包。
+
+也可以在 Linux 上使用 Node.js 24 和 Git 构建：
 
 ```bash
 git clone https://github.com/YSamed/yalqen.git
@@ -41,11 +43,11 @@ npm ci
 npm run package:linux
 ```
 
-AppImage 生成于 `apps/browser/build/release/`。打开前请添加可执行权限。发布流程尚不提供预构建的 Linux 下载。Chromium 沙箱需要可用的非特权用户命名空间；Yalqen 会拒绝以 `--no-sandbox` 运行。
+AppImage 生成于 `apps/browser/build/release/`。打开前请添加可执行权限。Chromium 沙箱需要可用的非特权用户命名空间；Yalqen 会拒绝以 `--no-sandbox` 运行。
 
 ## 更新
 
-Linux 自动更新尚未验证。请更新源码并重新构建 AppImage 以升级预览版。
+Linux 自动更新尚未验证。请手动下载新版 AppImage，或更新源码并重新构建。
 
 在 macOS 上，Yalqen 会在后台检查更新，并在重启时安装。如需通过 Homebrew 更新：
 
