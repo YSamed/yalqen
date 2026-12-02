@@ -47,7 +47,7 @@ AppImage, `apps/browser/build/release/` klasörüne yazılır. Açmadan önce ç
 
 ## Güncellemeler
 
-Linux'ta otomatik güncellemeler henüz doğrulanmadı. Yeni AppImage dosyasını elle indirin ya da kaynak kodu güncelleyip yeniden derleyin.
+Linux'ta AppImage güncellemeleri denetler, arka planda indirir ve Yalqen kapanınca kurar. Bu işlem henüz doğrulanmadı. Elle güncellemek için **Ayarlar › Hakkında › Güncellemeleri otomatik denetle** seçeneğini kapatın, ardından yeni AppImage dosyasını indirin ya da kaynak kodu güncelleyip yeniden derleyin.
 
 macOS'ta Yalqen güncellemeleri arka planda denetler ve yeniden başlatınca kurar. Güncellemeyi Homebrew ile yapmak için:
 

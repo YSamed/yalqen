@@ -74,7 +74,7 @@ Netflix and Disney+ were not tested. Services that reserve HD or 4K for hardware
 
 ## Updates
 
-Linux automatic updates are not yet verified. Download the newer AppImage manually, or update your checkout and rebuild it.
+On Linux, the AppImage checks for updates, downloads them in the background and installs them when Yalqen quits. This is not yet verified. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
 
 On macOS, Yalqen checks for updates in the background and installs them on restart. To update through Homebrew instead:
 
