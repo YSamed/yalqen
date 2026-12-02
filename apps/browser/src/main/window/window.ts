@@ -128,6 +128,7 @@ import { SEARCH_ENGINES, buildSearchUrl, resolveSearchEngine, type SearchEngine 
 import type { SettingsStore } from '../app/settings.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
 import { clearSiteData, sharedDomain, siteCookies } from '../privacy/site-data.js';
+import { chatgptPrompt, sendChatgptPrompt } from '../address-bar/chatgpt-prompt.js';
 import { EMPTY_HISTORY_INDEX, suggest } from '../address-bar/suggestions.js';
 import { answerFor, conversionOf, type ExchangeRates } from '../address-bar/answers.js';
 import { MAX_SPLIT_PANES, TabManager, type CloseApproval, type DetachedTab, type PageReader } from '../tabs/tabs.js';
@@ -399,9 +400,7 @@ export class YalqenWindow {
       onSubmit: (input, mode, engine) => {
         this.preconnector.cancel();
         if (engine) {
-          const url = buildSearchUrl(resolveSearchEngine(engine, null), input.trim());
-          if (mode === 'new-tab') this.tabs.open(url);
-          else this.tabs.navigate(url);
+          this.openInput(input, resolveSearchEngine(engine, null), mode === 'new-tab');
           return;
         }
         if (isDevCommandInput(input)) {
@@ -409,9 +408,7 @@ export class YalqenWindow {
           if (command) this.runDevCommand(command);
           return;
         }
-        const url = resolveInput(input, app.searchEngine());
-        if (mode === 'new-tab') this.tabs.open(url);
-        else this.tabs.navigate(url);
+        this.openInput(input, null, mode === 'new-tab');
       },
       onDismiss: () => {
         this.preconnector.cancel();
@@ -539,8 +536,7 @@ export class YalqenWindow {
       onPageSwipe: (direction) => this.navigateByGesture(direction, 'page'),
       onNewTabSearch: (query, engine) => {
         if (query.trim() === '') this.openAddress();
-        else if (engine) this.tabs.navigate(buildSearchUrl(resolveSearchEngine(engine, null), query.trim()));
-        else this.tabs.navigate(resolveInput(query, app.searchEngine()));
+        else this.openInput(query, engine ? resolveSearchEngine(engine, null) : null);
       },
       onRepoPrompt: (action) => app.repoPrompt.respond(action),
       onUpdateCard: (action) => {
@@ -1830,6 +1826,15 @@ export class YalqenWindow {
     this.tabs.navigate(startupPages(startupBehavior, startupUrls, false)[0] ?? NEW_TAB_URL);
   }
 
+  private openInput(input: string, engine: SearchEngine | null = null, newTab = false): void {
+    const url = engine ? buildSearchUrl(engine, input.trim()) : resolveInput(input, this.app.searchEngine());
+    if (newTab) this.tabs.open(url);
+    else this.tabs.navigate(url);
+    const prompt = chatgptPrompt(input, url);
+    const contents = this.tabs.activeContents();
+    if (prompt && contents) sendChatgptPrompt(contents, prompt);
+  }
+
   print(contents = this.tabs.activeContents()): void {
     printPage(contents);
   }
@@ -2128,7 +2133,7 @@ export class YalqenWindow {
         tabs.splitInto(action.id, action.target);
         break;
       case 'navigate':
-        tabs.navigate(resolveInput(action.input, app.searchEngine()));
+        this.openInput(action.input);
         break;
       case 'go-home':
         this.goHome();
