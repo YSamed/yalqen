@@ -88,7 +88,8 @@
       "dist/shared/**/*",
       "!node_modules/@anthropic-ai/claude-agent-sdk-*/**/*",
       "!**/*.map",
-      "package.json"
+      "package.json",
+      "THIRD_PARTY_NOTICES.md"
     ],
     "extraResources": [
       {
@@ -122,6 +123,7 @@
     ],
     "mac": {
       "files": [
+        "package.json",
         "!node_modules/node-pty/prebuilds/win32-*/**/*"
       ],
       "target": [
@@ -146,6 +148,7 @@
     },
     "win": {
       "files": [
+        "package.json",
         "!node_modules/node-pty/prebuilds/darwin-*/**/*"
       ],
       "target": "nsis",
@@ -169,6 +172,7 @@
     },
     "linux": {
       "files": [
+        "package.json",
         "!node_modules/node-pty/prebuilds/win32-*/**/*"
       ],
       "target": "AppImage",
