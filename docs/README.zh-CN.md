@@ -47,7 +47,7 @@ AppImage 生成于 `apps/browser/build/release/`。打开前请添加可执行�
 
 ## 更新
 
-Linux 自动更新尚未验证。请手动下载新版 AppImage，或更新源码并重新构建。
+在 Linux 上，AppImage 会检查更新、在后台下载，并在 Yalqen 退出时安装。此功能尚未验证。如需手动更新，请关闭**设置 › 关于 › 自动检查更新**，然后下载新版 AppImage，或更新源码并重新构建。
 
 在 macOS 上，Yalqen 会在后台检查更新，并在重启时安装。如需通过 Homebrew 更新：
 
