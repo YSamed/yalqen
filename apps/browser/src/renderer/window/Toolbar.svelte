@@ -103,7 +103,10 @@
     if (id !== activeTab?.id) send({ type: 'activate-tab', id });
     send(action);
   }
-  const surface = $derived(span && activeTab && !isNewTab(activeTab.url) ? (activeTab.pageColor ?? null) : null);
+  // Split panes keep the card's own color, so only a single page tints the toolbar.
+  const surface = $derived(
+    span && !split && activeTab && !isNewTab(activeTab.url) ? (activeTab.pageColor ?? null) : null,
+  );
   const surfaceTone = $derived(surface === null ? null : toneScheme(surface));
   $effect(() => {
     // Windows draws its caption buttons over the toolbar, so their glyphs must follow the page-tinted surface;
@@ -397,9 +400,12 @@
       <div
         class="pane-bar"
         class:active={tab !== null && tab.id === activeTab?.id}
+        class:last={index === panes.length - 1}
         style:left="{pane.x}px"
         style:width="{pane.width}px"
-        style:--reserve={index === panes.length - 1 ? `${trailingWidth}px` : undefined}
+        style:--reserve={index === panes.length - 1
+          ? `calc(${trailingWidth + trailingInset}px - var(--page-right-inset))`
+          : undefined}
         style:padding-left={index === 0 && leadingInset + 4 > pane.x + 6 ? `${leadingInset + 4 - pane.x}px` : undefined}
       >
         {#if index === 0}{@render panelToggle()}{/if}
@@ -551,15 +557,20 @@
   /* Extends under the page view's top corners. */
   .toolbar.card.span::before {
     position: absolute;
-    right: var(--edge-inset, 7px);
+    right: var(--page-right-inset);
     left: var(--bar-card-left);
     content: '';
     pointer-events: none;
-    top: 6px;
+    top: var(--card-top);
     bottom: -4px;
-    border-radius: 10px 10px 0 0;
+    border-radius: min(10px, calc(var(--bar-card-left) * 2)) 10px 0 0;
     background: var(--card-surface, var(--page));
     transition: background-color 180ms ease-out;
+  }
+
+  :global(.page-fills-corner) .toolbar.card.span::before,
+  :global(.page-fills-corner) .pane-bar.last {
+    border-top-right-radius: 0;
   }
 
   .toolbar.card.span.blank-page::before {
@@ -601,7 +612,7 @@
     display: flex;
     flex: none;
     align-items: center;
-    padding: 6px 4px 0 0;
+    padding: var(--card-top) 4px 0 0;
     -webkit-app-region: no-drag;
   }
 
@@ -644,7 +655,7 @@
   /* In the last pane, --reserve keeps the hover-revealed trailing controls clear of the close button. */
   .pane-bar {
     position: absolute;
-    top: 6px;
+    top: var(--card-top);
     bottom: 0;
     display: flex;
     align-items: center;
@@ -701,7 +712,7 @@
     position: relative;
     flex: 1 1 auto;
     gap: 3px;
-    padding: 6px 0 0 var(--bar-group-offset);
+    padding: var(--card-top) 0 0 var(--bar-group-offset);
   }
 
   .toolbar.card.span :global(.icon-btn.lg:not(.panel-toggle)) {
@@ -731,7 +742,7 @@
   .toolbar.card.span .trailing {
     position: relative;
     flex: 0 0 auto;
-    padding: 6px 6px 0 0;
+    padding: var(--card-top) 6px 0 0;
   }
 
   .toolbar.card.span .strip {
@@ -763,7 +774,7 @@
   }
 
   .toolbar.card.span .leading {
-    padding-top: 6px;
+    padding-top: var(--card-top);
     padding-left: 0;
     overflow: hidden;
   }

@@ -7,7 +7,6 @@
 
 <IconButton
   size="lg"
-  variant="surface"
   tone="muted"
   icon="menu"
   label={t('toolbar.menu')}
