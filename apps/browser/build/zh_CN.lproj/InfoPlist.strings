@@ -1,0 +1,7 @@
+NSCameraUsageDescription = "经您允许后，网站可以使用您的摄像头。";
+NSMicrophoneUsageDescription = "经您允许后，网站可以使用您的麦克风。";
+NSLocationUsageDescription = "经您允许后，网站可以获取您的位置。";
+NSLocationWhenInUseUsageDescription = "经您允许后，网站可以获取您的位置。";
+NSDesktopFolderUsageDescription = "在设置中开启后，Yalqen 会在下载列表中显示您拍摄的屏幕截图。";
+NSDocumentsFolderUsageDescription = "Yalqen 会将您下载的文件保存到此处；在设置中开启后，还会列出保存在此处的屏幕截图。";
+NSDownloadsFolderUsageDescription = "Yalqen 会将您下载的文件保存到此处；在设置中开启后，还会列出保存在此处的屏幕截图。";
