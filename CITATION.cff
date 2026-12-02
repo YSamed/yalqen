@@ -1,13 +1,11 @@
 cff-version: 1.2.0
 message: If you use Yalqen, please cite it as below.
 title: Yalqen
-abstract: Open-source, Chromium-based browser for developers on macOS. Vertical tabs, keyboard-first command bar, built-in ad blocking.
+abstract: Open-source, Chromium-based browser for developers on macOS, with Windows and Linux previews. Vertical tabs, keyboard-first command bar, built-in ad blocking.
 type: software
 authors:
   - family-names: Erol
     given-names: Yaşar Samed
-version: 0.1.1
-date-released: 2026-09-29
 license: MIT
 url: https://yalqen.com
 repository-code: https://github.com/YSamed/yalqen
@@ -17,3 +15,5 @@ keywords:
   - vertical-tabs
   - chromium
   - macos
+  - windows
+  - linux
