@@ -2,3 +2,6 @@ NSCameraUsageDescription = "Web siteleri izin verdiğinizde kameranızı kullana
 NSMicrophoneUsageDescription = "Web siteleri izin verdiğinizde mikrofonunuzu kullanabilir.";
 NSLocationUsageDescription = "Web siteleri izin verdiğinizde konumunuzu öğrenebilir.";
 NSLocationWhenInUseUsageDescription = "Web siteleri izin verdiğinizde konumunuzu öğrenebilir.";
+NSDesktopFolderUsageDescription = "Yalqen, Ayarlar’da açtığınızda aldığınız ekran görüntülerini indirmelerde listeler.";
+NSDocumentsFolderUsageDescription = "Yalqen indirdiğiniz dosyaları buraya kaydeder ve Ayarlar’da açtığınızda buradaki ekran görüntülerini listeler.";
+NSDownloadsFolderUsageDescription = "Yalqen indirdiğiniz dosyaları buraya kaydeder ve Ayarlar’da açtığınızda buradaki ekran görüntülerini listeler.";

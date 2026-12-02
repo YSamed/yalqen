@@ -66,6 +66,6 @@ After a styling change, `node scripts/capture-ui.mjs --out <dir>` records the co
 
 | Folder                    | Contents                                                                                        |
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `apps/browser/build/`     | electron-builder inputs that are not shipped as files: `icon.icns`, entitlements, `tr.lproj`    |
+| `apps/browser/build/`     | electron-builder inputs that are not shipped as files: `icon.icns`, entitlements, `*.lproj`     |
 | `apps/browser/resources/` | Files the main process reads at runtime; `icon-512.png` is copied to `Contents/Resources/brand` |
 | `assets/`                 | README images and website screenshots, not part of the app                                      |
