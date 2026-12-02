@@ -98,6 +98,10 @@
       {
         "from": "build/tr.lproj/InfoPlist.strings",
         "to": "tr.lproj/InfoPlist.strings"
+      },
+      {
+        "from": "build/zh_CN.lproj/InfoPlist.strings",
+        "to": "zh_CN.lproj/InfoPlist.strings"
       }
     ],
     "publish": [
