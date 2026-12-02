@@ -1,0 +1,93 @@
+name: Release (Linux)
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild, e.g. v0.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  config:
+    runs-on: ubuntu-24.04
+    outputs:
+      linux: ${{ steps.package.outputs.linux }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+      - id: package
+        run: node -p '"linux=" + Boolean(require("./apps/browser/package.json").build?.linux)' >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: config
+    if: needs.config.outputs.linux == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        working-directory: apps/browser
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/browser/package-lock.json
+      - name: Prepare the Linux runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libnss3 libasound2t64 dbus-x11 gnome-keyring libsecret-1-0
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm ci
+      - run: npm run check:static
+      - run: npm run test:linux
+      - run: npm run build
+      - name: Run Electron tests with a display and an unlocked test keyring
+        env:
+          XDG_CURRENT_DESKTOP: GNOME
+        run: |
+          dbus-run-session -- bash -e -c '
+            printf "%s" "yalqen-ci" | gnome-keyring-daemon --unlock --components=secrets
+            xvfb-run -a node scripts/test-runtime.mjs
+          '
+      - name: Package
+        run: npm exec electron-builder -- --linux --x64 --publish never -c.extraMetadata.version="${TAG#v}"
+      - name: Verify the packaged Chromium sandbox
+        run: xvfb-run -a node scripts/test-linux-appimage.mjs "build/release/Yalqen-${TAG#v}-x64.AppImage"
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            apps/browser/build/release/*.AppImage
+            apps/browser/build/release/latest-linux.yml
+      - name: Attach provenance bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: jq -c . "$BUNDLE" > "build/release/yalqen-${TAG#v}-linux.intoto.jsonl"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=("build/release/Yalqen-${TAG#v}-x64.AppImage" build/release/latest-linux.yml "build/release/yalqen-${TAG#v}-linux.intoto.jsonl")
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --title "Yalqen ${TAG#v}" --generate-notes ||
+            true
+          gh release upload "$TAG" "${assets[@]}" --clobber

@@ -11,7 +11,7 @@
 ## Gereksinimler
 
 - **macOS:** Apple Silicon üzerinde macOS 13 Ventura veya üzeri. Intel Mac'ler desteklenmez.
-- **Linux:** Node.js 24 ile kaynak koddan derlenen deneysel AppImage. İlk testler Ubuntu ve GNOME Wayland üzerinde yapıldı; Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışıyor olması gerekir.
+- **Linux:** deneysel x64 AppImage; Node.js 24 ile kaynak koddan da derlenebilir. İlk testler Ubuntu ve GNOME Wayland üzerinde yapıldı; Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışıyor olması gerekir.
 - **Windows:** NSIS kurucusuyla önizleme.
 
 ## Kurulum
@@ -32,7 +32,9 @@ Windows `.exe` kurucusu yayımlandığında [Sürümler](https://github.com/YSam
 
 ### Linux önizlemesi
 
-Linux üzerinde Node.js 24 ve Git ile derleyin:
+[Sürümler](https://github.com/YSamed/yalqen/releases) altında sunulduğunda `Yalqen-<version>-x64.AppImage` dosyasını indirin ve `chmod +x` ile çalıştırma izni verin. Eski sürümlerde Linux paketi bulunmayabilir.
+
+Ya da Linux üzerinde Node.js 24 ve Git ile derleyin:
 
 ```bash
 git clone https://github.com/YSamed/yalqen.git
@@ -41,11 +43,11 @@ npm ci
 npm run package:linux
 ```
 
-AppImage, `apps/browser/build/release/` klasörüne yazılır. Açmadan önce çalıştırma izni verin. Hazır Linux paketleri henüz yayımlanmıyor. Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışması gerekir; Yalqen, `--no-sandbox` ile çalışmayı reddeder.
+AppImage, `apps/browser/build/release/` klasörüne yazılır. Açmadan önce çalıştırma izni verin. Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışması gerekir; Yalqen, `--no-sandbox` ile çalışmayı reddeder.
 
 ## Güncellemeler
 
-Linux'ta otomatik güncellemeler henüz doğrulanmadı. Önizlemeyi güncellemek için kaynak kodu güncelleyip AppImage'i yeniden derleyin.
+Linux'ta otomatik güncellemeler henüz doğrulanmadı. Yeni AppImage dosyasını elle indirin ya da kaynak kodu güncelleyip yeniden derleyin.
 
 macOS'ta Yalqen güncellemeleri arka planda denetler ve yeniden başlatınca kurar. Güncellemeyi Homebrew ile yapmak için:
 

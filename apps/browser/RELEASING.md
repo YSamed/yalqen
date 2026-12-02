@@ -1,14 +1,14 @@
 # Releasing
 
-Yalqen release packages are distributed on GitHub Releases as a DMG/ZIP on macOS and an NSIS installer on Windows.
+Yalqen release packages are distributed on GitHub Releases as a DMG/ZIP on macOS, an NSIS installer on Windows, and an experimental x64 AppImage on Linux.
 
 Releases are automated with [release-please](https://github.com/googleapis/release-please):
 
 1. Every push to `main` updates an open "chore(main): release x.y.z" pull request. It bumps the version in `package.json` and adds the Conventional Commits since the last release to `CHANGELOG.md`. Every release bumps the patch version (`0.2.0` → `0.2.1` → `0.2.2`), whatever the commit types are. To release a minor or major version instead, add a `Release-As: x.y.z` footer to a commit on `main` (for example `Release-As: 0.3.0`).
 2. Merging that pull request tags `vx.y.z` and creates the GitHub release with the changelog.
-3. `.github/workflows/release.yml` runs the macOS and Windows release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, and adds the notes from `build/release-notes.md`. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. Each job attaches its own build provenance file.
+3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, and adds the notes from `build/release-notes.md`. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs on Ubuntu 24.04, checks the packaged Chromium sandbox, and uploads the AppImage and `latest-linux.yml` when the tag includes Linux packaging. Each job attaches its own build provenance file.
 
-The release pull request is opened by GitHub Actions, so CI does not run on it; merge it with the admin bypass. To rebuild release assets for an existing tag, run Release, Release (macOS), or Release (Windows) from the Actions tab with that tag.
+The release pull request is opened by GitHub Actions, so CI does not run on it; merge it with the admin bypass. To rebuild release assets for an existing tag, run Release, Release (macOS), Release (Windows), or Release (Linux) from the Actions tab with that tag.
 
 ## Announcing a release
 
@@ -23,7 +23,7 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › General › Updates** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away from the update button in the toolbar, which restores every tab after the restart.
 
-The check reads `latest-mac.yml` from the newest release. While the release workflow is still building, that file is missing and the check fails quietly until the next one.
+The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml` or `latest-linux.yml`). Linux automatic updates are not yet verified; see [#435](https://github.com/YSamed/yalqen/issues/435). While the release workflow is still building, that file is missing and the check fails quietly until the next one.
 
 Squirrel.Mac only installs an update signed by the same Developer ID as the running app, so ad-hoc signed builds cannot update themselves.
 

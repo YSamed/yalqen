@@ -11,7 +11,7 @@
 ## Requirements
 
 - **macOS:** macOS 13 Ventura or later on Apple Silicon. Intel Macs are not supported.
-- **Linux:** experimental AppImage built from source with Node.js 24. Initial testing covers Ubuntu with GNOME Wayland; Chromium sandboxing requires working unprivileged user namespaces.
+- **Linux:** experimental x64 AppImage, or build from source with Node.js 24. Initial testing covers Ubuntu with GNOME Wayland; Chromium sandboxing requires working unprivileged user namespaces.
 - **Windows:** preview NSIS installer.
 
 ## Install
@@ -32,7 +32,9 @@ Download the Windows `.exe` installer when it appears under [Releases](https://g
 
 ### Linux preview
 
-Build on Linux with Node.js 24 and Git:
+Download `Yalqen-<version>-x64.AppImage` when it appears under [Releases](https://github.com/YSamed/yalqen/releases), then make it executable with `chmod +x`. Older releases may not include Linux assets.
+
+Or build on Linux with Node.js 24 and Git:
 
 ```bash
 git clone https://github.com/YSamed/yalqen.git
@@ -41,7 +43,7 @@ npm ci
 npm run package:linux
 ```
 
-The AppImage is written to `apps/browser/build/release/`. Make it executable before opening it. Ready-made Linux downloads are not yet published by the release workflow. Chromium sandboxing requires working unprivileged user namespaces; Yalqen refuses to run with `--no-sandbox`.
+The AppImage is written to `apps/browser/build/release/`. Make it executable before opening it. Chromium sandboxing requires working unprivileged user namespaces; Yalqen refuses to run with `--no-sandbox`.
 
 ## Chrome Web Store compatibility
 
@@ -72,7 +74,7 @@ Netflix and Disney+ were not tested. Services that reserve HD or 4K for hardware
 
 ## Updates
 
-Linux automatic updates are not yet verified. Update your checkout and rebuild the AppImage to update the preview.
+Linux automatic updates are not yet verified. Download the newer AppImage manually, or update your checkout and rebuild it.
 
 On macOS, Yalqen checks for updates in the background and installs them on restart. To update through Homebrew instead:
 
