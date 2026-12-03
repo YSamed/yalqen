@@ -1007,7 +1007,10 @@ export const en = {
   'settings.pageZoomHint': 'Applies to pages without a saved zoom level.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
-    'Pinned tabs reopen at the address they were pinned at. Links to other sites open in a peek, and typed addresses open in a new tab.',
+    'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open outside the pinned tab.',
+  'settings.linkPeek': 'Open links in a peek',
+  'settings.linkPeekHint':
+    'Applies to links in chat, and to links to other sites in favorites and pinned tabs. When off, favorites open them in the same tab, and chat and pinned tabs open them in a new tab. Shift-click always opens a peek.',
   'settings.tabCleanup': 'Tab cleanup shortcut',
   'settings.tabCleanupHint':
     'Turns on ⌘⇧K to close unpinned tabs memory saving has put to sleep. Clean tabs is also in the sidebar menu, and you can drag it to the sidebar footer. Reopen closed tabs from History.',

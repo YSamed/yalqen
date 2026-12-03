@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import pinned from '../../../dist/main/tabs/pinned-home.js';
 
-const { leavesPinnedSite } = pinned;
+const { leavesFavoriteSite, leavesPinnedSite } = pinned;
 const GMAIL = 'https://mail.google.com/mail/u/0/#inbox';
 
 test('pages on the pinned site, its subdomains included, stay in the pinned tab', () => {
@@ -33,4 +33,12 @@ test('other schemes and unreadable addresses are left as they were', () => {
   assert.equal(leavesPinnedSite(GMAIL, 'yalqen://settings'), false);
   assert.equal(leavesPinnedSite(GMAIL, 'not a url'), false);
   assert.equal(leavesPinnedSite('not a url', 'https://example.com/'), false);
+});
+
+test('a favorite only counts links that leave its own site', () => {
+  const favorite = 'https://mail.example.com/';
+  assert.equal(leavesFavoriteSite(favorite, 'https://mail.example.com/inbox', 'https://other.org/'), true);
+  assert.equal(leavesFavoriteSite(favorite, 'https://mail.example.com/inbox', 'https://www.example.com/'), false);
+  assert.equal(leavesFavoriteSite(favorite, 'https://other.org/', 'https://third.net/'), false);
+  assert.equal(leavesFavoriteSite(favorite, favorite, 'https://accounts.google.com/signin'), false);
 });

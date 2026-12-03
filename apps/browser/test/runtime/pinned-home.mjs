@@ -31,6 +31,8 @@ const server = http.createServer((req, res) => {
 });
 
 let stayHome = true;
+let linksPeek = true;
+let favorite = null;
 const peeked = [];
 let tabManager;
 async function eventually(predicate, label) {
@@ -62,6 +64,8 @@ app
       onPrivateEnded() {},
       freezeBackground: () => false,
       pinnedTabsStayHome: () => stayHome,
+      linkPeek: () => linksPeek,
+      isFavorite: (url) => url === favorite,
       popupsAllowed: () => true,
       onPeek: (url) => peeked.push(url),
       onVisit: () => null,
@@ -113,6 +117,23 @@ app
     tabManager.close(away);
     tabManager.activate(pinned);
 
+    linksPeek = false;
+    for (const [link, target] of [
+      ['away', 'elsewhere'],
+      ['blank', 'blank'],
+      ['bounce', 'redirected'],
+    ]) {
+      await click(pinned, link);
+      await eventually(() => tabManager.activeId !== pinned, `a new tab for ${link} with the peek off`);
+      const opened = tabManager.activeId;
+      await loaded(opened, `http://localhost:${port}/${target}`);
+      assert.equal(tabManager.snapshotFor(opened).pinned, false);
+      assert.equal(urlOf(pinned), `http://127.0.0.1:${port}/inbox/1`);
+      tabManager.close(opened);
+      tabManager.activate(pinned);
+    }
+    assert.equal(peeked.length, 3);
+
     tabManager.navigate(`http://localhost:${port}/typed`);
     await eventually(() => tabManager.activeId !== pinned, 'a new tab for the typed address');
     await loaded(tabManager.activeId, `http://localhost:${port}/typed`);
@@ -137,8 +158,43 @@ app
     tabManager.activate(pinned);
     await loaded(pinned, `http://localhost:${port}/elsewhere`);
 
+    linksPeek = true;
+    peeked.length = 0;
+    favorite = `http://127.0.0.1:${port}/favorite`;
+    tabManager.openOrActivate(favorite);
+    const fav = tabManager.activeId;
+    await loaded(fav, favorite);
+    const press = () => (tabManager.find(fav).activatedAt = Date.now());
+    press();
+    await click(fav, 'same');
+    await loaded(fav, `http://127.0.0.1:${port}/inbox/1`);
+    press();
+    await click(fav, 'away');
+    await eventually(() => peeked.at(-1) === `http://localhost:${port}/elsewhere`, 'a peek from a favorite');
+    press();
+    await click(fav, 'blank');
+    await eventually(() => peeked.at(-1) === `http://localhost:${port}/blank`, 'a peek for a favorite new-tab link');
+    assert.equal(urlOf(fav), `http://127.0.0.1:${port}/inbox/1`);
+    tabManager.openChatLink('https://chat.example/');
+    assert.equal(peeked.at(-1), 'https://chat.example/');
+    assert.equal(peeked.length, 3);
+
+    tabManager.find(fav).activatedAt = 0;
+    await click(fav, 'away');
+    await loaded(fav, `http://localhost:${port}/elsewhere`);
+    tabManager.navigate(favorite);
+    await loaded(fav, favorite);
+    linksPeek = false;
+    press();
+    await click(fav, 'away');
+    await loaded(fav, `http://localhost:${port}/elsewhere`);
+    const beforeChat = tabManager.tabs.length;
+    tabManager.openChatLink(`http://127.0.0.1:${port}/chat`);
+    assert.equal(tabManager.tabs.length, beforeChat + 1);
+    assert.equal(peeked.length, 3);
+
     console.log(
-      'PASS: pinned tabs keep their site: links and redirects to other sites open in a peek, typed addresses and background links open new tabs, reloads start at the pinned address, and the setting turns it off',
+      'PASS: pinned tabs keep their site: links and redirects to other sites open in a peek, typed addresses and background links open new tabs, links open new tabs when the peek is off, reloads start at the pinned address, and the setting turns it off; favorites and chat links peek unless the peek is off',
     );
   })
   .catch((error) => {
