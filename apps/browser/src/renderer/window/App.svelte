@@ -36,8 +36,6 @@
   const BOOKMARKS_PANEL_WIDTH = 300;
   const PAGE_INSET = 8;
   const PANEL_WIDTH = 190;
-  // Room for the traffic lights, the sidebar toggle and back, forward and reload on one row.
-  const ADDRESS_PANEL_WIDTH = 224;
   const PAGE_RADIUS = 4;
   const CARD_PAGE_INSET = 7;
   const AGENT_SLOT_MARGIN = IS_WINDOWS ? 0 : 8;
@@ -146,11 +144,9 @@
   const floatingAgent = $derived(browser.agentFloating ?? false);
   const agentVisible = $derived(agentPanelOpen && !pageFullScreen && !floatingAgent);
   const addressInSidebar = $derived((browser.addressInSidebar ?? false) && sidebarVisible);
-  const fullPanelWidth = $derived(addressInSidebar ? ADDRESS_PANEL_WIDTH : PANEL_WIDTH);
   const collapsed = $derived(
     browser.panelCollapsed ||
-      (agentVisible &&
-        windowWidth < fullPanelWidth + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
+      (agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
   );
   const bookmarksPanel = $derived(browser.bookmarksPanel ?? null);
   const bookmarksVisible = $derived(bookmarksPanel !== null && !pageFullScreen && !agentVisible);
@@ -160,7 +156,7 @@
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
   const edgeInset = $derived(!IS_MAC && browser.windowMaximized ? 0 : CARD_PAGE_INSET);
-  const panelWidth = $derived(sidebarVisible && !collapsed ? fullPanelWidth : edgeInset);
+  const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
   const agentReservedWidth = $derived(
@@ -346,10 +342,10 @@
         pageRect={() => pageElement?.getBoundingClientRect()}
         onSplitDrop={(next) => (splitDrop = next)}
         groups={tabGroups}
-        slide={shownWidth - fullPanelWidth}
+        slide={shownWidth - PANEL_WIDTH}
         topInset={CHROME_HEIGHT}
         navigation={toolbarHidden ? sidebarNavigation : undefined}
-        fullWidth={fullPanelWidth}
+        fullWidth={PANEL_WIDTH}
         {agents}
         updateReady={browser.updateReady ?? false}
         {downloads}

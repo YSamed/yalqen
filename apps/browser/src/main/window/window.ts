@@ -2079,7 +2079,7 @@ export class YalqenWindow {
         void tabs.closeSelected();
         break;
       case 'clean-tabs':
-        void tabs.closeIdle();
+        void tabs.cleanTabs();
         break;
       case 'rename-tab-group':
         if (!tabs.renameGroup(action.name, action.next)) this.notice.show([t('tabGroups.failed')]);

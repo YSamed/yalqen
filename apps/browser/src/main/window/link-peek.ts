@@ -1,6 +1,6 @@
 import type { BaseWindow, Point, Rectangle, WebContents, WebContentsView } from 'electron';
 import { getLocale } from '../../shared/i18n.js';
-import { peekLayout, peekOrigin } from '../../shared/link-peek.js';
+import { peekLayout, peekOrigin, type PeekFrame } from '../../shared/link-peek.js';
 import { PeekChannel, type PeekAction, type PeekColors, type PeekState, type TabId } from '../../shared/types.js';
 import { isActivation, isPeekable } from '../tabs/popups.js';
 import { loadRenderer } from '../app/dev-renderer.js';
@@ -56,6 +56,7 @@ interface OpenPeek {
   title: string;
   ready: boolean;
   opened: boolean;
+  frame: PeekFrame;
   dispose: () => void;
 }
 
@@ -86,6 +87,7 @@ export class LinkPeek {
       title: '',
       ready: false,
       opened: false,
+      frame: { x: 0, y: 0 },
       dispose: () => {},
     };
     this.current = current;
@@ -226,6 +228,12 @@ export class LinkPeek {
     }
   }
 
+  private setFrame(current: OpenPeek, { x, y, width, height }: PeekFrame): void {
+    if (this.host.docked || ![x, y, width ?? 0, height ?? 0].every(Number.isFinite)) return;
+    current.frame = { x, y, width, height };
+    this.layout();
+  }
+
   private release(current: OpenPeek): void {
     this.current = null;
     current.dispose();
@@ -279,8 +287,9 @@ export class LinkPeek {
     onPage('did-navigate-in-page', () => this.push(current));
     onPage('destroyed', () => this.close());
     onPage('render-process-gone', () => this.close());
-    onOverlay('ipc-message', (_event, channel, action: PeekAction) => {
-      if (channel === PeekChannel.action) this.run(current, action);
+    onOverlay('ipc-message', (_event, channel, message: unknown) => {
+      if (channel === PeekChannel.action) this.run(current, message as PeekAction);
+      else if (channel === PeekChannel.frame) this.setFrame(current, message as PeekFrame);
     });
     page.setWindowOpenHandler(({ url }) => {
       if (isPeekable(url)) this.go(current, url);
@@ -295,7 +304,7 @@ export class LinkPeek {
     const current = this.current;
     if (!current?.ready) return;
     const area = this.host.area();
-    const { body } = peekLayout(area.width, area.height, this.host.docked ? 0 : undefined);
+    const { body } = peekLayout(area.width, area.height, this.host.docked ? 0 : undefined, current.frame);
     current.overlay.setBounds(area);
     current.page.setBounds({ x: area.x + body.x, y: area.y + body.y, width: body.width, height: body.height });
   }

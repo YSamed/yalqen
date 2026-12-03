@@ -60,9 +60,7 @@ export function installAppMenu(host: AppMenuHost): void {
         closeWindow: () => BaseWindow.getFocusedWindow()?.close(),
         reopenClosedTab: inWindow((window) => window.tabs.reopenClosed()),
         showArchive: inWindow((window) => window.tabs.openArchive()),
-        cleanTabs: () => {
-          if (settings.get().manualTabCleanup) void current()?.tabs.closeIdle();
-        },
+        cleanTabs: () => void current()?.tabs.cleanTabs(),
         moveTabToNewWindow: inWindow((window) => window.moveActiveTabToNewWindow()),
         selectNextTab: inWindow((window) => selectTab(window, 1)),
         selectPreviousTab: inWindow((window) => selectTab(window, -1)),

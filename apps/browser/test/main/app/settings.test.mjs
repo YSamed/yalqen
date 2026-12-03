@@ -47,7 +47,6 @@ test('unknown or mistyped fields fall back', () => {
       addressInSidebar: false,
       pinnedTabsStayHome: true,
       linkPeek: true,
-      manualTabCleanup: false,
       tabModes: false,
       autoDeveloperMode: true,
       bookmarksPanel: false,
@@ -110,12 +109,6 @@ test('keeping pinned tabs on their site is off by default and kept once turned o
   assert.equal(sanitizeSettings(null).stripTrackingOnCopy, true);
   assert.equal(sanitizeSettings({ stripTrackingOnCopy: false }).stripTrackingOnCopy, false);
   assert.equal(sanitizeSettings({ stripTrackingOnCopy: 'no' }).stripTrackingOnCopy, true);
-});
-
-test('the button to close idle tabs is off by default and kept once turned on', () => {
-  assert.equal(sanitizeSettings(null).manualTabCleanup, false);
-  assert.equal(sanitizeSettings({ manualTabCleanup: true }).manualTabCleanup, true);
-  assert.equal(sanitizeSettings({ manualTabCleanup: 1 }).manualTabCleanup, false);
 });
 
 test('local addresses open in Developer Mode unless the setting is turned off', () => {

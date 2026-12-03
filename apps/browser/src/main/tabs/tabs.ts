@@ -910,16 +910,18 @@ export class TabManager {
     });
   }
 
-  private idleTabs(): Tab[] {
+  private cleanableTabs(): Tab[] {
+    const visible = this.activeId ? (this.splitOf(this.activeId) ?? [this.activeId]) : [];
     return this.listOrder().filter(
-      (tab) => !tab.pinnedUrl && !tab.isPrivate && tab.view === null && tab.id !== this.activeId,
+      (tab) =>
+        !tab.pinnedUrl && !tab.isPrivate && !visible.includes(tab.id) && !liveContents(tab)?.isCurrentlyAudible(),
     );
   }
 
-  async closeIdle(): Promise<boolean> {
-    const targets = this.idleTabs();
+  async cleanTabs(): Promise<boolean> {
+    const targets = this.cleanableTabs();
     return this.closeGroup(targets, undefined, () => {
-      const current = this.idleTabs();
+      const current = this.cleanableTabs();
       return current.length === targets.length && current.every((tab, index) => tab === targets[index]);
     });
   }
