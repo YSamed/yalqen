@@ -1016,7 +1016,10 @@ export const tr: Record<MessageKey, string> = {
   'settings.pageZoomHint': 'Kendi yakınlaştırması kaydedilmemiş sayfalara uygulanır.',
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
-    'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar önizlemede, yazılan adresler yeni sekmede açılır.',
+    'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',
+  'settings.linkPeek': 'Bağlantıları önizlemede aç',
+  'settings.linkPeekHint':
+    'Sohbetteki bağlantılara, favorilerde ve sabitlenmiş sekmelerde başka sitelere giden bağlantılara uygulanır. Kapalıyken favoriler aynı sekmede, sohbet ve sabitlenmiş sekmeler yeni sekmede açar. Shift ile tıklama her zaman önizleme açar.',
   'settings.tabCleanup': 'Sekme temizleme kısayolu',
   'settings.tabCleanupHint':
     '⌘⇧K kısayolunu açar; bellek tasarrufunun uyuttuğu sabitlenmemiş sekmeleri kapatır. Sekmeleri temizle komutu kenar çubuğu menüsünde de vardır ve alt kısma sürüklenebilir. Kapanan sekmeleri Geçmiş’ten yeniden açabilirsiniz.',

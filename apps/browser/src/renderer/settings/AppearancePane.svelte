@@ -88,6 +88,13 @@
       onchange={(checked) => update({ pinnedTabsStayHome: checked })}
     />
   </SettingRow>
+  <SettingRow title={t('settings.linkPeek')} hint={t('settings.linkPeekHint')}>
+    <Switch
+      label={t('settings.linkPeek')}
+      checked={values.linkPeek}
+      onchange={(checked) => update({ linkPeek: checked })}
+    />
+  </SettingRow>
   <SettingRow title={t('settings.recentTabCycling')} hint={t('settings.recentTabCyclingHint')}>
     <Switch
       label={t('settings.recentTabCycling')}
