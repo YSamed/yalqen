@@ -104,7 +104,11 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
   const actions = [];
   const calls = [];
   ipcMain.handle(IpcChannel.getState, () => state);
-  ipcMain.on(IpcChannel.action, (_event, action) => actions.push(action));
+  let flushed = 0;
+  ipcMain.on(IpcChannel.action, (_event, action) => {
+    if (action.type === 'test-flush') flushed = action.id;
+    else actions.push(action);
+  });
   ipcMain.on(IpcChannel.agentDraftUpdate, (_event, ...args) => calls.push({ channel: 'agentDraftUpdate', args }));
   for (const [channel, answer] of Object.entries(invoke))
     ipcMain.handle(IpcChannel[channel], (_event, ...args) => {
@@ -128,10 +132,51 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
   const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
   async function eventually(predicate, label = predicate) {
     const start = Date.now();
-    while (!(await run(predicate))) {
+    while (!(await (typeof predicate === 'function' ? predicate() : run(predicate)))) {
       if (Date.now() - start > 5000) throw new Error(`Timed out: ${label}`);
       await settle(30);
     }
+  }
+  // Runs `send` and waits until the page handled the event and every message it sent back arrived.
+  // A fixed wait is not enough: a busy machine can take longer than any short delay.
+  let flushes = 0;
+  async function input(event, send) {
+    await run(`window.inputHandled = false;
+      window.addEventListener('${event}', () => (window.inputHandled = true), { capture: true, once: true });`);
+    await send();
+    await eventually('window.inputHandled', `the page to handle ${event}`);
+    await flush();
+  }
+  async function flush() {
+    const id = ++flushes;
+    const start = Date.now();
+    await run(`window.yalqen.send({ type: 'test-flush', id: ${id} })`);
+    while (flushed < id) {
+      if (Date.now() - start > 5000) throw new Error('Timed out: messages from the page');
+      await settle(5);
+    }
+  }
+  // Stops the page's timers so a pause between two inputs on a busy machine does not count as one by the user.
+  async function holdTimers() {
+    await run(`{
+      const { setTimeout, clearTimeout } = window;
+      const held = new Map();
+      window.setTimeout = (...timer) => {
+        const id = setTimeout(() => {}, 2 ** 30);
+        held.set(id, timer);
+        return id;
+      };
+      window.clearTimeout = (id) => {
+        held.delete(id);
+        clearTimeout(id);
+      };
+      window.resumeTimers = () => {
+        Object.assign(window, { setTimeout, clearTimeout });
+        for (const timer of held.values()) setTimeout(...timer);
+      };
+      undefined;
+    }`);
+    return () => run('window.resumeTimers()');
   }
   async function center(selector) {
     await eventually(`!!document.querySelector(${JSON.stringify(selector)})`, selector);
@@ -140,46 +185,60 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), top: r.top, bottom: r.bottom, left: r.left, right: r.right };
     })()`);
   }
-  const mouse = (type, { x, y }, held = type === 'mouseMove') =>
-    window.webContents.sendInputEvent({
-      type,
-      button: 'left',
-      clickCount: 1,
-      modifiers: held ? ['leftButtonDown'] : [],
-      x,
-      y,
-    });
-  async function click(selector) {
+  const pointerEvents = { mouseDown: 'pointerdown', mouseMove: 'pointermove', mouseUp: 'pointerup' };
+  const mouse = (type, { x, y }, { held = type === 'mouseMove', button = 'left' } = {}) =>
+    input(pointerEvents[type], () =>
+      window.webContents.sendInputEvent({
+        type,
+        button,
+        clickCount: 1,
+        modifiers: held ? ['leftButtonDown'] : [],
+        x,
+        y,
+      }),
+    );
+  async function click(selector, button) {
     const point = await center(selector);
-    mouse('mouseDown', point, false);
-    mouse('mouseUp', point, false);
-    await settle();
+    await mouse('mouseDown', point, { button });
+    await mouse('mouseUp', point, { button });
   }
   async function drag(from, path, { release = true } = {}) {
-    mouse('mouseDown', from, false);
-    for (const point of path) {
-      mouse('mouseMove', point);
-      await settle();
-    }
-    if (release) mouse('mouseUp', path.at(-1), false);
-    await settle();
+    await mouse('mouseDown', from);
+    for (const point of path) await mouse('mouseMove', point);
+    if (release) await mouse('mouseUp', path.at(-1));
   }
   async function key(keyCode, modifiers = []) {
-    window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
-    if (keyCode === 'Return') window.webContents.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
-    window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
-    await settle();
+    await input('keyup', () => {
+      window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
+      if (keyCode === 'Return') window.webContents.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
+      window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
+    });
   }
   async function type(text) {
     await window.webContents.insertText(text);
-    await settle();
+    await flush();
   }
   const push = (next) => {
     state = next;
     window.webContents.send(IpcChannel.state, JSON.stringify(state));
   };
 
-  return { window, actions, calls, run, settle, eventually, center, mouse, click, drag, key, type, push };
+  return {
+    window,
+    actions,
+    calls,
+    run,
+    eventually,
+    input,
+    holdTimers,
+    center,
+    mouse,
+    click,
+    drag,
+    key,
+    type,
+    push,
+  };
 }
 
 export function finish(test) {

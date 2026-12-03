@@ -30,10 +30,10 @@ const server = http.createServer((req, res) => {
 });
 
 let tabManager;
-async function eventually(predicate, label) {
+async function eventually(predicate, label, limit = 5000) {
   const start = Date.now();
   while (!(await predicate())) {
-    if (Date.now() - start > 5000) throw new Error(`Timed out: ${label}`);
+    if (Date.now() - start > limit) throw new Error(`Timed out: ${label}`);
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
@@ -88,7 +88,8 @@ app
       },
     });
     const id = tabManager.open(`${base}/signin`);
-    await eventually(() => tabManager.snapshotFor(id)?.loading === false, 'the sign-in page');
+    // The first page load is slow on a cold CI machine, where this file is one of the first to run.
+    await eventually(() => tabManager.snapshotFor(id)?.loading === false, 'the sign-in page', 20_000);
     const contents = tabManager.find(id).view.webContents;
 
     await contents.executeJavaScript(`document.getElementById('open').click()`, true);

@@ -94,7 +94,9 @@ finish(
     await ui.key('Backspace');
     console.log('PASS: a slash command suggestion completes with Enter');
 
+    const resumeTimers = await ui.holdTimers();
     for (const part of ['see @', 'h', 'e', 'a']) await ui.type(part);
+    await resumeTimers();
     await ui.eventually("document.querySelectorAll('.suggestions [role=option]').length === 2");
     assert.deepEqual(
       ui.calls.filter((call) => call.channel === 'agentChatFiles').map((call) => call.args[0]),
