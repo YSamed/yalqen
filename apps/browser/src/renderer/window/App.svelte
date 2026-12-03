@@ -14,6 +14,7 @@
   import DeviceControls from './DeviceControls.svelte';
   import BookmarksPanel from './BookmarksPanel.svelte';
   import DevToolsDivider from './DevToolsDivider.svelte';
+  import SidebarNavigation from './SidebarNavigation.svelte';
   import TabPanel from './TabPanel.svelte';
   import Toolbar from './Toolbar.svelte';
   import MenuButton from './MenuButton.svelte';
@@ -35,6 +36,8 @@
   const BOOKMARKS_PANEL_WIDTH = 300;
   const PAGE_INSET = 8;
   const PANEL_WIDTH = 190;
+  // Room for the traffic lights, the sidebar toggle and back, forward and reload on one row.
+  const ADDRESS_PANEL_WIDTH = 224;
   const PAGE_RADIUS = 4;
   const CARD_PAGE_INSET = 7;
   const AGENT_SLOT_MARGIN = IS_WINDOWS ? 0 : 8;
@@ -142,9 +145,12 @@
   const pageFullScreen = $derived(browser.pageFullScreen);
   const floatingAgent = $derived(browser.agentFloating ?? false);
   const agentVisible = $derived(agentPanelOpen && !pageFullScreen && !floatingAgent);
+  const addressInSidebar = $derived((browser.addressInSidebar ?? false) && sidebarVisible);
+  const fullPanelWidth = $derived(addressInSidebar ? ADDRESS_PANEL_WIDTH : PANEL_WIDTH);
   const collapsed = $derived(
     browser.panelCollapsed ||
-      (agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
+      (agentVisible &&
+        windowWidth < fullPanelWidth + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
   );
   const bookmarksPanel = $derived(browser.bookmarksPanel ?? null);
   const bookmarksVisible = $derived(bookmarksPanel !== null && !pageFullScreen && !agentVisible);
@@ -154,7 +160,7 @@
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
   const edgeInset = $derived(!IS_MAC && browser.windowMaximized ? 0 : CARD_PAGE_INSET);
-  const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : edgeInset);
+  const panelWidth = $derived(sidebarVisible && !collapsed ? fullPanelWidth : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
   const agentReservedWidth = $derived(
@@ -268,6 +274,10 @@
       return { tab: tabs.find((tab) => tab.id === id) ?? null, x, width };
     });
   });
+  // Each split pane needs its own controls above it, so a split keeps the toolbar.
+  const activeSplit = $derived(splitGroups.some((group) => group.length > 1 && group.includes(activeTabId ?? '')));
+  const toolbarHidden = $derived(addressInSidebar && !collapsed && !activeSplit);
+  const chromeHeight = $derived(toolbarHidden ? edgeInset : CHROME_HEIGHT);
   const menuVisible = $derived(windowMenu && !pageFullScreen && !(sidebarVisible && collapsed));
   const menuInset = $derived(menuVisible ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
   const blank = $derived(activeTab !== null && isNewTab(activeTab.url));
@@ -281,7 +291,7 @@
     window.yalqen.setLayout({
       panelWidth,
       panelSlide,
-      chromeHeight: CHROME_HEIGHT,
+      chromeHeight,
       pageInset: edgeInset,
       pageRightInset,
       pageRadius: PAGE_RADIUS,
@@ -306,6 +316,10 @@
 
 <svelte:window onresize={() => (windowWidth = window.innerWidth)} />
 
+{#snippet sidebarNavigation()}
+  <SidebarNavigation tab={activeTab} height={CHROME_HEIGHT} leadingInset={wcoTbleftInset - PAGE_INSET} />
+{/snippet}
+
 <div
   class="shell"
   style:--page-right-inset="{pageRightInset}px"
@@ -317,7 +331,7 @@
   style:grid-template-columns={pageFullScreen
     ? 'minmax(0, 1fr)'
     : `${shownWidth}px minmax(0, 1fr)${sideVisible ? ` ${agentReservedWidth}px` : ''}`}
-  style:grid-template-rows={pageFullScreen ? 'minmax(0, 1fr)' : `${CHROME_HEIGHT}px minmax(0, 1fr)`}
+  style:grid-template-rows={pageFullScreen ? 'minmax(0, 1fr)' : `${chromeHeight}px minmax(0, 1fr)`}
 >
   {#if !pageFullScreen}
     {#if sidebarVisible && !(collapsed && contentCollapsed)}
@@ -332,9 +346,10 @@
         pageRect={() => pageElement?.getBoundingClientRect()}
         onSplitDrop={(next) => (splitDrop = next)}
         groups={tabGroups}
-        slide={shownWidth - PANEL_WIDTH}
+        slide={shownWidth - fullPanelWidth}
         topInset={CHROME_HEIGHT}
-        fullWidth={PANEL_WIDTH}
+        navigation={toolbarHidden ? sidebarNavigation : undefined}
+        fullWidth={fullPanelWidth}
         {agents}
         updateReady={browser.updateReady ?? false}
         {downloads}
@@ -347,31 +362,35 @@
         {media}
       />
     {/if}
-    <Toolbar
-      sidebarMenu={sidebarVisible && !collapsed}
-      panelCollapsed={collapsed}
-      panes={splitPanes}
-      {developer}
-      modeSwitch={browser.modeSwitch ?? false}
-      bookmarksPanelOpen={bookmarksVisible}
-      sidePanelVisible={sideVisible}
-      {activeTab}
-      {downloads}
-      ready={stateReceived}
-      {extensions}
-      agentAvailable={profile === 'developer'}
-      {agentPanelOpen}
-      {agentStatus}
-      buttons={toolbarButtons}
-      span={spanToolbar}
-      leadingWidth={shownWidth - Math.max(wcoTbleftInset, menuInset) - PAGE_INSET}
-      leadingInset={spanToolbar
-        ? Math.max(wcoTbleftInset, menuInset)
-        : Math.max(Math.max(0, wcoTbleftInset - shownWidth), menuInset)}
-      alignLeading={!sidebarVisible && !IS_MAC}
-      trailingInset={pageRightInset + (sideVisible ? 0 : wcoTbrightInset)}
-      centerOffset={spanToolbar ? 0 : -shownWidth / 2}
-    />
+    {#if toolbarHidden}
+      <div class="drag-strip"></div>
+    {:else}
+      <Toolbar
+        sidebarMenu={sidebarVisible && !collapsed}
+        panelCollapsed={collapsed}
+        panes={splitPanes}
+        {developer}
+        modeSwitch={browser.modeSwitch ?? false}
+        bookmarksPanelOpen={bookmarksVisible}
+        sidePanelVisible={sideVisible}
+        {activeTab}
+        {downloads}
+        ready={stateReceived}
+        {extensions}
+        agentAvailable={profile === 'developer'}
+        {agentPanelOpen}
+        {agentStatus}
+        buttons={toolbarButtons}
+        span={spanToolbar}
+        leadingWidth={shownWidth - Math.max(wcoTbleftInset, menuInset) - PAGE_INSET}
+        leadingInset={spanToolbar
+          ? Math.max(wcoTbleftInset, menuInset)
+          : Math.max(Math.max(0, wcoTbleftInset - shownWidth), menuInset)}
+        alignLeading={!sidebarVisible && !IS_MAC}
+        trailingInset={pageRightInset + (sideVisible ? 0 : wcoTbrightInset)}
+        centerOffset={spanToolbar ? 0 : -shownWidth / 2}
+      />
+    {/if}
   {/if}
   {#if IS_MAC && windowFullScreen && !pageFullScreen}
     <!-- Full screen hides the native window buttons; Dia keeps them, so draw them where macOS puts them. -->
@@ -435,7 +454,7 @@
     style:margin={pageFullScreen ? '0' : `0 ${pageRightInset}px ${edgeInset}px 0`}
     style:border-radius={pageFullScreen || splitPanes.length > 1
       ? '0'
-      : blank
+      : blank && !toolbarHidden
         ? `0 0 ${PAGE_RADIUS}px ${PAGE_RADIUS}px`
         : `${PAGE_RADIUS}px`}
   >
@@ -631,6 +650,11 @@
 
   .light.full-screen svg {
     stroke: none;
+  }
+
+  .drag-strip {
+    grid-area: bar;
+    -webkit-app-region: drag;
   }
 
   .agent-slot {

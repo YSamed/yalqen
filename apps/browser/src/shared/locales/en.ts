@@ -1005,6 +1005,9 @@ export const en = {
   'settings.theme': 'Theme',
   'settings.pageZoom': 'Page zoom',
   'settings.pageZoomHint': 'Applies to pages without a saved zoom level.',
+  'settings.addressInSidebar': 'Address bar in the sidebar',
+  'settings.addressInSidebarHint':
+    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links to other sites open in a peek, and typed addresses open in a new tab.',

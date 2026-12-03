@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import type {
     DownloadsSummary,
     Favorite,
@@ -40,6 +40,7 @@
     groups,
     slide = 0,
     topInset,
+    navigation,
     fullWidth,
     profile,
     favorites,
@@ -64,6 +65,7 @@
     groups: TabGroup[];
     slide?: number;
     topInset: number;
+    navigation?: Snippet;
     fullWidth: number;
     profile: ProfileKind;
     favorites: Favorite[];
@@ -450,9 +452,10 @@
   }}
   style:--panel-full-width="{fullWidth}px"
 >
-  <div class="top" style:height="{topInset}px"></div>
+  {#if !navigation}<div class="top" style:height="{topInset}px"></div>{/if}
 
   <div class="body" style:transform={slide ? `translateX(${slide}px)` : undefined}>
+    {@render navigation?.()}
     <div
       class="lists"
       class:space-shifting={spaceSwipe.shifting}

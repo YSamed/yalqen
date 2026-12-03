@@ -20,6 +20,7 @@ export interface SettingsValues {
   startupUrls: string[];
   spaceRules: import('./space-rules').SpaceRule[];
   panelCollapsed: boolean;
+  addressInSidebar: boolean;
   pinnedTabsStayHome: boolean;
   manualTabCleanup: boolean;
   tabModes: boolean;

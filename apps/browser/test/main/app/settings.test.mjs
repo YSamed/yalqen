@@ -15,6 +15,7 @@ test('unknown or mistyped fields fall back', () => {
       windowColor: 'mint',
       startupBehavior: 'close-all',
       panelCollapsed: 'yes',
+      addressInSidebar: 'yes',
       sidebarWidgets: 'media',
       discardAfterMinutes: 45,
       autoArchiveHours: 5,
@@ -43,6 +44,7 @@ test('unknown or mistyped fields fall back', () => {
       startupUrls: [],
       spaceRules: [],
       panelCollapsed: false,
+      addressInSidebar: false,
       pinnedTabsStayHome: true,
       manualTabCleanup: false,
       tabModes: false,
@@ -97,6 +99,7 @@ test('unknown or mistyped fields fall back', () => {
 });
 
 test('keeping pinned tabs on their site is off by default and kept once turned on', () => {
+  assert.equal(sanitizeSettings({ addressInSidebar: true }).addressInSidebar, true);
   assert.equal(sanitizeSettings(null).pinnedTabsStayHome, true);
   assert.equal(sanitizeSettings({ pinnedTabsStayHome: false }).pinnedTabsStayHome, false);
   assert.equal(sanitizeSettings({ pinnedTabsStayHome: 'yes' }).pinnedTabsStayHome, true);
