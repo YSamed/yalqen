@@ -87,6 +87,38 @@ export function browserState(tabs, extra = {}) {
   };
 }
 
+const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function waitUntil(predicate, label) {
+  const start = Date.now();
+  while (!(await predicate())) {
+    if (Date.now() - start > 5000) throw new Error(`Timed out: ${label}`);
+    await settle(30);
+  }
+}
+
+// Runs `send` and waits until the page handled the event. A fixed wait is not enough: a busy machine can take longer
+// than any short delay.
+export async function deliver(contents, event, send) {
+  await contents.executeJavaScript(`window.inputHandled = false;
+    window.addEventListener('${event}', () => (window.inputHandled = true), { capture: true, once: true });`);
+  await send();
+  await waitUntil(() => contents.executeJavaScript('window.inputHandled'), `the page to handle ${event}`);
+}
+
+const pointerEvents = { mouseDown: 'pointerdown', mouseMove: 'pointermove', mouseUp: 'pointerup' };
+export const sendMouse = (contents, type, { x, y }, button = 'left') =>
+  deliver(contents, pointerEvents[type], () =>
+    contents.sendInputEvent({
+      type,
+      button,
+      clickCount: 1,
+      modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [],
+      x,
+      y,
+    }),
+  );
+
 // Opens the production window interface in a hidden window and drives it with real input events.
 // `invoke` answers renderer requests by channel name; every call and every UI action is recorded.
 export async function openInterface(name, { state, invoke = {}, width = 1100, height = 760 }) {
@@ -135,24 +167,14 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
   window.webContents.focus();
 
   const run = (script) => window.webContents.executeJavaScript(script);
-  const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function eventually(predicate, label = predicate) {
-    const start = Date.now();
-    while (!(await (typeof predicate === 'function' ? predicate() : run(predicate)))) {
-      if (Date.now() - start > 5000) throw new Error(`Timed out: ${label}`);
-      await settle(30);
-    }
-  }
-  // Runs `send` and waits until the page handled the event and every message it sent back arrived.
-  // A fixed wait is not enough: a busy machine can take longer than any short delay.
-  let flushes = 0;
+  const eventually = (predicate, label = predicate) =>
+    waitUntil(typeof predicate === 'function' ? predicate : () => run(predicate), label);
   async function input(event, send) {
-    await run(`window.inputHandled = false;
-      window.addEventListener('${event}', () => (window.inputHandled = true), { capture: true, once: true });`);
-    await send();
-    await eventually('window.inputHandled', `the page to handle ${event}`);
+    await deliver(window.webContents, event, send);
     await flush();
   }
+  // Waits until every message the page has sent arrived.
+  let flushes = 0;
   async function flush() {
     const id = ++flushes;
     const start = Date.now();
@@ -191,22 +213,30 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), top: r.top, bottom: r.bottom, left: r.left, right: r.right };
     })()`);
   }
-  const pointerEvents = { mouseDown: 'pointerdown', mouseMove: 'pointermove', mouseUp: 'pointerup' };
-  const mouse = (type, { x, y }, { held = type === 'mouseMove', button = 'left' } = {}) =>
-    input(pointerEvents[type], () =>
-      window.webContents.sendInputEvent({
-        type,
-        button,
-        clickCount: 1,
-        modifiers: held ? ['leftButtonDown'] : [],
-        x,
-        y,
-      }),
-    );
+  async function mouse(type, point, button) {
+    await sendMouse(window.webContents, type, point, button);
+    await flush();
+  }
+  // A late layout change would move the target between measuring and clicking.
+  async function steadyCenter(selector) {
+    let last;
+    await eventually(async () => {
+      const next = await center(selector);
+      const steady = last?.x === next.x && last.y === next.y;
+      last = next;
+      return (
+        steady &&
+        run(
+          `document.querySelector(${JSON.stringify(selector)}).contains(document.elementFromPoint(${next.x}, ${next.y}))`,
+        )
+      );
+    }, `${selector} to stay in place, uncovered`);
+    return last;
+  }
   async function click(selector, button) {
-    const point = await center(selector);
-    await mouse('mouseDown', point, { button });
-    await mouse('mouseUp', point, { button });
+    const point = await steadyCenter(selector);
+    await mouse('mouseDown', point, button);
+    await mouse('mouseUp', point, button);
   }
   async function drag(from, path, { release = true } = {}) {
     await mouse('mouseDown', from);

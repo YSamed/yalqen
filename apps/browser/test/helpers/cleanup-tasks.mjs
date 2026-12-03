@@ -4,6 +4,14 @@ import { app } from 'electron';
 
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain');
 
+// castLabs Electron rejects an internal promise when its Widevine download fails. Nothing can catch that promise, and
+// an unhandled rejection would end a passing test with exit code 1.
+process.on('unhandledRejection', (error) => {
+  if (error?.message === 'No component available') return;
+  console.error('Unhandled rejection:', error);
+  process.exitCode = 1;
+});
+
 const beforeQuitTasks = [];
 const willQuitTasks = [];
 let isQuitting = false;
