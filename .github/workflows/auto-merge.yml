@@ -1,7 +1,8 @@
 name: Auto-merge
 
 on:
-  pull_request_target:
+  # GitHub blocks pull_request_target in public repositories. Dependabot runs read AUTO_MERGE_TOKEN from Dependabot secrets.
+  pull_request:
     types: [opened, reopened, ready_for_review]
 
 permissions:
