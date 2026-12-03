@@ -1,7 +1,7 @@
 import type { BaseWindow, Point, Rectangle, WebContents, WebContentsView } from 'electron';
 import { getLocale } from '../../shared/i18n.js';
 import { peekLayout, peekOrigin } from '../../shared/link-peek.js';
-import { PeekChannel, type PeekAction, type PeekState, type TabId } from '../../shared/types.js';
+import { PeekChannel, type PeekAction, type PeekColors, type PeekState, type TabId } from '../../shared/types.js';
 import { isActivation, isPeekable } from '../tabs/popups.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { raiseToTop } from './overlay-view.js';
@@ -34,6 +34,7 @@ export interface LinkPeekHost {
   page: string;
   docked?: boolean;
   area: () => Rectangle;
+  colors: (isPrivate: boolean) => PeekColors;
   cursor?: () => Point;
   canSplit?: () => boolean;
   createOverlay: () => WebContentsView;
@@ -307,6 +308,7 @@ export class LinkPeek {
     const page = current.page.webContents;
     const url = page.getURL() || current.url;
     const state: PeekState = {
+      ...this.host.colors(current.isPrivate),
       title: current.title || url,
       url,
       loading: page.isLoading(),

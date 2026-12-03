@@ -73,6 +73,7 @@ function fixture(overlayLoads = []) {
     window,
     page: 'peek.html',
     area: () => ({ x: 10, y: 50, width: 800, height: 600 }),
+    colors: (isPrivate) => (isPrivate ? { accent: '#d4d4d8', tint: null } : { accent: '#0f7fc6', tint: '#1d9a6c' }),
     createOverlay: () => {
       views.overlay = fakeView();
       views.overlay.webContents.loading = overlayLoads.shift();
@@ -363,4 +364,18 @@ test('links and redirects inside the peek stay on the web and follow HTTPS-Only'
   assert.equal(navigate('will-redirect', 'http://example.com/').prevented, true);
   assert.equal(navigate('will-redirect', 'https://example.com/').prevented, undefined);
   assert.equal(navigate('will-redirect', 'http://example.com/', { isMainFrame: false }).prevented, undefined);
+});
+
+test('the peek header gets the colors of its window and mode', async () => {
+  const { peek, views } = fixture();
+  const colors = () => {
+    const { accent, tint } = views.overlay.webContents.sent.at(-1);
+    return { accent, tint };
+  };
+  peek.open('https://a.example/', false, owner('tab'));
+  await opened(views);
+  assert.deepEqual(colors(), { accent: '#0f7fc6', tint: '#1d9a6c' });
+  peek.open('https://a.example/', true, owner('tab'));
+  await opened(views);
+  assert.deepEqual(colors(), { accent: '#d4d4d8', tint: null });
 });

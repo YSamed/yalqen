@@ -1,11 +1,9 @@
-import { accentCss } from '../../shared/accent';
+import { accentCss, PRIVATE_ACCENT } from '../../shared/accent';
 import { MediaQuery } from 'svelte/reactivity';
 import { DEFAULT_FRAME_THEME, frameGradient, readableFrameAmount, type FrameTheme } from '../../shared/frame-theme';
 import type { BrowserState, TabSnapshot } from '../../shared/types';
 
 type ChromeMode = 'normal' | 'developer' | 'private';
-
-const PRIVATE_ACCENT = '#d4d4d8';
 
 export const darkScheme = new MediaQuery('(prefers-color-scheme: dark)');
 
