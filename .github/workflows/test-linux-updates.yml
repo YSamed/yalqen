@@ -1,0 +1,111 @@
+name: Verify Linux updates
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: Older official release with an x64 AppImage, e.g. v0.5.12
+        required: true
+        type: string
+      to_tag:
+        description: Latest official release, e.g. v0.5.13
+        required: true
+        type: string
+
+      candidate:
+        description: Build current source with from_tag version instead of downloading the older package
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: AppImage update (${{ matrix.runtime }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: FUSE
+            extract: "0"
+          - runtime: extract-and-run
+            extract: "1"
+    timeout-minutes: 20
+    env:
+      FROM_TAG: ${{ inputs.from_tag }}
+      TO_TAG: ${{ inputs.to_tag }}
+      CANDIDATE: ${{ inputs.candidate }}
+      YALQEN_UPDATE_EXTRACT: ${{ matrix.extract }}
+      YALQEN_UPDATE_CANDIDATE: ${{ inputs.candidate && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Check release inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            const { FROM_TAG: from, TO_TAG: to } = process.env;
+            assert.match(from, /^v\d+\.\d+\.\d+$/);
+            assert.match(to, /^v\d+\.\d+\.\d+$/);
+            const old = from.slice(1).split(".").map(Number);
+            const next = to.slice(1).split(".").map(Number);
+            const changed = old.findIndex((value, index) => value !== next[index]);
+            assert.ok(changed >= 0 && old[changed] < next[changed], "from_tag must be older than to_tag");
+          '
+          test "$(gh release view --repo YSamed/yalqen --json tagName --jq .tagName)" = "$TO_TAG"
+          echo "FROM_IMAGE=images/$FROM_TAG/Yalqen-${FROM_TAG#v}-x64.AppImage" >> "$GITHUB_ENV"
+      - name: Prepare the Linux runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libnss3 libasound2t64 dbus-x11 gnome-keyring libsecret-1-0 libfuse2t64
+          sudo modprobe fuse
+          test -c /dev/fuse
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Download and verify official AppImages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=("$TO_TAG")
+          if [ "$CANDIDATE" != true ]; then tags+=("$FROM_TAG"); fi
+          for tag in "${tags[@]}"; do
+            gh release download "$tag" --repo YSamed/yalqen \
+              --pattern "Yalqen-${tag#v}-x64.AppImage" \
+              --pattern "yalqen-${tag#v}-linux.intoto.jsonl" --dir "images/$tag"
+            gh attestation verify "images/$tag/Yalqen-${tag#v}-x64.AppImage" \
+              --repo YSamed/yalqen --bundle "images/$tag/yalqen-${tag#v}-linux.intoto.jsonl"
+          done
+      - name: Build a candidate from current source
+        if: inputs.candidate
+        working-directory: apps/browser
+        run: |
+          npm ci
+          npm run check:static
+          npm run test:linux
+          npm run build
+          npm exec electron-builder -- --linux --x64 --publish never \
+            -c.extraMetadata.version="${FROM_TAG#v}" \
+            -c.linux.artifactName="Yalqen-${FROM_TAG#v}-x64.AppImage"
+          echo "FROM_IMAGE=$GITHUB_WORKSPACE/apps/browser/build/release/Yalqen-${FROM_TAG#v}-x64.AppImage" >> "$GITHUB_ENV"
+      - name: Verify automatic updates, relocation and the Chromium sandbox
+        env:
+          XDG_CURRENT_DESKTOP: GNOME
+        run: |
+          unset CHROME_BIN CHROME_DESKTOP
+          dbus-run-session -- bash -e -c '
+            printf "%s" "yalqen-ci" | gnome-keyring-daemon --unlock --components=secrets
+            xvfb-run -a node apps/browser/scripts/test-linux-update.mjs \
+              "$FROM_IMAGE" \
+              "images/$TO_TAG/Yalqen-${TO_TAG#v}-x64.AppImage" results
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-update-results-${{ matrix.runtime }}
+          path: results

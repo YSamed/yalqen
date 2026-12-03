@@ -23,7 +23,25 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away from the update button in the toolbar, which restores every tab after the restart.
 
-The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml` or `latest-linux.yml`). Linux automatic updates are not yet verified; see [#435](https://github.com/YSamed/yalqen/issues/435). While the release workflow is still building, that file is missing and the check fails quietly until the next one.
+The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml` or `latest-linux.yml`). On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. While the release workflow is still building, that file is missing and the check fails quietly until the next one.
+
+### Verifying Linux updates
+
+Run **Verify Linux updates** from the Actions tab with an older release tag and the latest release tag. Both releases must have an x64 AppImage and Linux build provenance. The workflow verifies the downloaded images' attestations and runs the unmodified older package against the real GitHub update feed on Ubuntu 24.04 under Xvfb, using both FUSE and extract-and-run.
+
+To test an upcoming fix before releasing it, enable **candidate**. This builds the current source with the older tag's version so it can discover the latest published update. The older test image is then a locally built candidate, not that official release; the newer image still comes from the official release and its attestation is verified. No candidate is published.
+
+The test uses fresh temporary profiles and copies of the AppImage. It waits for the normal startup check and background download, installs through the settings page, and checks the installed file against the newer release's SHA-256. It also checks automatic relaunch, the running version, preserved settings, renderer sandboxing (`NoNewPrivs=1`, `Seccomp=2`), and rejection of `--no-sandbox` after the update. It repeats with the original filename, after moving the image to a directory containing spaces, and after renaming it to a custom filename containing spaces. Logs and JSON results are attached to the workflow run.
+
+To run it locally on Linux with Node.js 24, the runtime dependencies listed in the workflow, a display and an unlocked keyring:
+
+```bash
+node scripts/test-linux-update.mjs /path/to/Yalqen-OLD-x64.AppImage /path/to/Yalqen-NEW-x64.AppImage
+```
+
+Set `YALQEN_UPDATE_EXTRACT=1` to use extract-and-run instead of FUSE. Use the official versioned filenames. The newer image must match the latest published release because the packages use their production update feed; a new release published during a run requires fresh inputs. This test does not redirect the feed or exercise a Wayland desktop session.
+
+The published 0.5.12 → 0.5.13 update can install successfully but fail to reopen automatically: the inherited `CHROME_DESKTOP` selector crashes the relaunched Chromium zygote. Reopen the updated AppImage manually in that case. The source fix temporarily clears that selector when invoking the AppImage installer, so the outgoing app must contain the fix to test automatic relaunch successfully.
 
 Squirrel.Mac only installs an update signed by the same Developer ID as the running app, so ad-hoc signed builds cannot update themselves.
 

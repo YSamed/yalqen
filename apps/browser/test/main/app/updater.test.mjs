@@ -1,9 +1,59 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import updaterModule from '../../../dist/main/app/updater.js';
 
-const { Updater } = updaterModule;
+const { Updater, installWithAppImageEnvironment } = updaterModule;
+
+test('an AppImage installer launches its child without the old desktop selector and restores the environment', () => {
+  const env = { ...process.env, APPIMAGE: '/tmp/Yalqen.AppImage', CHROME_DESKTOP: 'yalqen.desktop' };
+  const original = { ...env };
+  installWithAppImageEnvironment(
+    () => {
+      const inherited = execFileSync(
+        process.execPath,
+        ['-e', 'console.log(JSON.stringify(process.env.CHROME_DESKTOP ?? null))'],
+        { env, encoding: 'utf8' },
+      );
+      assert.equal(JSON.parse(inherited), null);
+    },
+    env,
+    'linux',
+  );
+  assert.deepEqual(env, original);
+});
+
+test('a failed AppImage install restores its selector, and an absent selector stays absent', () => {
+  const env = { APPIMAGE: '/tmp/Yalqen.AppImage', CHROME_DESKTOP: 'yalqen.desktop' };
+  assert.throws(
+    () =>
+      installWithAppImageEnvironment(
+        () => {
+          throw new Error('installer failed');
+        },
+        env,
+        'linux',
+      ),
+    /installer failed/,
+  );
+  assert.equal(env.CHROME_DESKTOP, 'yalqen.desktop');
+  delete env.CHROME_DESKTOP;
+  installWithAppImageEnvironment(() => assert.equal(env.CHROME_DESKTOP, undefined), env, 'linux');
+  assert.equal(Object.hasOwn(env, 'CHROME_DESKTOP'), false);
+});
+
+test('other platforms and non-AppImage installations retain their desktop environment', () => {
+  for (const platform of ['darwin', 'win32', 'linux']) {
+    const env = {
+      CHROME_DESKTOP: 'custom.desktop',
+      ...(platform === 'linux' ? {} : { APPIMAGE: '/tmp/Yalqen.AppImage' }),
+    };
+    const original = { ...env };
+    installWithAppImageEnvironment(() => assert.deepEqual(env, original), env, platform);
+    assert.deepEqual(env, original);
+  }
+});
 
 class FakeBackend extends EventEmitter {
   autoDownload = false;
@@ -91,6 +141,30 @@ test('backend events become statuses and a ready update can be installed', async
     'before-install',
   ]);
 });
+
+test(
+  'installing from an AppImage hides the desktop selector from the installer only',
+  { skip: process.platform !== 'linux' },
+  async (t) => {
+    const { APPIMAGE, CHROME_DESKTOP } = process.env;
+    t.after(() => {
+      for (const [name, value] of Object.entries({ APPIMAGE, CHROME_DESKTOP })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    });
+    process.env.APPIMAGE = '/tmp/Yalqen.AppImage';
+    process.env.CHROME_DESKTOP = 'yalqen.desktop';
+    const { backend, updater } = setup();
+    const seen = [];
+    backend.quitAndInstall = () => seen.push(process.env.CHROME_DESKTOP);
+    updater.check();
+    backend.emit('update-downloaded', { version: '0.3.0' });
+    await updater.install();
+    assert.deepEqual(seen, [undefined]);
+    assert.equal(process.env.CHROME_DESKTOP, 'yalqen.desktop');
+  },
+);
 
 test('cancelling a restart keeps the ready update available and duplicate requests wait', async () => {
   const { backend, updater } = setup();
