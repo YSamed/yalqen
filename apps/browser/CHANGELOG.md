@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.15](https://github.com/YSamed/yalqen/compare/v0.5.14...v0.5.15) (2026-12-03)
+
+
+### Features
+
+* make link peek movable and resizable ([#586](https://github.com/YSamed/yalqen/issues/586)) ([df67419](https://github.com/YSamed/yalqen/commit/df674199e5c71203c6b56c9129b44bbda3385dcc))
+
 ## [0.5.14](https://github.com/YSamed/yalqen/compare/v0.5.13...v0.5.14) (2026-12-03)
 
 
