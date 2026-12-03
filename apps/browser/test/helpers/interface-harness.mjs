@@ -120,7 +120,13 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
     show: false,
     width,
     height,
-    webPreferences: { preload: path.resolve('dist/preload/preload.js'), sandbox: true, contextIsolation: true },
+    webPreferences: {
+      preload: path.resolve('dist/preload/preload.js'),
+      sandbox: true,
+      contextIsolation: true,
+      // Mouse moves arrive with frames, and a throttled hidden window draws about one per second.
+      backgroundThrottling: false,
+    },
   });
   window.webContents.on('console-message', ({ level, message }) => {
     if (level === 'error') console.error(message);
