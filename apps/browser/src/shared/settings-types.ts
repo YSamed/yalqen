@@ -23,7 +23,6 @@ export interface SettingsValues {
   addressInSidebar: boolean;
   pinnedTabsStayHome: boolean;
   linkPeek: boolean;
-  manualTabCleanup: boolean;
   tabModes: boolean;
   autoDeveloperMode: boolean;
   bookmarksPanel: boolean;

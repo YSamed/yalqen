@@ -3,7 +3,7 @@
   import { t } from '../../shared/i18n';
   import IconButton from '../ui/IconButton.svelte';
 
-  let { tab, arrows = false }: { tab: TabSnapshot | null; arrows?: boolean } = $props();
+  let { tab }: { tab: TabSnapshot | null } = $props();
 
   const send = window.yalqen.send;
 </script>
@@ -11,7 +11,7 @@
 <IconButton
   size="lg"
   variant="surface"
-  icon={arrows ? 'arrow-left' : 'nav-back'}
+  icon="nav-back"
   label={t('toolbar.back')}
   disabled={!tab?.canGoBack}
   onclick={() => send({ type: 'go-back' })}
@@ -19,7 +19,7 @@
 <IconButton
   size="lg"
   variant="surface"
-  icon={arrows ? 'arrow-right' : 'nav-forward'}
+  icon="nav-forward"
   label={t('toolbar.forward')}
   disabled={!tab?.canGoForward}
   onclick={() => send({ type: 'go-forward' })}
@@ -37,7 +37,7 @@
   <IconButton
     size="lg"
     variant="surface"
-    icon={arrows ? 'reload' : 'nav-reload'}
+    icon="nav-reload"
     label={t('toolbar.reload')}
     title={t('toolbar.reloadTitle')}
     onclick={() => send({ type: 'reload' })}

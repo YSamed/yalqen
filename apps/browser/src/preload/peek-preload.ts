@@ -8,6 +8,7 @@ const api: PeekApi = {
     return () => ipcRenderer.off(channel.update, handler);
   },
   send: (action) => ipcRenderer.send(channel.action, action),
+  setFrame: (frame) => ipcRenderer.send(channel.frame, frame),
 };
 
 contextBridge.exposeInMainWorld('yalqenPeek', api);

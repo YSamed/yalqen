@@ -2,7 +2,14 @@
   import { onMount, tick } from 'svelte';
   import { accentCss } from '../../shared/accent';
   import { displayHost } from '../../shared/hosts';
-  import { PEEK_HEADER, peekLayout } from '../../shared/link-peek';
+  import {
+    PEEK_HEADER,
+    peekLayout,
+    resizePeek,
+    type PeekBox,
+    type PeekEdge,
+    type PeekFrame,
+  } from '../../shared/link-peek';
   import type { PeekState } from '../../shared/types';
   import { t } from '../../shared/i18n';
   import { platformKeys } from '../../shared/tooltip';
@@ -14,6 +21,8 @@
   const OPEN_MS = 260;
   const CLOSE_MS = 180;
   const SEED = 72;
+  const SIZE_KEY = 'yalqen:peek-size';
+  const EDGES: PeekEdge[] = ['w', 'e', 's', 'sw', 'se'];
 
   const api = window.yalqenPeek;
   const query = new URLSearchParams(location.search);
@@ -29,7 +38,76 @@
   let header: HTMLElement;
   let seed: HTMLElement;
 
-  const card = $derived(peekLayout(width, height, docked ? 0 : undefined).card);
+  let frame = $state.raw<PeekFrame>({ x: 0, y: 0, ...(docked ? {} : savedSize()) });
+  let opened = $state(false);
+  let grab: { x: number; y: number; card: PeekBox; frame: PeekFrame; edge: PeekEdge | null } | null = null;
+
+  const inset = docked ? 0 : undefined;
+  const card = $derived(peekLayout(width, height, inset, frame).card);
+
+  function savedSize(): Pick<PeekFrame, 'width' | 'height'> {
+    try {
+      const { width, height } = JSON.parse(localStorage.getItem(SIZE_KEY) ?? '{}');
+      return {
+        width: Number.isFinite(width) ? width : undefined,
+        height: Number.isFinite(height) ? height : undefined,
+      };
+    } catch {
+      return {};
+    }
+  }
+
+  function saveSize(): void {
+    try {
+      localStorage.setItem(SIZE_KEY, JSON.stringify({ width: frame.width, height: frame.height }));
+    } catch {}
+  }
+
+  function setFrame(next: PeekFrame): void {
+    frame = next;
+    api.setFrame(next);
+  }
+
+  function startDrag(event: PointerEvent & { currentTarget: HTMLElement }, edge: PeekEdge | null): void {
+    if (docked || event.button !== 0 || (!edge && (event.target as Element).closest('button'))) return;
+    grab = { x: event.clientX, y: event.clientY, card, frame, edge };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function drag(event: PointerEvent): void {
+    if (!grab) return;
+    const by = { x: event.clientX - grab.x, y: event.clientY - grab.y };
+    if (grab.edge) {
+      setFrame(resizePeek(grab.frame, grab.card, grab.edge, by, { width, height }));
+      return;
+    }
+    const home = peekLayout(width, height, inset, { ...grab.frame, x: 0, y: 0 }).card;
+    setFrame({ ...grab.frame, x: grab.card.x - home.x + by.x, y: grab.card.y - home.y + by.y });
+  }
+
+  function endDrag(): void {
+    if (grab?.edge) saveSize();
+    grab = null;
+  }
+
+  function resizeByKeyboard(event: KeyboardEvent, edge: PeekEdge): void {
+    const step = event.shiftKey ? 40 : 10;
+    const by = {
+      ArrowLeft: { x: -step, y: 0 },
+      ArrowRight: { x: step, y: 0 },
+      ArrowUp: { x: 0, y: -step },
+      ArrowDown: { x: 0, y: step },
+    }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    setFrame(resizePeek(frame, card, edge, by, { width, height }));
+    saveSize();
+  }
+
+  function resetFrame(): void {
+    setFrame({ x: 0, y: 0 });
+    saveSize();
+  }
 
   async function grow(direction: 'normal' | 'reverse'): Promise<void> {
     if (!animated) return;
@@ -67,11 +145,13 @@
     const first = current === null;
     current = next;
     if (next.closing) {
+      opened = false;
       await grow('reverse');
       api.send('closed');
     } else if (first) {
       await tick();
       await grow('normal');
+      opened = true;
       api.send('opened');
     }
   }
@@ -82,7 +162,10 @@
     api.send('close');
   }
 
-  onMount(() => api.onUpdate((next) => void update(next)));
+  onMount(() => {
+    if (!docked) api.setFrame(frame);
+    return api.onUpdate((next) => void update(next));
+  });
 </script>
 
 <svelte:head><title>{t('linkPeek.pageTitle')}</title></svelte:head>
@@ -106,7 +189,14 @@
   style:height="{card.height}px"
   bind:this={cardElement}
 >
-  <header style:height="{PEEK_HEADER}px" bind:this={header}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header
+    style:height="{PEEK_HEADER}px"
+    bind:this={header}
+    onpointerdown={(event) => startDrag(event, null)}
+    onpointermove={drag}
+    onlostpointercapture={endDrag}
+  >
     <IconButton
       icon="nav-back"
       label={t('toolbar.back')}
@@ -153,6 +243,26 @@
   </header>
   <div class="seed" aria-hidden="true" bind:this={seed}><Icon name="link" size={36} /></div>
 </div>
+{#if opened && !docked}
+  {#each EDGES as edge (edge)}
+    <button
+      type="button"
+      class="resize {edge}"
+      style:--accent={current && accentCss(current.accent)}
+      style:--left="{card.x}px"
+      style:--top="{card.y}px"
+      style:--width="{card.width}px"
+      style:--height="{card.height}px"
+      tabindex={edge.length > 1 ? -1 : 0}
+      aria-label={t('linkPeek.resize')}
+      onpointerdown={(event) => startDrag(event, edge)}
+      onpointermove={drag}
+      onlostpointercapture={endDrag}
+      ondblclick={resetFrame}
+      onkeydown={(event) => resizeByKeyboard(event, edge)}
+    ></button>
+  {/each}
+{/if}
 
 <style>
   :global(body) {
@@ -175,7 +285,7 @@
     position: fixed;
     box-sizing: border-box;
     overflow: hidden;
-    /* Electron rounds all four corners of a page view or none, so the card stands on the bottom edge with square ones. */
+    /* Electron rounds all four corners of a page view or none, so the card keeps square bottom corners. */
     border-radius: 12px 12px 0 0;
     background: var(--card);
     color: var(--text);
@@ -184,6 +294,48 @@
       0 0 0 0.5px var(--hair),
       0 30px 80px rgb(0 0 0 / 0.35),
       0 2px 6px rgb(0 0 0 / 0.15);
+  }
+
+  /* The page view covers the card, so the grips sit in the margin around it. */
+  .resize {
+    position: fixed;
+    top: var(--top);
+    left: calc(var(--left) - 8px);
+    width: 8px;
+    height: var(--height);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: ew-resize;
+  }
+
+  .resize:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+
+  .resize.e {
+    left: calc(var(--left) + var(--width));
+  }
+
+  .resize.s {
+    top: calc(var(--top) + var(--height));
+    left: var(--left);
+    width: var(--width);
+    height: 8px;
+    cursor: ns-resize;
+  }
+
+  .resize.sw,
+  .resize.se {
+    top: calc(var(--top) + var(--height) - 12px);
+    height: 20px;
+    cursor: nesw-resize;
+  }
+
+  .resize.se {
+    left: calc(var(--left) + var(--width));
+    cursor: nwse-resize;
   }
 
   .scrim.docked {
@@ -220,6 +372,15 @@
     gap: 4px;
     box-sizing: border-box;
     padding: 0 8px;
+    user-select: none;
+  }
+
+  .card:not(.docked) header {
+    cursor: grab;
+  }
+
+  .card:not(.docked) header:active {
+    cursor: grabbing;
   }
 
   .seed {

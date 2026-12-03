@@ -9,7 +9,16 @@ import layout from '../../../dist/shared/link-peek.js';
 
 const { opensPeek } = popups;
 const { LinkPeek } = peekWindow;
-const { PEEK_HEADER, PEEK_INSET, PEEK_WIDTH_SHARE, peekLayout, peekOrigin } = layout;
+const {
+  PEEK_HEADER,
+  PEEK_INSET,
+  PEEK_MIN_HEIGHT,
+  PEEK_RESIZE_MIN_WIDTH,
+  PEEK_WIDTH_SHARE,
+  peekLayout,
+  peekOrigin,
+  resizePeek,
+} = layout;
 
 function fakeView() {
   const listeners = new Map();
@@ -105,13 +114,52 @@ const opened = async (views) => {
 
 test('the card keeps its margin, its width limit and the header above the page', () => {
   const { card, body } = peekLayout(1000, 600);
-  assert.deepEqual(card, { x: 100, y: PEEK_INSET, width: 1000 * PEEK_WIDTH_SHARE, height: 600 - PEEK_INSET });
+  assert.deepEqual(card, { x: 100, y: PEEK_INSET, width: 1000 * PEEK_WIDTH_SHARE, height: 600 - 2 * PEEK_INSET });
   assert.deepEqual(body, { ...card, y: card.y + PEEK_HEADER, height: card.height - PEEK_HEADER });
   assert.equal(peekLayout(700, 600).card.width, 640);
   assert.equal(peekLayout(500, 600).card.width, 500 - 2 * PEEK_INSET);
   const tiny = peekLayout(2 * PEEK_INSET, 40);
   assert.equal(tiny.card.width, 0);
   assert.equal(tiny.body.height, 0);
+});
+
+test('a moved card stays inside the page area and keeps its bottom margin', () => {
+  const at = (x, y) => peekLayout(1000, 600, PEEK_INSET, { x, y }).card;
+  assert.deepEqual(at(40, 100), { x: 140, y: PEEK_INSET + 100, width: 800, height: 600 - 2 * PEEK_INSET - 100 });
+  assert.deepEqual([at(-999, -999).x, at(-999, -999).y], [PEEK_INSET, PEEK_INSET]);
+  const corner = at(999, 999);
+  assert.deepEqual([corner.x + corner.width, corner.height], [1000 - PEEK_INSET, PEEK_MIN_HEIGHT]);
+});
+
+test('a resized card keeps its opposite edge and stays between its smallest size and the page area', () => {
+  const area = { width: 1000, height: 600 };
+  const resize = (edge, x, y, frame = { x: 0, y: 0 }) => {
+    const { card } = peekLayout(1000, 600, PEEK_INSET, frame);
+    const next = resizePeek(frame, card, edge, { x, y }, area);
+    return { next, card: peekLayout(1000, 600, PEEK_INSET, next).card };
+  };
+  assert.deepEqual(resize('e', -101, 0).card, { x: 100, y: 8, width: 699, height: 584 });
+  assert.deepEqual(resize('w', 50, 0).card, { x: 150, y: 8, width: 750, height: 584 });
+  assert.deepEqual(resize('se', -100, -200).card, { x: 100, y: 8, width: 700, height: 384 });
+  assert.deepEqual(resize('w', 999, 0).card, { x: 540, y: 8, width: PEEK_RESIZE_MIN_WIDTH, height: 584 });
+  assert.deepEqual(resize('sw', -999, -999).card, { x: PEEK_INSET, y: 8, width: 892, height: PEEK_MIN_HEIGHT });
+  const short = resize('s', 0, -100).next;
+  assert.deepEqual([short.width, short.height], [undefined, 484]);
+  assert.equal(resize('s', 0, 999, short).next.height, undefined);
+});
+
+test('moving the card moves the page with it and ignores a broken position', async () => {
+  const { peek, views } = fixture();
+  peek.open('https://example.com/', false, owner('tab-1'));
+  await opened(views);
+  const move = (offset) => views.overlay.webContents.emit('ipc-message', {}, 'yalqen-peek:frame', offset);
+  const start = views.page.webContents.bounds;
+  const moved = { ...start, x: start.x + 30, y: start.y + 50, height: start.height - 50 };
+  move({ x: 30, y: 50 });
+  assert.deepEqual(views.page.webContents.bounds, moved);
+  move({ x: NaN, y: 0 });
+  move({ x: 0, y: 0, width: Infinity });
+  assert.deepEqual(views.page.webContents.bounds, moved);
 });
 
 test('the card grows from the cursor, or from the middle when the cursor is outside the page area', () => {
@@ -174,7 +222,7 @@ test('a peek opens above the page area, upgrades http and closes on Escape', asy
     x: 10 + 80,
     y: 50 + PEEK_INSET + PEEK_HEADER,
     width: 640,
-    height: 600 - PEEK_INSET - PEEK_HEADER,
+    height: 600 - 2 * PEEK_INSET - PEEK_HEADER,
   });
   assert.equal(peek.isOpen, true);
 

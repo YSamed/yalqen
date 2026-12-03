@@ -971,9 +971,6 @@ export const zh = {
   'settings.linkPeek': '在预览中打开链接',
   'settings.linkPeekHint':
     '适用于聊天中的链接，以及收藏夹和固定标签页中指向其他站点的链接。关闭后，收藏夹在同一标签页中打开链接，聊天和固定标签页在新标签页中打开链接。按住 Shift 点击始终打开预览。',
-  'settings.tabCleanup': '标签页清理快捷方式',
-  'settings.tabCleanupHint':
-    '打开 ⌘⇧K 以关闭未固定的标签页，内存节省已进入睡眠状态。清理标签页也在侧边栏菜单中，您可以将其拖动到侧边栏页脚。从历史记录中重新打开关闭的标签页。',
   'settings.tabModes': '标签页模式',
   'settings.tabModesHint':
     '在地址栏添加普通、开发人员和私有开关。标签页会在同一窗口中以所选模式重新加载，并且窗口会呈现其外观。',
@@ -1222,6 +1219,7 @@ export const zh = {
   'linkPeek.promote': '在标签页中打开',
   'linkPeek.promoteTitle': '在标签页中打开 (⌘O)',
   'linkPeek.moveToMain': '移至主窗口',
+  'linkPeek.resize': '调整预览大小（箭头键；双击重置）',
   'linkPeek.close': '关闭',
   'linkPeek.closeTitle': '关闭 (Esc)',
   'contextMenu.downloadLink': '下载链接文件',

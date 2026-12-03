@@ -92,7 +92,7 @@ app
       defaultZoom: () => 1,
       closed: [],
     });
-    for (const id of ['a', 'b', 'c', 'd'])
+    for (const id of ['a', 's', 'm', 'b', 'c', 'd'])
       manager.tabs.push(manager.createRecord({ id, url: `https://${id}.example/`, title: `Tab ${id}` }));
     manager.tabs.push(
       manager.createRecord({ id: 'p', url: 'https://p.example/', pinnedUrl: 'https://p.example/', title: 'Pinned' }),
@@ -101,22 +101,29 @@ app
     await loaded.webContents.loadURL('data:text/html,<p>Loaded tab</p>');
     manager.tabs.find((tab) => tab.id === 'b').view = loaded;
     window.contentView.addChildView(loaded);
+    const playing = new WebContentsView();
+    await playing.webContents.loadURL('data:text/html,<p>Playing tab</p>');
+    playing.webContents.isCurrentlyAudible = () => true;
+    manager.tabs.find((tab) => tab.id === 'm').view = playing;
+    window.contentView.addChildView(playing);
+    manager.tabs.splice(-1, 0, manager.createRecord({ id: 'r', url: 'https://r.example/', title: 'Private' }, true));
+    manager.splits.push(['a', 's']);
     manager.activeId = 'a';
     ipcMain.handle(IpcChannel.getState, () => view());
     ipcMain.on(IpcChannel.action, (_event, action) => {
-      if (action.type === 'clean-tabs') void manager.closeIdle();
+      if (action.type === 'clean-tabs') void manager.cleanTabs();
     });
     await window.loadFile(path.resolve('dist/renderer/index.html'));
 
     const cleanButton = 'aside .footer-tools .tool-button';
-    await eventually(`document.querySelector('${cleanButton}')?.getAttribute('aria-label') === 'Clean 2 tabs'`);
+    await eventually(`document.querySelector('${cleanButton}')?.getAttribute('aria-label') === 'Clean 3 tabs'`);
     await click(cleanButton);
-    await eventually("document.querySelectorAll('aside button.select').length === 2");
+    await eventually("!/Tab [bcd]/.test(document.querySelector('aside').textContent)");
     assert.deepEqual(
       manager.tabs.map(({ id }) => id),
-      ['a', 'b', 'p'],
+      ['a', 's', 'm', 'r', 'p'],
     );
-    assert.deepEqual(manager.options.closed.map(({ id }) => id).sort(), ['c', 'd']);
+    assert.deepEqual(manager.options.closed.map(({ id }) => id).sort(), ['b', 'c', 'd']);
     assert.equal(manager.activeId, 'a');
 
     await eventually(`document.querySelector('${cleanButton}').getAttribute('aria-label') === 'No tab to clean'`);
@@ -126,12 +133,14 @@ app
     );
     await click(cleanButton);
     await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.equal(manager.tabs.length, 3);
+    assert.equal(manager.tabs.length, 5);
 
     manager.tabs.push(manager.createRecord({ id: 'e', url: 'https://e.example/', title: 'Tab e' }));
     changed();
     await eventually(`document.querySelector('${cleanButton}')?.getAttribute('aria-label') === 'Clean 1 tab'`);
-    console.log('PASS: the sidebar footer clean button stays active and closes unpinned idle tabs only');
+    console.log(
+      'PASS: the sidebar footer clean button stays active and closes loaded and sleeping tabs but keeps the visible, playing, private and pinned ones',
+    );
   })
   .then(() => app.quit())
   .catch((error) => {

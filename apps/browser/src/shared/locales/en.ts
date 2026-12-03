@@ -1014,9 +1014,6 @@ export const en = {
   'settings.linkPeek': 'Open links in a peek',
   'settings.linkPeekHint':
     'Applies to links in chat, and to links to other sites in favorites and pinned tabs. When off, favorites open them in the same tab, and chat and pinned tabs open them in a new tab. Shift-click always opens a peek.',
-  'settings.tabCleanup': 'Tab cleanup shortcut',
-  'settings.tabCleanupHint':
-    'Turns on ⌘⇧K to close unpinned tabs memory saving has put to sleep. Clean tabs is also in the sidebar menu, and you can drag it to the sidebar footer. Reopen closed tabs from History.',
   'settings.tabModes': 'Tab modes',
   'settings.tabModesHint':
     'Adds a Normal, Developer and Private switch to the address bar. The tab reloads in the mode picked, in the same window, and the window takes its look.',
@@ -1271,6 +1268,7 @@ export const en = {
   'linkPeek.promote': 'Open in tab',
   'linkPeek.promoteTitle': 'Open in tab (⌘O)',
   'linkPeek.moveToMain': 'Move to main window',
+  'linkPeek.resize': 'Resize peek (arrow keys; double-click to reset)',
   'linkPeek.close': 'Close',
   'linkPeek.closeTitle': 'Close (Esc)',
   'contextMenu.downloadLink': 'Download Linked File',

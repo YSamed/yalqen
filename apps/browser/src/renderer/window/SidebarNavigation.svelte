@@ -15,7 +15,7 @@
 <div class="navigation">
   <div class="buttons" style:height="{height}px" style:padding-left="{leadingInset}px">
     <PanelToggle collapsed={false} />
-    <NavigationButtons {tab} arrows />
+    <NavigationButtons {tab} />
   </div>
   <button
     class="address"
@@ -46,16 +46,18 @@
   }
 
   .buttons :global(.icon-btn) {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
+    /* Four buttons must fit beside the traffic lights without a wider sidebar. */
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
     background: transparent;
     box-shadow: none;
-    color: rgb(from var(--text) r g b / 0.7);
+    color: rgb(from var(--text) r g b / 0.5);
   }
 
   .buttons :global(.icon-btn.panel-toggle) {
     margin-right: auto;
+    color: rgb(from var(--text) r g b / 0.82);
   }
 
   .buttons :global(.icon-btn:hover:not(:disabled)) {
@@ -67,7 +69,7 @@
   }
 
   .buttons :global(.icon-btn svg) {
-    stroke-width: 1.25;
+    stroke-width: 1.15;
   }
 
   .address {

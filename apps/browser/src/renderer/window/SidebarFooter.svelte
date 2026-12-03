@@ -14,7 +14,7 @@
     footerItems,
     activeTabId,
     downloads,
-    idleTabs,
+    cleanableTabs,
   }: {
     profile: ProfileKind;
     spaces: SpaceView[];
@@ -22,7 +22,7 @@
     footerItems: SidebarFooterItem[];
     activeTabId: TabId | null;
     downloads: DownloadsSummary;
-    idleTabs: number;
+    cleanableTabs: number;
   } = $props();
 
   const send = window.yalqen.send;
@@ -129,7 +129,7 @@
       bind:this={footerTools}
     >
       {#each visible as item, index (item)}
-        {@const button = footerButton(item, send, openSidebarMenu, idleTabs)}
+        {@const button = footerButton(item, send, openSidebarMenu, cleanableTabs)}
         <button
           type="button"
           class="footer-button tool-button"
