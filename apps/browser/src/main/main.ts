@@ -86,6 +86,7 @@ import { ExtensionPopupWindows } from './extensions/extension-windows.js';
 import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
+import { serveInterface } from './pages/interface-pages.js';
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
 import { HistoryStore } from './library/history.js';
 import { siteIcons } from './library/site-icons.js';
@@ -212,6 +213,7 @@ app.commandLine.appendSwitch('enable-features', 'SpareRendererForSitePerProcess'
 function startBrowser(): void {
   const userData = app.getPath('userData');
   app.userAgentFallback = chromeUserAgent(app.userAgentFallback);
+  serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
   const sessions = openBrowsingSessions();
   const { daily, privateBrowsing, developer } = sessions;
   const settings = new SettingsStore(userData);

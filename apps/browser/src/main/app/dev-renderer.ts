@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { WebContents } from 'electron';
+import { INTERFACE_URL } from '../pages/interface-pages.js';
 
 const DEV_SERVER_VARIABLE = 'YALQEN_DEV_SERVER_URL';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -17,15 +18,17 @@ function devServerOrigin(): string | null {
   }
 }
 
-export function devRendererUrl(page: string, query: Record<string, string> = {}): string | null {
-  const origin = devServerOrigin();
-  if (!origin) return null;
+function pageUrl(origin: string, page: string, query: Record<string, string>): string {
   const url = new URL(path.basename(page), origin);
   for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
   return url.href;
 }
 
+export function devRendererUrl(page: string, query: Record<string, string> = {}): string | null {
+  const origin = devServerOrigin();
+  return origin ? pageUrl(origin, page, query) : null;
+}
+
 export function loadRenderer(contents: WebContents, page: string, query: Record<string, string> = {}): Promise<void> {
-  const dev = devRendererUrl(page, query);
-  return dev ? contents.loadURL(dev) : contents.loadFile(page, { query });
+  return contents.loadURL(devRendererUrl(page, query) ?? pageUrl(INTERFACE_URL, page, query));
 }
