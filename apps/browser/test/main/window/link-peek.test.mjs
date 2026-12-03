@@ -9,7 +9,7 @@ import layout from '../../../dist/shared/link-peek.js';
 
 const { opensPeek } = popups;
 const { LinkPeek } = peekWindow;
-const { PEEK_HEADER, PEEK_INSET, PEEK_MAX_WIDTH, peekLayout } = layout;
+const { PEEK_HEADER, PEEK_INSET, PEEK_WIDTH_SHARE, peekLayout, peekOrigin } = layout;
 
 function fakeView() {
   const listeners = new Map();
@@ -33,7 +33,16 @@ function fakeView() {
     getURL: () => url,
     getTitle: () => '',
     setWindowOpenHandler() {},
-    send() {},
+    isLoading: () => false,
+    reloads: 0,
+    reload: () => webContents.reloads++,
+    sent: [],
+    send: (_channel, state) => webContents.sent.push(state),
+    navigationHistory: {
+      canGoBack: () => true,
+      canGoForward: () => false,
+      goBack: () => webContents.emit('went-back'),
+    },
     focus() {},
     close: () => {
       destroyed = true;
@@ -45,7 +54,7 @@ function fakeView() {
 
 function fixture(overlayLoads = []) {
   const children = [];
-  const calls = { promoted: [], closed: 0, created: [], developerViews: [] };
+  const calls = { promoted: [], splits: [], canSplit: true, closed: 0, created: [], developerViews: [] };
   const window = {
     isDestroyed: () => false,
     contentView: {
@@ -75,7 +84,11 @@ function fixture(overlayLoads = []) {
       return (views.page = fakeView());
     },
     upgradeHttp: (url) => (url.startsWith('http:') ? url.replace('http:', 'https:') : null),
-    onPromote: (page) => calls.promoted.push(page),
+    canSplit: () => calls.canSplit,
+    onPromote: (page, split) => {
+      calls.promoted.push(page);
+      calls.splits.push(split);
+    },
     onClosed: () => calls.closed++,
   });
   return { peek, children, calls, views };
@@ -83,17 +96,27 @@ function fixture(overlayLoads = []) {
 
 const owner = (tabId, url = 'https://host.example/') => ({ tabId, url });
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+const act = (views, action) => views.overlay.webContents.emit('ipc-message', {}, 'yalqen-peek:action', action);
+const opened = async (views) => {
+  await settle();
+  act(views, 'opened');
+};
 
 test('the card keeps its margin, its width limit and the header above the page', () => {
-  const { card, body } = peekLayout(800, 600);
-  assert.deepEqual(card, { x: PEEK_INSET, y: PEEK_INSET, width: 800 - 2 * PEEK_INSET, height: 600 - 2 * PEEK_INSET });
+  const { card, body } = peekLayout(1000, 600);
+  assert.deepEqual(card, { x: 100, y: PEEK_INSET, width: 1000 * PEEK_WIDTH_SHARE, height: 600 - PEEK_INSET });
   assert.deepEqual(body, { ...card, y: card.y + PEEK_HEADER, height: card.height - PEEK_HEADER });
-  const wide = peekLayout(3000, 600).card;
-  assert.equal(wide.width, PEEK_MAX_WIDTH);
-  assert.equal(wide.x * 2 + wide.width, 3000);
-  const tiny = peekLayout(30, 40);
+  assert.equal(peekLayout(700, 600).card.width, 640);
+  assert.equal(peekLayout(500, 600).card.width, 500 - 2 * PEEK_INSET);
+  const tiny = peekLayout(2 * PEEK_INSET, 40);
   assert.equal(tiny.card.width, 0);
   assert.equal(tiny.body.height, 0);
+});
+
+test('the card grows from the cursor, or from the middle when the cursor is outside the page area', () => {
+  const area = { x: 200, y: 50, width: 800, height: 600 };
+  assert.deepEqual(peekOrigin({ x: 260, y: 90 }, area), { x: 60, y: 40 });
+  assert.deepEqual(peekOrigin({ x: 10, y: 90 }, area), { x: 400, y: 300 });
 });
 
 test('a docked card fills the whole window below its header', () => {
@@ -142,13 +165,15 @@ test('a peek opens above the page area, upgrades http and closes on Escape', asy
   await settle();
   assert.deepEqual(calls.created, [true]);
   assert.equal(views.page.webContents.getURL(), 'https://example.com/');
+  assert.deepEqual(children, [views.overlay]);
+  act(views, 'opened');
   assert.deepEqual(children, [views.overlay, views.page]);
   assert.deepEqual(views.overlay.webContents.bounds, { x: 10, y: 50, width: 800, height: 600 });
   assert.deepEqual(views.page.webContents.bounds, {
-    x: 10 + PEEK_INSET,
+    x: 10 + 80,
     y: 50 + PEEK_INSET + PEEK_HEADER,
-    width: 800 - 2 * PEEK_INSET,
-    height: 600 - 2 * PEEK_INSET - PEEK_HEADER,
+    width: 640,
+    height: 600 - PEEK_INSET - PEEK_HEADER,
   });
   assert.equal(peek.isOpen, true);
 
@@ -160,9 +185,13 @@ test('a peek opens above the page area, upgrades http and closes on Escape', asy
   );
   assert.equal(prevented, true);
   assert.equal(peek.isOpen, false);
-  assert.deepEqual(children, []);
   assert.equal(views.page.webContents.isDestroyed(), true);
   assert.equal(calls.closed, 1);
+  assert.deepEqual(children, [views.overlay]);
+  assert.equal(views.overlay.webContents.sent.at(-1).closing, true);
+  act(views, 'closed');
+  assert.deepEqual(children, []);
+  assert.equal(views.overlay.webContents.isDestroyed(), true);
 });
 
 test('the chrome closes it, other schemes never open and a new peek replaces the old one', async () => {
@@ -174,7 +203,7 @@ test('the chrome closes it, other schemes never open and a new peek replaces the
   await settle();
   const first = views.page;
   peek.open('https://b.example/', false, owner('tab-1'));
-  await settle();
+  await opened(views);
   assert.equal(first.webContents.isDestroyed(), true);
   assert.deepEqual(children, [views.overlay, views.page]);
 
@@ -186,8 +215,51 @@ test('the chrome closes it, other schemes never open and a new peek replaces the
 
   peek.open('https://c.example/', false, owner('tab-1'));
   await settle();
-  views.overlay.webContents.emit('ipc-message', {}, 'yalqen-peek:action', 'close');
+  act(views, 'close');
   assert.equal(peek.isOpen, false);
+
+  const shrinking = views.overlay;
+  peek.open('https://d.example/', false, owner('tab-1'));
+  assert.equal(shrinking.webContents.isDestroyed(), true);
+  await opened(views);
+  assert.deepEqual(children, [views.overlay, views.page]);
+  peek.close();
+  assert.deepEqual(children, []);
+});
+
+test('a page that closes itself takes the card with it', async () => {
+  const { peek, children, calls, views } = fixture();
+  peek.open('https://example.com/', false, owner('tab-1'));
+  await opened(views);
+  const { webContents } = views.page;
+  views.page.webContents = undefined;
+  webContents.emit('destroyed');
+  assert.equal(peek.isOpen, false);
+  assert.deepEqual(children, []);
+  assert.equal(calls.closed, 1);
+});
+
+test('the header navigates the page and moves it to a tab or a split pane', async () => {
+  const { peek, calls, views } = fixture();
+  peek.open('https://example.com/', false, owner('tab-1'));
+  await opened(views);
+  const { closing, canGoBack, canGoForward, canSplit } = views.overlay.webContents.sent.at(-1);
+  assert.deepEqual([closing, canGoBack, canGoForward, canSplit], [false, true, false, true]);
+  let back = 0;
+  views.page.webContents.on('went-back', () => back++);
+  act(views, 'back');
+  act(views, 'reload');
+  assert.deepEqual([back, views.page.webContents.reloads], [1, 1]);
+  calls.canSplit = false;
+  act(views, 'split');
+  assert.equal(peek.isOpen, true);
+  calls.canSplit = true;
+  act(views, 'split');
+  assert.equal(peek.isOpen, false);
+  peek.open('https://example.com/', false, owner('tab-1'));
+  await opened(views);
+  act(views, 'promote');
+  assert.deepEqual(calls.splits, [true, false]);
 });
 
 test('promoting hands the loaded view to a tab with its privacy and drops the peek handlers', async () => {

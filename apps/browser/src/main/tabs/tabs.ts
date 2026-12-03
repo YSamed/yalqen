@@ -578,6 +578,10 @@ export class TabManager {
     return this.shown.some((tab) => tab.id === id);
   }
 
+  get canSplitActive(): boolean {
+    return this.activeId !== null && (this.splitOf(this.activeId)?.length ?? 1) < MAX_SPLIT_PANES;
+  }
+
   canSplitWithActive(id: TabId): boolean {
     const active = this.activeId;
     if (!active || active === id || !this.find(id)) return false;
@@ -1303,6 +1307,11 @@ export class TabManager {
   private openFromPinned(pinned: Tab, url: string): void {
     const opened = this.find(this.open(url, { activate: true, isPrivate: false }));
     if (opened && opened !== pinned) opened.openerId = pinned.id;
+  }
+
+  private peekFromPinned(pinned: Tab, url: string): void {
+    if (pinned.id === this.activeId) this.options.onPeek(url, pinned.isPrivate, pinned.developer);
+    else this.openFromPinned(pinned, url);
   }
 
   private unloadPinned(tab: Tab, pinnedUrl: string, neighbor: TabId | null): void {
@@ -2326,7 +2335,7 @@ export class TabManager {
   adoptView(
     view: WebContentsView,
     page: { url: string; title: string; isPrivate: boolean; developer?: boolean; interacted: boolean; edited: boolean },
-  ): void {
+  ): TabId {
     const opener = this.active();
     const tab = this.createRecord({ url: page.url, title: page.title }, page.isPrivate, page.developer ?? false);
     tab.space = this.space;
@@ -2340,6 +2349,7 @@ export class TabManager {
     this.mount(tab, view);
     this.dropForeignView(tab);
     this.activate(tab.id);
+    return tab.id;
   }
 
   // A dark site keeps a dark view behind it, so reloads and navigations do not flash white before the first paint.
@@ -2597,7 +2607,7 @@ export class TabManager {
       }
       if (this.keepsPinnedHome(tab, event.url)) {
         event.preventDefault();
-        this.openFromPinned(tab, event.url);
+        this.peekFromPinned(tab, event.url);
         return;
       }
       const navigation = internalNavigation(event.url);
@@ -2633,7 +2643,8 @@ export class TabManager {
         )
       ) {
         tab.activatedAt = 0;
-        if (opensPeek(disposition, features, url)) {
+        const leavesPinned = disposition === 'foreground-tab' && features === '' && this.keepsPinnedHome(tab, url);
+        if (opensPeek(disposition, features, url) || (leavesPinned && tab.id === this.activeId)) {
           this.options.onPeek(url, tab.isPrivate, tab.developer);
           return { action: 'deny' };
         }
@@ -2754,7 +2765,7 @@ export class TabManager {
       }
       if (this.keepsPinnedHome(tab, event.url)) {
         event.preventDefault();
-        this.openFromPinned(tab, event.url);
+        this.peekFromPinned(tab, event.url);
         return;
       }
       if (!this.options.upgradeHttp(event.url)) return;
