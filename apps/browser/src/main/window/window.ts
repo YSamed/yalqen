@@ -636,7 +636,17 @@ export class YalqenWindow {
       createOverlay: () => createOverlayView(preloadPath('peek-preload')),
       createPageView: (isPrivate, developer) => this.tabs.createPageView(isPrivate, developer),
       upgradeHttp: (url) => app.httpsOnly.upgrade(url),
-      onPromote: (page) => this.tabs.adoptView(page.view, page),
+      cursor: () => {
+        const { x, y } = screen.getCursorScreenPoint();
+        const content = this.window.getContentBounds();
+        return { x: x - content.x, y: y - content.y };
+      },
+      canSplit: () => this.tabs.canSplitActive,
+      onPromote: (page, split) => {
+        const opener = this.tabs.activeTabId;
+        const id = this.tabs.adoptView(page.view, page);
+        if (split && opener) this.tabs.splitInto(id, opener);
+      },
       onClosed: () => {
         if (this.window.isDestroyed()) return;
         if (!this.tabs.focusActive()) this.uiContents.focus();
@@ -883,6 +893,24 @@ export class YalqenWindow {
     };
     this.bookmarksPanelCache = { revision: bookmarks.revision, view };
     return view;
+  }
+
+  dismissPeek(): boolean {
+    if (!this.peek.isOpen) return false;
+    this.peek.dismiss();
+    return true;
+  }
+
+  promotePeek(): boolean {
+    if (!this.peek.isOpen) return false;
+    this.peek.promote();
+    return true;
+  }
+
+  reloadPeek(): boolean {
+    if (!this.peek.isOpen) return false;
+    this.peek.reload();
+    return true;
   }
 
   toggleFullScreen(): void {

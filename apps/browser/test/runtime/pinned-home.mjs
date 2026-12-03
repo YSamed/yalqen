@@ -26,10 +26,12 @@ const server = http.createServer((req, res) => {
   res.end(`<title>Pinned home test</title>
     <a id="same" href="/inbox/1">same site</a>
     <a id="bounce" href="/bounce">redirect</a>
-    <a id="away" href="http://localhost:${port}/elsewhere">other site</a>`);
+    <a id="away" href="http://localhost:${port}/elsewhere">other site</a>
+    <a id="blank" target="_blank" href="http://localhost:${port}/blank">other site in a new tab</a>`);
 });
 
 let stayHome = true;
+const peeked = [];
 let tabManager;
 async function eventually(predicate, label) {
   const start = Date.now();
@@ -60,6 +62,8 @@ app
       onPrivateEnded() {},
       freezeBackground: () => false,
       pinnedTabsStayHome: () => stayHome,
+      popupsAllowed: () => true,
+      onPeek: (url) => peeked.push(url),
       onVisit: () => null,
       onVisitTitle() {},
       onVisitFavicon() {},
@@ -72,6 +76,7 @@ app
     const clicks = {
       same: "setTimeout(() => document.getElementById('same').click())",
       away: "setTimeout(() => document.getElementById('away').click())",
+      blank: "setTimeout(() => document.getElementById('blank').click())",
       bounce: "setTimeout(() => document.getElementById('bounce').click())",
     };
     const click = (id, link) => tabManager.find(id).view.webContents.executeJavaScript(clicks[link]);
@@ -88,23 +93,25 @@ app
     const count = tabManager.tabs.length;
 
     await click(pinned, 'away');
-    await eventually(() => tabManager.tabs.length === count + 1, 'a new tab for the other site');
+    await eventually(() => peeked.at(-1) === `http://localhost:${port}/elsewhere`, 'a peek for the other site');
+    await click(pinned, 'blank');
+    await eventually(() => peeked.at(-1) === `http://localhost:${port}/blank`, 'a peek for a new-tab link');
+    await click(pinned, 'bounce');
+    await eventually(() => peeked.at(-1) === `http://localhost:${port}/redirected`, 'a peek for the redirect');
+    assert.equal(peeked.length, 3);
+    assert.equal(tabManager.tabs.length, count);
+    assert.equal(tabManager.activeId, pinned);
+    assert.equal(urlOf(pinned), `http://127.0.0.1:${port}/inbox/1`);
+
+    tabManager.activate(other);
+    await click(pinned, 'away');
+    await eventually(() => tabManager.tabs.length === count + 1, 'a new tab for a link in a background pinned tab');
     const away = tabManager.activeId;
-    assert.notEqual(away, pinned);
     await loaded(away, `http://localhost:${port}/elsewhere`);
     assert.equal(tabManager.snapshotFor(away).pinned, false);
-    assert.equal(urlOf(pinned), `http://127.0.0.1:${port}/inbox/1`);
-
+    assert.equal(peeked.length, 3);
     tabManager.close(away);
-    await eventually(() => tabManager.activeId === pinned, 'back on the pinned tab');
-
-    await click(pinned, 'bounce');
-    await eventually(() => tabManager.activeId !== pinned, 'a new tab for the redirect');
-    const bounced = tabManager.activeId;
-    await loaded(bounced, `http://localhost:${port}/redirected`);
-    assert.equal(urlOf(pinned), `http://127.0.0.1:${port}/inbox/1`);
-    tabManager.close(bounced);
-    await eventually(() => tabManager.activeId === pinned, 'back on the pinned tab after the redirect');
+    tabManager.activate(pinned);
 
     tabManager.navigate(`http://localhost:${port}/typed`);
     await eventually(() => tabManager.activeId !== pinned, 'a new tab for the typed address');
@@ -131,7 +138,7 @@ app
     await loaded(pinned, `http://localhost:${port}/elsewhere`);
 
     console.log(
-      'PASS: pinned tabs keep their site: links, redirects and typed addresses for other sites open new tabs, reloads start at the pinned address, and the setting turns it off',
+      'PASS: pinned tabs keep their site: links and redirects to other sites open in a peek, typed addresses and background links open new tabs, reloads start at the pinned address, and the setting turns it off',
     );
   })
   .catch((error) => {

@@ -1016,7 +1016,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.pageZoomHint': 'Kendi yakınlaştırması kaydedilmemiş sayfalara uygulanır.',
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
-    'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler yeni sekmede açılır.',
+    'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar önizlemede, yazılan adresler yeni sekmede açılır.',
   'settings.tabCleanup': 'Sekme temizleme kısayolu',
   'settings.tabCleanupHint':
     '⌘⇧K kısayolunu açar; bellek tasarrufunun uyuttuğu sabitlenmemiş sekmeleri kapatır. Sekmeleri temizle komutu kenar çubuğu menüsünde de vardır ve alt kısma sürüklenebilir. Kapanan sekmeleri Geçmiş’ten yeniden açabilirsiniz.',
@@ -1272,6 +1272,7 @@ export const tr: Record<MessageKey, string> = {
   'contextMenu.peekLink': 'Bağlantıya göz at',
   'linkPeek.pageTitle': 'Bağlantı önizleme',
   'linkPeek.promote': 'Sekmede aç',
+  'linkPeek.promoteTitle': 'Sekmede aç (⌘O)',
   'linkPeek.moveToMain': 'Ana pencereye taşı',
   'linkPeek.close': 'Kapat',
   'linkPeek.closeTitle': 'Kapat (Esc)',

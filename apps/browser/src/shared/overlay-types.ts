@@ -70,9 +70,14 @@ export const PeekChannel = {
 export interface PeekState {
   title: string;
   url: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  canSplit: boolean;
+  closing: boolean;
 }
 
-export type PeekAction = 'close' | 'promote';
+export type PeekAction = 'back' | 'forward' | 'reload' | 'split' | 'promote' | 'close' | 'opened' | 'closed';
 
 export interface PeekApi {
   onUpdate(listener: (state: PeekState) => void): () => void;

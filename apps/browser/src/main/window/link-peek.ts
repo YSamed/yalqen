@@ -1,12 +1,18 @@
-import type { BaseWindow, Rectangle, WebContents, WebContentsView } from 'electron';
+import type { BaseWindow, Point, Rectangle, WebContents, WebContentsView } from 'electron';
 import { getLocale } from '../../shared/i18n.js';
-import { peekLayout } from '../../shared/link-peek.js';
-import { PeekChannel, type PeekAction, type TabId } from '../../shared/types.js';
+import { peekLayout, peekOrigin } from '../../shared/link-peek.js';
+import { PeekChannel, type PeekAction, type PeekState, type TabId } from '../../shared/types.js';
 import { isActivation, isPeekable } from '../tabs/popups.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { raiseToTop } from './overlay-view.js';
 
-const PAGE_RADIUS = 12;
+const CLOSE_FALLBACK_MS = 600;
+
+// Electron drops a view's webContents once its page is destroyed, although the types say otherwise.
+function liveContents(view: WebContentsView): WebContents | null {
+  const contents = view.webContents as WebContents | undefined;
+  return contents && !contents.isDestroyed() ? contents : null;
+}
 
 export interface PeekedPage {
   view: WebContentsView;
@@ -28,10 +34,12 @@ export interface LinkPeekHost {
   page: string;
   docked?: boolean;
   area: () => Rectangle;
+  cursor?: () => Point;
+  canSplit?: () => boolean;
   createOverlay: () => WebContentsView;
   createPageView: (isPrivate: boolean, developer?: boolean) => WebContentsView;
   upgradeHttp: (url: string) => string | null;
-  onPromote: (page: PeekedPage) => void;
+  onPromote: (page: PeekedPage, split: boolean) => void;
   onClosed: () => void;
 }
 
@@ -46,11 +54,13 @@ interface OpenPeek {
   overlay: WebContentsView;
   title: string;
   ready: boolean;
+  opened: boolean;
   dispose: () => void;
 }
 
 export class LinkPeek {
   private current: OpenPeek | null = null;
+  private finishClosing: (() => void) | null = null;
 
   constructor(private readonly host: LinkPeekHost) {}
 
@@ -74,24 +84,28 @@ export class LinkPeek {
       overlay,
       title: '',
       ready: false,
+      opened: false,
       dispose: () => {},
     };
     this.current = current;
     current.dispose = this.listen(current);
-    const contents = page.webContents;
     this.go(current, url);
+    const area = this.host.area();
+    overlay.setBounds(area);
+    const origin = peekOrigin(this.host.cursor?.() ?? { x: -1, y: -1 }, area);
     void loadRenderer(overlay.webContents, this.host.page, {
       lang: getLocale(),
+      x: String(origin.x),
+      y: String(origin.y),
       ...(this.host.docked && { docked: '1' }),
     })
       .then(() => {
         if (this.current !== current || this.host.window.isDestroyed()) return;
         current.ready = true;
         this.host.window.contentView.addChildView(overlay);
-        this.host.window.contentView.addChildView(page);
         this.layout();
         this.push(current);
-        contents.focus();
+        overlay.webContents.focus();
       })
       .catch(() => {
         if (this.current === current) this.close();
@@ -99,28 +113,65 @@ export class LinkPeek {
   }
 
   close(): void {
+    this.finishClosing?.();
     const current = this.current;
     if (!current) return;
     this.release(current);
-    for (const { webContents } of [current.page, current.overlay]) if (!webContents.isDestroyed()) webContents.close();
+    for (const view of [current.page, current.overlay]) liveContents(view)?.close();
     this.host.onClosed();
   }
 
-  promote(): void {
+  // The card shrinks back to the link, so the overlay outlives the page for the length of that animation.
+  dismiss(): void {
+    const current = this.current;
+    if (!current?.ready || this.host.docked || !liveContents(current.overlay)) {
+      this.close();
+      return;
+    }
+    this.send(current, true);
+    this.current = null;
+    current.dispose();
+    const { window } = this.host;
+    const { webContents } = current.overlay;
+    if (!window.isDestroyed()) window.contentView.removeChildView(current.page);
+    liveContents(current.page)?.close();
+    const finish = () => {
+      if (this.finishClosing !== finish) return;
+      this.finishClosing = null;
+      clearTimeout(fallback);
+      if (!window.isDestroyed()) window.contentView.removeChildView(current.overlay);
+      if (!webContents.isDestroyed()) webContents.close();
+    };
+    const fallback = setTimeout(finish, CLOSE_FALLBACK_MS);
+    this.finishClosing = finish;
+    webContents.on('ipc-message', (_event, channel, action: PeekAction) => {
+      if (channel === PeekChannel.action && action === 'closed') finish();
+    });
+    this.host.onClosed();
+  }
+
+  reload(): void {
+    this.current?.page.webContents.reload();
+  }
+
+  promote(split = false): void {
     const current = this.current;
     if (!current) return;
     this.release(current);
     const { webContents } = current.page;
-    if (!current.overlay.webContents.isDestroyed()) current.overlay.webContents.close();
-    this.host.onPromote({
-      view: current.page,
-      url: webContents.getURL() || current.url,
-      title: webContents.getTitle() || current.title,
-      isPrivate: current.isPrivate,
-      developer: current.developer,
-      interacted: current.interacted,
-      edited: current.edited,
-    });
+    liveContents(current.overlay)?.close();
+    this.host.onPromote(
+      {
+        view: current.page,
+        url: webContents.getURL() || current.url,
+        title: webContents.getTitle() || current.title,
+        isPrivate: current.isPrivate,
+        developer: current.developer,
+        interacted: current.interacted,
+        edited: current.edited,
+      },
+      split,
+    );
   }
 
   closeUnless(owner: PeekOwner): void {
@@ -136,7 +187,42 @@ export class LinkPeek {
     const current = this.current;
     if (!current?.ready || this.host.window.isDestroyed()) return;
     raiseToTop(this.host.window, current.overlay);
-    raiseToTop(this.host.window, current.page);
+    if (current.opened) raiseToTop(this.host.window, current.page);
+  }
+
+  private showPage(current: OpenPeek): void {
+    if (this.current !== current || !current.ready || current.opened || this.host.window.isDestroyed()) return;
+    current.opened = true;
+    this.host.window.contentView.addChildView(current.page);
+    this.layout();
+    current.page.webContents.focus();
+  }
+
+  private run(current: OpenPeek, action: PeekAction): void {
+    const { webContents } = current.page;
+    switch (action) {
+      case 'back':
+        webContents.navigationHistory.goBack();
+        break;
+      case 'forward':
+        webContents.navigationHistory.goForward();
+        break;
+      case 'reload':
+        this.reload();
+        break;
+      case 'split':
+        if (this.host.canSplit?.()) this.promote(true);
+        break;
+      case 'promote':
+        this.promote();
+        break;
+      case 'close':
+        this.dismiss();
+        break;
+      case 'opened':
+        this.showPage(current);
+        break;
+    }
   }
 
   private release(current: OpenPeek): void {
@@ -167,7 +253,7 @@ export class LinkPeek {
     onPage('before-input-event', (event, input) => {
       if (this.host.docked || input.type !== 'keyDown' || input.key !== 'Escape') return;
       event.preventDefault();
-      this.close();
+      this.dismiss();
     });
     onPage('input-event', (_event, input) => {
       if (isActivation(input.type)) current.interacted = true;
@@ -186,14 +272,14 @@ export class LinkPeek {
       current.title = title;
       this.push(current);
     });
+    onPage('did-start-loading', () => this.push(current));
+    onPage('did-stop-loading', () => this.push(current));
     onPage('did-navigate', () => this.push(current));
     onPage('did-navigate-in-page', () => this.push(current));
     onPage('destroyed', () => this.close());
     onPage('render-process-gone', () => this.close());
     onOverlay('ipc-message', (_event, channel, action: PeekAction) => {
-      if (channel !== PeekChannel.action) return;
-      if (action === 'close') this.close();
-      else if (action === 'promote') this.promote();
+      if (channel === PeekChannel.action) this.run(current, action);
     });
     page.setWindowOpenHandler(({ url }) => {
       if (isPeekable(url)) this.go(current, url);
@@ -210,14 +296,25 @@ export class LinkPeek {
     const area = this.host.area();
     const { body } = peekLayout(area.width, area.height, this.host.docked ? 0 : undefined);
     current.overlay.setBounds(area);
-    current.page.setBorderRadius(this.host.docked ? 0 : PAGE_RADIUS);
     current.page.setBounds({ x: area.x + body.x, y: area.y + body.y, width: body.width, height: body.height });
   }
 
   private push(current: OpenPeek): void {
-    const { webContents } = current.overlay;
-    if (!current.ready || webContents.isDestroyed()) return;
-    const url = current.page.webContents.getURL();
-    webContents.send(PeekChannel.update, { title: current.title || url, url });
+    if (current.ready && liveContents(current.overlay) && liveContents(current.page)) this.send(current, false);
+  }
+
+  private send(current: OpenPeek, closing: boolean): void {
+    const page = current.page.webContents;
+    const url = page.getURL() || current.url;
+    const state: PeekState = {
+      title: current.title || url,
+      url,
+      loading: page.isLoading(),
+      canGoBack: page.navigationHistory.canGoBack(),
+      canGoForward: page.navigationHistory.canGoForward(),
+      canSplit: this.host.canSplit?.() ?? false,
+      closing,
+    };
+    current.overlay.webContents.send(PeekChannel.update, state);
   }
 }

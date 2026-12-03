@@ -963,7 +963,8 @@ export const zh = {
   'settings.pageZoom': '页面缩放',
   'settings.pageZoomHint': '适用于未保存缩放级别的页面。',
   'settings.pinnedTabsStayHome': '将固定标签页保留在其站点上',
-  'settings.pinnedTabsStayHomeHint': '固定标签页会在其固定的地址重新打开。其他站点的链接和输入的地址在新标签页中打开。',
+  'settings.pinnedTabsStayHomeHint':
+    '固定标签页会在其固定的地址重新打开。指向其他站点的链接在预览中打开，输入的地址在新标签页中打开。',
   'settings.tabCleanup': '标签页清理快捷方式',
   'settings.tabCleanupHint':
     '打开 ⌘⇧K 以关闭未固定的标签页，内存节省已进入睡眠状态。清理标签页也在侧边栏菜单中，您可以将其拖动到侧边栏页脚。从历史记录中重新打开关闭的标签页。',
@@ -1211,6 +1212,7 @@ export const zh = {
   'contextMenu.peekLink': '快速预览链接',
   'linkPeek.pageTitle': '链接预览',
   'linkPeek.promote': '在标签页中打开',
+  'linkPeek.promoteTitle': '在标签页中打开 (⌘O)',
   'linkPeek.moveToMain': '移至主窗口',
   'linkPeek.close': '关闭',
   'linkPeek.closeTitle': '关闭 (Esc)',
