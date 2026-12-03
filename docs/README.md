@@ -74,7 +74,7 @@ Netflix and Disney+ were not tested. Services that reserve HD or 4K for hardware
 
 ## Updates
 
-On Linux, the AppImage checks for updates, downloads them in the background and installs them when Yalqen quits. This is not yet verified. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
+On Linux, the AppImage checks for updates, downloads them in the background and installs them when you restart from the update button or quit Yalqen. Restarting to update was tested on Ubuntu 24.04 with X11; installing on an ordinary quit and Wayland are not yet verified. Versions up to 0.5.13 may not reopen after the update; open the AppImage again in that case. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
 
 On macOS, Yalqen checks for updates in the background and installs them on restart. To update through Homebrew instead:
 

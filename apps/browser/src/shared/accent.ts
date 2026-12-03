@@ -9,6 +9,7 @@ export const ACCENT_COLORS = [
   { id: 'ember', hex: '#e05317' },
 ] as const;
 export type AccentColorId = (typeof ACCENT_COLORS)[number]['id'];
+export const PRIVATE_ACCENT = '#d4d4d8';
 export const DEFAULT_ACCENT: AccentColorId = 'orange';
 
 const HEX = new Map<string, string>(ACCENT_COLORS.map(({ id, hex }) => [id, hex]));

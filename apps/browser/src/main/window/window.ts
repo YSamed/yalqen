@@ -90,6 +90,7 @@ import {
 } from '../../shared/previews.js';
 import { readPreview, CALENDAR_OPEN_SCRIPT, type PreviewTab } from '../tabs/previews.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
+import { isPeekable } from '../tabs/popups.js';
 import { createOverlayView } from './overlay-view.js';
 import { validTooltip } from '../../shared/tooltip.js';
 import { PageNotice } from './page-notice.js';
@@ -166,7 +167,7 @@ import { acquirePageWork, pageWorkBusy } from '../tabs/page-work.js';
 import { readingUrl } from '../../shared/reading-list.js';
 import { startupPages } from '../../shared/startup-pages.js';
 import type { WebAppInfo } from '../../shared/web-apps.js';
-import { ACCENT_COLORS, accentHex, type AccentColorId } from '../../shared/accent.js';
+import { ACCENT_COLORS, accentHex, PRIVATE_ACCENT, type AccentColorId } from '../../shared/accent.js';
 import { IS_MAC, openAsText } from '../platform.js';
 import { FloatingChat } from '../agent-bridge/floating-chat.js';
 import { hideFullScreenTitlebar, menuBarEdge } from './fullscreen-titlebar.js';
@@ -511,6 +512,8 @@ export class YalqenWindow {
       },
       freezeBackground: () => app.settings.get().discardAfterMinutes > 0,
       pinnedTabsStayHome: () => app.settings.get().pinnedTabsStayHome,
+      linkPeek: () => app.settings.get().linkPeek,
+      isFavorite: (url) => app.favorites.has(url),
       pictureInPicture: () => app.settings.get().pictureInPicture,
       spaceIds: () => this.spaces().map((space) => space.id),
       spaceSeed: (id) => app.workspaces.open(id),
@@ -633,6 +636,10 @@ export class YalqenWindow {
       window: this.window,
       page: rendererPath('peek.html'),
       area: () => this.pageArea,
+      colors: (isPrivate) =>
+        isPrivate && app.settings.get().tabModes
+          ? { accent: PRIVATE_ACCENT, tint: null }
+          : { accent: this.accent(), tint: this.menuTint() },
       createOverlay: () => createOverlayView(preloadPath('peek-preload')),
       createPageView: (isPrivate, developer) => this.tabs.createPageView(isPrivate, developer),
       upgradeHttp: (url) => app.httpsOnly.upgrade(url),
@@ -2023,6 +2030,9 @@ export class YalqenWindow {
     switch (action.type) {
       case 'new-tab':
         tabs.openInActiveMode(action.url);
+        break;
+      case 'open-chat-link':
+        if (isPeekable(action.url)) tabs.openChatLink(action.url);
         break;
       case 'set-tab-mode':
         if (isTabMode(action.mode) && tabs.activeTabId) void tabs.setMode(tabs.activeTabId, action.mode);

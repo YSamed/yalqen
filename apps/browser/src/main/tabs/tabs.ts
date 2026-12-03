@@ -28,7 +28,7 @@ import { withoutHash } from '../address-bar/url.js';
 import { signInUserAgent } from '../app/page-preferences.js';
 import { authRedirectExtension } from '../../shared/extension-bridge.js';
 import { unreadCount } from '../../shared/unread.js';
-import { leavesPinnedSite } from './pinned-home.js';
+import { leavesFavoriteSite, leavesPinnedSite } from './pinned-home.js';
 import { previewKind } from '../../shared/previews.js';
 import { PREVIEW_WORLD_ID, type PreviewTab } from './previews.js';
 import { REPO_URL, type RepoPromptAction } from '../app/repo-prompt.js';
@@ -151,6 +151,8 @@ interface TabManagerOptions {
   onDeveloperEnded?: () => void;
   freezeBackground: () => boolean;
   pinnedTabsStayHome?: () => boolean;
+  linkPeek?: () => boolean;
+  isFavorite?: (url: string) => boolean;
   pictureInPicture?: () => boolean;
   onChange: (persist: PersistChange) => void;
   spaceIds?: () => string[];
@@ -1309,8 +1311,20 @@ export class TabManager {
     if (opened && opened !== pinned) opened.openerId = pinned.id;
   }
 
-  private peekFromPinned(pinned: Tab, url: string): void {
-    if (pinned.id === this.activeId) this.options.onPeek(url, pinned.isPrivate, pinned.developer);
+  private peeksLinks(tab: Tab): boolean {
+    return tab.id === this.activeId && this.options.linkPeek?.() !== false;
+  }
+
+  private peeksFromFavorite(tab: Tab, url: string): boolean {
+    if (tab.pinnedUrl !== null || !this.peeksLinks(tab)) return false;
+    for (const [favorite, id] of this.favoriteTabs) {
+      if (id === tab.id && this.options.isFavorite?.(favorite)) return leavesFavoriteSite(favorite, tab.url, url);
+    }
+    return false;
+  }
+
+  private leavePinned(pinned: Tab, url: string): void {
+    if (this.peeksLinks(pinned)) this.options.onPeek(url, pinned.isPrivate, pinned.developer);
     else this.openFromPinned(pinned, url);
   }
 
@@ -1469,6 +1483,7 @@ export class TabManager {
     if (existing) {
       existing.space = this.space;
       this.dropForeignView(existing);
+      this.favoriteTabs.set(url, existing.id);
       this.activate(existing.id);
     } else this.favoriteTabs.set(url, this.open(url));
   }
@@ -2160,6 +2175,13 @@ export class TabManager {
     return this.open(url, modeFlags(mode));
   }
 
+  openChatLink(url: string): void {
+    const tab = this.active();
+    const switchesMode = tab && modeOf(tab) === 'normal' && this.opensInDeveloper(url);
+    if (tab && !switchesMode && this.peeksLinks(tab)) this.options.onPeek(url, tab.isPrivate, tab.developer);
+    else this.openInActiveMode(url);
+  }
+
   private opensInDeveloper(url?: string): boolean {
     return (
       !!url &&
@@ -2607,7 +2629,13 @@ export class TabManager {
       }
       if (this.keepsPinnedHome(tab, event.url)) {
         event.preventDefault();
-        this.peekFromPinned(tab, event.url);
+        this.leavePinned(tab, event.url);
+        return;
+      }
+      // Only a click peeks: a favorite that sends itself to a login page must load it in place.
+      if (mayOpenWindow(tab.activatedAt, Date.now(), false) && this.peeksFromFavorite(tab, event.url)) {
+        event.preventDefault();
+        this.options.onPeek(event.url, tab.isPrivate, tab.developer);
         return;
       }
       const navigation = internalNavigation(event.url);
@@ -2643,8 +2671,11 @@ export class TabManager {
         )
       ) {
         tab.activatedAt = 0;
-        const leavesPinned = disposition === 'foreground-tab' && features === '' && this.keepsPinnedHome(tab, url);
-        if (opensPeek(disposition, features, url) || (leavesPinned && tab.id === this.activeId)) {
+        const leavesHome =
+          disposition === 'foreground-tab' &&
+          features === '' &&
+          ((this.keepsPinnedHome(tab, url) && this.peeksLinks(tab)) || this.peeksFromFavorite(tab, url));
+        if (opensPeek(disposition, features, url) || leavesHome) {
           this.options.onPeek(url, tab.isPrivate, tab.developer);
           return { action: 'deny' };
         }
@@ -2765,7 +2796,7 @@ export class TabManager {
       }
       if (this.keepsPinnedHome(tab, event.url)) {
         event.preventDefault();
-        this.peekFromPinned(tab, event.url);
+        this.leavePinned(tab, event.url);
         return;
       }
       if (!this.options.upgradeHttp(event.url)) return;

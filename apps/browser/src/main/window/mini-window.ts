@@ -1,4 +1,5 @@
 import { BaseWindow, type WebContentsView } from 'electron';
+import type { PeekColors } from '../../shared/types.js';
 import { LinkPeek, type PeekedPage } from './link-peek.js';
 
 const WIDTH = 480;
@@ -7,6 +8,7 @@ const HEIGHT = 680;
 export interface MiniWindowHost {
   page: string;
   icon: string;
+  colors: () => PeekColors;
   createPageView: () => WebContentsView;
   createOverlay: () => WebContentsView;
   upgradeHttp: (url: string) => string | null;
@@ -26,6 +28,7 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
     window,
     page: host.page,
     docked: true,
+    colors: host.colors,
     area: () => {
       const { width, height } = window.getContentBounds();
       return { x: 0, y: 0, width, height };

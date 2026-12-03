@@ -22,6 +22,7 @@ export interface SettingsValues {
   panelCollapsed: boolean;
   addressInSidebar: boolean;
   pinnedTabsStayHome: boolean;
+  linkPeek: boolean;
   manualTabCleanup: boolean;
   tabModes: boolean;
   autoDeveloperMode: boolean;

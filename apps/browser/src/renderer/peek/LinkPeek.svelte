@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { accentCss } from '../../shared/accent';
   import { displayHost } from '../../shared/hosts';
   import { PEEK_HEADER, peekLayout } from '../../shared/link-peek';
   import type { PeekState } from '../../shared/types';
@@ -93,7 +94,10 @@
 <div
   class="card"
   class:docked
+  class:tinted={!!current?.tint}
   class:waiting={!current}
+  style:--accent={current && accentCss(current.accent)}
+  style:--frame-primary={current?.tint}
   role="dialog"
   aria-label={t('linkPeek.pageTitle')}
   style:left="{card.x}px"
@@ -200,6 +204,13 @@
       --card: #1c1c1f;
       --hair: rgb(255 255 255 / 0.1);
     }
+  }
+
+  .card.tinted {
+    --card: light-dark(
+      color-mix(in srgb, var(--frame-primary) 4%, #fff),
+      color-mix(in srgb, var(--frame-primary) 12%, #1c1c1f)
+    );
   }
 
   header {

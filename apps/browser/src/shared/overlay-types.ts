@@ -71,7 +71,12 @@ export const PeekChannel = {
   action: 'yalqen-peek:action',
 } as const;
 
-export interface PeekState {
+export interface PeekColors {
+  accent: string;
+  tint: string | null;
+}
+
+export interface PeekState extends PeekColors {
   title: string;
   url: string;
   loading: boolean;
