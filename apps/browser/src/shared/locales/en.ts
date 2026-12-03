@@ -987,7 +987,7 @@ export const en = {
   'settings.pageZoomHint': 'Applies to pages without a saved zoom level.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
-    'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open in a new tab.',
+    'Pinned tabs reopen at the address they were pinned at. Links to other sites open in a peek, and typed addresses open in a new tab.',
   'settings.tabCleanup': 'Tab cleanup shortcut',
   'settings.tabCleanupHint':
     'Turns on ⌘⇧K to close unpinned tabs memory saving has put to sleep. Clean tabs is also in the sidebar menu, and you can drag it to the sidebar footer. Reopen closed tabs from History.',
@@ -1241,6 +1241,7 @@ export const en = {
   'contextMenu.peekLink': 'Peek Link',
   'linkPeek.pageTitle': 'Link preview',
   'linkPeek.promote': 'Open in tab',
+  'linkPeek.promoteTitle': 'Open in tab (⌘O)',
   'linkPeek.moveToMain': 'Move to main window',
   'linkPeek.close': 'Close',
   'linkPeek.closeTitle': 'Close (Esc)',

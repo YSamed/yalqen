@@ -48,6 +48,7 @@ export function installAppMenu(host: AppMenuHost): void {
         newPrivateTab: inWindow((window) => window.tabs.open(NEW_TAB_URL, { isPrivate: true })),
         closeTab: () => {
           const window = current();
+          if (window?.dismissPeek()) return;
           if (window && window.tabs.count === 1) {
             window.close();
             return;
@@ -71,7 +72,10 @@ export function installAppMenu(host: AppMenuHost): void {
         find: () => current()?.openFind(),
         findNext: (forward) => current()?.openFind(forward),
         home: inWindow((window) => window.goHome()),
-        reload: () => current()?.tabs.reload(),
+        reload: () => {
+          const window = current();
+          if (!window?.reloadPeek()) window?.tabs.reload();
+        },
         hardReload: () => current()?.tabs.reloadIgnoringCache(),
         toggleReader: () => {
           const window = current(),
@@ -135,7 +139,9 @@ export function installAppMenu(host: AppMenuHost): void {
         print: () => current()?.print(),
         savePdf: () => void current()?.savePageAsPdf(),
         savePage: () => void current()?.savePageOffline(),
-        openFile: inWindow((window) => void window.openLocalFiles()),
+        openFile: inWindow((window) => {
+          if (!window.promotePeek()) void window.openLocalFiles();
+        }),
         viewSource: () => current()?.tabs.viewSource(),
         devCommand: (id) => current()?.runDevCommand(id),
       },
