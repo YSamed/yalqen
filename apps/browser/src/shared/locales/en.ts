@@ -1055,6 +1055,8 @@ export const en = {
   'settings.blockThirdPartyCookies': 'Block third-party cookies',
   'settings.blockThirdPartyCookiesHint':
     'Makes it harder for other sites to track you across the web through embedded content. Some embedded sign-in and comment fields may not work.',
+  'settings.confirmQuit': 'Ask before quitting',
+  'settings.confirmQuitHint': 'Shows a question when you quit Yalqen with ⌘Q or from the menu.',
   'settings.askBeforeDownload': 'Ask before downloading',
   'settings.screenshotsInDownloads': 'Show screenshots in downloads',
   'settings.screenshotsInDownloadsHint':
@@ -1661,6 +1663,11 @@ export const en = {
   'siteData.unmeasurable': "Couldn't Measure Storage Size",
   'siteData.sharedCookies': 'Shared {domain} cookies: {count}',
   'siteData.clear': 'Delete Site Data and Cookies…',
+  'quit.title': 'Are you sure you want to quit Yalqen?',
+  'quit.message': 'You may lose unsaved work in your tabs.',
+  'quit.confirm': 'Quit',
+  'quit.cancel': 'Cancel',
+  'quit.always': 'Always quit',
   'siteData.confirmTitle': 'Delete data for {host}?',
   'siteData.confirmDetail':
     "This site's cookies ({count}) and storage will be deleted. You may be signed out of this site.",

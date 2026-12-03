@@ -72,6 +72,7 @@ test('unknown or mistyped fields fall back', () => {
       pictureInPicture: false,
       autoUpdate: true,
       autoUpdateExtensions: true,
+      confirmQuit: true,
       askBeforeDownload: true,
       screenshotsInDownloads: false,
       downloadDirectory: null,
@@ -160,6 +161,12 @@ test('the sidebar media player is on by default and stays off once turned off', 
   assert.deepEqual(sanitizeSettings({}).sidebarWidgets, ['media']);
   assert.deepEqual(sanitizeSettings({ sidebarWidgets: [] }).sidebarWidgets, []);
   assert.deepEqual(sanitizeSettings({ sidebarWidgets: ['clock', 'media', 'media', 3] }).sidebarWidgets, ['media']);
+});
+
+test('asking before quit is on by default and stays off once turned off', () => {
+  assert.equal(sanitizeSettings(null).confirmQuit, true);
+  assert.equal(sanitizeSettings({ confirmQuit: false }).confirmQuit, false);
+  assert.equal(sanitizeSettings({ confirmQuit: 'no' }).confirmQuit, true);
 });
 
 test('clearing site data on quit is off by default and kept once turned on', () => {

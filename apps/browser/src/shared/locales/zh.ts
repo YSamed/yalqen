@@ -1012,6 +1012,8 @@ export const zh = {
   'settings.blockThirdPartyCookies': '阻止第三方 cookie',
   'settings.blockThirdPartyCookiesHint':
     '使其他网站更难通过嵌入内容在网络上跟踪您。某些嵌入式登录和评论字段可能不起作用。',
+  'settings.confirmQuit': '退出前询问',
+  'settings.confirmQuitHint': '使用 ⌘Q 或菜单退出 Yalqen 时显示确认。',
   'settings.askBeforeDownload': '下载前询问',
   'settings.screenshotsInDownloads': '在下载中显示屏幕截图',
   'settings.screenshotsInDownloadsHint':
@@ -1582,6 +1584,11 @@ export const zh = {
   'siteData.unmeasurable': '无法测量存储大小',
   'siteData.sharedCookies': '共享 {domain} cookie：{count}',
   'siteData.clear': '删除站点数据和 Cookie…',
+  'quit.title': '确定要退出 Yalqen 吗？',
+  'quit.message': '标签页中未保存的内容可能会丢失。',
+  'quit.confirm': '退出',
+  'quit.cancel': '取消',
+  'quit.always': '始终退出',
   'siteData.confirmTitle': '删除 {host} 的数据？',
   'siteData.confirmDetail': '此站点的 cookie ({count}) 和存储将被删除。您可能已退出此网站。',
   'siteData.confirmShared':

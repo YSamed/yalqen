@@ -1,5 +1,5 @@
 import { dialog, ipcMain, type BaseWindow, type IpcMainEvent, type WebContents, type WebContentsView } from 'electron';
-import { ConfirmChannel, type ConfirmRequest } from '../../shared/types.js';
+import { ConfirmChannel, type ConfirmAnswer, type ConfirmRequest } from '../../shared/types.js';
 import { getLocale } from '../../shared/i18n.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { createOverlayView, raiseToTop } from './overlay-view.js';
@@ -15,7 +15,7 @@ interface OpenDialog {
   window: BaseWindow;
   view: WebContentsView;
   returnFocus?: WebContents;
-  resolve: (confirmed: boolean) => void;
+  resolve: (answer: ConfirmAnswer) => void;
 }
 
 async function nativeConfirm(request: ConfirmRequest): Promise<boolean> {
@@ -43,6 +43,10 @@ export class ConfirmDialog {
     returnFocus?: WebContents,
   ): Promise<boolean> {
     if (!window) return nativeConfirm(request);
+    return (await this.ask(window, request, returnFocus)) === true;
+  }
+
+  async ask(window: BaseWindow, request: ConfirmRequest, returnFocus?: WebContents): Promise<ConfirmAnswer> {
     if (this.current || window.isDestroyed()) return false;
     return new Promise((resolve) => {
       const view = createOverlayView(this.options.preload);
@@ -75,7 +79,7 @@ export class ConfirmDialog {
     this.cancel();
   }
 
-  private finish(confirmed: boolean): void {
+  private finish(answer: ConfirmAnswer): void {
     const current = this.current;
     if (!current) return;
     this.current = null;
@@ -87,7 +91,7 @@ export class ConfirmDialog {
     }
     if (!view.webContents.isDestroyed()) view.webContents.close();
     if (returnFocus && !returnFocus.isDestroyed()) returnFocus.focus();
-    resolve(confirmed);
+    resolve(answer);
   }
 
   private readonly cancel = (): void => this.finish(false);
@@ -99,7 +103,8 @@ export class ConfirmDialog {
     current.view.setBounds({ x: 0, y: 0, width, height });
   };
 
-  private readonly onAnswer = (event: IpcMainEvent, confirmed: unknown): void => {
-    if (this.current && event.sender === this.current.view.webContents) this.finish(confirmed === true);
+  private readonly onAnswer = (event: IpcMainEvent, answer: unknown): void => {
+    if (this.current && event.sender === this.current.view.webContents)
+      this.finish(answer === true || answer === 'always' ? answer : false);
   };
 }

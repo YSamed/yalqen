@@ -176,6 +176,16 @@
     </SettingRow>
   {/if}
 
+  {#if IS_MAC}
+    <SettingRow title={t('settings.confirmQuit')} hint={t('settings.confirmQuitHint')}>
+      <Switch
+        label={t('settings.confirmQuit')}
+        checked={values.confirmQuit}
+        onchange={(checked) => update({ confirmQuit: checked })}
+      />
+    </SettingRow>
+  {/if}
+
   <h2>{t('settings.downloads')}</h2>
   <SettingRow title={t('settings.downloadDirectory')} detail={view.downloadDirectory}>
     <Button variant="tonal" disabled={choosingDirectory} onclick={chooseDirectory}>

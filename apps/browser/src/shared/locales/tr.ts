@@ -1065,6 +1065,8 @@ export const tr: Record<MessageKey, string> = {
   'settings.blockThirdPartyCookies': 'Üçüncü taraf çerezleri engelle',
   'settings.blockThirdPartyCookiesHint':
     'Başka sitelerin, gömülü içeriklerle sizi siteler arasında izlemesini zorlaştırır. Bazı gömülü oturum açma ve yorum alanları çalışmayabilir.',
+  'settings.confirmQuit': 'Çıkmadan önce sor',
+  'settings.confirmQuitHint': '⌘Q ile veya menüden çıkarken onay ister.',
   'settings.askBeforeDownload': 'İndirmeden önce sor',
   'settings.screenshotsInDownloads': 'Ekran görüntülerini indirmelerde göster',
   'settings.screenshotsInDownloadsHint':
@@ -1673,6 +1675,11 @@ export const tr: Record<MessageKey, string> = {
   'siteData.unmeasurable': 'Depolama boyutu ölçülemedi',
   'siteData.sharedCookies': '{domain} ortak çerezleri: {count}',
   'siteData.clear': 'Site verilerini ve çerezleri sil…',
+  'quit.title': 'Yalqen’den çıkmak istiyor musunuz?',
+  'quit.message': 'Sekmelerdeki kaydedilmemiş işleriniz kaybolabilir.',
+  'quit.confirm': 'Çık',
+  'quit.cancel': 'Vazgeç',
+  'quit.always': 'Her zaman çık',
   'siteData.confirmTitle': '{host} için veriler silinsin mi?',
   'siteData.confirmDetail': 'Bu sitenin çerezleri ({count}) ve depolaması silinir. Bu sitedeki oturumunuz kapanabilir.',
   'siteData.confirmShared':
