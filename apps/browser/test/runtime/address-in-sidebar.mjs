@@ -29,7 +29,8 @@ finish(
     const field = await ui.center(address);
     const toggle = await ui.center('.panel .buttons .panel-toggle');
     const reload = await ui.center(label('Reload'));
-    assert.ok(toggle.left >= 80 && reload.right <= field.right);
+    assert.ok(reload.right <= field.right);
+    if (process.platform === 'darwin') assert.ok(toggle.left >= 80);
     assert.equal(toggle.right - toggle.left, 24);
     console.log('PASS: the sidebar keeps its width and the buttons fit beside the traffic lights');
 
