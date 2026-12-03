@@ -219,6 +219,11 @@
   </SettingRow>
 
   <h2>{t('settings.importData')}</h2>
+  {#if IS_MAC}
+    <SettingRow title={t('settings.importBrowser')} hint={t('settings.importBrowserHint')}>
+      <Button variant="primary" onclick={() => api.showImportScreen()}>{t('settings.importEllipsis')}</Button>
+    </SettingRow>
+  {/if}
   <SettingRow title={t('settings.importBookmarks')} hint={t('settings.importBookmarksHint')}>
     <Button variant="tonal" onclick={() => api.showImportMenu('bookmarks')}>{t('settings.importEllipsis')}</Button>
   </SettingRow>

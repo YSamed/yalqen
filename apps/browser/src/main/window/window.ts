@@ -55,6 +55,7 @@ import type { BookmarkImportResult, HistoryImportResult } from '../library/brows
 import type { CertificateExceptions } from '../privacy/certificates.js';
 import type { CommandBar, CommandBarHost } from '../address-bar/command-bar.js';
 import type { ConfirmDialog } from './confirm-dialog.js';
+import type { ImportScreen } from './import-screen.js';
 import { contextMenuTemplate } from './context-menu.js';
 import {
   autoReloadSeconds,
@@ -220,6 +221,7 @@ export interface AppContext {
   commandBar: CommandBar;
   findBar: FindBar;
   confirmDialog: ConfirmDialog;
+  importScreen: ImportScreen;
   history: HistoryStore;
   repoPrompt: RepoPrompt;
   dismissUpdate: () => void;
@@ -529,6 +531,7 @@ export class YalqenWindow {
         this.peek.keepOnTop();
         this.findBar.keepOnTop(this.window);
         this.commandBar.keepOnTop(this.window);
+        app.importScreen.keepOnTop(this.window);
         app.confirmDialog.keepOnTop(this.window);
         this.pushState();
         app.onWindowChange(persist);

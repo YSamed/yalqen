@@ -102,6 +102,10 @@ export class SessionStore {
     this.json = new JsonFile(this.file, 'session');
   }
 
+  isFirstLaunch(): boolean {
+    return !fs.existsSync(this.file);
+  }
+
   load(): SavedSession | null {
     try {
       const data = JSON.parse(fs.readFileSync(this.file, 'utf8')) as SavedSession | ({ version: 1 } & SavedWindow);

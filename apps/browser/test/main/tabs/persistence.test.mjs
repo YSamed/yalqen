@@ -9,6 +9,20 @@ const { SessionStore, captureSavedHistory, pinnedOnly, trimHistory } = persisten
 const tab = (url) => ({ id: 'tab', url, title: url, faviconUrl: null, pinnedUrl: null, history: null });
 const session = (url) => ({ version: 2, windows: [{ activeTabId: null, tabs: [tab(url)] }] });
 
+test('only a profile that never saved a session is a first launch', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-session-'));
+  try {
+    const store = new SessionStore(dir);
+    assert.equal(store.isFirstLaunch(), true);
+    store.saveNow(session('first'));
+    assert.equal(store.isFirstLaunch(), false);
+    fs.writeFileSync(path.join(dir, 'tabs.json'), 'broken');
+    assert.equal(store.isFirstLaunch(), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('frequent changes are coalesced into one background save', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-session-'));
   try {
