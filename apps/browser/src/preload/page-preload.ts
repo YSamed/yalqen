@@ -524,7 +524,15 @@ function generationFields(
   return { password, inputs, length: Math.max(minimum, Math.min(20, maximum)) };
 }
 
-async function fillLogin(target?: HTMLInputElement): Promise<void> {
+// Page scripts can read a filled password, so it waits for a real click or Tab on a login field. Focus is not enough
+// because a script can move it. Keyup is not safe either: its target follows focus moved during keydown.
+function fillFromGesture(event: Event): void {
+  if (!event.isTrusted || !(event.target instanceof Element)) return;
+  const field = event.target instanceof HTMLInputElement ? event.target : event.target.closest('label')?.control;
+  if (field instanceof HTMLInputElement) void fillLogin(field, true);
+}
+
+async function fillLogin(target?: HTMLInputElement, byUser = false): Promise<void> {
   target ??= document.activeElement instanceof HTMLInputElement ? document.activeElement : undefined;
   const generation = generationFields(target);
   if (generation) {
@@ -554,10 +562,11 @@ async function fillLogin(target?: HTMLInputElement): Promise<void> {
   const fields = loginFields(before.password);
   if (!fields || fields.password !== before.password || choices.length === 0) return;
   showPicker(fields, chooseLabel);
-  if (fields.password.value || filledPasswords.has(fields.password)) return;
-  const choice = selectLogin(choices, fields.username?.value ?? '');
-  if (!choice) return;
+  if (!byUser || fields.password.value || filledPasswords.has(fields.password)) return;
+  if (target !== fields.password && target !== fields.username) return;
   const typed = fields.username?.value;
+  const choice = selectLogin(choices, typed ?? '');
+  if (!choice) return;
   const login = (await ipcRenderer
     .invoke(PageChannel.fillSavedLogin, choice.id)
     .catch(() => null)) as SubmittedCredential | null;
@@ -620,6 +629,14 @@ if (window === window.top && (location.protocol === 'https:' || location.protoco
     'focusin',
     (event) => {
       if (event.target instanceof HTMLInputElement) void fillLogin(event.target);
+    },
+    { capture: true },
+  );
+  document.addEventListener('pointerdown', fillFromGesture, { capture: true, passive: true });
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) fillFromGesture(event);
     },
     { capture: true },
   );

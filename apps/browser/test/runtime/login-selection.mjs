@@ -25,7 +25,7 @@ const server = http.createServer((request, response) => {
       '<form><input autocomplete="username"><input type="password" autocomplete="new-password"><input type="password" autocomplete="new-password"></form>',
     );
   else
-    response.end(`<form><input id="username" autocomplete="username" ${request.url === '/readonly' ? 'value="ada" readonly' : ''}><input id="password" type="password" autocomplete="current-password"></form>
+    response.end(`<form><input id="username" autocomplete="username" ${request.url === '/readonly' ? 'value="ada" readonly' : ''}><input id="password" type="password" autocomplete="current-password"><label for="username">Name</label></form><p>Text</p><input id="search">
     <script>window.inputEvents=[];document.addEventListener('input', e=>inputEvents.push(e.target.id));</script>`);
 });
 
@@ -162,8 +162,62 @@ app
     );
     store.remove(store.choices(origin).find((choice) => choice.username === 'ada').id);
     const single = await open(`${origin}/login`);
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 250));
+    const values = (contents) => contents.executeJavaScript('[username.value,password.value]');
+    await eventually(single, "!!document.querySelector('[data-yalqen-login-picker]')");
+    await single.executeJavaScript(`
+      for (const input of [username, password]) {
+        input.focus();
+        input.click();
+        input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      }
+      document.activeElement.blur();
+    `);
+    await pause();
+    assert.deepEqual(await values(single), ['', '']);
+    await clickPicker(single, 'body > p');
+    await pause();
+    assert.deepEqual(await values(single), ['', '']);
+    await clickPicker(single, '#password');
     await eventually(single, "password.value === 'secret-g'");
+    assert.deepEqual(await values(single), ['grace', 'secret-g']);
+
+    const labelled = await open(`${origin}/login`);
+    await clickPicker(labelled, 'label');
+    await eventually(labelled, "username.value === 'grace' && password.value === 'secret-g'");
+
+    const keyboard = await open(`${origin}/login`);
+    await keyboard.executeJavaScript("username.focus(); username.value = 'someone-else'");
+    const tab = () => {
+      keyboard.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+      keyboard.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+    };
+    keyboard.focus();
+    tab();
+    await eventually(keyboard, 'document.activeElement === password');
+    await pause();
+    assert.deepEqual(await values(keyboard), ['someone-else', '']);
+    await keyboard.executeJavaScript("username.focus(); username.value = 'grace'");
+    tab();
+    await eventually(keyboard, "password.value === 'secret-g'");
+
+    const hijacked = await open(`${origin}/login`);
+    await hijacked.executeJavaScript(`
+      window.redirects = 0;
+      addEventListener('keydown', (event) => { redirects++; event.preventDefault(); password.focus(); }, true);
+      search.focus();
+    `);
+    hijacked.focus();
+    hijacked.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+    hijacked.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+    await eventually(hijacked, 'redirects === 1 && document.activeElement === password');
+    await pause();
+    assert.deepEqual(await values(hijacked), ['', '']);
+
     const readonly = await open(`${origin}/readonly`);
+    await clickPicker(readonly, '#password');
+    await pause();
     assert.equal(await readonly.executeJavaScript('password.value'), '');
     console.log(
       'PASS: real password choice, account switching, input events, navigation and private/frame/form safeguards',

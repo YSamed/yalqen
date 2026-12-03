@@ -42,8 +42,8 @@ interface Submission {
   credential: SubmittedCredential;
 }
 
+// The prompt accepts Touch ID or the account password. Only macOS has it, so other systems confirm nothing.
 export async function confirmOwner(reason: string): Promise<boolean> {
-  if (!systemPreferences.canPromptTouchID()) return true;
   try {
     await systemPreferences.promptTouchID(reason);
     return true;
