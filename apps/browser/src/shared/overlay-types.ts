@@ -1,3 +1,4 @@
+import type { PeekFrame } from './link-peek.js';
 export interface ConfirmRequest {
   icon: 'extensions' | 'trash' | 'close';
   image?: string;
@@ -69,6 +70,7 @@ export interface FindBarApi {
 export const PeekChannel = {
   update: 'yalqen-peek:update',
   action: 'yalqen-peek:action',
+  frame: 'yalqen-peek:frame',
 } as const;
 
 export interface PeekColors {
@@ -91,4 +93,5 @@ export type PeekAction = 'back' | 'forward' | 'reload' | 'split' | 'promote' | '
 export interface PeekApi {
   onUpdate(listener: (state: PeekState) => void): () => void;
   send(action: PeekAction): void;
+  setFrame(frame: PeekFrame): void;
 }

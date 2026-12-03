@@ -1,7 +1,6 @@
 <script lang="ts">
   import { DEFAULT_ZOOM_FACTORS, type SettingsValues } from '../../shared/types';
   import { t } from '../../shared/i18n';
-  import { platformKeys } from '../../shared/tooltip';
   import { IS_MAC } from '../platform';
   import Select from '../ui/Select.svelte';
   import Switch from '../ui/Switch.svelte';
@@ -116,13 +115,6 @@
       label={t('settings.pageSwipe')}
       checked={values.pageSwipe}
       onchange={(checked) => update({ pageSwipe: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.tabCleanup')} hint={platformKeys(t('settings.tabCleanupHint'), IS_MAC)}>
-    <Switch
-      label={t('settings.tabCleanup')}
-      checked={values.manualTabCleanup}
-      onchange={(checked) => update({ manualTabCleanup: checked })}
     />
   </SettingRow>
   <SettingRow title={t('settings.tabModes')} hint={t('settings.tabModesHint')}>

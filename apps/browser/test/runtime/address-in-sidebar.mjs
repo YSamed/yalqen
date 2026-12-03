@@ -20,6 +20,19 @@ finish(
     assert.ok(layout.chromeHeight < 10);
     console.log('PASS: the address sits in the sidebar and no toolbar is above the page');
 
+    const { panelWidth } = layout;
+    ui.push({ ...state, addressInSidebar: false });
+    await ui.center('.toolbar');
+    await ui.settle();
+    assert.equal(layout.panelWidth, panelWidth);
+    ui.push(state);
+    const field = await ui.center(address);
+    const toggle = await ui.center('.panel .buttons .panel-toggle');
+    const reload = await ui.center(label('Reload'));
+    assert.ok(toggle.left >= 80 && reload.right <= field.right);
+    assert.equal(toggle.right - toggle.left, 24);
+    console.log('PASS: the sidebar keeps its width and the buttons fit beside the traffic lights');
+
     await ui.click(address);
     await ui.click(label('Back'));
     await ui.click(label('Reload'));

@@ -14,7 +14,7 @@ export function footerButton(
   item: SidebarFooterItem,
   send: (action: UiAction) => void,
   openMenu: (kind: SidebarMenuKind, button: HTMLElement) => void,
-  idleTabs = 0,
+  cleanableTabs = 0,
 ): FooterButton {
   switch (item) {
     case 'history':
@@ -55,7 +55,7 @@ export function footerButton(
     case 'clean-tabs':
       return {
         icon: 'broom',
-        label: idleTabs > 0 ? t('tabPanel.cleanTabs', { count: idleTabs }) : t('tabPanel.noTabsToClean'),
+        label: cleanableTabs > 0 ? t('tabPanel.cleanTabs', { count: cleanableTabs }) : t('tabPanel.noTabsToClean'),
         run: () => send({ type: 'clean-tabs' }),
       };
     case 'settings':

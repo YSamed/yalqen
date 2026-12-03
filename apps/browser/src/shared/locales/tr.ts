@@ -1023,9 +1023,6 @@ export const tr: Record<MessageKey, string> = {
   'settings.linkPeek': 'Bağlantıları önizlemede aç',
   'settings.linkPeekHint':
     'Sohbetteki bağlantılara, favorilerde ve sabitlenmiş sekmelerde başka sitelere giden bağlantılara uygulanır. Kapalıyken favoriler aynı sekmede, sohbet ve sabitlenmiş sekmeler yeni sekmede açar. Shift ile tıklama her zaman önizleme açar.',
-  'settings.tabCleanup': 'Sekme temizleme kısayolu',
-  'settings.tabCleanupHint':
-    '⌘⇧K kısayolunu açar; bellek tasarrufunun uyuttuğu sabitlenmemiş sekmeleri kapatır. Sekmeleri temizle komutu kenar çubuğu menüsünde de vardır ve alt kısma sürüklenebilir. Kapanan sekmeleri Geçmiş’ten yeniden açabilirsiniz.',
   'settings.tabModes': 'Sekme modları',
   'settings.tabModesHint':
     'Adres çubuğuna Normal, Geliştirici ve Gizli seçicisi ekler. Sekme seçilen modda aynı pencerede yeniden yüklenir ve pencere onun görünümünü alır.',
@@ -1282,6 +1279,7 @@ export const tr: Record<MessageKey, string> = {
   'linkPeek.promote': 'Sekmede aç',
   'linkPeek.promoteTitle': 'Sekmede aç (⌘O)',
   'linkPeek.moveToMain': 'Ana pencereye taşı',
+  'linkPeek.resize': 'Önizlemeyi boyutlandır (ok tuşları; sıfırlamak için çift tıkla)',
   'linkPeek.close': 'Kapat',
   'linkPeek.closeTitle': 'Kapat (Esc)',
   'contextMenu.downloadLink': 'Bağlantıyı indir',
