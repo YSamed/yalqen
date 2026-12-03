@@ -44,6 +44,7 @@ test('unknown or mistyped fields fall back', () => {
       spaceRules: [],
       panelCollapsed: false,
       pinnedTabsStayHome: true,
+      linkPeek: true,
       manualTabCleanup: false,
       tabModes: false,
       autoDeveloperMode: true,
@@ -100,6 +101,9 @@ test('keeping pinned tabs on their site is off by default and kept once turned o
   assert.equal(sanitizeSettings(null).pinnedTabsStayHome, true);
   assert.equal(sanitizeSettings({ pinnedTabsStayHome: false }).pinnedTabsStayHome, false);
   assert.equal(sanitizeSettings({ pinnedTabsStayHome: 'yes' }).pinnedTabsStayHome, true);
+  assert.equal(sanitizeSettings(null).linkPeek, true);
+  assert.equal(sanitizeSettings({ linkPeek: false }).linkPeek, false);
+  assert.equal(sanitizeSettings({ linkPeek: 'yes' }).linkPeek, true);
   assert.equal(sanitizeSettings(null).stripTrackingOnCopy, true);
   assert.equal(sanitizeSettings({ stripTrackingOnCopy: false }).stripTrackingOnCopy, false);
   assert.equal(sanitizeSettings({ stripTrackingOnCopy: 'no' }).stripTrackingOnCopy, true);

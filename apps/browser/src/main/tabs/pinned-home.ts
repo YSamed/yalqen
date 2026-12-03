@@ -27,3 +27,7 @@ export function leavesPinnedSite(pinnedUrl: string, target: string): boolean {
   if (!home || !destination || home === destination) return false;
   return !isSignIn(url);
 }
+
+export function leavesFavoriteSite(favoriteUrl: string, current: string, target: string): boolean {
+  return siteOf(current) === siteOf(favoriteUrl) && leavesPinnedSite(favoriteUrl, target);
+}
