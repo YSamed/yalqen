@@ -142,6 +142,30 @@ test('backend events become statuses and a ready update can be installed', async
   ]);
 });
 
+test(
+  'installing from an AppImage hides the desktop selector from the installer only',
+  { skip: process.platform !== 'linux' },
+  async (t) => {
+    const { APPIMAGE, CHROME_DESKTOP } = process.env;
+    t.after(() => {
+      for (const [name, value] of Object.entries({ APPIMAGE, CHROME_DESKTOP })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    });
+    process.env.APPIMAGE = '/tmp/Yalqen.AppImage';
+    process.env.CHROME_DESKTOP = 'yalqen.desktop';
+    const { backend, updater } = setup();
+    const seen = [];
+    backend.quitAndInstall = () => seen.push(process.env.CHROME_DESKTOP);
+    updater.check();
+    backend.emit('update-downloaded', { version: '0.3.0' });
+    await updater.install();
+    assert.deepEqual(seen, [undefined]);
+    assert.equal(process.env.CHROME_DESKTOP, 'yalqen.desktop');
+  },
+);
+
 test('cancelling a restart keeps the ready update available and duplicate requests wait', async () => {
   const { backend, updater } = setup();
   updater.check();

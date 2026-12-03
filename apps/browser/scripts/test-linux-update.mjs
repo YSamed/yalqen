@@ -111,12 +111,12 @@ async function sandbox(home, previous = new Set()) {
     (entry) => entry.command.includes('--type=renderer') && !previous.has(entry.pid),
   );
   if (renderers.length < 2) return null;
-  for (const entry of renderers) {
-    assert.doesNotMatch(entry.command, /--no-sandbox/);
-    assert.match(entry.status, /^NoNewPrivs:\s+1$/m);
-    assert.match(entry.status, /^Seccomp:\s+2$/m);
-  }
-  return renderers.map(({ pid }) => pid);
+  for (const entry of renderers) assert.doesNotMatch(entry.command, /--no-sandbox/);
+  // A renderer is visible in /proc shortly before it enters its sandbox, so the caller polls again.
+  const sandboxed = renderers.every(
+    ({ status }) => /^NoNewPrivs:\s+1$/m.test(status) && /^Seccomp:\s+2$/m.test(status),
+  );
+  return sandboxed ? renderers.map(({ pid }) => pid) : null;
 }
 
 function killGroup(child) {

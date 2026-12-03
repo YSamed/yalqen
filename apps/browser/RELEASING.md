@@ -23,7 +23,7 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away from the update button in the toolbar, which restores every tab after the restart.
 
-The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml` or `latest-linux.yml`). Linux automatic updates are not yet verified; see [#435](https://github.com/YSamed/yalqen/issues/435). While the release workflow is still building, that file is missing and the check fails quietly until the next one.
+The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml` or `latest-linux.yml`). On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. While the release workflow is still building, that file is missing and the check fails quietly until the next one.
 
 ### Verifying Linux updates
 

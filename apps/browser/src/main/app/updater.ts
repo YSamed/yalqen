@@ -36,8 +36,7 @@ export function installWithAppImageEnvironment(
   try {
     install();
   } finally {
-    if (desktop === undefined) delete env.CHROME_DESKTOP;
-    else env.CHROME_DESKTOP = desktop;
+    if (desktop !== undefined) env.CHROME_DESKTOP = desktop;
   }
 }
 
