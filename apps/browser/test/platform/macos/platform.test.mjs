@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { fakeShell, load, patchExec, patchFileSystem } from '../../helpers/platform.mjs';
 
@@ -45,4 +49,22 @@ test('openAsText uses the absolute /usr/bin/open -t on macOS', async (t) => {
     shell.calls.map(({ file, args }) => [file, args]),
     [['/usr/bin/open', ['-t', '/tmp/notes.txt']]],
   );
+});
+
+test('quarantineFile marks a downloaded file for Gatekeeper', async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-quarantine-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'tool with space.command');
+  fs.writeFileSync(file, '#!/bin/sh\n');
+
+  await load({ platform: 'darwin' }).module.quarantineFile(file);
+
+  const value = execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file], { encoding: 'utf8' });
+  assert.match(value, /^0081;[0-9a-f]{8};Yalqen;/);
+});
+
+test('quarantineFile reports a missing file without failing the download', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  await load({ platform: 'darwin' }).module.quarantineFile('/nonexistent/file.zip');
+  assert.equal(warn.mock.callCount(), 1);
 });

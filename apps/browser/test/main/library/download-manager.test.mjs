@@ -8,7 +8,7 @@ const { DownloadManager } = downloadManager;
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const downloads = path.join('downloads');
 
-function fixture(t, { askBefore = true, responses = [], paths = [], checkFile, ignore, chooseName } = {}) {
+function fixture(t, { askBefore = true, responses = [], paths = [], quarantine, checkFile, ignore, chooseName } = {}) {
   const session = new EventEmitter();
   const privateSession = new EventEmitter();
   session.downloadURL = (url) => {
@@ -45,6 +45,7 @@ function fixture(t, { askBefore = true, responses = [], paths = [], checkFile, i
       parentOf: () => undefined,
       ignore,
       onStateChange: () => {},
+      quarantine,
       checkFile,
       chooseName,
     },
@@ -171,6 +172,41 @@ test('completed downloads remain unavailable until verification and known malici
   assert.match(f.prompts[0].detail, /test threat source/);
   f.manager.actions(() => {}).open(id);
   assert.equal(f.entries.get(id).state, 'blocked');
+});
+
+test('completed downloads are quarantined once, before verification and before they can open', async (t) => {
+  const steps = [];
+  let quarantined;
+  const f = fixture(t, {
+    askBefore: false,
+    quarantine: (file) => {
+      steps.push(['quarantine', file]);
+      return new Promise((resolve) => {
+        quarantined = resolve;
+      });
+    },
+    checkFile: async (file) => {
+      steps.push(['check', file]);
+      return null;
+    },
+  });
+  const item = f.start('tool.command');
+  item.emit('done', {}, 'completed');
+  await tick();
+  const entry = [...f.entries.values()][0];
+  assert.equal(entry.state, 'checking');
+  assert.deepEqual(steps, [['quarantine', item.savePath]]);
+  quarantined();
+  await tick();
+  assert.equal(entry.state, 'completed');
+  assert.deepEqual(steps, [
+    ['quarantine', item.savePath],
+    ['check', item.savePath],
+  ]);
+
+  f.start('cancelled.zip').emit('done', {}, 'cancelled');
+  await tick();
+  assert.equal(steps.length, 2);
 });
 
 test('verification failures never mark a file completed', async (t) => {
