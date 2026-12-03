@@ -67,21 +67,17 @@ test('a remote address is rejected rather than loaded', () => {
   });
 });
 
-test('loadRenderer goes to the server when one is up and to the file otherwise', async () => {
+test('loadRenderer goes to the server when one is up and to the interface scheme otherwise', async () => {
   const contents = {
     calls: [],
     loadURL(url) {
       this.calls.push(['url', url]);
       return Promise.resolve();
     },
-    loadFile(page, options) {
-      this.calls.push(['file', page, options]);
-      return Promise.resolve();
-    },
   };
 
   await withServer(undefined, () => loadRenderer(contents, '/x/dist/renderer/index.html', { lang: 'fr' }));
-  assert.deepEqual(contents.calls, [['file', '/x/dist/renderer/index.html', { query: { lang: 'fr' } }]]);
+  assert.deepEqual(contents.calls, [['url', 'yalqen://interface/index.html?lang=fr']]);
 
   contents.calls = [];
   await withServer('http://127.0.0.1:5173', () =>
