@@ -66,6 +66,7 @@ const DEFAULTS: Settings = {
   pictureInPicture: false,
   autoUpdate: true,
   autoUpdateExtensions: true,
+  confirmQuit: true,
   askBeforeDownload: true,
   screenshotsInDownloads: false,
   downloadDirectory: null,
@@ -149,6 +150,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     pictureInPicture,
     autoUpdate,
     autoUpdateExtensions,
+    confirmQuit,
     askBeforeDownload,
     screenshotsInDownloads,
     askDownloadLocation,
@@ -234,6 +236,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     pictureInPicture: typeof pictureInPicture === 'boolean' ? pictureInPicture : base.pictureInPicture,
     autoUpdate: typeof autoUpdate === 'boolean' ? autoUpdate : base.autoUpdate,
     autoUpdateExtensions: typeof autoUpdateExtensions === 'boolean' ? autoUpdateExtensions : base.autoUpdateExtensions,
+    confirmQuit: typeof confirmQuit === 'boolean' ? confirmQuit : base.confirmQuit,
     askBeforeDownload:
       (typeof askBeforeDownload === 'boolean' ? askBeforeDownload : base.askBeforeDownload) ||
       askDownloadLocation === true,

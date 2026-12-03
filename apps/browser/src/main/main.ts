@@ -9,8 +9,10 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   nativeTheme,
   net,
+  powerMonitor,
   session,
   shell,
   webContents,
@@ -542,8 +544,40 @@ function startBrowser(): void {
           : saved.map(pinnedOnly).filter((window) => window.tabs.length > 0),
     };
   };
+  let systemShutdown = false;
+  if (process.platform === 'darwin') {
+    powerMonitor.on('shutdown', () => {
+      systemShutdown = true;
+    });
+  }
+  const confirmQuit = async (): Promise<boolean> => {
+    const window = current ?? windows.at(-1);
+    // Only macOS has a Quit command; elsewhere a quit request comes from a signal.
+    if (process.platform !== 'darwin' || systemShutdown || bench || !window || !settings.get().confirmQuit) return true;
+    app.focus({ steal: true });
+    if (window.window.isMinimized()) window.window.restore();
+    window.focus();
+    const answer = await confirmDialog.ask(
+      window.window,
+      {
+        icon: 'close',
+        image: nativeImage.createFromPath(appIcon).resize({ width: 128 }).toDataURL(),
+        title: t('quit.title'),
+        message: t('quit.message'),
+        items: [],
+        confirmLabel: t('quit.confirm'),
+        cancelLabel: t('quit.cancel'),
+        alwaysLabel: t('quit.always'),
+        danger: true,
+      },
+      window.tabs.activeContents() ?? undefined,
+    );
+    if (answer === 'always') updateSettings({ confirmQuit: false });
+    return answer !== false;
+  };
   const quit = new QuitController({
     windows,
+    confirmQuit,
     beforeClose: async () => {
       if (!settings.get().clearOnExit) return;
       storageOrigins.clear();

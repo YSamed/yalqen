@@ -1,5 +1,5 @@
 export interface ConfirmRequest {
-  icon: 'extensions' | 'trash';
+  icon: 'extensions' | 'trash' | 'close';
   image?: string;
   title: string;
   message?: string;
@@ -7,7 +7,11 @@ export interface ConfirmRequest {
   confirmLabel: string;
   cancelLabel: string;
   danger?: boolean;
+  // Adds an "always" button and makes Enter confirm instead of cancel.
+  alwaysLabel?: string;
 }
+
+export type ConfirmAnswer = boolean | 'always';
 
 export interface ConfirmOpen extends ConfirmRequest {
   accent: string;
@@ -21,7 +25,7 @@ export const ConfirmChannel = {
 
 export interface ConfirmApi {
   onOpen(listener: (open: ConfirmOpen) => void): () => void;
-  answer(confirmed: boolean): void;
+  answer(answer: ConfirmAnswer): void;
 }
 
 export interface BrowserImportResult {

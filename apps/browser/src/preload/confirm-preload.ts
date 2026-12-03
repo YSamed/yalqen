@@ -7,7 +7,7 @@ const api: ConfirmApi = {
     ipcRenderer.on(channel.open, handler);
     return () => ipcRenderer.off(channel.open, handler);
   },
-  answer: (confirmed) => ipcRenderer.send(channel.answer, confirmed === true),
+  answer: (answer) => ipcRenderer.send(channel.answer, answer),
 };
 
 contextBridge.exposeInMainWorld('yalqenConfirm', api);

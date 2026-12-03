@@ -1,7 +1,7 @@
 <script lang="ts">
   import { accentCss } from '../../shared/accent';
   import { onMount, tick } from 'svelte';
-  import type { ConfirmOpen } from '../../shared/types';
+  import type { ConfirmAnswer, ConfirmOpen } from '../../shared/types';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
 
@@ -10,10 +10,10 @@
   let open = $state<ConfirmOpen | null>(null);
   let card = $state<HTMLElement>();
 
-  function answer(confirmed: boolean): void {
+  function answer(value: ConfirmAnswer): void {
     if (!open) return;
     open = null;
-    api.answer(confirmed);
+    api.answer(value);
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -28,7 +28,9 @@
       open = next;
       await tick();
       // Keyboard users still get the ring once they press a key; a fresh dialog should not open with one.
-      card?.querySelector<HTMLButtonElement>('[data-cancel]')?.focus({ focusVisible: false });
+      card
+        ?.querySelector<HTMLButtonElement>(next.alwaysLabel ? '[data-confirm]' : '[data-cancel]')
+        ?.focus({ focusVisible: false });
     }),
   );
 </script>
@@ -38,7 +40,7 @@
 {#if open}
   <div class="scrim">
     <div
-      class={['card', open.danger && 'danger', open.tint && 'tinted']}
+      class={['card', open.danger && 'danger', open.tint && 'tinted', open.alwaysLabel && 'roomy']}
       style:--menu-tint={open.tint}
       bind:this={card}
       role="alertdialog"
@@ -68,11 +70,14 @@
       {/if}
       <div class="divider"></div>
       <div class="actions">
+        {#if open.alwaysLabel}
+          <Button variant="tonal" class="always" onclick={() => answer('always')}>{open.alwaysLabel}</Button>
+        {/if}
         <Button variant="tonal" data-cancel onclick={() => answer(false)}>
-          {open.cancelLabel}
+          {open.cancelLabel}{#if open.alwaysLabel}<kbd class="key" aria-hidden="true">ESC</kbd>{/if}
         </Button>
-        <Button variant={open.danger ? 'danger' : 'primary'} onclick={() => answer(true)}>
-          {open.confirmLabel}
+        <Button variant={open.danger ? 'danger' : 'primary'} data-confirm onclick={() => answer(true)}>
+          {open.confirmLabel}{#if open.alwaysLabel}<kbd aria-hidden="true">↵</kbd>{/if}
         </Button>
       </div>
     </div>
@@ -230,6 +235,73 @@
 
   .actions :global(.btn.tonal) {
     color: var(--text);
+  }
+
+  .roomy {
+    width: min(424px, 100%);
+    padding: 24px;
+    border-radius: 20px;
+  }
+
+  .roomy header {
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+  }
+
+  .roomy .heading {
+    padding: 0;
+  }
+
+  .roomy h1 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .roomy p {
+    margin-top: 10px;
+    line-height: 18px;
+  }
+
+  .roomy .divider {
+    display: none;
+  }
+
+  .roomy .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 22px;
+    padding: 0;
+  }
+
+  .roomy .actions :global(.btn) {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+
+  .roomy .actions :global(.btn.always) {
+    margin-right: auto;
+    padding: 0 16px;
+  }
+
+  kbd {
+    margin-left: 9px;
+    font: inherit;
+    font-size: 13px;
+    opacity: 0.7;
+  }
+
+  kbd.key {
+    padding: 1px 3px;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 700;
+    vertical-align: 1px;
   }
 
   @keyframes fade {

@@ -3,6 +3,7 @@ import { confirmWindowsClose, type ClosingWindow } from '../window/close-windows
 
 interface QuitOptions {
   windows: readonly ClosingWindow[];
+  confirmQuit(): Promise<boolean>;
   beforeClose(): Promise<void>;
   saveSession(resume: boolean): void;
   quit(): void;
@@ -21,7 +22,7 @@ export class QuitController {
   beforeQuit(event: Pick<Event, 'preventDefault'>): void {
     if (this.closing) return;
     event.preventDefault();
-    void this.finish();
+    void this.finish({ ask: true });
   }
 
   lastWindowClosing(): void {
@@ -30,23 +31,26 @@ export class QuitController {
   }
 
   prepareUpdate(): Promise<boolean> {
-    return this.prepare(true);
+    return this.prepare({ resume: true });
   }
 
   relaunch(schedule: () => void): void {
-    void this.finish(schedule);
+    void this.finish({ schedule });
   }
 
-  private async finish(schedule?: () => void): Promise<void> {
-    if (!(await this.prepare(false))) return;
+  private async finish({ ask, schedule }: { ask?: boolean; schedule?: () => void }): Promise<void> {
+    if (!(await this.prepare({ ask }))) return;
     schedule?.();
     this.options.quit();
   }
 
-  private async prepare(resume: boolean): Promise<boolean> {
+  private async prepare({ ask = false, resume = false }: { ask?: boolean; resume?: boolean }): Promise<boolean> {
     if (this.closing || this.pending) return false;
     this.pending = true;
     try {
+      if (ask && !(await this.options.confirmQuit())) return false;
+      // The last window can close while the question is open, which already ends the session.
+      if (this.closing) return false;
       const approved = await confirmWindowsClose(
         this.options.windows,
         () => this.options.beforeClose(),
