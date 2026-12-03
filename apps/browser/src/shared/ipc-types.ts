@@ -19,6 +19,7 @@ import type { VisualComparisonApi } from './visual-comparison.js';
 
 export type UiAction =
   | { type: 'new-tab'; url?: string }
+  | { type: 'open-chat-link'; url: string }
   | { type: 'activate-tab'; id: TabId; animate?: boolean }
   | { type: 'select-tab'; id: TabId; mode: 'toggle' | 'range' }
   | { type: 'clear-tab-selection' }

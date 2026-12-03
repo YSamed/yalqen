@@ -13,7 +13,7 @@
       try {
         const url = new URL(link.getAttribute('href') ?? '');
         if (url.protocol === 'https:' || url.protocol === 'http:')
-          window.yalqen.send({ type: 'new-tab', url: url.href });
+          window.yalqen.send({ type: event.metaKey || event.ctrlKey ? 'new-tab' : 'open-chat-link', url: url.href });
       } catch {}
     };
     element.addEventListener('click', click);
