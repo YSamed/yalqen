@@ -106,9 +106,11 @@ export async function deliver(contents, event, send) {
   await waitUntil(() => contents.executeJavaScript('window.inputHandled'), `the page to handle ${event}`);
 }
 
-const pointerEvents = { mouseDown: 'pointerdown', mouseMove: 'pointermove', mouseUp: 'pointerup' };
+// Chromium holds a mouse move until the next frame, which a hidden window may not draw for seconds. Any other input
+// releases it at once, so a key release follows each move and marks it as handled.
+const lastEvent = { mouseDown: 'pointerdown', mouseMove: 'keyup', mouseUp: 'pointerup' };
 export const sendMouse = (contents, type, { x, y }, button = 'left') =>
-  deliver(contents, pointerEvents[type], () =>
+  deliver(contents, lastEvent[type], () => {
     contents.sendInputEvent({
       type,
       button,
@@ -116,8 +118,9 @@ export const sendMouse = (contents, type, { x, y }, button = 'left') =>
       modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [],
       x,
       y,
-    }),
-  );
+    });
+    if (type === 'mouseMove') contents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' });
+  });
 
 // Opens the production window interface in a hidden window and drives it with real input events.
 // `invoke` answers renderer requests by channel name; every call and every UI action is recorded.
@@ -152,13 +155,7 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
     show: false,
     width,
     height,
-    webPreferences: {
-      preload: path.resolve('dist/preload/preload.js'),
-      sandbox: true,
-      contextIsolation: true,
-      // Mouse moves arrive with frames, and a throttled hidden window draws about one per second.
-      backgroundThrottling: false,
-    },
+    webPreferences: { preload: path.resolve('dist/preload/preload.js'), sandbox: true, contextIsolation: true },
   });
   window.webContents.on('console-message', ({ level, message }) => {
     if (level === 'error') console.error(message);
