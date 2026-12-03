@@ -1493,6 +1493,10 @@ function startBrowser(): void {
       openMiniWindow(url, {
         page: rendererPath('peek.html'),
         icon: appIcon,
+        colors: () => {
+          const { accentColor, frameTheme } = settings.get();
+          return { accent: accentHex(accentColor), tint: frameTheme.colors[0] ?? null };
+        },
         createPageView: () => createPageView(preloadPath('page-preload'), daily),
         createOverlay: () => createOverlayView(preloadPath('peek-preload')),
         upgradeHttp: (target) => httpsOnly.upgrade(target),
