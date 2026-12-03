@@ -829,6 +829,8 @@ export class YalqenWindow {
       windowMaximized: this.window.isMaximized(),
       windowMenu: !IS_MAC,
       panelCollapsed: this.app.settings.get().panelCollapsed,
+      // Windows and Linux draw their caption buttons over the toolbar row, so they keep it.
+      addressInSidebar: IS_MAC && this.app.settings.get().addressInSidebar,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,
       modeSwitch: this.tabs.canSwitchMode,

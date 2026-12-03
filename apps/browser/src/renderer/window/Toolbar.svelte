@@ -8,7 +8,9 @@
   import { IS_MAC } from '../platform';
   import Capsule from './Capsule.svelte';
   import Icon from '../ui/Icon.svelte';
+  import NavigationButtons from './NavigationButtons.svelte';
   import PageActions from './PageActions.svelte';
+  import PanelToggle from './PanelToggle.svelte';
   import LoadProgress from './LoadProgress.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { modeOf, TAB_MODES, type TabMode } from '../../shared/tab-modes';
@@ -254,57 +256,6 @@
   {/if}
 {/snippet}
 
-{#snippet panelToggle()}
-  <IconButton
-    size="lg"
-    variant="surface"
-    class="panel-toggle"
-    icon="sidebar-left"
-    label={panelCollapsed ? t('tabPanel.expandSidebar') : t('tabPanel.collapseSidebar')}
-    title={panelCollapsed ? t('tabPanel.expandSidebarTitle') : t('tabPanel.collapseSidebarTitle')}
-    aria-expanded={!panelCollapsed}
-    onclick={() => send({ type: 'toggle-panel' })}
-  />
-{/snippet}
-
-{#snippet navigation()}
-  <IconButton
-    size="lg"
-    variant="surface"
-    icon="nav-back"
-    label={t('toolbar.back')}
-    disabled={!activeTab?.canGoBack}
-    onclick={() => send({ type: 'go-back' })}
-  />
-  <IconButton
-    size="lg"
-    variant="surface"
-    icon="nav-forward"
-    label={t('toolbar.forward')}
-    disabled={!activeTab?.canGoForward}
-    onclick={() => send({ type: 'go-forward' })}
-  />
-  {#if activeTab?.loading}
-    <IconButton
-      size="lg"
-      variant="surface"
-      icon="close"
-      label={t('toolbar.stop')}
-      title={t('toolbar.stopTitle')}
-      onclick={() => send({ type: 'stop' })}
-    />
-  {:else}
-    <IconButton
-      size="lg"
-      variant="surface"
-      icon="nav-reload"
-      label={t('toolbar.reload')}
-      title={t('toolbar.reloadTitle')}
-      onclick={() => send({ type: 'reload' })}
-    />
-  {/if}
-{/snippet}
-
 <header
   class="toolbar card"
   class:span
@@ -323,8 +274,8 @@
   <div class="side leading" style:flex={span ? `0 0 ${Math.max(0, leadingWidth)}px` : undefined}></div>
 
   <div class="tab-group" bind:this={group}>
-    {#if span}{@render panelToggle()}{/if}
-    {@render navigation()}
+    {#if span}<PanelToggle collapsed={panelCollapsed} />{/if}
+    <NavigationButtons tab={activeTab} />
     <ol class="strip" bind:this={strip} aria-label={t('toolbar.openTabs')}>
       {#if activeTab}
         {#key activeTab.id}
@@ -408,7 +359,7 @@
           : undefined}
         style:padding-left={index === 0 && leadingInset + 4 > pane.x + 6 ? `${leadingInset + 4 - pane.x}px` : undefined}
       >
-        {#if index === 0}{@render panelToggle()}{/if}
+        {#if index === 0}<PanelToggle collapsed={panelCollapsed} />{/if}
         {#if tab}
           <IconButton
             size="lg"

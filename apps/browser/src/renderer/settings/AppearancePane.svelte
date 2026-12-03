@@ -81,6 +81,15 @@
   </SettingRow>
 {:else}
   <h2>{t('settings.tabPanel')}</h2>
+  {#if IS_MAC}
+    <SettingRow title={t('settings.addressInSidebar')} hint={t('settings.addressInSidebarHint')}>
+      <Switch
+        label={t('settings.addressInSidebar')}
+        checked={values.addressInSidebar}
+        onchange={(checked) => update({ addressInSidebar: checked })}
+      />
+    </SettingRow>
+  {/if}
   <SettingRow title={t('settings.pinnedTabsStayHome')} hint={t('settings.pinnedTabsStayHomeHint')}>
     <Switch
       label={t('settings.pinnedTabsStayHome')}

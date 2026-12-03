@@ -92,3 +92,8 @@ test('a sliding panel moves the page at its final size so it never reflows mid-a
     radius: 16,
   });
 });
+
+test('a page without a toolbar keeps only the window inset above it', () => {
+  const { y, height } = pageFrame(1280, 820, { ...layout, chromeHeight: 8 }, false);
+  assert.deepEqual([y, height], [8, 804]);
+});
