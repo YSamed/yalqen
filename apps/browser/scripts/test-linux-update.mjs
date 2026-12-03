@@ -198,7 +198,8 @@ async function launch(image, home, log) {
     if (failure) throw failure;
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      return targets.find((entry) => entry.type === 'page' && entry.url.startsWith('yalqen://'));
+      // The browser's own interface is also a yalqen:// page, but only tabs can open the settings.
+      return targets.find((entry) => entry.type === 'page' && /^yalqen:\/\/(?!interface\/)/.test(entry.url));
     } catch {
       return null;
     }
