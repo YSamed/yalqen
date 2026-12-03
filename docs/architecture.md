@@ -51,7 +51,7 @@ Modules depend on interfaces they are handed rather than on `main.ts`, for examp
 | `import-screen/` | Overlay that imports another browser’s data                                            |
 | `public/`        | Templates and scripts for the internal pages served by the main process                |
 
-Vite builds eight renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `import.html`, `confirm.html` and `peek.html`. Docked and floating chat views share each conversation’s in-memory draft through the main process.
+Vite builds eight renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `import.html`, `confirm.html` and `peek.html`. The main process serves them, except the settings page, from `yalqen://interface` on the default session, which no web page uses. Docked and floating chat views share each conversation’s in-memory draft through the main process.
 
 ## Tests and benchmarks
 

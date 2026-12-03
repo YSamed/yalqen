@@ -28,8 +28,8 @@ function fakeView() {
     count: (event) => (listeners.get(event) ?? []).length,
     loadURL: async (next) => {
       url = next;
+      await webContents.loading;
     },
-    loadFile: () => webContents.loading ?? Promise.resolve(),
     getURL: () => url,
     getTitle: () => '',
     setWindowOpenHandler() {},
