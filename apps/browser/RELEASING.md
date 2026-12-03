@@ -92,4 +92,4 @@ This signs with a Developer ID certificate from the login keychain when one exis
 
 ## Hardening
 
-The packaged binary has these Electron fuses flipped: `runAsNode`, `NODE_OPTIONS` and `--inspect` are disabled, the app only loads from an integrity-checked `app.asar`, and `file://` pages cannot read other local files. Code that needs a separate Node process must use a utility process. Interface pages load from `yalqen://interface` through `loadRenderer`; `loadFile` works in development but shows a blank page in the packaged app.
+The packaged binary has these Electron fuses flipped: `runAsNode`, `NODE_OPTIONS` and `--inspect` are disabled, and the app only loads from an integrity-checked `app.asar`. Code that needs a separate Node process must use a utility process. castLabs signs only [this exact set of fuses](https://github.com/castlabs/electron-releases/wiki/FAQ#can-i-use-electronfuses-with-the-free-version-of-ecs-and-evs); any other combination fails the release with `Binary signature denied`. `grantFileProtocolExtraPrivileges` therefore stays on, and `privacy/local-files.ts` stops `file://` pages from reading other local files.

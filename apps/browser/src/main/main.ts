@@ -92,6 +92,7 @@ import { HistoryStore } from './library/history.js';
 import { siteIcons } from './library/site-icons.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
+import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
 import { FindBar } from './window/find-bar.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
@@ -187,6 +188,7 @@ const profileRoot = bench?.profile ?? path.join(app.getPath('appData'), 'yalqen-
 const appIcon = appIconPath();
 
 registerInternalScheme();
+isolateLocalPages();
 app.setName('Yalqen');
 // Windows ties notifications to the installer's shortcut through this id (electron-builder appId).
 if (process.platform === 'win32') app.setAppUserModelId('com.yalqen.browser');

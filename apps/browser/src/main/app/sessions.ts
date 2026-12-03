@@ -1,6 +1,7 @@
 import { nativeTheme, session, type Session } from 'electron';
 import type { Locale } from '../../shared/i18n.js';
 import { forgetCertificates, rememberCertificates } from '../privacy/certificate-details.js';
+import { protectLocalFiles } from '../privacy/local-files.js';
 import { rewriteSignInHeaders } from '../privacy/sign-in-headers.js';
 import { setThirdPartyCookieBlocking } from '../privacy/third-party-cookies.js';
 import { acceptLanguages, spellCheckerLanguages } from './page-preferences.js';
@@ -31,6 +32,7 @@ export function openSpaceSession(sessions: BrowsingSessions, partition: string):
 }
 
 function prepareSession(browsing: Session): void {
+  protectLocalFiles(browsing);
   rewriteSignInHeaders(browsing);
   rememberCertificates(browsing);
 }
