@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.14](https://github.com/YSamed/yalqen/compare/v0.5.13...v0.5.14) (2026-12-03)
+
+
+### Features
+
+* add sidebar address bar setting on macos ([#576](https://github.com/YSamed/yalqen/issues/576)) ([6fa74a5](https://github.com/YSamed/yalqen/commit/6fa74a581fcfb147b8e2db125f913e4f97ffa448))
+* open chat and favorite links in link peek ([#579](https://github.com/YSamed/yalqen/issues/579)) ([bf856ad](https://github.com/YSamed/yalqen/commit/bf856ad46031bd150a3fe8c9f7a142a42d9681c3))
+
+
+### Bug Fixes
+
+* clear the desktop selector before appimage updates ([#578](https://github.com/YSamed/yalqen/issues/578)) ([c933051](https://github.com/YSamed/yalqen/commit/c93305127426466c0eccdae4605d55de958825e7))
+* fill and reveal passwords only after user confirmation ([#580](https://github.com/YSamed/yalqen/issues/580)) ([8eb1ece](https://github.com/YSamed/yalqen/commit/8eb1ece24491308a0e2a36124e17cc3997545ebb))
+* send window colors to link peek ([#581](https://github.com/YSamed/yalqen/issues/581)) ([85181e8](https://github.com/YSamed/yalqen/commit/85181e8f3f7214e1c3808a4c10898ff467e8543b))
+* stop local html files from reading other files ([#575](https://github.com/YSamed/yalqen/issues/575)) ([36ace24](https://github.com/YSamed/yalqen/commit/36ace24425307710b9c1c03af16af736a2adef95))
+
 ## [0.5.13](https://github.com/YSamed/yalqen/compare/v0.5.12...v0.5.13) (2026-12-03)
 
 
