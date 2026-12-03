@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.13](https://github.com/YSamed/yalqen/compare/v0.5.12...v0.5.13) (2026-12-03)
+
+
+### Features
+
+* add browser import overlay with boarding pass style ([#571](https://github.com/YSamed/yalqen/issues/571)) ([b8675a5](https://github.com/YSamed/yalqen/commit/b8675a58d3c0adb3452bade2ae33640f3b396c5e))
+* add quit confirmation dialog ([#573](https://github.com/YSamed/yalqen/issues/573)) ([faf0626](https://github.com/YSamed/yalqen/commit/faf06264330937606c825468fd357a87ff32ca2b))
+* grow link peek from the cursor and open pinned tab links in it ([#570](https://github.com/YSamed/yalqen/issues/570)) ([c4dc7bb](https://github.com/YSamed/yalqen/commit/c4dc7bb2d0a4498087d8035f4b061e58783e5300))
+
+
+### Bug Fixes
+
+* fit windows toolbar to caption buttons and refresh page color ([#568](https://github.com/YSamed/yalqen/issues/568)) ([c3419a6](https://github.com/YSamed/yalqen/commit/c3419a6a64bd9653da497047848b33f6a1d8adf3))
+* quarantine macos downloads and block passwords on cert exceptions ([#574](https://github.com/YSamed/yalqen/issues/574)) ([baac00b](https://github.com/YSamed/yalqen/commit/baac00bc9416b9777554367de0a0296031479d32))
+
 ## [0.5.12](https://github.com/YSamed/yalqen/compare/v0.5.11...v0.5.12) (2026-12-02)
 
 
