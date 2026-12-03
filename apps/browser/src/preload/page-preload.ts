@@ -245,6 +245,7 @@ if (location.href.startsWith(SETTINGS_URL) && window === window.top) {
       ipcRenderer.invoke(settingsChannel.spaceAction, action, id, value) as Promise<string | null>,
     showImportMenu: (kind: 'bookmarks' | 'history') =>
       ipcRenderer.invoke(settingsChannel.showImportMenu, kind) as Promise<void>,
+    showImportScreen: () => ipcRenderer.invoke(settingsChannel.showImportScreen) as Promise<void>,
     transferSettings: (mode: 'import' | 'export') =>
       ipcRenderer.invoke(settingsChannel.transfer, mode) as Promise<SettingsTransferResult>,
     profiles: () => ipcRenderer.invoke(settingsChannel.profiles) as Promise<ProfilesView>,

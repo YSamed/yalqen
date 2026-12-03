@@ -1,4 +1,12 @@
-import type { CommandBarApi, ConfirmApi, FindBarApi, PeekApi, SettingsApi, YalqenApi } from '../shared/types';
+import type {
+  CommandBarApi,
+  ConfirmApi,
+  FindBarApi,
+  ImportApi,
+  PeekApi,
+  SettingsApi,
+  YalqenApi,
+} from '../shared/types';
 
 interface WindowControlsOverlay extends EventTarget {
   readonly visible: boolean;
@@ -15,6 +23,7 @@ declare global {
     yalqenFind: FindBarApi;
     yalqenPeek: PeekApi;
     yalqenConfirm: ConfirmApi;
+    yalqenImport: ImportApi;
   }
 
   interface Navigator {

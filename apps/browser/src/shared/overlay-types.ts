@@ -24,6 +24,25 @@ export interface ConfirmApi {
   answer(confirmed: boolean): void;
 }
 
+export interface BrowserImportResult {
+  bookmarks: number;
+  visits: number;
+  workspaces: number;
+  error: string | null;
+}
+
+export const ImportChannel = {
+  open: 'yalqen-import:open',
+  run: 'yalqen-import:run',
+  close: 'yalqen-import:close',
+} as const;
+
+export interface ImportApi {
+  onOpen(listener: (browsers: string[]) => void): () => void;
+  run(name: string): Promise<BrowserImportResult>;
+  close(): void;
+}
+
 export interface FindResult {
   active: number;
   matches: number;

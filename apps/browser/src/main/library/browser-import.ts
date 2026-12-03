@@ -11,6 +11,7 @@ import {
 } from './bookmarks.js';
 import { isWebUrl, MAX_VISITS, type HistoryStore, type ImportedVisit } from './history.js';
 import { t } from '../../shared/i18n.js';
+import type { BrowserImportResult } from '../../shared/types.js';
 import type { WorkspaceStore } from './workspaces.js';
 
 export interface ImportSource {
@@ -29,6 +30,11 @@ export interface BookmarkImportResult {
   folders: number;
   skipped: number;
   workspaces?: number;
+}
+
+interface BrowserImporters {
+  importBookmarks(file: string): Promise<BookmarkImportResult>;
+  importHistory(file: string): Promise<HistoryImportResult>;
 }
 
 interface SpaceTab {
@@ -58,12 +64,17 @@ interface ChromiumHistoryRow {
 }
 
 const APP_SUPPORT = path.join(os.homedir(), 'Library/Application Support');
-const CHROMIUM_BROWSERS = [
+const IMPORT_BROWSERS: readonly (readonly [name: string, dir: string])[] = [
+  ['Arc', 'Arc/User Data'],
+  ['Dia', 'Dia/User Data'],
   ['Chrome', 'Google/Chrome'],
   ['Brave', 'BraveSoftware/Brave-Browser'],
   ['Edge', 'Microsoft Edge'],
-  ['Arc', 'Arc/User Data'],
-] as const;
+  ['Firefox', 'Firefox'],
+];
+const CHROMIUM_BROWSERS = ['Chrome', 'Brave', 'Edge', 'Arc', 'Dia'].flatMap((name) =>
+  IMPORT_BROWSERS.filter(([label]) => label === name),
+);
 const PROFILE_DIR = /^(Default|Profile \d+)$/;
 const CHROMIUM_ROOTS = ['bookmark_bar', 'other', 'synced'] as const;
 const WEBKIT_EPOCH_OFFSET_MS = 11_644_473_600_000;
@@ -167,8 +178,12 @@ export function parseChromiumBookmarks(data: unknown): ParsedBookmarks {
   return { bookmarks, folders: importedFolders, skipped };
 }
 
-export function chromiumProfiles(fileName: string, appSupport = APP_SUPPORT): ImportSource[] {
-  return CHROMIUM_BROWSERS.flatMap(([browser, dir]) => {
+export function chromiumProfiles(
+  fileName: string,
+  appSupport = APP_SUPPORT,
+  browsers: readonly (readonly [name: string, dir: string])[] = CHROMIUM_BROWSERS,
+): ImportSource[] {
+  return browsers.flatMap(([browser, dir]) => {
     const root = path.join(appSupport, dir);
     let entries: string[];
     try {
@@ -579,6 +594,49 @@ export async function importFirefoxHistory(store: HistoryStore, file: string): P
   );
   const added = store.importVisits(visits);
   return { visits: added, skipped: visits.length - added };
+}
+
+export function importableBrowsers(appSupport = APP_SUPPORT): string[] {
+  return IMPORT_BROWSERS.filter(([, dir]) => fs.existsSync(path.join(appSupport, dir))).map(([name]) => name);
+}
+
+export async function importBrowser(
+  name: string,
+  importers: BrowserImporters,
+  appSupport = APP_SUPPORT,
+): Promise<BrowserImportResult> {
+  const result: BrowserImportResult = { bookmarks: 0, visits: 0, workspaces: 0, error: null };
+  const attempt = async (kind: 'bookmarks' | 'history', read: () => Promise<void>): Promise<void> => {
+    try {
+      await read();
+    } catch (error) {
+      console.warn(`[import] could not read ${name} ${kind}:`, error);
+      result.error ??= importErrorMessage(error, kind);
+    }
+  };
+  const browser = IMPORT_BROWSERS.find(([label]) => label === name);
+  if (!browser) return result;
+  // macOS can refuse to list another app's folder; chromiumProfiles would report that as "no profiles".
+  await attempt('bookmarks', async () => void (await fs.promises.readdir(path.join(appSupport, browser[1]))));
+  if (result.error) return result;
+  const firefox = name === 'Firefox' ? firefoxProfiles(appSupport) : null;
+  const bookmarks = firefox ?? [
+    ...chromiumProfiles('Bookmarks', appSupport, [browser]),
+    ...(name === 'Arc' ? arcSidebarSources(appSupport) : []),
+  ];
+  for (const { file } of bookmarks) {
+    await attempt('bookmarks', async () => {
+      const added = await importers.importBookmarks(file);
+      result.bookmarks += added.bookmarks;
+      result.workspaces += added.workspaces ?? 0;
+    });
+  }
+  for (const { file } of firefox ?? chromiumProfiles('History', appSupport, [browser])) {
+    await attempt('history', async () => {
+      result.visits += (await importers.importHistory(file)).visits;
+    });
+  }
+  return result;
 }
 
 export function historyImportMenu(

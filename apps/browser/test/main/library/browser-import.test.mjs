@@ -17,6 +17,8 @@ const {
   firefoxProfiles,
   firefoxTimeToUnixMs,
   historyImportMenu,
+  importableBrowsers,
+  importBrowser,
   importBookmarkFile,
   importChromiumHistory,
   importErrorMessage,
@@ -736,5 +738,57 @@ test('places.sqlite is read while Firefox has it open with recent writes still i
     assert.deepEqual(await importFirefoxHistory(historyStore, source), { visits: 5, skipped: 0 });
     assert.equal(historyStore.list()[0].url, 'https://recent.example/');
     firefox.close();
+  });
+});
+
+test('a whole browser is imported in one step, from every profile', async () => {
+  await withDir(async (dir) => {
+    assert.deepEqual(importableBrowsers(dir), []);
+    for (const file of ['Default/Bookmarks', 'Default/History', 'Profile 1/Bookmarks']) {
+      touch(path.join(dir, 'Arc/User Data', file));
+    }
+    touch(path.join(dir, 'Arc/StorableSidebar.json'));
+    touch(path.join(dir, 'Google/Chrome/Default/Bookmarks'));
+    fs.mkdirSync(path.join(dir, 'Dia/User Data'), { recursive: true });
+    assert.deepEqual(importableBrowsers(dir), ['Arc', 'Dia', 'Chrome']);
+
+    const files = [];
+    const importers = {
+      importBookmarks: async (file) => {
+        files.push(path.relative(dir, file));
+        if (file.includes('Profile 1')) throw Object.assign(new Error('busy'), { code: 'ERR_SOURCE_BUSY' });
+        return {
+          bookmarks: 2,
+          folders: 0,
+          skipped: 0,
+          workspaces: file.endsWith('StorableSidebar.json') ? 1 : undefined,
+        };
+      },
+      importHistory: async (file) => {
+        files.push(path.relative(dir, file));
+        return { visits: 5, skipped: 0 };
+      },
+    };
+    assert.deepEqual(await importBrowser('Arc', importers, dir), {
+      bookmarks: 4,
+      visits: 5,
+      workspaces: 1,
+      error: i18n.t('browserImport.bookmarksUnreadable'),
+    });
+    assert.deepEqual(
+      files.map((file) => file.replaceAll('\\', '/')),
+      [
+        'Arc/User Data/Default/Bookmarks',
+        'Arc/User Data/Profile 1/Bookmarks',
+        'Arc/StorableSidebar.json',
+        'Arc/User Data/Default/History',
+      ],
+    );
+    const nothing = { bookmarks: 0, visits: 0, workspaces: 0 };
+    assert.deepEqual(await importBrowser('Dia', importers, dir), { ...nothing, error: null });
+    assert.deepEqual(await importBrowser('Edge', importers, dir), {
+      ...nothing,
+      error: i18n.t('browserImport.bookmarksNotFound'),
+    });
   });
 });

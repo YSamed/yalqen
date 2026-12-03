@@ -28,6 +28,7 @@ export interface SettingsIpcHost {
   update(patch: unknown): SettingsValues | null;
   clearData(request: ClearDataRequest): Promise<void>;
   showImportMenu(kind: 'bookmarks' | 'history', contents: WebContents): void;
+  showImportScreen(contents: WebContents): Promise<void>;
   updater: Updater;
   relaunch(): void;
   requestRules: RequestRuleStore;
@@ -98,6 +99,7 @@ export function registerSettingsIpc(host: SettingsIpcHost): void {
   handleSettingsCall(SettingsChannel.showImportMenu, (event, kind) => {
     if (kind === 'bookmarks' || kind === 'history') host.showImportMenu(kind, event.sender);
   });
+  handleSettingsCall(SettingsChannel.showImportScreen, (event) => host.showImportScreen(event.sender));
   handleSettingsCall(SettingsChannel.transfer, (_event, mode) =>
     mode === 'import' || mode === 'export' ? transferSettings(host, mode) : 'failed',
   );

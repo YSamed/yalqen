@@ -39,18 +39,19 @@ Modules depend on interfaces they are handed rather than on `main.ts`, for examp
 
 ## Renderer
 
-| Folder         | Contents                                                                               |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `ui/`          | Primitives shared by every page: buttons, fields, selects, switches and icons          |
-| `chrome/`      | State subscription and root theme shared by the window interface and the floating chat |
-| `window/`      | The window interface: `App`, `TabPanel`, `Toolbar` and device controls                 |
-| `agent/`       | Chat, terminal, project controls and the floating panel                                |
-| `settings/`    | The settings shell, one component per pane and `SettingRow`                            |
-| `command-bar/` | Address bar overlay                                                                    |
-| `find-bar/`    | Find-in-page overlay                                                                   |
-| `public/`      | Templates and scripts for the internal pages served by the main process                |
+| Folder           | Contents                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `ui/`            | Primitives shared by every page: buttons, fields, selects, switches and icons          |
+| `chrome/`        | State subscription and root theme shared by the window interface and the floating chat |
+| `window/`        | The window interface: `App`, `TabPanel`, `Toolbar` and device controls                 |
+| `agent/`         | Chat, terminal, project controls and the floating panel                                |
+| `settings/`      | The settings shell, one component per pane and `SettingRow`                            |
+| `command-bar/`   | Address bar overlay                                                                    |
+| `find-bar/`      | Find-in-page overlay                                                                   |
+| `import-screen/` | Overlay that imports another browser’s data                                            |
+| `public/`        | Templates and scripts for the internal pages served by the main process                |
 
-Vite builds eight renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `welcome.html`, `confirm.html` and `peek.html`. Docked and floating chat views share each conversation’s in-memory draft through the main process.
+Vite builds eight renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `import.html`, `confirm.html` and `peek.html`. Docked and floating chat views share each conversation’s in-memory draft through the main process.
 
 ## Tests and benchmarks
 

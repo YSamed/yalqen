@@ -10,6 +10,7 @@ export function preloadPath(
     | 'command-preload'
     | 'find-preload'
     | 'confirm-preload'
+    | 'import-preload'
     | 'peek-preload'
     | 'extension-apis',
 ): string {

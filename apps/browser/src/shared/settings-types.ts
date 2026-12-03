@@ -150,6 +150,7 @@ export const SettingsChannel = {
   profileAction: 'yalqen-settings:profile-action',
   siteIcons: 'yalqen-settings:site-icons',
   showImportMenu: 'yalqen-settings:show-import-menu',
+  showImportScreen: 'yalqen-settings:show-import-screen',
   transfer: 'yalqen-settings:transfer',
 } as const;
 
@@ -286,6 +287,7 @@ export interface SettingsApi {
   setSpaceTheme(id: string, theme: import('./frame-theme').FrameTheme | null): Promise<SettingsView>;
   spaceAction(action: SpaceAction, id?: string, value?: string | null): Promise<string | null>;
   showImportMenu(kind: 'bookmarks' | 'history'): Promise<void>;
+  showImportScreen(): Promise<void>;
   transferSettings(mode: 'import' | 'export'): Promise<SettingsTransferResult>;
   profiles(): Promise<ProfilesView>;
   profileAction(

@@ -48,6 +48,7 @@ export default defineConfig({
         chat: page('chat.html'),
         find: page('find.html'),
         confirm: page('confirm.html'),
+        import: page('import.html'),
         peek: page('peek.html'),
       },
     },

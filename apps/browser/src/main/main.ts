@@ -56,6 +56,8 @@ import {
   chromiumProfiles,
   firefoxProfiles,
   historyImportMenu,
+  importableBrowsers,
+  importBrowser,
   importBookmarkFile,
   importChromiumHistory,
   importFirefoxHistory,
@@ -63,6 +65,7 @@ import {
 } from './library/browser-import.js';
 import { importBookmarksWithDialog, importHistoryWithDialog } from './window/import-dialogs.js';
 import { ConfirmDialog } from './window/confirm-dialog.js';
+import { ImportScreen } from './window/import-screen.js';
 import { setPageAccent } from './pages/responses.js';
 import { accentHex } from '../shared/accent.js';
 import { CertificateExceptions, handleCertificateErrors } from './privacy/certificates.js';
@@ -775,6 +778,11 @@ function startBrowser(): void {
     accent: () => accentHex(settings.get().accentColor),
     tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
   });
+  const importScreen = new ImportScreen({
+    preload: preloadPath('import-preload'),
+    page: rendererPath('import.html'),
+    run: (name) => importBrowser(name, context),
+  });
   setPageAccent(accentHex(settings.get().accentColor));
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
@@ -889,6 +897,7 @@ function startBrowser(): void {
     commandBar,
     findBar,
     confirmDialog,
+    importScreen,
     history,
     repoPrompt,
     dismissUpdate: () => {
@@ -1343,6 +1352,12 @@ function startBrowser(): void {
     update: updateSettings,
     clearData,
     showImportMenu,
+    showImportScreen: async (contents) => {
+      const window = settingsParent(contents) ?? windowOf(contents)?.window;
+      const browsers = importableBrowsers();
+      if (browsers.length === 0) showImportMenu('bookmarks', contents);
+      else if (window) await importScreen.open(window, browsers, contents);
+    },
     updater,
     relaunch: () =>
       quit.relaunch(() => {
@@ -1390,6 +1405,7 @@ function startBrowser(): void {
     commandBar.destroy();
     findBar.destroy();
     confirmDialog.destroy();
+    importScreen.destroy();
     extensionPopup.close();
     extensions.stopUpdates();
     extensions.saveNow();
@@ -1426,6 +1442,7 @@ function startBrowser(): void {
   const openInitialWindows = () => {
     started = true;
     if (!bench) threatLists.start();
+    const firstLaunch = !bench && selectedProfile.profile.id === 'default' && store.isFirstLaunch();
     const saved = store.load();
     const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
     const savedWindows = saved?.windows ?? [];
@@ -1484,6 +1501,13 @@ function startBrowser(): void {
     });
     if (restoring && restored.length > 0 && first) openExternal([first, ...rest], external);
     else if (rest.length > 0) openExternal(rest, external);
+    if (firstLaunch) {
+      const window = mainWindow();
+      const browsers = importableBrowsers();
+      if (window && browsers.length > 0) {
+        void importScreen.open(window.window, browsers, window.tabs.activeContents());
+      }
+    }
   };
 
   void extensions.loadAll().then(() => {
