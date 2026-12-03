@@ -26,8 +26,9 @@ function run(test) {
     child.stderr.on('data', (chunk) => output.push(chunk));
     const timer = setTimeout(() => child.kill('SIGKILL'), 45_000);
     child.once('error', (error) => output.push(Buffer.from(`${error.stack}\n`)));
-    child.once('close', (code) => {
+    child.once('close', (code, signal) => {
       clearTimeout(timer);
+      if (code !== 0) output.push(Buffer.from(`${test} exited with ${signal ?? `code ${code}`}\n`));
       // Buffered so parallel files do not interleave their logs.
       process.stdout.write(Buffer.concat(output));
       resolve({ ok: code === 0, seconds: (Date.now() - started) / 1000 });

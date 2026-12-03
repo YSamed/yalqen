@@ -44,6 +44,8 @@ finish(
     const b = await ui.center(row('b'));
     await ui.drag(b, [...nudge(b), await lowerHalf(row('d'))]);
     assert.deepEqual(taken('move-row', 'activate-tab'), [{ type: 'move-row', id: 'b', target: 'd', after: true }]);
+    // Without a new tab order from the main process, the dropped row goes back after a moment.
+    await ui.eventually(`!document.querySelector('aside .lifted')`, 'the dropped row to settle');
     console.log('PASS: dragging a tab below another moves it there without activating it');
 
     const c = await ui.center(row('c'));
@@ -55,10 +57,8 @@ finish(
     await ui.drag(c, [...nudge(c), target], { release: false });
     await ui.key('Escape');
     const after = await lowerHalf(row('a'));
-    ui.mouse('mouseMove', after);
-    await ui.settle();
-    ui.mouse('mouseUp', after, false);
-    await ui.settle();
+    await ui.mouse('mouseMove', after);
+    await ui.mouse('mouseUp', after);
     assert.deepEqual(taken('move-row', 'move-tab-to-group', 'activate-tab'), []);
     console.log('PASS: Escape cancels a tab drag, even if the pointer keeps moving');
 
@@ -117,24 +117,24 @@ finish(
     console.log('PASS: page actions bookmark the page and split it with a new tab');
 
     const sidebar = await ui.center(row('a'));
+    const resumeTimers = await ui.holdTimers();
     for (let step = 0; step < 4; step++) {
       // shortcut: Chromium drops synthetic mouseWheel input on Windows and Linux, so those runs dispatch the DOM event; use real input if Electron fixes it.
-      if (process.platform === 'darwin') {
-        ui.window.webContents.sendInputEvent({
-          type: 'mouseWheel',
-          ...sidebar,
-          deltaX: -30,
-          deltaY: 0,
-          hasPreciseScrollingDeltas: true,
-        });
-      } else {
-        await ui.window.webContents.executeJavaScript(
-          `document.elementFromPoint(${sidebar.x}, ${sidebar.y}).dispatchEvent(new WheelEvent('wheel', { deltaX: -30, bubbles: true, cancelable: true }))`,
-        );
-      }
-      await ui.settle(30);
+      await ui.input('wheel', () =>
+        process.platform === 'darwin'
+          ? ui.window.webContents.sendInputEvent({
+              type: 'mouseWheel',
+              ...sidebar,
+              deltaX: -30,
+              deltaY: 0,
+              hasPreciseScrollingDeltas: true,
+            })
+          : ui.run(
+              `document.elementFromPoint(${sidebar.x}, ${sidebar.y}).dispatchEvent(new WheelEvent('wheel', { deltaX: -30, bubbles: true, cancelable: true }))`,
+            ),
+      );
     }
-    await ui.settle(250);
+    await resumeTimers();
     assert.deepEqual(taken('switch-space'), [{ type: 'switch-space', id: 'side' }]);
     console.log('PASS: a horizontal swipe over the sidebar switches space once');
   })(),
