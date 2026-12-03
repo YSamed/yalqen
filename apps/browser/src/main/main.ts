@@ -101,6 +101,7 @@ import { startMemorySaver } from './tabs/memory-saver.js';
 import { LAZY_SAVE_DELAY_MS } from './storage/json-file.js';
 import { installAppMenu, type AppMenuHost } from './app/app-menu.js';
 import { getLocale, pickLocale, setLocale, t } from '../shared/i18n.js';
+import { quarantineFile } from './platform.js';
 import { installPasswordHandlers, safeStorageCipher } from './privacy/password-handlers.js';
 import { PasswordStore } from './privacy/passwords.js';
 import { AutofillStore } from './privacy/autofill.js';
@@ -618,7 +619,9 @@ function startBrowser(): void {
   installPasswordHandlers({
     storeFor: (contents) => dataFor(contents)?.passwords ?? null,
     savesPasswords: (contents) =>
-      isRegularSession(sessions, contents.session) && windows.some((window) => window.tabs.hasContents(contents)),
+      isRegularSession(sessions, contents.session) &&
+      !certificates.hasException(contents.mainFrame.url) &&
+      windows.some((window) => window.tabs.hasContents(contents)),
     parentOf: (contents) => settingsParent(contents) ?? windowOf(contents)?.window,
     isSettingsFrame,
     onChange: () => broadcastPasswords((contents) => dataFor(contents)?.passwords.view() ?? null),
@@ -663,6 +666,7 @@ function startBrowser(): void {
     parentOf: (contents) => windowOf(contents)?.window,
     ignore: (contents) => extensionBridge.isSilentAuth(contents),
     onStateChange: pushState,
+    quarantine: quarantineFile,
     checkFile: (file) => threatLists.checkFile(file),
     chooseName: (entry) => extensionBridge.chooseDownloadName(entry),
   });

@@ -72,6 +72,17 @@ export const openAsText = async (file: string) => {
   }
 };
 
+// Electron does not mark downloads, and LSFileQuarantineEnabled would also mark every file the terminal and agents write.
+export const quarantineFile = async (file: string): Promise<void> => {
+  if (!IS_MAC) return;
+  const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Yalqen;`;
+  try {
+    await promisify(execFile)('/usr/bin/xattr', ['-w', 'com.apple.quarantine', value, file]);
+  } catch (error) {
+    console.warn('[downloads] could not quarantine the file:', error);
+  }
+};
+
 export const ensureExecutable = async (filePath: string): Promise<string> => {
   if (IS_WIN) {
     const basePath = toWindows(filePath);

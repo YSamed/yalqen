@@ -34,6 +34,7 @@ interface DownloadManagerOptions {
   parentOf: (contents: WebContents) => BaseWindow | undefined;
   ignore?: (contents: WebContents) => boolean;
   onStateChange: () => void;
+  quarantine?: (file: string) => Promise<void>;
   checkFile?: (file: string) => Promise<string | null>;
   // Returns null synchronously when nobody wants to name the file, so the download never pauses for nothing.
   chooseName?: (entry: DownloadEntry) => Promise<string | null> | null;
@@ -184,6 +185,16 @@ export class DownloadManager {
     if (this.options.store.get(entry.id)?.state !== 'completed') return;
     const error = await shell.openPath(entry.savePath);
     if (error) console.warn(`[downloads] could not open ${entry.filename}: ${error}`);
+  }
+
+  private async finish(id: string, file: string): Promise<void> {
+    if (this.options.quarantine) await this.options.quarantine(file);
+    if (this.options.checkFile) {
+      await this.checkCompleted(id, file);
+      return;
+    }
+    this.options.store.update(id, { state: 'completed' });
+    this.changed();
   }
 
   private async checkCompleted(id: string, file: string): Promise<boolean> {
@@ -381,11 +392,12 @@ export class DownloadManager {
     });
     item.once('done', (_done, state) => {
       this.items.delete(id);
-      if (state !== 'completed' || !this.options.checkFile) this.reservedPaths.delete(savePath);
+      const unfinished = state === 'completed' && !!(this.options.quarantine || this.options.checkFile);
+      if (!unfinished) this.reservedPaths.delete(savePath);
       store.update(id, {
         state:
           state === 'completed'
-            ? this.options.checkFile
+            ? unfinished
               ? 'checking'
               : 'completed'
             : state === 'cancelled'
@@ -394,8 +406,7 @@ export class DownloadManager {
         receivedBytes: item.getReceivedBytes(),
         totalBytes: item.getTotalBytes(),
       });
-      if (state === 'completed' && this.options.checkFile)
-        void this.checkCompleted(id, savePath).finally(() => this.reservedPaths.delete(savePath));
+      if (unfinished) void this.finish(id, savePath).finally(() => this.reservedPaths.delete(savePath));
       this.changed();
     });
     this.changed();
