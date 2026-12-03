@@ -23,7 +23,7 @@ finish(
     const { panelWidth } = layout;
     ui.push({ ...state, addressInSidebar: false });
     await ui.center('.toolbar');
-    await ui.settle();
+    await ui.eventually(() => layout.chromeHeight === 47, 'the page to move below the toolbar');
     assert.equal(layout.panelWidth, panelWidth);
     ui.push(state);
     const field = await ui.center(address);
@@ -43,10 +43,7 @@ finish(
     );
     console.log('PASS: the sidebar address and navigation buttons act on the active tab');
 
-    const point = await ui.center(address);
-    for (const type of ['mouseDown', 'mouseUp'])
-      ui.window.webContents.sendInputEvent({ type, button: 'right', clickCount: 1, x: point.x, y: point.y });
-    await ui.settle();
+    await ui.click(address, 'right');
     assert.ok(ui.actions.some((action) => action.type === 'open-site-info'));
     assert.ok(!ui.actions.some((action) => action.type === 'open-sidebar-context-menu'));
     console.log('PASS: a right click on the address opens the site menu');
@@ -60,16 +57,14 @@ finish(
       ui.push({ ...state, ...change });
       await ui.center('.toolbar');
       await ui.eventually(`!document.querySelector('${address}')`);
-      await ui.settle();
-      assert.equal(layout.chromeHeight, 47);
+      await ui.eventually(() => layout.chromeHeight === 47, 'the page to move below the toolbar');
       ui.push(state);
       await ui.center(address);
     }
     console.log('PASS: a hidden sidebar, a split, a web app and the setting turned off use the toolbar');
 
     ui.push({ ...state, profile: 'developer', developer: true, modeSwitch: true, tabModes: true });
-    await ui.settle();
-    assert.equal(await ui.run(`document.querySelectorAll('.panel .navigation button').length`), 5);
+    await ui.eventually(`document.querySelectorAll('.panel .navigation button').length === 5`);
     console.log('PASS: a developer window shows only the navigation buttons and the address');
   })(),
 );
