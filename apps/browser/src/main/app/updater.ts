@@ -21,6 +21,26 @@ export function loadAutoUpdater(): UpdaterBackend {
   return (require('electron-updater') as { autoUpdater: AppUpdater }).autoUpdater;
 }
 
+export function installWithAppImageEnvironment(
+  install: () => void,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): void {
+  if (platform !== 'linux' || !env.APPIMAGE) {
+    install();
+    return;
+  }
+  // Replaying the old browser's desktop selector crashes the new Chromium zygote before JavaScript starts.
+  const desktop = env.CHROME_DESKTOP;
+  delete env.CHROME_DESKTOP;
+  try {
+    install();
+  } finally {
+    if (desktop === undefined) delete env.CHROME_DESKTOP;
+    else env.CHROME_DESKTOP = desktop;
+  }
+}
+
 export class Updater {
   private current: UpdateStatus;
   private backend: UpdaterBackend | null = null;
@@ -50,7 +70,9 @@ export class Updater {
     if (!this.backend || this.current.state !== 'ready' || this.installing) return;
     this.installing = true;
     try {
-      if ((await this.options.beforeInstall()) !== false) this.backend.quitAndInstall();
+      if ((await this.options.beforeInstall()) !== false) {
+        installWithAppImageEnvironment(() => this.backend!.quitAndInstall());
+      }
     } catch (error) {
       console.warn('[updater] could not prepare restart:', error);
     } finally {
