@@ -556,13 +556,16 @@ function startBrowser(): void {
       systemShutdown = true;
     });
   }
+  const bringToFront = (window: YalqenWindow): void => {
+    app.focus({ steal: true });
+    if (window.window.isMinimized()) window.window.restore();
+    window.focus();
+  };
   const confirmQuit = async (): Promise<boolean> => {
     const window = current ?? windows.at(-1);
     // Only macOS has a Quit command; elsewhere a quit request comes from a signal.
     if (process.platform !== 'darwin' || systemShutdown || bench || !window || !settings.get().confirmQuit) return true;
-    app.focus({ steal: true });
-    if (window.window.isMinimized()) window.window.restore();
-    window.focus();
+    bringToFront(window);
     const answer = await confirmDialog.ask(
       window.window,
       {
@@ -585,6 +588,7 @@ function startBrowser(): void {
   const confirmWhileQuitting = (request: ConfirmRequest): Promise<boolean> => {
     if (systemShutdown || bench) return Promise.resolve(true);
     const window = current ?? windows.at(-1);
+    if (window) bringToFront(window);
     return confirmDialog.confirm(window?.window, request, window?.tabs.activeContents() ?? undefined);
   };
   const quit = new QuitController({
