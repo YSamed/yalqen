@@ -159,8 +159,9 @@ export class PhoneLink {
     const folder = this.folder!;
     this.link = null;
     this.file.flush(() => null);
-    fs.rmSync(folder, { recursive: true, force: true });
+    // Stops the folder watcher first, because Windows can refuse to delete a watched folder.
     this.options.onLinkChange();
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 
   stop(): void {
