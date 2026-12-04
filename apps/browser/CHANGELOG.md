@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.16](https://github.com/YSamed/yalqen/compare/v0.5.15...v0.5.16) (2026-12-04)
+
+
+### Bug Fixes
+
+* keep quit approval when a tab finishes closing during the check ([#590](https://github.com/YSamed/yalqen/issues/590)) ([e82c983](https://github.com/YSamed/yalqen/commit/e82c983db651b78e7c1d045621101b73c3b267fc))
+* tell the user when a quit or close stops instead of dropping it silently ([#591](https://github.com/YSamed/yalqen/issues/591)) ([6f48880](https://github.com/YSamed/yalqen/commit/6f48880b85e1e8a80879a663e9bf92f71c0629d7))
+
+
+### Performance
+
+* cut per-request and per-push work and close idle overlays ([#588](https://github.com/YSamed/yalqen/issues/588)) ([a0ba306](https://github.com/YSamed/yalqen/commit/a0ba306b9de4b69b049c725e91e598a33fadc659))
+
 ## [0.5.15](https://github.com/YSamed/yalqen/compare/v0.5.14...v0.5.15) (2026-12-03)
 
 
