@@ -1672,6 +1672,12 @@ export const en = {
   'quit.confirm': 'Quit',
   'quit.cancel': 'Cancel',
   'quit.always': 'Always quit',
+  'quit.unresponsiveTitle': 'A page is not responding',
+  'quit.unresponsiveMessage': 'Quit anyway? Unsaved work on this page will be lost.',
+  'quit.anyway': 'Quit anyway',
+  'quit.changedTitle': 'Quitting stopped because a page changed',
+  'quit.changedMessage': 'A page loaded, or a tab or window opened or closed, while Yalqen checked your tabs.',
+  'quit.retry': 'Try again',
   'siteData.confirmTitle': 'Delete data for {host}?',
   'siteData.confirmDetail':
     "This site's cookies ({count}) and storage will be deleted. You may be signed out of this site.",

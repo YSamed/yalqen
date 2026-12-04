@@ -224,6 +224,8 @@ interface GroupState {
 export const MAX_SPLIT_PANES = 4;
 export type SplitSide = 'left' | 'right';
 export type CloseApproval = () => boolean;
+// Asked when a page gives no answer to the close check; true discards the page.
+export type UnresponsivePage = (title: string) => Promise<boolean>;
 
 export type PageReader<T> = (contents: WebContents, backendNodeId: number, view: Rectangle) => Promise<T>;
 
@@ -1000,33 +1002,35 @@ export class TabManager {
       const contents = liveContents(tab);
       return { tab, contents, url: contents?.getURL() ?? tab.url, navigation: this.navigations.get(tab) ?? 0 };
     });
-    // A tab that closed during the check has nothing left to lose.
+    // A tab that closed during the check has nothing left to lose. A pinned tab closes by unloading its page.
     return () =>
       pages.every(
         ({ tab, contents, url, navigation }) =>
           !this.tabs.includes(tab) ||
+          (tab.pinnedUrl !== null && !liveContents(tab)) ||
           (liveContents(tab) === contents &&
             (contents?.getURL() ?? tab.url) === url &&
             (this.navigations.get(tab) ?? 0) === navigation),
       );
   }
 
-  async confirmCloseAll(): Promise<CloseApproval | null> {
+  // Null means a page refused. An approval that is already false means the pages changed during the check.
+  async confirmCloseAll(unresponsive?: UnresponsivePage): Promise<CloseApproval | null> {
     const tabs = [...this.tabs];
     const pagesUnchanged = this.watchClosingPages(tabs);
-    const approved = () => this.tabs.every((tab) => tabs.includes(tab)) && pagesUnchanged();
     for (const tab of tabs) {
-      if (!(await this.confirmClose(tab))) return null;
+      if (!(await this.confirmClose(tab, unresponsive))) return null;
     }
-    return approved() ? approved : null;
+    return () => this.tabs.every((tab) => tabs.includes(tab)) && pagesUnchanged();
   }
 
-  private async confirmClose(tab: Tab): Promise<boolean> {
+  private async confirmClose(tab: Tab, unresponsive?: UnresponsivePage): Promise<boolean> {
     const contents = liveContents(tab);
     if (!contents) return true;
     this.freezer.unfreeze(tab);
-    const allowed = await checkBeforeUnload(contents);
+    const answer = await checkBeforeUnload(contents);
     this.freezer.maybeFreeze(tab);
+    const allowed = answer ?? (await unresponsive?.(tab.title || tab.url)) ?? false;
     return allowed && (!tab.view || tab.view.webContents === contents);
   }
 

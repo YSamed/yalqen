@@ -136,6 +136,44 @@ test('a tab that finishes closing during window consent does not cancel the wind
   f.manager.destroyAll();
 });
 
+test('a pinned tab that unloads during window consent does not cancel the window close', async () => {
+  const f = fixture();
+  f.view.webContents.allowUnload = true;
+  const pinned = f.manager.createRecord({ id: 'pinned', url: 'https://pinned.example/' });
+  pinned.pinnedUrl = pinned.url;
+  pinned.view = createView();
+  pinned.view.webContents.allowUnload = true;
+  f.manager.tabs.push(pinned);
+  f.manager.close(pinned.id);
+  const approved = await f.manager.confirmCloseAll();
+  assert.equal(f.manager.count, 2);
+  assert.equal(pinned.view, null);
+  assert.equal(approved(), true);
+  pinned.view = createView();
+  assert.equal(approved(), false);
+  f.manager.destroyAll();
+});
+
+test('a page that gives no answer during window consent closes only with consent', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  f.view.webContents.executeJavaScriptInIsolatedWorld = () => new Promise(() => {});
+  const check = (unresponsive) => {
+    const pending = f.manager.confirmCloseAll(unresponsive);
+    t.mock.timers.tick(15_000);
+    return pending;
+  };
+  const titles = [];
+  assert.equal(await check(), null);
+  assert.equal(await check(async (title) => titles.push(title) && false), null);
+  const approved = await check(async (title) => titles.push(title) > 0);
+  assert.equal(approved(), true);
+  assert.deepEqual(titles, [f.tab.title || f.tab.url, f.tab.title || f.tab.url]);
+  assert.equal(f.view.webContents.isDestroyed(), false);
+  assert.equal(f.manager.count, 1);
+  f.manager.destroyAll();
+});
+
 test('a same-address reload during group consent cancels closing even without a URL change', async () => {
   const f = fixture();
   f.view.webContents.allowUnload = true;
@@ -166,7 +204,7 @@ test('window close rejects an earlier tab approval after a same-address reload',
     if (tab === second) reload(f);
     return confirm(tab);
   };
-  assert.equal(await f.manager.confirmCloseAll(), null);
+  assert.equal((await f.manager.confirmCloseAll())(), false);
   assert.equal(f.manager.count, 2);
   assert.equal(f.view.webContents.isDestroyed(), false);
   f.manager.destroyAll();
@@ -184,9 +222,9 @@ test('application quit rechecks earlier windows after later consent and after pr
     return confirm(tab);
   };
   const unexpected = () => assert.fail('quit should be cancelled before any window can close');
-  assert.equal(await confirmWindowsClose(windows, unexpected, unexpected), false);
+  assert.equal(await confirmWindowsClose(windows, unexpected, unexpected), 'changed');
   second.manager.confirmClose = confirm;
-  assert.equal(await confirmWindowsClose(windows, async () => reload(first), unexpected), false);
+  assert.equal(await confirmWindowsClose(windows, async () => reload(first), unexpected), 'changed');
   assert.deepEqual(
     windows.map((window) => window.approval),
     [null, null],
@@ -210,7 +248,7 @@ test('application quit rejects stale approvals at the first close and can be ret
       async () => {},
       () => invalidated++,
     );
-  assert.equal(await prepare(), true);
+  assert.equal(await prepare(), 'approved');
   reload(second);
   assert.equal(windows[0].approval(), false);
   assert.equal(invalidated, 1);
@@ -219,7 +257,7 @@ test('application quit rejects stale approvals at the first close and can be ret
     [null, null],
   );
 
-  assert.equal(await prepare(), true);
+  assert.equal(await prepare(), 'approved');
   assert.equal(windows[0].approval(), true);
   windows.shift();
   assert.equal(windows[0].approval(), true);

@@ -69,7 +69,7 @@ test('destroyed contents do not block a close and dispose pending listeners', as
   assert.equal(await checkBeforeUnload(contents), true);
 });
 
-test('a stalled or failed check refuses to discard the page', async (t) => {
+test('a stalled or failed check reports no answer and does not discard the page', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const contents = fixture();
   let loaded;
@@ -79,7 +79,7 @@ test('a stalled or failed check refuses to discard the page', async (t) => {
     });
   const pending = checkBeforeUnload(contents);
   t.mock.timers.tick(15_000);
-  assert.equal(await pending, false);
+  assert.equal(await pending, null);
   loaded(true);
   await tick();
   assert.deepEqual(contents.calls, []);
@@ -87,7 +87,7 @@ test('a stalled or failed check refuses to discard the page', async (t) => {
   contents.executeJavaScriptInIsolatedWorld = async () => {
     throw new Error('renderer unavailable');
   };
-  assert.equal(await checkBeforeUnload(contents), false);
+  assert.equal(await checkBeforeUnload(contents), null);
 });
 
 test('a loading page is checked in its current frame without waiting for the load to finish', async () => {

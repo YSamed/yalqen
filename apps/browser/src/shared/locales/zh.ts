@@ -1593,6 +1593,12 @@ export const zh = {
   'quit.confirm': '退出',
   'quit.cancel': '取消',
   'quit.always': '始终退出',
+  'quit.unresponsiveTitle': '有页面未响应',
+  'quit.unresponsiveMessage': '仍要退出吗？此页面中未保存的内容将会丢失。',
+  'quit.anyway': '仍要退出',
+  'quit.changedTitle': '页面发生变化，退出已停止',
+  'quit.changedMessage': '在 Yalqen 检查标签页时，有页面加载完成，或有标签页或窗口被打开或关闭。',
+  'quit.retry': '重试',
   'siteData.confirmTitle': '删除 {host} 的数据？',
   'siteData.confirmDetail': '此站点的 cookie ({count}) 和存储将被删除。您可能已退出此网站。',
   'siteData.confirmShared':

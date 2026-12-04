@@ -16,7 +16,14 @@ function closeEvent() {
   };
 }
 
-function setup(confirmCloseAll, confirmQuit = async () => true) {
+function setup(
+  confirmCloseAll,
+  confirmQuit = async () => true,
+  {
+    confirmRetry = () => assert.fail('only a second page change asks to try again'),
+    confirmUnresponsive = () => assert.fail('only a page that gives no answer asks to quit anyway'),
+  } = {},
+) {
   const calls = [];
   const tabs = { confirmCloseAll };
   const native = {
@@ -31,6 +38,11 @@ function setup(confirmCloseAll, confirmQuit = async () => true) {
   const quit = new QuitController({
     windows: [{ tabs, setCloseApproval: (approval) => windowClose.setApproval(approval) }],
     confirmQuit,
+    confirmRetry: async () => {
+      calls.push('retry?');
+      return confirmRetry();
+    },
+    confirmUnresponsive,
     beforeClose: async () => calls.push('prepare'),
     saveSession: (resume) => calls.push(['save', resume]),
     quit: () => {
@@ -155,4 +167,82 @@ test('relaunching and installing an update never ask the quit question', async (
   await nextTurn();
   assert.ok(relaunched.calls.includes('relaunch'));
   assert.equal(await setup(async () => () => true, never).quit.prepareUpdate(), true);
+});
+
+test('a page change during the check is checked once more without a question', async () => {
+  const valid = [false, true];
+  const { calls, quit } = setup(async () => {
+    calls.push('check pages');
+    const approved = valid.shift();
+    return () => approved;
+  });
+  quit.beforeQuit(closeEvent());
+  await nextTurn();
+  assert.deepEqual(calls, ['check pages', 'check pages', 'prepare', ['save', false], 'quit', 'close window']);
+});
+
+test('pages that keep changing ask to try again and a declined retry keeps the app open', async () => {
+  let valid = false;
+  let retry = false;
+  const { calls, quit } = setup(
+    async () => {
+      calls.push('check pages');
+      const approved = valid;
+      return () => approved;
+    },
+    undefined,
+    {
+      confirmRetry: () => {
+        valid = retry;
+        return retry;
+      },
+    },
+  );
+  quit.beforeQuit(closeEvent());
+  await nextTurn();
+  assert.deepEqual(calls, ['check pages', 'check pages', 'retry?']);
+  assert.equal(quit.isQuitting, false);
+
+  calls.length = 0;
+  retry = true;
+  quit.beforeQuit(closeEvent());
+  await nextTurn();
+  assert.deepEqual(calls, [
+    'check pages',
+    'check pages',
+    'retry?',
+    'check pages',
+    'prepare',
+    ['save', false],
+    'quit',
+    'close window',
+  ]);
+});
+
+test('pages that give no answer are asked about once per quit and a refusal keeps the app open', async () => {
+  const titles = [];
+  let quitAnyway = false;
+  const { calls, quit } = setup(
+    async (unresponsive) => {
+      for (const title of ['Frozen A', 'Frozen B']) if (!(await unresponsive(title))) return null;
+      return () => true;
+    },
+    undefined,
+    {
+      confirmUnresponsive: async (title) => {
+        titles.push(title);
+        return quitAnyway;
+      },
+    },
+  );
+  quit.beforeQuit(closeEvent());
+  await nextTurn();
+  assert.deepEqual(titles, ['Frozen A']);
+  assert.deepEqual(calls, []);
+
+  quitAnyway = true;
+  quit.beforeQuit(closeEvent());
+  await nextTurn();
+  assert.deepEqual(titles, ['Frozen A', 'Frozen A']);
+  assert.deepEqual(calls, ['prepare', ['save', false], 'quit', 'close window']);
 });

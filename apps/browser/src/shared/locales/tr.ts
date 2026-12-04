@@ -1684,6 +1684,12 @@ export const tr: Record<MessageKey, string> = {
   'quit.confirm': 'Çık',
   'quit.cancel': 'Vazgeç',
   'quit.always': 'Her zaman çık',
+  'quit.unresponsiveTitle': 'Bir sayfa yanıt vermiyor',
+  'quit.unresponsiveMessage': 'Yine de çıkılsın mı? Bu sayfadaki kaydedilmemiş işler kaybolur.',
+  'quit.anyway': 'Yine de çık',
+  'quit.changedTitle': 'Bir sayfa değiştiği için çıkış durdu',
+  'quit.changedMessage': 'Yalqen sekmeleri denetlerken bir sayfa yüklendi ya da bir sekme veya pencere açılıp kapandı.',
+  'quit.retry': 'Yeniden dene',
   'siteData.confirmTitle': '{host} için veriler silinsin mi?',
   'siteData.confirmDetail': 'Bu sitenin çerezleri ({count}) ve depolaması silinir. Bu sitedeki oturumunuz kapanabilir.',
   'siteData.confirmShared':

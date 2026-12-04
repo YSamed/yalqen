@@ -1,5 +1,5 @@
 import type { BaseWindow, Event } from 'electron';
-import type { CloseApproval, TabManager } from '../tabs/tabs.js';
+import type { CloseApproval, TabManager, UnresponsivePage } from '../tabs/tabs.js';
 
 export interface ClosingWindow {
   tabs: Pick<TabManager, 'confirmCloseAll'>;
@@ -37,24 +37,27 @@ export class WindowClose {
   }
 }
 
+export type WindowsClose = 'approved' | 'refused' | 'changed';
+
 export async function confirmWindowsClose(
   windows: readonly ClosingWindow[],
   beforeClose: () => Promise<void>,
   onInvalidated: () => void,
-): Promise<boolean> {
+  unresponsive?: UnresponsivePage,
+): Promise<WindowsClose> {
   const open = [...windows];
   const approvals: CloseApproval[] = [];
   for (const window of open) {
-    const approved = await window.tabs.confirmCloseAll();
-    if (!approved) return false;
+    const approved = await window.tabs.confirmCloseAll(unresponsive);
+    if (!approved) return 'refused';
     approvals.push(approved);
   }
 
   const allApproved = () =>
     open.length === windows.length && open.every((window, index) => windows[index] === window && approvals[index]());
-  if (!allApproved()) return false;
+  if (!allApproved()) return 'changed';
   await beforeClose();
-  if (!allApproved()) return false;
+  if (!allApproved()) return 'changed';
 
   let closing = false;
   for (const [index, window] of open.entries()) {
@@ -69,5 +72,5 @@ export async function confirmWindowsClose(
       return false;
     });
   }
-  return true;
+  return 'approved';
 }

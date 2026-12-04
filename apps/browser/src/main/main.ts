@@ -27,6 +27,7 @@ import {
   IpcChannel,
   type ChromeLayout,
   type ClearDataRequest,
+  type ConfirmRequest,
   type UiAction,
   type SettingsView,
 } from '../shared/types.js';
@@ -580,9 +581,34 @@ function startBrowser(): void {
     if (answer === 'always') updateSettings({ confirmQuit: false });
     return answer !== false;
   };
+  // Nobody can answer during a system shutdown or a bench run, so the quit goes ahead.
+  const confirmWhileQuitting = (request: ConfirmRequest): Promise<boolean> => {
+    if (systemShutdown || bench) return Promise.resolve(true);
+    const window = current ?? windows.at(-1);
+    return confirmDialog.confirm(window?.window, request, window?.tabs.activeContents() ?? undefined);
+  };
   const quit = new QuitController({
     windows,
     confirmQuit,
+    confirmUnresponsive: (title) =>
+      confirmWhileQuitting({
+        icon: 'close',
+        title: t('quit.unresponsiveTitle'),
+        message: t('quit.unresponsiveMessage'),
+        items: [title],
+        confirmLabel: t('quit.anyway'),
+        cancelLabel: t('quit.cancel'),
+        danger: true,
+      }),
+    confirmRetry: () =>
+      confirmWhileQuitting({
+        icon: 'close',
+        title: t('quit.changedTitle'),
+        message: t('quit.changedMessage'),
+        items: [],
+        confirmLabel: t('quit.retry'),
+        cancelLabel: t('quit.cancel'),
+      }),
     beforeClose: async () => {
       if (!settings.get().clearOnExit) return;
       storageOrigins.clear();
