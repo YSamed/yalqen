@@ -21,6 +21,7 @@ import { sanitizeIconDomains } from '../library/site-icons.js';
 import { makeDefaultBrowser, refreshDefaultBrowser } from './default-browser.js';
 import { handleSettingsCall } from './settings-page.js';
 import { parseSettingsFile, settingsFileText } from './settings.js';
+import type { PhoneLink } from '../library/phone-link.js';
 import type { Updater } from './updater.js';
 
 export interface SettingsIpcHost {
@@ -30,6 +31,7 @@ export interface SettingsIpcHost {
   showImportMenu(kind: 'bookmarks' | 'history', contents: WebContents): void;
   showImportScreen(contents: WebContents): Promise<void>;
   updater: Updater;
+  phoneLink: PhoneLink;
   relaunch(): void;
   requestRules: RequestRuleStore;
   permissionsFor(contents: WebContents): PermissionStore | null;
@@ -127,6 +129,12 @@ export function registerSettingsIpc(host: SettingsIpcHost): void {
       properties: ['openDirectory', 'createDirectory'],
     });
     return !canceled && filePaths[0] ? save({ syncFolder: filePaths[0] }) : null;
+  });
+  handleSettingsCall(SettingsChannel.phoneLink, (_event, action) => {
+    if (action === 'pair') return host.phoneLink.pair();
+    if (action === 'cancel') host.phoneLink.cancel();
+    else if (action === 'unlink') host.phoneLink.unlink();
+    return host.phoneLink.view();
   });
   handleSettingsCall(SettingsChannel.setSpaceTheme, (_event, id, theme) => {
     if (typeof id === 'string') host.setSpaceTheme(id, theme);

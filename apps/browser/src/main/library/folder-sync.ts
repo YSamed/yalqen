@@ -250,6 +250,8 @@ export class FolderSync {
     if (!directory) return;
     if (this.meta.folder !== this.options.folder())
       this.saveMeta({ ...this.meta, folder: this.options.folder(), since: 0, hash: null, spaceIds: [], deleted: [] });
+    // A phone that connects again gets a new folder at the same path.
+    else if (!fs.existsSync(directory)) this.saveMeta({ ...this.meta, hash: null });
     try {
       fs.mkdirSync(directory, { recursive: true });
       this.watcher = fs.watch(directory, () => this.check());

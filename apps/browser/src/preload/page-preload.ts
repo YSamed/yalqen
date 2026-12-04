@@ -12,6 +12,7 @@ import {
   type ClearDataRequest,
   type ExtensionInfo,
   type PasswordsView,
+  type PhoneLinkView,
   type ManualPassword,
   type PasswordTransferResult,
   type SavedLoginsView,
@@ -240,6 +241,7 @@ if (location.href.startsWith(SETTINGS_URL) && window === window.top) {
     chooseDownloadDirectory: () =>
       ipcRenderer.invoke(settingsChannel.chooseDownloadDirectory) as Promise<SettingsSaveResult | null>,
     chooseSyncFolder: () => ipcRenderer.invoke(settingsChannel.chooseSyncFolder) as Promise<SettingsSaveResult | null>,
+    phoneLink: (action) => ipcRenderer.invoke(settingsChannel.phoneLink, action) as Promise<PhoneLinkView>,
     setSpaceTheme: (id, theme) => ipcRenderer.invoke(settingsChannel.setSpaceTheme, id, theme) as Promise<SettingsView>,
     spaceAction: (action, id, value) =>
       ipcRenderer.invoke(settingsChannel.spaceAction, action, id, value) as Promise<string | null>,

@@ -89,7 +89,8 @@ import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
 import { serveInterface } from './pages/interface-pages.js';
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
-import { HistoryStore } from './library/history.js';
+import { PhoneLink } from './library/phone-link.js';
+import { HistoryStore, isWebUrl } from './library/history.js';
 import { siteIcons } from './library/site-icons.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
@@ -926,9 +927,27 @@ function startBrowser(): void {
   // shortcut: only the first regular window's pins sync; a per-window pin set would need its own sync key.
   const syncWindow = () =>
     windows.find((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null) ?? null;
+  const phoneLink: PhoneLink = new PhoneLink({
+    directory: userData,
+    cipher: safeStorageCipher,
+    folder: () => syncFolder(),
+    visits: () => history.list(),
+    tabs: () =>
+      windows
+        .filter((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null)
+        .flatMap((window) => window.tabs.toSavedWindow().tabs)
+        .filter((tab) => isWebUrl(tab.url))
+        .map(({ url, title }) => ({ url, title })),
+    importVisits: (visits) => {
+      if (history.importVisits(visits) > 0) reloadPages(HISTORY_URL);
+    },
+    onLinkChange: () => folderSync?.start(),
+    onFile: () => folderSync?.check(),
+  });
+  const syncFolder = (): string | null => settings.get().syncFolder ?? phoneLink.folder;
   folderSync = new FolderSync({
     directory: userData,
-    folder: () => settings.get().syncFolder,
+    folder: syncFolder,
     collect: () => {
       const window = syncWindow();
       if (!window) return null;
@@ -1130,6 +1149,7 @@ function startBrowser(): void {
   const servePages = (browsing: Session, isPrivate: boolean) =>
     serveInternalPages(browsing, internalPages, {
       visits: (query) => history.list(query),
+      phone: () => (isPrivate ? null : phoneLink.phone),
       archived: () => (isPrivate ? [] : closedTabs),
       downloads: { list: () => downloads.list(), changes: downloadManager.changes },
       bookmarks: (query) => ({ folders: bookmarks.folders(), bookmarks: bookmarks.bookmarks(query) }),
@@ -1431,6 +1451,7 @@ function startBrowser(): void {
       else if (window) await importScreen.open(window, browsers, contents);
     },
     updater,
+    phoneLink,
     relaunch: () =>
       quit.relaunch(() => {
         app.releaseSingleInstanceLock();
@@ -1462,6 +1483,7 @@ function startBrowser(): void {
 
   app.on('before-quit', (event) => quit.beforeQuit(event));
   app.on('will-quit', () => {
+    phoneLink.stop();
     folderSync?.flush();
     folderSync?.stop();
     persistentProfiles.stop();
@@ -1591,6 +1613,7 @@ function startBrowser(): void {
     if (!bench) extensions.scheduleUpdates();
     openInitialWindows();
     folderSync?.start();
+    if (!bench) void phoneLink.start();
     void agentBridge.sync();
     prewarmCommandBar();
     if (!bench) return;

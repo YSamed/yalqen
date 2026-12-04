@@ -104,6 +104,20 @@ test('a new Mac reads the folder first and never pushes its empty sidebar over t
   }
 });
 
+test('a folder that was deleted gets the file of this Mac again', () => {
+  const folder = temp();
+  const a = device(folder, state([space('s1', 'Work')]));
+  try {
+    a.sync.start();
+    a.sync.stop();
+    fs.rmSync(folder, { recursive: true });
+    a.sync.start();
+    assert.equal(files(folder).length, 1);
+  } finally {
+    a.sync.stop();
+  }
+});
+
 test('a change on one Mac reaches the other, deletes included, and local-only Spaces stay', () => {
   const folder = temp();
   const a = device(folder, state([space('s1', 'Work'), space('s2', 'Home')]));

@@ -34,6 +34,7 @@ function serve(sources, settings = path.resolve('src/renderer/settings.html')) {
   });
   serveInternalPages(session, pages, {
     visits: () => [],
+    phone: () => null,
     downloads: { list: () => [], changes: new changeFeed.ChangeFeed() },
     bookmarks: () => ({ folders: [], bookmarks: [] }),
     readyUpdate: () => null,

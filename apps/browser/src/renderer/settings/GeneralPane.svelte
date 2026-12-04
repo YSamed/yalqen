@@ -6,6 +6,7 @@
   import Select from '../ui/Select.svelte';
   import Switch from '../ui/Switch.svelte';
   import TextField from '../ui/TextField.svelte';
+  import PhoneLink from './PhoneLink.svelte';
   import SettingRow from './SettingRow.svelte';
   import { IS_MAC } from '../platform';
   import { webPageUrl } from '../../shared/startup-pages';
@@ -220,13 +221,17 @@
     detail={values.syncFolder ?? undefined}
     hint={t('settings.syncFolderHint')}
   >
-    <Button variant="tonal" onclick={chooseSyncFolder}>
-      {values.syncFolder ? t('settings.changeSyncFolder') : t('settings.chooseSyncFolder')}
-    </Button>
-    {#if values.syncFolder}
-      <Button variant="ghost" onclick={() => update({ syncFolder: null })}>{t('settings.turnOffSync')}</Button>
-    {/if}
+    <div class="actions">
+      <Button variant="tonal" onclick={chooseSyncFolder}>
+        {values.syncFolder ? t('settings.changeSyncFolder') : t('settings.chooseSyncFolder')}
+      </Button>
+      {#if values.syncFolder}
+        <Button variant="ghost" onclick={() => update({ syncFolder: null })}>{t('settings.turnOffSync')}</Button>
+      {/if}
+    </div>
   </SettingRow>
+
+  <PhoneLink />
 
   <h2>{t('settings.importData')}</h2>
   {#if IS_MAC}
