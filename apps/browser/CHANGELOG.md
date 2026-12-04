@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.17](https://github.com/YSamed/yalqen/compare/v0.5.16...v0.5.17) (2026-12-04)
+
+
+### Features
+
+* sync with an iphone over wi-fi through a qr code ([#592](https://github.com/YSamed/yalqen/issues/592)) ([32da412](https://github.com/YSamed/yalqen/commit/32da412c17d630dbede61bbd134c2c3efc0a9b89))
+
 ## [0.5.16](https://github.com/YSamed/yalqen/compare/v0.5.15...v0.5.16) (2026-12-04)
 
 
