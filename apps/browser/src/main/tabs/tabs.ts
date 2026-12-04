@@ -1000,20 +1000,21 @@ export class TabManager {
       const contents = liveContents(tab);
       return { tab, contents, url: contents?.getURL() ?? tab.url, navigation: this.navigations.get(tab) ?? 0 };
     });
+    // A tab that closed during the check has nothing left to lose.
     return () =>
       pages.every(
         ({ tab, contents, url, navigation }) =>
-          liveContents(tab) === contents &&
-          (contents?.getURL() ?? tab.url) === url &&
-          (this.navigations.get(tab) ?? 0) === navigation,
+          !this.tabs.includes(tab) ||
+          (liveContents(tab) === contents &&
+            (contents?.getURL() ?? tab.url) === url &&
+            (this.navigations.get(tab) ?? 0) === navigation),
       );
   }
 
   async confirmCloseAll(): Promise<CloseApproval | null> {
     const tabs = [...this.tabs];
     const pagesUnchanged = this.watchClosingPages(tabs);
-    const approved = () =>
-      tabs.length === this.tabs.length && tabs.every((tab, index) => this.tabs[index] === tab) && pagesUnchanged();
+    const approved = () => this.tabs.every((tab) => tabs.includes(tab)) && pagesUnchanged();
     for (const tab of tabs) {
       if (!(await this.confirmClose(tab))) return null;
     }

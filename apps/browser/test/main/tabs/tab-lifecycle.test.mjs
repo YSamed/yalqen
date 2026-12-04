@@ -119,6 +119,23 @@ test('cancelling window close preserves previously approved tabs too', async () 
   f.manager.destroyAll();
 });
 
+test('a tab that finishes closing during window consent does not cancel the window close', async () => {
+  const f = fixture();
+  f.view.webContents.allowUnload = true;
+  const second = f.manager.createRecord({ id: 'second', url: 'https://second.example/' });
+  second.view = createView();
+  second.view.webContents.allowUnload = true;
+  f.manager.tabs.push(second);
+  f.manager.close(second.id);
+  const approved = await f.manager.confirmCloseAll();
+  assert.equal(f.manager.count, 1);
+  assert.notEqual(approved, null);
+  assert.equal(approved(), true);
+  f.manager.tabs.push(f.manager.createRecord({ id: 'added', url: 'https://added.example/' }));
+  assert.equal(approved(), false);
+  f.manager.destroyAll();
+});
+
 test('a same-address reload during group consent cancels closing even without a URL change', async () => {
   const f = fixture();
   f.view.webContents.allowUnload = true;
