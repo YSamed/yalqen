@@ -174,6 +174,57 @@ test('a page that gives no answer during window consent closes only with consent
   f.manager.destroyAll();
 });
 
+const hang = (view) => {
+  view.webContents.executeJavaScriptInIsolatedWorld = () => new Promise(() => {});
+};
+
+test('closing a tab whose page gives no answer asks before discarding it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  hang(f.view);
+  const titles = [];
+  let closeAnyway = false;
+  f.manager.options.confirmUnresponsive = async (title) => titles.push(title) > 0 && closeAnyway;
+  for (const answer of [false, true]) {
+    closeAnyway = answer;
+    f.manager.close(f.tab.id);
+    t.mock.timers.tick(15_000);
+    await nextTurn();
+  }
+  assert.equal(titles.length, 2);
+  assert.equal(f.manager.count, 0);
+  assert.equal(f.view.webContents.isDestroyed(), true);
+});
+
+test('window and group closes ask once for all pages that give no answer', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const action of ['window', 'group']) {
+    const f = fixture();
+    const second = f.manager.createRecord({ id: 'second', url: 'https://second.example/' });
+    second.view = createView();
+    const source = f.manager.createRecord({ id: 'source', url: 'https://source.example/' });
+    f.manager.tabs.push(second, source);
+    f.manager.activeId = source.id;
+    hang(f.view);
+    hang(second.view);
+    const titles = [];
+    f.manager.options.confirmUnresponsive = async (title) => titles.push(title) > 0;
+    const pending = action === 'window' ? f.manager.confirmCloseAll() : f.manager.closeRelated(source.id, 'others');
+    t.mock.timers.tick(15_000);
+    await nextTurn();
+    t.mock.timers.tick(15_000);
+    const result = await pending;
+    assert.equal(titles.length, 1, action);
+    if (action === 'window') assert.equal(result(), true);
+    else
+      assert.deepEqual(
+        f.manager.tabs.map((tab) => tab.id),
+        ['source'],
+      );
+    f.manager.destroyAll();
+  }
+});
+
 test('a same-address reload during group consent cancels closing even without a URL change', async () => {
   const f = fixture();
   f.view.webContents.allowUnload = true;

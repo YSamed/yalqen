@@ -512,6 +512,20 @@ export class YalqenWindow {
           }) === 1
         );
       },
+      confirmUnresponsive: (title) =>
+        app.confirmDialog.confirm(
+          this.window,
+          {
+            icon: 'close',
+            title: t('window.unresponsiveTitle'),
+            message: t('window.unresponsiveMessage'),
+            items: [title],
+            confirmLabel: t('window.closeAnyway'),
+            cancelLabel: t('window.cancel'),
+            danger: true,
+          },
+          this.tabs.activeContents() ?? undefined,
+        ),
       freezeBackground: () => app.settings.get().discardAfterMinutes > 0,
       pinnedTabsStayHome: () => app.settings.get().pinnedTabsStayHome,
       linkPeek: () => app.settings.get().linkPeek,
