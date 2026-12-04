@@ -27,6 +27,7 @@ import {
   IpcChannel,
   type ChromeLayout,
   type ClearDataRequest,
+  type ConfirmRequest,
   type UiAction,
   type SettingsView,
 } from '../shared/types.js';
@@ -555,13 +556,16 @@ function startBrowser(): void {
       systemShutdown = true;
     });
   }
+  const bringToFront = (window: YalqenWindow): void => {
+    app.focus({ steal: true });
+    if (window.window.isMinimized()) window.window.restore();
+    window.focus();
+  };
   const confirmQuit = async (): Promise<boolean> => {
     const window = current ?? windows.at(-1);
     // Only macOS has a Quit command; elsewhere a quit request comes from a signal.
     if (process.platform !== 'darwin' || systemShutdown || bench || !window || !settings.get().confirmQuit) return true;
-    app.focus({ steal: true });
-    if (window.window.isMinimized()) window.window.restore();
-    window.focus();
+    bringToFront(window);
     const answer = await confirmDialog.ask(
       window.window,
       {
@@ -580,9 +584,35 @@ function startBrowser(): void {
     if (answer === 'always') updateSettings({ confirmQuit: false });
     return answer !== false;
   };
+  // Nobody can answer during a system shutdown or a bench run, so the quit goes ahead.
+  const confirmWhileQuitting = (request: ConfirmRequest): Promise<boolean> => {
+    if (systemShutdown || bench) return Promise.resolve(true);
+    const window = current ?? windows.at(-1);
+    if (window) bringToFront(window);
+    return confirmDialog.confirm(window?.window, request, window?.tabs.activeContents() ?? undefined);
+  };
   const quit = new QuitController({
     windows,
     confirmQuit,
+    confirmUnresponsive: (title) =>
+      confirmWhileQuitting({
+        icon: 'close',
+        title: t('quit.unresponsiveTitle'),
+        message: t('quit.unresponsiveMessage'),
+        items: [title],
+        confirmLabel: t('quit.anyway'),
+        cancelLabel: t('quit.cancel'),
+        danger: true,
+      }),
+    confirmRetry: () =>
+      confirmWhileQuitting({
+        icon: 'close',
+        title: t('quit.changedTitle'),
+        message: t('quit.changedMessage'),
+        items: [],
+        confirmLabel: t('quit.retry'),
+        cancelLabel: t('quit.cancel'),
+      }),
     beforeClose: async () => {
       if (!settings.get().clearOnExit) return;
       storageOrigins.clear();

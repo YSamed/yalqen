@@ -4,6 +4,8 @@ import { confirmWindowsClose, type ClosingWindow } from '../window/close-windows
 interface QuitOptions {
   windows: readonly ClosingWindow[];
   confirmQuit(): Promise<boolean>;
+  confirmUnresponsive(title: string): Promise<boolean>;
+  confirmRetry(): Promise<boolean>;
   beforeClose(): Promise<void>;
   saveSession(resume: boolean): void;
   quit(): void;
@@ -49,21 +51,32 @@ export class QuitController {
     this.pending = true;
     try {
       if (ask && !(await this.options.confirmQuit())) return false;
-      // The last window can close while the question is open, which already ends the session.
-      if (this.closing) return false;
-      const approved = await confirmWindowsClose(
-        this.options.windows,
-        () => this.options.beforeClose(),
-        () => {
-          this.closing = false;
-        },
-      );
-      if (!approved) return false;
+      if (!(await this.closeWindows())) return false;
       this.closing = true;
       this.options.saveSession(resume);
       return true;
     } finally {
       this.pending = false;
+    }
+  }
+
+  private async closeWindows(): Promise<boolean> {
+    let unresponsiveAnswer: Promise<boolean> | undefined;
+    const unresponsive = (title: string) => (unresponsiveAnswer ??= this.options.confirmUnresponsive(title));
+    for (let attempt = 0; ; attempt++) {
+      // The last window can close while a question is open, which already ends the session.
+      if (this.closing) return false;
+      const result = await confirmWindowsClose(
+        this.options.windows,
+        () => this.options.beforeClose(),
+        () => {
+          this.closing = false;
+        },
+        unresponsive,
+      );
+      if (result !== 'changed') return result === 'approved';
+      // A page that changes during the check usually settles, so the first retry does not ask.
+      if (attempt > 0 && !(await this.options.confirmRetry())) return false;
     }
   }
 }

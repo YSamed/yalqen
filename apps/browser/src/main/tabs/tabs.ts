@@ -193,6 +193,7 @@ interface TabManagerOptions {
   agentScope: (tab: { url: string; isPrivate: boolean }) => boolean;
   agentTracing: () => boolean;
   confirmUnload: (tab: Tab) => boolean;
+  confirmUnresponsive?: UnresponsivePage;
   threatGuard?: ThreatGuard;
   webAppScope?: string;
   onAppExternal?(url: string): void;
@@ -224,6 +225,13 @@ interface GroupState {
 export const MAX_SPLIT_PANES = 4;
 export type SplitSide = 'left' | 'right';
 export type CloseApproval = () => boolean;
+// Asked when a page gives no answer to the close check; true discards the page.
+export type UnresponsivePage = (title: string) => Promise<boolean>;
+
+function askOnce(ask: UnresponsivePage | undefined): UnresponsivePage | undefined {
+  let answer: Promise<boolean> | undefined;
+  return ask && ((title) => (answer ??= ask(title)));
+}
 
 export type PageReader<T> = (contents: WebContents, backendNodeId: number, view: Rectangle) => Promise<T>;
 
@@ -729,7 +737,7 @@ export class TabManager {
       return;
     }
     this.closing.add(id);
-    void this.confirmClose(tab).then((allowed) => {
+    void this.confirmClose(tab, this.options.confirmUnresponsive).then((allowed) => {
       this.closing.delete(id);
       if (allowed && this.find(id) === tab) this.closeApproved(id);
     });
@@ -976,10 +984,11 @@ export class TabManager {
     if ((keepId && this.closing.has(keepId)) || !targets.length || targets.some((tab) => this.closing.has(tab.id)))
       return false;
     const pagesUnchanged = this.watchClosingPages(targets);
+    const unresponsive = askOnce(this.options.confirmUnresponsive);
     if (keepId) this.closing.add(keepId);
     for (const tab of targets) this.closing.add(tab.id);
     try {
-      for (const tab of targets) if (!(await this.confirmClose(tab))) return false;
+      for (const tab of targets) if (!(await this.confirmClose(tab, unresponsive))) return false;
       if (!unchanged() || !pagesUnchanged()) return false;
       if (targets.some((tab) => tab.id === this.activeId)) {
         const retained = keepId ? this.find(keepId) : this.listOrder().find((tab) => !targets.includes(tab));
@@ -1000,33 +1009,35 @@ export class TabManager {
       const contents = liveContents(tab);
       return { tab, contents, url: contents?.getURL() ?? tab.url, navigation: this.navigations.get(tab) ?? 0 };
     });
-    // A tab that closed during the check has nothing left to lose.
+    // A tab that closed during the check has nothing left to lose. A pinned tab closes by unloading its page.
     return () =>
       pages.every(
         ({ tab, contents, url, navigation }) =>
           !this.tabs.includes(tab) ||
+          (tab.pinnedUrl !== null && !liveContents(tab)) ||
           (liveContents(tab) === contents &&
             (contents?.getURL() ?? tab.url) === url &&
             (this.navigations.get(tab) ?? 0) === navigation),
       );
   }
 
-  async confirmCloseAll(): Promise<CloseApproval | null> {
+  // Null means a page refused. An approval that is already false means the pages changed during the check.
+  async confirmCloseAll(unresponsive = askOnce(this.options.confirmUnresponsive)): Promise<CloseApproval | null> {
     const tabs = [...this.tabs];
     const pagesUnchanged = this.watchClosingPages(tabs);
-    const approved = () => this.tabs.every((tab) => tabs.includes(tab)) && pagesUnchanged();
     for (const tab of tabs) {
-      if (!(await this.confirmClose(tab))) return null;
+      if (!(await this.confirmClose(tab, unresponsive))) return null;
     }
-    return approved() ? approved : null;
+    return () => this.tabs.every((tab) => tabs.includes(tab)) && pagesUnchanged();
   }
 
-  private async confirmClose(tab: Tab): Promise<boolean> {
+  private async confirmClose(tab: Tab, unresponsive?: UnresponsivePage): Promise<boolean> {
     const contents = liveContents(tab);
     if (!contents) return true;
     this.freezer.unfreeze(tab);
-    const allowed = await checkBeforeUnload(contents);
+    const answer = await checkBeforeUnload(contents);
     this.freezer.maybeFreeze(tab);
+    const allowed = answer ?? (await unresponsive?.(tab.title || tab.url)) ?? false;
     return allowed && (!tab.view || tab.view.webContents === contents);
   }
 
