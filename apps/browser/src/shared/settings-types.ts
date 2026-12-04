@@ -146,6 +146,7 @@ export const SettingsChannel = {
   installUpdate: 'yalqen-settings:install-update',
   chooseDownloadDirectory: 'yalqen-settings:choose-download-directory',
   chooseSyncFolder: 'yalqen-settings:choose-sync-folder',
+  phoneLink: 'yalqen-settings:phone-link',
   setSpaceTheme: 'yalqen-settings:set-space-theme',
   spaceAction: 'yalqen-settings:space-action',
   profiles: 'yalqen-settings:profiles',
@@ -155,6 +156,14 @@ export const SettingsChannel = {
   showImportScreen: 'yalqen-settings:show-import-screen',
   transfer: 'yalqen-settings:transfer',
 } as const;
+
+export type PhoneLinkAction = 'view' | 'pair' | 'cancel' | 'unlink';
+
+export interface PhoneLinkView {
+  name: string | null;
+  syncedAt: number | null;
+  code: string | null;
+}
 
 export type SettingsTransferResult = 'cancelled' | 'done' | 'failed';
 
@@ -286,6 +295,7 @@ export interface SettingsApi {
   installUpdate(): Promise<void>;
   chooseDownloadDirectory(): Promise<SettingsSaveResult | null>;
   chooseSyncFolder(): Promise<SettingsSaveResult | null>;
+  phoneLink(action: PhoneLinkAction): Promise<PhoneLinkView>;
   setSpaceTheme(id: string, theme: import('./frame-theme').FrameTheme | null): Promise<SettingsView>;
   spaceAction(action: SpaceAction, id?: string, value?: string | null): Promise<string | null>;
   showImportMenu(kind: 'bookmarks' | 'history'): Promise<void>;

@@ -2,6 +2,7 @@ import { displayHost } from '../../shared/hosts.js';
 import { getLocale, t, type MessageKey } from '../../shared/i18n.js';
 import { HISTORY_URL } from '../../shared/types.js';
 import type { HistoryEntry } from '../library/history.js';
+import type { LinkedTab } from '../library/phone-link.js';
 import { FORGET_ICON, escapeHtml, fillSlot } from './html.js';
 import { PAGE_CSP, htmlResponse, notFound } from './responses.js';
 import { searchFieldMarkup } from './search-field-markup.js';
@@ -26,7 +27,18 @@ function messageAround(key: MessageKey, param: string): (value: string) => strin
   return (value) => `${before}${value}${after}`;
 }
 
-export function renderHistory(entries: HistoryEntry[], query: string): string {
+export type PhoneTabs = { name: string; tabs: readonly LinkedTab[] } | null;
+
+function renderPhoneTabs(phone: PhoneTabs): string {
+  if (!phone?.tabs.length) return '';
+  const rows = phone.tabs.map((tab) => {
+    const host = escapeHtml(displayHost(tab.url));
+    return `<li><a class="visit" href="${escapeHtml(tab.url)}"><strong>${escapeHtml(tab.title) || host}</strong><span>${host}</span></a></li>`;
+  });
+  return `<ol><li class="day"><h2>${t('internalPages.openOnPhone', { name: escapeHtml(phone.name) })}</h2></li>${rows.join('')}</ol>`;
+}
+
+export function renderHistory(entries: HistoryEntry[], query: string, phone: PhoneTabs = null): string {
   const search = query.trim().slice(0, 200);
   const form = searchFieldMarkup({
     action: HISTORY_URL,
@@ -34,9 +46,10 @@ export function renderHistory(entries: HistoryEntry[], query: string): string {
     valueHtml: escapeHtml(search),
     autofocus: true,
   });
+  const phoneTabs = search ? '' : renderPhoneTabs(phone);
   if (entries.length === 0) {
     const message = search ? t('internalPages.noMatchingPages') : t('internalPages.noHistory');
-    return `${form}<p class="empty">${message}</p>`;
+    return `${form}${phoneTabs}<p class="empty">${message}</p>`;
   }
   const formats = getDateFormats();
   const removeLabel = messageAround('internalPages.removeFromHistoryNamed', 'title');
@@ -66,18 +79,23 @@ export function renderHistory(entries: HistoryEntry[], query: string): string {
   const clear = search
     ? ''
     : `<a class="clear" href="${HISTORY_URL}confirm-clear">${t('internalPages.clearAllHistory')}</a>`;
-  return `${form}<div class="results"><div class="summary"><span>${t('internalPages.visitCount', { count: entries.length })}</span>${clear}</div><ol>${rows}</ol></div>`;
+  return `${form}${phoneTabs}<div class="results"><div class="summary"><span>${t('internalPages.visitCount', { count: entries.length })}</span>${clear}</div><ol>${rows}</ol></div>`;
 }
 
 function renderConfirmClear(): string {
   return `<div class="confirm"><h2>${t('internalPages.confirmClearTitle')}</h2><p>${t('internalPages.confirmClearText')}</p><div class="confirm-actions"><a class="btn lg tonal" href="${HISTORY_URL}">${t('internalPages.cancel')}</a><a class="btn lg danger" href="${HISTORY_URL}clear">${t('internalPages.clearHistory')}</a></div></div>`;
 }
 
-export function serveHistory(url: URL, template: string, visits: (query: string) => HistoryEntry[]): Response {
+export function serveHistory(
+  url: URL,
+  template: string,
+  visits: (query: string) => HistoryEntry[],
+  phone: PhoneTabs,
+): Response {
   let content: string;
   if (url.pathname === '/') {
     const query = url.searchParams.get('q') ?? '';
-    content = renderHistory(visits(query), query);
+    content = renderHistory(visits(query), query, phone);
   } else if (url.pathname === '/confirm-clear') {
     content = renderConfirmClear();
   } else {

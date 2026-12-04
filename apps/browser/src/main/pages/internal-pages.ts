@@ -8,7 +8,7 @@ import { serveArchive } from './archive-page.js';
 import type { SavedTab } from '../tabs/persistence.js';
 import { serveBookmarks, type BookmarksPageAssets } from './bookmarks-page.js';
 import { serveDownloads, type DownloadsPageAssets, type DownloadsPageSource } from './downloads-page.js';
-import { serveHistory } from './history-page.js';
+import { serveHistory, type PhoneTabs } from './history-page.js';
 import { escapeHtml, fillSlot } from './html.js';
 import { serveNewTab, type NewTabAssets, type NewTabSources } from './new-tab-page.js';
 import { htmlResponse, notFound, scriptResponse } from './responses.js';
@@ -44,6 +44,7 @@ interface InternalPageFiles {
 
 interface InternalPageSources extends NewTabSources {
   visits: (query: string) => HistoryEntry[];
+  phone: () => PhoneTabs;
   archived?: () => readonly SavedTab[];
   downloads: DownloadsPageSource;
   bookmarks: (query: string) => { folders: BookmarkFolder[]; bookmarks: Bookmark[] };
@@ -144,7 +145,7 @@ export function serveInternalPages(session: Session, pages: InternalPages, sourc
       case 'downloads':
         return serveDownloads(url, pages.downloads, sources.downloads, request.signal);
       case 'history':
-        return serveHistory(url, pages.history, sources.visits);
+        return serveHistory(url, pages.history, sources.visits, sources.phone());
       case 'archive':
         return pages.archive ? serveArchive(url, pages.archive, sources.archived?.() ?? []) : notFound();
       case 'bookmarks':

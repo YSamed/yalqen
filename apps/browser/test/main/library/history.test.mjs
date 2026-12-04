@@ -65,6 +65,14 @@ test('history page escapes page titles, URLs, and search terms', () => {
   assert.ok(!html.includes('<script>'));
 });
 
+test('history page lists the tabs of a linked phone, but not in search results', () => {
+  const phone = { name: '<b>iPhone', tabs: [{ url: 'https://tab.example/?a="b"', title: '<i>Tab' }] };
+  const html = renderHistory([], '', phone);
+  assert.ok(html.includes('href="https://tab.example/?a=&#34;b&#34;"'));
+  assert.ok(html.includes('&#60;i&#62;Tab') && html.includes('&#60;b&#62;iPhone'));
+  assert.ok(!renderHistory([], 'x', phone).includes('tab.example'));
+});
+
 test('history page starts a day heading at each local day change', () => {
   const at = (day, hour) => new Date(2026, 0, day, hour, 30).getTime();
   const html = renderHistory(

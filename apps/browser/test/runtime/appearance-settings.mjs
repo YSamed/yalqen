@@ -66,6 +66,7 @@ app
       connectionsRevision: 0,
     }));
     ipc.registerSettingsIpc({
+      phoneLink: { view: () => ({ name: null, syncedAt: null, code: null }), cancel: () => {} },
       view: () => ({
         values: preferences.get(),
         version: 'test',
