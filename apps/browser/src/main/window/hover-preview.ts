@@ -9,7 +9,7 @@ import {
 } from '../../shared/previews.js';
 import type { AnchorRect } from '../../shared/types.js';
 import type { TooltipTheme } from '../../shared/tooltip.js';
-import { createOverlayView, raiseToTop } from './overlay-view.js';
+import { closeWhenIdle, createOverlayView, raiseToTop } from './overlay-view.js';
 
 const CARD_WIDTH = 300;
 const MAX_HEIGHT = 360;
@@ -193,6 +193,7 @@ export type PreviewChoice = number | 'tab' | TabAction;
 export class HoverPreview {
   private view: WebContentsView | null = null;
   private loaded: Promise<void> = Promise.resolve();
+  private idle: NodeJS.Timeout | null = null;
   private shown = false;
   private sequence = 0;
   private key: string | null = null;
@@ -264,10 +265,18 @@ export class HoverPreview {
     if (!this.shown || !this.view) return;
     this.shown = false;
     if (!this.window.isDestroyed()) this.window.contentView.removeChildView(this.view);
+    this.idle = closeWhenIdle(this.idle, () => this.closeView());
   }
 
   destroy(): void {
     this.hide();
+    this.closeView();
+  }
+
+  // Not destroy(): hide() would bump the sequence and drop a preview that begin() already started.
+  private closeView(): void {
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
     if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
     this.view = null;
   }
@@ -302,6 +311,8 @@ export class HoverPreview {
   }
 
   private ensureView(): WebContentsView {
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
     if (this.view) return this.view;
     const view = createOverlayView();
     this.view = view;
