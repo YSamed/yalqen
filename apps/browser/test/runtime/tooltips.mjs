@@ -177,8 +177,29 @@ app
       await view().webContents.executeJavaScript("document.getElementById('text').textContent"),
       'Collapse sidebar',
     );
+    const released = view().webContents;
+    const releasedPid = released.getOSProcessId();
     tooltip.hide();
     assert.equal(window.contentView.children.length, childrenBefore);
+    // The idle timer calls destroy(); the next show must load a fresh view.
+    const closed = new Promise((resolve) => released.once('destroyed', resolve));
+    tooltip.destroy();
+    await closed;
+    const exited = Date.now();
+    while (app.getAppMetrics().some((metric) => metric.pid === releasedPid)) {
+      if (Date.now() - exited > 5000) throw new Error('The released tooltip process did not exit');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    tooltip.show({ ...shown.tooltip, anchor: { x: 200, y: 20, width: 34, height: 34 } });
+    const reopened = Date.now();
+    while (view().webContents === released || view().getBounds().height === 64) {
+      if (Date.now() - reopened > 5000) throw new Error('The tooltip did not reopen after it was released');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(
+      await view().webContents.executeJavaScript("document.getElementById('text').textContent"),
+      'Collapse sidebar',
+    );
     tooltip.destroy();
   })
   .catch((error) => {

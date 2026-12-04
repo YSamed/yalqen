@@ -6,7 +6,7 @@ import {
   type TooltipRequest,
   type TooltipSize,
 } from '../../shared/tooltip.js';
-import { createOverlayView, raiseToTop } from './overlay-view.js';
+import { closeWhenIdle, createOverlayView, raiseToTop } from './overlay-view.js';
 
 const MAX_WIDTH = 380;
 const MAX_HEIGHT = 64;
@@ -76,6 +76,7 @@ const PAGE = `<!doctype html>
 export class TooltipOverlay {
   private view: WebContentsView | null = null;
   private loaded: Promise<void> = Promise.resolve();
+  private idle: NodeJS.Timeout | null = null;
   private shown = false;
   private sequence = 0;
 
@@ -114,15 +115,20 @@ export class TooltipOverlay {
     if (!this.shown || !this.view) return;
     this.shown = false;
     if (!this.window.isDestroyed()) this.window.contentView.removeChildView(this.view);
+    this.idle = closeWhenIdle(this.idle, () => this.destroy());
   }
 
   destroy(): void {
     this.hide();
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
     if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
     this.view = null;
   }
 
   private ensureView(): WebContentsView {
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
     if (this.view) return this.view;
     const view = createOverlayView();
     this.view = view;

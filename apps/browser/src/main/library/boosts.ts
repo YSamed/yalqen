@@ -76,9 +76,17 @@ export function sanitizeBoost(value: unknown): Boost | null {
 export type DarkChoice = 'default' | 'always' | 'never';
 type DarkSettings = Pick<SettingsValues, 'darkSites' | 'darkSitesAlways' | 'darkSitesNever'>;
 
+const darkSites = new Map<string, string>();
+
+// Every state push asks this for each tab against every saved choice, so the domain lookup is cached.
 function darkSite(origin: string): string {
+  const cached = darkSites.get(origin);
+  if (cached !== undefined) return cached;
   const { hostname } = new URL(origin);
-  return getDomain(hostname, { allowPrivateDomains: true }) ?? hostname;
+  const site = getDomain(hostname, { allowPrivateDomains: true }) ?? hostname;
+  if (darkSites.size >= 1024) darkSites.delete(darkSites.keys().next().value!);
+  darkSites.set(origin, site);
+  return site;
 }
 
 // A choice made on one page covers its whole site, so www.shop.com and checkout.shop.com share it.
