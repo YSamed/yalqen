@@ -1,5 +1,5 @@
 import { type BaseWindow, type Rectangle, type WebContentsView } from 'electron';
-import { createOverlayView } from './overlay-view.js';
+import { closeWhenIdle, createOverlayView } from './overlay-view.js';
 
 const WIDTH = 460;
 const HEIGHT = 96;
@@ -62,6 +62,7 @@ interface PageNoticeHost {
 export class PageNotice {
   private view: WebContentsView | null = null;
   private loaded: Promise<void> = Promise.resolve();
+  private idle: NodeJS.Timeout | null = null;
   private timer: NodeJS.Timeout | null = null;
   private shown = false;
 
@@ -87,6 +88,8 @@ export class PageNotice {
 
   destroy(): void {
     this.hide();
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
     if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
     this.view = null;
   }
@@ -97,9 +100,12 @@ export class PageNotice {
     if (!this.shown || !this.view) return;
     this.shown = false;
     if (!this.host.window.isDestroyed()) this.host.window.contentView.removeChildView(this.view);
+    this.idle = closeWhenIdle(this.idle, () => this.destroy());
   }
 
   private ensureView(): WebContentsView {
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
     if (this.view) return this.view;
     const view = createOverlayView();
     this.view = view;

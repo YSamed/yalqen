@@ -71,11 +71,14 @@ function stagesOf(session: Session): Stages {
   return stages;
 }
 
+// Every stage change attaches again, so the order is sorted once here instead of on every request.
 export function attachHeaderStages(session: Session): void {
   const { send, receive } = stagesOf(session);
-  session.webRequest.onBeforeSendHeaders((details, callback) => callback(runSendStages(sorted(send), details)));
+  const sendOrder = sorted(send);
+  const receiveOrder = sorted(receive);
+  session.webRequest.onBeforeSendHeaders((details, callback) => callback(runSendStages(sendOrder, details)));
   session.webRequest.onHeadersReceived((details, callback) => {
-    runReceiveStages(sorted(receive), details).then(callback, (error: unknown) => {
+    runReceiveStages(receiveOrder, details).then(callback, (error: unknown) => {
       console.warn('[headers] a response stage failed:', error);
       callback({});
     });

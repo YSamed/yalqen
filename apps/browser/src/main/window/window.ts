@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { bench } from '../bench/bench.js';
 import {
   BaseWindow,
   ClipboardItem,
@@ -803,7 +805,9 @@ export class YalqenWindow {
       this.pushQueued = false;
       if (this.window.isDestroyed() || this.uiContents.isDestroyed()) return;
       this.placeFloatingChat();
+      const started = performance.now();
       const serialized = JSON.stringify(this.state());
+      bench?.countWrite('state', serialized.length, performance.now() - started);
       if (serialized === this.lastPushedState) return;
       this.lastPushedState = serialized;
       this.uiContents.send(IpcChannel.state, serialized);

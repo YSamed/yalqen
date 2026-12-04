@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const electron = require('electron');
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const engineCache = path.join(project, 'bench/.cache/adblock-engine.bin');
+const cdmCache = path.join(project, 'bench/.cache/WidevineCdm');
 const RUN_TIMEOUT_MS = 5 * 60_000;
 const TICKER_INTERVAL_MS = 1000;
 const STARTUP_IDLE_MS = 5000;
@@ -32,14 +33,14 @@ const USAGE = `Usage: npm run bench -- [options]
   --scenario  startup | pages | title | all            (default: all)
   --runs      repetitions per scenario and variant     (default: 3)
   --adblock   on | off | both                          (default: both)
-  --tabs      tabs restored by the startup scenario    (default: 50; the active one is a local static page)
+  --tabs      tabs restored by the startup and title scenarios (default: 50; the active one is a local page)
   --history   visits seeded into each profile          (default: 5000)
   --idle      idle window of the title scenario, ms    (default: 15000)
   --pages     page list                                (default: bench/pages.txt)
   --out       JSONL output                             (default: bench/results/bench-<date>.jsonl)
   --app-dir   app to launch, for a preserved baseline  (default: this checkout)
 
-Every run starts from a fresh temporary profile; the ad blocking engine is cached in bench/.cache.`;
+Every run starts from a fresh temporary profile; the ad blocking engine and the Widevine CDM are cached in bench/.cache.`;
 
 function options() {
   const { values } = parseArgs({
@@ -119,7 +120,24 @@ function writeProfile(profile, { adBlocking, history, sessionUrls }) {
   write('settings.json', { version: 1, adBlocking, startupBehavior: 'restore' });
   write('history.json', seedHistory(history));
   if (sessionUrls.length > 0) write('tabs.json', seedSession(sessionUrls));
-  if (adBlocking && fs.existsSync(engineCache)) fs.copyFileSync(engineCache, path.join(profile, 'adblock-engine.bin'));
+  // Without the lists signature the app treats the engine as stale and rebuilds it during the run.
+  if (adBlocking && engineCached()) {
+    fs.copyFileSync(engineCache, path.join(profile, 'adblock-engine.bin'));
+    fs.copyFileSync(`${engineCache}.lists`, path.join(profile, 'adblock-engine.bin.lists'));
+  }
+  // A profile without the CDM waits up to WIDEVINE_WAIT_MS at startup, which an installed browser never does.
+  if (fs.existsSync(cdmCache)) fs.cpSync(cdmCache, path.join(profile, 'WidevineCdm'), { recursive: true });
+}
+
+function engineCached() {
+  return fs.existsSync(engineCache) && fs.existsSync(`${engineCache}.lists`);
+}
+
+function cacheCdm(profile) {
+  const cdm = path.join(profile, 'WidevineCdm');
+  if (fs.existsSync(cdmCache) || !fs.existsSync(cdm)) return;
+  if (!fs.readdirSync(cdm).some((version) => fs.existsSync(path.join(cdm, version, 'manifest.json')))) return;
+  fs.cpSync(cdm, cdmCache, { recursive: true });
 }
 
 function launch(env, appDir) {
@@ -169,10 +187,12 @@ async function run({ out, session, scenario, variant, runIndex, adBlocking, hist
       appDir,
     );
     const engine = path.join(profile, 'adblock-engine.bin');
-    if (adBlocking && !fs.existsSync(engineCache) && fs.existsSync(engine)) {
+    if (adBlocking && !engineCached() && fs.existsSync(engine) && fs.existsSync(`${engine}.lists`)) {
       fs.mkdirSync(path.dirname(engineCache), { recursive: true });
+      fs.copyFileSync(`${engine}.lists`, `${engineCache}.lists`);
       fs.copyFileSync(engine, engineCache);
     }
+    cacheCdm(profile);
     const records = readRecords(out, session).filter(
       (record) => record.scenario === scenario && record.variant === variant && record.run === runIndex,
     );
@@ -256,7 +276,7 @@ function summarize(records, variants, scenarios) {
       ['idle main CPU ms', ...column(startupIdle, (record) => record.mainCpuMs)],
       ['idle all CPU ms', ...column(startupIdle, (record) => record.allCpuMs)],
       ['idle loop max ms', ...column(startupIdle, (record) => record.loopDelay?.maxMs)],
-      ...writeRows(startupIdle, ['session', 'history']),
+      ...writeRows(startupIdle, ['session', 'history', 'state']),
     ]);
   }
 
@@ -302,7 +322,7 @@ function summarizePages(records, variants, pick, column, header) {
 function summarizeTitle(titleIdle, column, header, writeRows) {
   printTable(`title: page retitling itself every ${TICKER_INTERVAL_MS} ms (median per idle window)`, header, [
     ['window ms', ...column(titleIdle, (record) => record.durationMs)],
-    ...writeRows(titleIdle, ['history', 'session']),
+    ...writeRows(titleIdle, ['history', 'session', 'state']),
     ['loop p99 ms', ...column(titleIdle, (record) => record.loopDelay?.p99Ms)],
     ['loop max ms', ...column(titleIdle, (record) => record.loopDelay?.maxMs)],
     ['main CPU ms', ...column(titleIdle, (record) => record.mainCpuMs)],
@@ -320,7 +340,7 @@ async function main() {
   const session = `${new Date().toISOString()}-${randomUUID().slice(0, 8)}`;
   const variantName = (adBlocking) => (adBlocking ? 'adblock-on' : 'adblock-off');
 
-  if (settings.variants.includes(true) && !fs.existsSync(engineCache)) {
+  if (settings.variants.includes(true) && !engineCached()) {
     console.log('Priming the ad blocking engine cache (downloads the filter lists once)…');
     const prime = path.join(os.tmpdir(), `yalqen-bench-prime-${process.pid}.jsonl`);
     await run({
@@ -340,15 +360,12 @@ async function main() {
 
   const server = await startLocalServer();
   const local = (pathname) => `http://127.0.0.1:${server.address().port}${pathname}`;
+  const restoredTabs = (active, count) =>
+    Array.from({ length: count }, (_, i) => (i === 0 ? local(active) : settings.pages[i % settings.pages.length]));
   const plans = {
-    startup: {
-      sessionUrls: Array.from({ length: settings.tabs }, (_, i) =>
-        i === 0 ? local('/static') : settings.pages[i % settings.pages.length],
-      ),
-      plan: { idleMs: STARTUP_IDLE_MS },
-    },
+    startup: { sessionUrls: restoredTabs('/static', settings.tabs), plan: { idleMs: STARTUP_IDLE_MS } },
     pages: { sessionUrls: [], plan: { urls: settings.pages, commandBar: true } },
-    title: { sessionUrls: [local('/ticker')], plan: { idleMs: settings.idleMs } },
+    title: { sessionUrls: restoredTabs('/ticker', Math.max(1, settings.tabs)), plan: { idleMs: settings.idleMs } },
   };
   try {
     for (const scenario of settings.scenarios) {
