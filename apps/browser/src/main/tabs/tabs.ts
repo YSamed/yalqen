@@ -130,6 +130,13 @@ const SCROLL_KEYS = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp'
 
 type Listen = WebContents['on'];
 
+export function focusNewTabSearch(contents: WebContents): void {
+  contents.focus();
+  contents
+    .executeJavaScript("{ const field = document.getElementById('q'); field?.focus(); field?.select(); }")
+    .catch(() => undefined);
+}
+
 interface TabManagerOptions {
   window: BaseWindow;
   pagePreload: string;
@@ -148,6 +155,7 @@ interface TabManagerOptions {
   onPrivateEnded: () => void;
   onAppLink?: (contents: WebContents, url: string, isPrivate: boolean) => void;
   onPagePress?: () => void;
+  mayFocusPage?: () => boolean;
   onDeveloperEnded?: () => void;
   freezeBackground: () => boolean;
   pinnedTabsStayHome?: () => boolean;
@@ -249,6 +257,8 @@ export class TabManager {
   private recentCycle: TabCycle | null = null;
   private readonly lastShown = new WeakMap<Tab, number>();
   private readonly openedPinned = new Map<TabId, TabId | null>();
+  // focus() on a page whose renderer has not started yet is lost, so a fresh new tab asks again once its DOM exists.
+  private readonly searchFocusPending = new Set<TabId>();
   private readonly favoriteTabs = new Map<string, TabId>();
   private space = DEFAULT_SPACE_ID;
   private readonly seeded = new Set([DEFAULT_SPACE_ID]);
@@ -536,6 +546,7 @@ export class TabManager {
     if (upgraded) tab.upgrade = { https: upgraded, http: url };
     this.tabs.push(tab);
     if (activate) {
+      if (tab.url === NEW_TAB_URL) this.searchFocusPending.add(tab.id);
       this.activate(tab.id);
     } else {
       this.ensureLive(tab);
@@ -2595,9 +2606,14 @@ export class TabManager {
     listen('zoom-changed', (_event, direction) => this.zoomView(tab, view, direction === 'in' ? 1 : -1));
   }
 
+  private mayFocusSearch(tab: Tab): boolean {
+    return tab.id === this.activeId && tab.url === NEW_TAB_URL && (this.options.mayFocusPage?.() ?? true);
+  }
+
   private listenForPageChrome(tab: Tab, view: WebContentsView, listen: Listen): void {
     const contents = view.webContents;
     listen('dom-ready', () => {
+      if (this.searchFocusPending.delete(tab.id) && this.mayFocusSearch(tab)) focusNewTabSearch(contents);
       this.syncNewTabMarkColor(tab);
       // Electron honors -webkit-app-region in pages (Chrome ignores it), so sites built for their own desktop apps turn into window drag areas.
       void contents.insertCSS(NO_PAGE_DRAG_CSS, { cssOrigin: 'user' }).catch(() => {});

@@ -135,7 +135,14 @@ import { clearSiteData, sharedDomain, siteCookies } from '../privacy/site-data.j
 import { chatgptPrompt, sendChatgptPrompt } from '../address-bar/chatgpt-prompt.js';
 import { EMPTY_HISTORY_INDEX, suggest } from '../address-bar/suggestions.js';
 import { answerFor, conversionOf, type ExchangeRates } from '../address-bar/answers.js';
-import { MAX_SPLIT_PANES, TabManager, type CloseApproval, type DetachedTab, type PageReader } from '../tabs/tabs.js';
+import {
+  MAX_SPLIT_PANES,
+  TabManager,
+  focusNewTabSearch,
+  type CloseApproval,
+  type DetachedTab,
+  type PageReader,
+} from '../tabs/tabs.js';
 import { WindowClose } from './close-windows.js';
 import { resolveInput, withoutHash } from '../address-bar/url.js';
 import type { RequestRuleStore } from '../devtools/request-rules.js';
@@ -497,6 +504,8 @@ export class YalqenWindow {
       onPagePress: () => {
         if (this.bookmarksPanelVisible && !this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.pagePress);
       },
+      mayFocusPage: () =>
+        this.isFocused() && !this.commandBar.isOpenIn(this.window) && !this.findBar.isOpenIn(this.window),
       onDeveloperEnded: () => app.onDeveloperTabsClosed(),
       confirmUnload: (tab) => {
         this.tabs.activate(tab.id);
@@ -1865,10 +1874,7 @@ export class YalqenWindow {
   private focusNewTabSearch(): boolean {
     const contents = this.tabs.activeContents();
     if (!contents || contents.isDestroyed()) return false;
-    contents.focus();
-    contents
-      .executeJavaScript("{ const field = document.getElementById('q'); field?.focus(); field?.select(); }")
-      .catch(() => undefined);
+    focusNewTabSearch(contents);
     return true;
   }
 

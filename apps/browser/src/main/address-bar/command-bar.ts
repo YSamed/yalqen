@@ -151,7 +151,7 @@ export class CommandBar {
     this.view = null;
   }
 
-  private isOpenIn(window: BaseWindow): boolean {
+  isOpenIn(window: BaseWindow): boolean {
     return this.opened && this.host?.window === window;
   }
 
