@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.18](https://github.com/YSamed/yalqen/compare/v0.5.17...v0.5.18) (2026-12-05)
+
+
+### Bug Fixes
+
+* focus the new tab search field once its page is ready ([#594](https://github.com/YSamed/yalqen/issues/594)) ([e326f69](https://github.com/YSamed/yalqen/commit/e326f69046086e57a89c5589494455dcb8f3989c))
+* focus the new tab search in every open path and theme windows title bars ([#596](https://github.com/YSamed/yalqen/issues/596)) ([67d06ae](https://github.com/YSamed/yalqen/commit/67d06aee6c0651fcd9799fed66a038b481ea35be))
+* keep cookies on extension page requests so the claude panel sees the session ([#597](https://github.com/YSamed/yalqen/issues/597)) ([d9d120a](https://github.com/YSamed/yalqen/commit/d9d120a5dc4e1770f3c20da8fc87ed97da6bf955))
+
 ## [0.5.17](https://github.com/YSamed/yalqen/compare/v0.5.16...v0.5.17) (2026-12-04)
 
 
