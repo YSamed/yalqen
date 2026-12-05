@@ -257,8 +257,9 @@ export class TabManager {
   private recentCycle: TabCycle | null = null;
   private readonly lastShown = new WeakMap<Tab, number>();
   private readonly openedPinned = new Map<TabId, TabId | null>();
-  // focus() on a page whose renderer has not started yet is lost, so a fresh new tab asks again once its DOM exists.
-  private readonly searchFocusPending = new Set<TabId>();
+  // focus() on a page whose renderer has not started yet is lost, so a fresh new tab asks again once its DOM exists,
+  // and once more when its window gains focus if the window was still hidden at that point.
+  private readonly searchFocusPending = new Map<TabId, 'loading' | 'ready'>();
   private readonly favoriteTabs = new Map<string, TabId>();
   private space = DEFAULT_SPACE_ID;
   private readonly seeded = new Set([DEFAULT_SPACE_ID]);
@@ -546,7 +547,6 @@ export class TabManager {
     if (upgraded) tab.upgrade = { https: upgraded, http: url };
     this.tabs.push(tab);
     if (activate) {
-      if (tab.url === NEW_TAB_URL) this.searchFocusPending.add(tab.id);
       this.activate(tab.id);
     } else {
       this.ensureLive(tab);
@@ -565,6 +565,7 @@ export class TabManager {
     this.selectionAnchor = id;
 
     const previous = this.active();
+    if (previous && previous !== next) this.searchFocusPending.delete(previous.id);
     if (next.view && next.pageColor === null) this.samplePageColor(next, next.view);
     if (previous === next && next.view) {
       if (next.url !== 'about:blank') next.view.webContents.focus();
@@ -584,6 +585,7 @@ export class TabManager {
       this.openedPinned.set(id, this.here.findLast((tab) => !tab.pinnedUrl)?.id ?? null);
     }
     const wasLive = next.view !== null;
+    if (!wasLive && next.url === NEW_TAB_URL) this.searchFocusPending.set(id, 'loading');
     this.showVisible();
     const view = next.view!;
     if (next.url !== 'about:blank') view.webContents.focus();
@@ -634,6 +636,7 @@ export class TabManager {
     }
     const id = this.open(NEW_TAB_URL, { activate: false });
     this.splitWithActive(id);
+    this.searchFocusPending.set(id, 'loading');
     this.activate(id);
   }
 
@@ -736,6 +739,7 @@ export class TabManager {
   focusActive(): boolean {
     const tab = this.active();
     if (!tab?.view || tab.url === 'about:blank') return false;
+    this.searchFocusPending.delete(tab.id);
     tab.view.webContents.focus();
     return true;
   }
@@ -2606,14 +2610,28 @@ export class TabManager {
     listen('zoom-changed', (_event, direction) => this.zoomView(tab, view, direction === 'in' ? 1 : -1));
   }
 
-  private mayFocusSearch(tab: Tab): boolean {
-    return tab.id === this.activeId && tab.url === NEW_TAB_URL && (this.options.mayFocusPage?.() ?? true);
+  focusPendingSearch(): void {
+    const tab = this.active();
+    if (tab && this.searchFocusPending.get(tab.id) === 'ready') this.tryFocusSearch(tab, false);
+  }
+
+  private tryFocusSearch(tab: Tab, retryOnWindowFocus: boolean): void {
+    const contents = liveContents(tab);
+    const wanted = contents !== null && tab.id === this.activeId && tab.url === NEW_TAB_URL;
+    const windowFocused = this.options.window.isFocused();
+    const allowed = windowFocused && (this.options.mayFocusPage?.() ?? true);
+    if (wanted && !windowFocused && retryOnWindowFocus) {
+      this.searchFocusPending.set(tab.id, 'ready');
+      return;
+    }
+    this.searchFocusPending.delete(tab.id);
+    if (wanted && allowed) focusNewTabSearch(contents);
   }
 
   private listenForPageChrome(tab: Tab, view: WebContentsView, listen: Listen): void {
     const contents = view.webContents;
     listen('dom-ready', () => {
-      if (this.searchFocusPending.delete(tab.id) && this.mayFocusSearch(tab)) focusNewTabSearch(contents);
+      if (this.searchFocusPending.get(tab.id) === 'loading') this.tryFocusSearch(tab, true);
       this.syncNewTabMarkColor(tab);
       // Electron honors -webkit-app-region in pages (Chrome ignores it), so sites built for their own desktop apps turn into window drag areas.
       void contents.insertCSS(NO_PAGE_DRAG_CSS, { cssOrigin: 'user' }).catch(() => {});

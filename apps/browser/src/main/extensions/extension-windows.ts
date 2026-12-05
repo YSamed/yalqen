@@ -1,5 +1,6 @@
 import { BrowserWindow, screen, type Session, type WebContents } from 'electron';
 import type { ExtensionWindowState } from '../../shared/extension-bridge.js';
+import { themeNativeTitleBar } from '../window/native-title-bar.js';
 
 const DEFAULT_SIZE = { width: 400, height: 600 };
 const MIN_SIZE = 200;
@@ -49,6 +50,7 @@ export class ExtensionPopupWindows {
     });
     const id = window.id;
     this.open.set(id, window);
+    themeNativeTitleBar(window);
     window.setMenuBarVisibility(false);
     window.once('ready-to-show', () => (options.focused === false ? window.showInactive() : window.show()));
     window.once('closed', () => {
