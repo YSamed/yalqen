@@ -100,6 +100,8 @@
   const split = $derived(span && panes.length > 1);
   let trailingWidth = $state(0);
   const PANE_CLOSE_WIDTH = 36;
+  // The address fills the toolbar, so without a gap beside the caption buttons there is nothing to drag the window by.
+  const DRAG_GAP = IS_MAC ? 0 : 48;
 
   function paneAction(id: TabId, action: Parameters<typeof send>[0]): void {
     if (id !== activeTab?.id) send({ type: 'activate-tab', id });
@@ -264,6 +266,7 @@
   class:surface-light={surfaceTone === 'light'}
   class:surface-dark={surfaceTone === 'dark'}
   style:--card-surface={surface}
+  style:--drag-gap="{DRAG_GAP}px"
   class:busy={downloads.active > 0 || agentStatus === 'running' || agentStatus === 'error'}
   bind:this={toolbar}
   style:padding-left="{leadingInset}px"
@@ -355,7 +358,7 @@
         style:left="{pane.x}px"
         style:width="{pane.width}px"
         style:--reserve={index === panes.length - 1
-          ? `calc(${trailingWidth + trailingInset}px - var(--page-right-inset))`
+          ? `calc(${trailingWidth + trailingInset}px - var(--page-right-inset) + var(--drag-gap))`
           : undefined}
         style:padding-left={index === 0 && leadingInset + 4 > pane.x + 6 ? `${leadingInset + 4 - pane.x}px` : undefined}
       >
@@ -663,7 +666,7 @@
     position: relative;
     flex: 1 1 auto;
     gap: 3px;
-    padding: var(--card-top) 0 0 var(--bar-group-offset);
+    padding: var(--card-top) var(--drag-gap) 0 var(--bar-group-offset);
   }
 
   .toolbar.card.span :global(.icon-btn.lg:not(.panel-toggle)) {
