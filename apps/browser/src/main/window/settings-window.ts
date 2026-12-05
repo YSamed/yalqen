@@ -1,5 +1,6 @@
-import { BrowserWindow, nativeTheme, type Session } from 'electron';
+import { BrowserWindow, type Session } from 'electron';
 import { SETTINGS_URL } from '../../shared/types.js';
+import { themeNativeTitleBar, windowBackground } from './native-title-bar.js';
 
 const IS_MAC = process.platform === 'darwin';
 
@@ -45,7 +46,7 @@ export class SettingsWindow {
       titleBarStyle: IS_MAC ? 'hiddenInset' : 'default',
       trafficLightPosition: { x: 18, y: 20 },
       fullscreenable: false,
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f21' : '#f5f5f7',
+      backgroundColor: windowBackground(),
       webPreferences: {
         preload: this.host.preload,
         session: this.host.session,
@@ -54,6 +55,7 @@ export class SettingsWindow {
         nodeIntegration: false,
       },
     });
+    themeNativeTitleBar(window);
     window.setMenuBarVisibility(false);
     window.webContents.on('before-input-event', (event, input) => {
       const modifier = IS_MAC ? input.meta : input.control;

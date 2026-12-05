@@ -1,6 +1,7 @@
 import { BaseWindow, type WebContentsView } from 'electron';
 import type { PeekColors } from '../../shared/types.js';
 import { LinkPeek, type PeekedPage } from './link-peek.js';
+import { themeNativeTitleBar } from './native-title-bar.js';
 
 const WIDTH = 480;
 const HEIGHT = 680;
@@ -24,6 +25,7 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
     title: 'Yalqen',
     icon: host.icon,
   });
+  themeNativeTitleBar(window);
   const peek = new LinkPeek({
     window,
     page: host.page,
