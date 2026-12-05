@@ -504,8 +504,7 @@ export class YalqenWindow {
       onPagePress: () => {
         if (this.bookmarksPanelVisible && !this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.pagePress);
       },
-      mayFocusPage: () =>
-        this.isFocused() && !this.commandBar.isOpenIn(this.window) && !this.findBar.isOpenIn(this.window),
+      mayFocusPage: () => !this.commandBar.isOpenIn(this.window) && !this.findBar.isOpenIn(this.window),
       onDeveloperEnded: () => app.onDeveloperTabsClosed(),
       confirmUnload: (tab) => {
         this.tabs.activate(tab.id);
@@ -693,7 +692,10 @@ export class YalqenWindow {
       area: () => this.pageArea,
       labels: () => ({ inControl: t('agentActions.inControl'), stop: t('agentActions.stop') }),
     });
-    this.window.on('focus', () => app.onWindowFocus(this));
+    this.window.on('focus', () => {
+      this.tabs.focusPendingSearch();
+      app.onWindowFocus(this);
+    });
     if (process.platform === 'darwin') {
       this.window.on('swipe', (_event, direction) => {
         if (direction === 'right') this.navigateByGesture('back', 'native');
