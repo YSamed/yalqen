@@ -1,7 +1,7 @@
 import type { Session } from 'electron';
 import { getDomain } from 'tldts';
 import { withColorSchemeHint } from './color-scheme-hint.js';
-import { HEADER_STAGE, setSendStage } from './header-stages.js';
+import { HEADER_STAGE, setReceiveStage, setSendStage } from './header-stages.js';
 import { signInRequestHeaders } from './sign-in-headers.js';
 
 export function siteOf(url: string, domains?: Map<string, string>): string | null {
@@ -21,25 +21,6 @@ export function siteOf(url: string, domains?: Map<string, string>): string | nul
   }
 }
 
-export function headerValues(headers: Record<string, string | string[]> | undefined, name: string): string[] {
-  const values: string[] = [];
-  for (const [key, value] of Object.entries(headers ?? {})) {
-    if (key.toLowerCase() === name) values.push(...(Array.isArray(value) ? value : [value]));
-  }
-  return values;
-}
-
-export function requestCookieNames(header: string): string[] {
-  return header
-    .split(';')
-    .map((pair) => pair.split('=')[0].trim())
-    .filter(Boolean);
-}
-
-export function responseCookieNames(setCookies: readonly string[]): string[] {
-  return setCookies.map((cookie) => cookie.split(';')[0].split('=')[0].trim()).filter(Boolean);
-}
-
 const blocking = new WeakSet<Session>();
 
 export function setThirdPartyCookieBlocking(
@@ -53,12 +34,13 @@ export function setThirdPartyCookieBlocking(
   if (!enabled) {
     blocking.delete(session);
     setSendStage(session, HEADER_STAGE.cookies, null);
+    setReceiveStage(session, HEADER_STAGE.cookies, null);
     webRequest.onCompleted(null);
     webRequest.onErrorOccurred(null);
     return;
   }
   blocking.add(session);
-  const existing = new Map<number, Set<string>>();
+  const thirdParty = new Set<number>();
   const domains = new Map<string, string>();
   const pages = new WeakMap<Electron.WebContents, { url: string; site: string | null }>();
   const pageOf = (details: { webContents?: Electron.WebContents | null }) => {
@@ -75,7 +57,7 @@ export function setThirdPartyCookieBlocking(
   };
 
   setSendStage(session, HEADER_STAGE.cookies, (details, headers) => {
-    existing.delete(details.id);
+    thirdParty.delete(details.id);
     const page = details.resourceType === 'mainFrame' ? null : pageOf(details);
     const request = page ? siteOf(details.url, domains) : null;
     const signIn = signInRequestHeaders(details.url, headers, process.platform);
@@ -86,22 +68,21 @@ export function setThirdPartyCookieBlocking(
     const extensionPage = page?.url.startsWith('chrome-extension:') ?? false;
     if (!page || extensionPage || allowed(page.url) || request === null || request === page.site) return rewritten;
     const requestHeaders = { ...(rewritten ?? headers) };
-    const sent = new Set<string>();
     for (const key of Object.keys(requestHeaders)) {
-      if (key.toLowerCase() !== 'cookie') continue;
-      for (const name of requestCookieNames(requestHeaders[key])) sent.add(name);
-      delete requestHeaders[key];
+      if (key.toLowerCase() === 'cookie') delete requestHeaders[key];
     }
-    existing.set(details.id, sent);
+    thirdParty.add(details.id);
     return requestHeaders;
   });
-  webRequest.onCompleted((details) => {
-    const sent = existing.get(details.id);
-    existing.delete(details.id);
-    if (!sent) return;
-    for (const name of responseCookieNames(headerValues(details.responseHeaders, 'set-cookie'))) {
-      if (!sent.has(name)) void session.cookies.remove(details.url, name);
-    }
+  // Strip Set-Cookie before Chromium stores it: cookies.remove(url, name) afterwards also drops same-named first-party cookies.
+  setReceiveStage(session, HEADER_STAGE.cookies, ({ id }, headers) => {
+    if (!thirdParty.delete(id)) return null;
+    const responseHeaders = { ...headers };
+    const setCookies = Object.keys(responseHeaders).filter((key) => key.toLowerCase() === 'set-cookie');
+    if (setCookies.length === 0) return null;
+    for (const key of setCookies) delete responseHeaders[key];
+    return { responseHeaders };
   });
-  webRequest.onErrorOccurred((details) => existing.delete(details.id));
+  webRequest.onCompleted((details) => thirdParty.delete(details.id));
+  webRequest.onErrorOccurred((details) => thirdParty.delete(details.id));
 }
