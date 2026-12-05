@@ -159,6 +159,20 @@ test('blocking keeps existing cookie names, removes new response cookies and cle
   assert.equal(f.removed.length, 2);
 });
 
+test('extension pages keep their cookies and the response cookies they receive', () => {
+  const f = fixture();
+  f.navigate('chrome-extension://fcoeoabgfenejglbffodgkkbkcdhcgfn/sidepanel.html');
+  assert.deepEqual(f.request('https://claude.ai/api/bootstrap', { resourceType: 'xhr' }), {});
+  f.listeners.onCompleted({
+    id: 1,
+    url: 'https://claude.ai/api/bootstrap',
+    responseHeaders: { 'Set-Cookie': ['s=1'] },
+  });
+  assert.deepEqual(f.removed, []);
+  f.navigate('https://www.example.com/');
+  assert.deepEqual(f.request('https://claude.ai/api/bootstrap', { id: 2 }), { requestHeaders: { Accept: '*/*' } });
+});
+
 test('cookie blocking distinguishes hosted tenants and follows tenant navigation', () => {
   const f = fixture();
   f.navigate('https://alice.github.io/');

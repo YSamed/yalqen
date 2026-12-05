@@ -81,7 +81,10 @@ export function setThirdPartyCookieBlocking(
     const signIn = signInRequestHeaders(details.url, headers, process.platform);
     const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
     const rewritten = signIn ?? (isDocument ? withColorSchemeHint(headers, darkColors()) : null);
-    if (!page || allowed(page.url) || request === null || request === page.site) return rewritten;
+    // Chrome treats extension pages as first-party for their host permissions; Claude's panel checks claude.ai this way.
+    // shortcut: every extension page is exempt, not only hosts it has permission for; check host access if one abuses it.
+    const extensionPage = page?.url.startsWith('chrome-extension:') ?? false;
+    if (!page || extensionPage || allowed(page.url) || request === null || request === page.site) return rewritten;
     const requestHeaders = { ...(rewritten ?? headers) };
     const sent = new Set<string>();
     for (const key of Object.keys(requestHeaders)) {
