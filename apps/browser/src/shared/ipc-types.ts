@@ -114,6 +114,7 @@ export const PageChannel = {
   chooseSavedLogin: 'yalqen:choose-saved-login',
   pickerKey: 'yalqen:picker-key',
   pickerFilter: 'yalqen:picker-filter',
+  pickerAccent: 'yalqen:picker-accent',
   autofillAvailable: 'yalqen:autofill-available',
   chooseAutofill: 'yalqen:choose-autofill',
   oneTimeCodeAvailable: 'yalqen:one-time-code-available',

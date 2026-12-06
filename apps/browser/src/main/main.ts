@@ -25,6 +25,7 @@ import {
   HISTORY_URL,
   NEW_TAB_URL,
   IpcChannel,
+  PageChannel,
   type ChromeLayout,
   type ClearDataRequest,
   type ConfirmRequest,
@@ -912,6 +913,7 @@ function startBrowser(): void {
     accent: () => accentHex(settings.get().accentColor),
     tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
   });
+  ipcMain.handle(PageChannel.pickerAccent, () => accentHex(settings.get().accentColor));
   const autofillPicker = new AutofillPicker({
     preload: preloadPath('autofill-picker-preload'),
     page: rendererPath('autofill-picker.html'),
