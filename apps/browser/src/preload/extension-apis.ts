@@ -24,6 +24,7 @@ interface Bridge {
   queryTabs(query: unknown): Promise<unknown[]>;
   contexts(filter: unknown): Promise<unknown[]>;
   windowCall(method: string, args: unknown[]): Promise<unknown>;
+  nativeMessaging(method: string, args: unknown[]): Promise<unknown>;
   silentWebAuthFlow(details: unknown): Promise<string>;
   shortcut(suggested: unknown): string;
   subscribe(event: ExtensionBridgeEvent, dispatch: Dispatch): void;
@@ -33,6 +34,10 @@ const dispatchers = new Map<ExtensionBridgeEvent, Dispatch>();
 ipcRenderer.on(ExtensionBridgeChannel.event, (_event, name: ExtensionBridgeEvent, args: unknown[]) => {
   dispatchers.get(name)?.(...args);
 });
+
+const rethrowPlain = (error: Error): never => {
+  throw new Error(error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+};
 
 const bridge: Bridge = {
   createTab: (properties) => ipcRenderer.invoke(ExtensionBridgeChannel.createTab, properties),
@@ -50,10 +55,9 @@ const bridge: Bridge = {
   queryTabs: (query) => ipcRenderer.invoke(ExtensionBridgeChannel.queryTabs, query),
   contexts: (filter) => ipcRenderer.invoke(ExtensionBridgeChannel.contexts, filter),
   windowCall: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.windowCall, method, args),
-  silentWebAuthFlow: (details) =>
-    ipcRenderer.invoke(ExtensionBridgeChannel.webAuthFlow, details).catch((error: Error) => {
-      throw new Error(error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
-    }),
+  nativeMessaging: (method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.nativeMessaging, method, args).catch(rethrowPlain),
+  silentWebAuthFlow: (details) => ipcRenderer.invoke(ExtensionBridgeChannel.webAuthFlow, details).catch(rethrowPlain),
   shortcut: (suggested) => suggestedShortcut(suggested, globalThis.process?.platform ?? ''),
   subscribe: (event, dispatch) => {
     dispatchers.set(event, dispatch);
@@ -116,7 +120,7 @@ function installExtensionApis(api: Bridge): void {
   const counterpart = (target: Record<string, unknown>): Record<string, unknown> | null => {
     if (!browserApi || browserApi === chromeApi) return null;
     if (target === chromeApi) return browserApi;
-    const name = ['tabs', 'permissions'].find((key) => chromeApi[key] === target);
+    const name = ['tabs', 'permissions', 'runtime'].find((key) => chromeApi[key] === target);
     const mirror = name ? browserApi[name] : null;
     return mirror && typeof mirror === 'object' && mirror !== target ? (mirror as Record<string, unknown>) : null;
   };
@@ -169,6 +173,100 @@ function installExtensionApis(api: Bridge): void {
   define(runtime as unknown as Record<string, unknown>, 'getContexts', (filter: unknown, callback: Callback) =>
     settle(api.contexts(filter), callback),
   );
+
+  const runtimeApi = runtime as unknown as Record<string, unknown>;
+  // Electron's own connectNative refuses every host as "disabled by the system administrator", so it is replaced.
+  if (permissions.includes('nativeMessaging')) {
+    type PortHandlers = { message(message: unknown): void; disconnect(error: string | null): void };
+    const ports = new Map<number, PortHandlers>();
+    api.subscribe('runtime.nativeMessage', (id, message) => ports.get(id as number)?.message(message));
+    api.subscribe('runtime.nativeDisconnect', (id, error) =>
+      ports.get(id as number)?.disconnect(error as string | null),
+    );
+    const listeners = () => {
+      const set = new Set<Listener>();
+      return {
+        set,
+        event: {
+          addListener: (listener: Listener) => void set.add(listener),
+          removeListener: (listener: Listener) => void set.delete(listener),
+          hasListener: (listener: Listener) => set.has(listener),
+          hasListeners: () => set.size > 0,
+        },
+      };
+    };
+    const fire = (set: Set<Listener>, ...args: unknown[]) => {
+      for (const listener of [...set]) {
+        try {
+          listener(...args);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    };
+    const withLastError = (error: string | null, run: () => void) => {
+      if (error === null) return run();
+      const previous = Object.getOwnPropertyDescriptor(runtimeApi, 'lastError');
+      try {
+        Object.defineProperty(runtimeApi, 'lastError', { value: { message: error }, configurable: true });
+      } catch {
+        return run();
+      }
+      try {
+        run();
+      } finally {
+        if (previous) Object.defineProperty(runtimeApi, 'lastError', previous);
+        else delete runtimeApi.lastError;
+      }
+    };
+    define(runtimeApi, 'connectNative', (application: unknown) => {
+      const onMessage = listeners();
+      const onDisconnect = listeners();
+      let id: number | null = null;
+      let open = true;
+      const queue: unknown[] = [];
+      const port = {
+        name: '',
+        onMessage: onMessage.event,
+        onDisconnect: onDisconnect.event,
+        postMessage: (message: unknown) => {
+          if (!open) throw new Error('Attempting to use a disconnected port object');
+          if (id === null) queue.push(message);
+          else api.nativeMessaging('post', [id, message]).catch(() => {});
+        },
+        disconnect: () => {
+          if (!open) return;
+          open = false;
+          if (id !== null) {
+            ports.delete(id);
+            api.nativeMessaging('disconnect', [id]).catch(() => {});
+          }
+        },
+      };
+      const end = (error: string | null) => {
+        if (!open) return;
+        open = false;
+        if (id !== null) ports.delete(id);
+        withLastError(error, () => fire(onDisconnect.set, port));
+      };
+      api.nativeMessaging('connect', [String(application)]).then(
+        (value) => {
+          id = value as number;
+          if (!open) {
+            api.nativeMessaging('disconnect', [id]).catch(() => {});
+            return;
+          }
+          ports.set(id, { message: (message) => fire(onMessage.set, message, port), disconnect: end });
+          for (const message of queue.splice(0)) api.nativeMessaging('post', [id, message]).catch(() => {});
+        },
+        (error: Error) => end(error.message),
+      );
+      return port;
+    });
+    define(runtimeApi, 'sendNativeMessage', (application: unknown, message: unknown, callback: Callback) =>
+      settle(api.nativeMessaging('send', [String(application), message]), callback),
+    );
+  }
 
   if (!chromeApi.cookies && permissions.includes('cookies')) {
     const call = (method: string) => (details: unknown, callback: Callback) =>

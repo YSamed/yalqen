@@ -15,6 +15,7 @@ export const ExtensionBridgeChannel = {
   queryTabs: 'yalqen-extension-bridge:query-tabs',
   contexts: 'yalqen-extension-bridge:contexts',
   windowCall: 'yalqen-extension-bridge:window-call',
+  nativeMessaging: 'yalqen-extension-bridge:native-messaging',
   subscribe: 'yalqen-extension-bridge:subscribe',
   event: 'yalqen-extension-bridge:event',
 } as const;
@@ -51,7 +52,9 @@ export type ExtensionBridgeEvent =
   | 'sidePanel.onOpened'
   | 'sidePanel.onClosed'
   | 'action.onClicked'
-  | 'runtime.onInstalled';
+  | 'runtime.onInstalled'
+  | 'runtime.nativeMessage'
+  | 'runtime.nativeDisconnect';
 
 export const WINDOW_ID_NONE = -1;
 

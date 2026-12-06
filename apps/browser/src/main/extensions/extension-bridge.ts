@@ -38,6 +38,7 @@ import { ActionApi, type ActionState } from './action-api.js';
 import { SilentAuthFlows } from './auth-flow.js';
 import { NET_REQUEST_PERMISSIONS, type NetRequestRules } from './net-request.js';
 import type { PopupWindowOptions } from './extension-windows.js';
+import { findNativeHost, NativeMessaging, type NativePortOwner } from './native-messaging.js';
 
 const ACTION_COMMANDS = new Set(['_execute_action', '_execute_browser_action', '_execute_page_action']);
 
@@ -87,6 +88,10 @@ export class ExtensionBridge {
   private readonly sidePanels: SidePanelApi;
   private readonly actions: ActionApi;
   private readonly silentAuth: SilentAuthFlows;
+  private readonly nativeHosts = new NativeMessaging((name, extensionId) =>
+    findNativeHost(name, extensionId, app.getPath('userData')),
+  );
+  private readonly nativeOwners = new WeakSet<WebContents>();
 
   constructor(
     private readonly session: Session,
@@ -105,8 +110,10 @@ export class ExtensionBridge {
       session.registerPreloadScript({ type, filePath: preloadFile, matches: ['chrome-extension://*/*'] });
     }
     session.serviceWorkers.on('running-status-changed', ({ versionId, runningStatus }) => {
-      if (runningStatus === 'stopped') this.workers.delete(versionId);
-      else if (!this.workers.has(versionId)) this.attachWorker(versionId);
+      if (runningStatus === 'stopped') {
+        this.workers.delete(versionId);
+        this.nativeHosts.disconnectWhere((_id, key) => key === `worker:${versionId}`);
+      } else if (!this.workers.has(versionId)) this.attachWorker(versionId);
     });
     ipcMain.handle(ExtensionBridgeChannel.createTab, (event, properties) =>
       this.create(this.frameExtension(event), properties),
@@ -151,6 +158,9 @@ export class ExtensionBridge {
       this.contexts(this.frameExtension(event), filter),
     );
     ipcMain.handle(ExtensionBridgeChannel.frames, (event, tabId) => this.frameList(this.frameExtension(event), tabId));
+    ipcMain.handle(ExtensionBridgeChannel.nativeMessaging, (event, method, args) =>
+      this.nativeMessaging(this.frameExtension(event), this.frameOwner(event), method, args),
+    );
     ipcMain.on(ExtensionBridgeChannel.subscribe, (event) => {
       const contents = event.sender;
       if (contents.session !== session || event.senderFrame !== contents.mainFrame || this.frames.has(contents)) return;
@@ -174,6 +184,7 @@ export class ExtensionBridge {
       for (const request of this.filenameRequests.values())
         if (request.waiting.delete(id) && request.waiting.size === 0) request.settle(null);
       this.silentAuth.cancel(id);
+      this.nativeHosts.disconnectWhere((extensionId) => extensionId === id);
     });
     session.cookies.on('changed', (_event, cookie, cause, removed) => {
       const change = chromeCookieChange(cookie, cause, removed);
@@ -552,6 +563,57 @@ export class ExtensionBridge {
     );
     worker.ipc.handle(ExtensionBridgeChannel.contexts, (_event, filter) => this.contexts(extensionId, filter));
     worker.ipc.handle(ExtensionBridgeChannel.frames, (_event, tabId) => this.frameList(extensionId, tabId));
+    const nativeOwner: NativePortOwner = {
+      key: `worker:${versionId}`,
+      message: (portId, message) => {
+        if (!worker.isDestroyed())
+          worker.send(ExtensionBridgeChannel.event, 'runtime.nativeMessage', [portId, message]);
+      },
+      disconnect: (portId, error) => {
+        if (!worker.isDestroyed())
+          worker.send(ExtensionBridgeChannel.event, 'runtime.nativeDisconnect', [portId, error]);
+      },
+      // Chrome keeps a worker alive while it holds a native port.
+      hold: () => (worker.isDestroyed() ? () => {} : worker.startTask().end),
+    };
+    worker.ipc.handle(ExtensionBridgeChannel.nativeMessaging, (_event, method, args) =>
+      this.nativeMessaging(extensionId, nativeOwner, method, args),
+    );
+  }
+
+  private frameOwner(event: IpcMainInvokeEvent): NativePortOwner {
+    const contents = event.sender;
+    const frame = event.senderFrame;
+    const key = `contents:${contents.id}`;
+    if (!this.nativeOwners.has(contents)) {
+      this.nativeOwners.add(contents);
+      const drop = () => this.nativeHosts.disconnectWhere((_id, owner) => owner === key);
+      contents.once('destroyed', drop);
+      contents.on('did-start-navigation', (details) => {
+        if (details.isMainFrame && !details.isSameDocument) drop();
+      });
+    }
+    const send = (name: ExtensionBridgeEvent, args: unknown[]) => {
+      if (frame && !frame.isDestroyed()) frame.send(ExtensionBridgeChannel.event, name, args);
+    };
+    return {
+      key,
+      message: (portId, message) => send('runtime.nativeMessage', [portId, message]),
+      disconnect: (portId, error) => send('runtime.nativeDisconnect', [portId, error]),
+    };
+  }
+
+  private nativeMessaging(extensionId: string, owner: NativePortOwner, method: unknown, args: unknown): unknown {
+    const manifest = this.session.extensions.getExtension(extensionId)?.manifest as
+      { permissions?: unknown } | undefined;
+    if (!Array.isArray(manifest?.permissions) || !manifest.permissions.includes('nativeMessaging'))
+      throw new Error('The "nativeMessaging" permission is required');
+    const [first, second] = Array.isArray(args) ? args : [];
+    if (method === 'connect' && typeof first === 'string') return this.nativeHosts.connect(extensionId, first, owner);
+    if (method === 'post' && typeof first === 'number') return this.nativeHosts.post(first, second, owner.key);
+    if (method === 'disconnect' && typeof first === 'number') return this.nativeHosts.disconnect(first, owner.key);
+    if (method === 'send' && typeof first === 'string') return this.nativeHosts.sendOnce(extensionId, first, second);
+    throw new Error(`Unknown native messaging call: ${String(method)}`);
   }
 
   private frameExtension(event: IpcMainInvokeEvent): string {
