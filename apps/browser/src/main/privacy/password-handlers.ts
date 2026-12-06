@@ -8,6 +8,7 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
+  type Rectangle,
   type WebContents,
 } from 'electron';
 import { t } from '../../shared/i18n.js';
@@ -34,7 +35,12 @@ interface PasswordHandlerOptions {
   onChange: () => void;
   authenticate?: (reason: string) => Promise<boolean>;
   transferDialogs?: Pick<typeof dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>;
-  chooseAccount?: (parent: BaseWindow, choices: readonly SavedLoginChoice[]) => Promise<string | null>;
+  chooseAccount?: (
+    parent: BaseWindow,
+    choices: readonly SavedLoginChoice[],
+    anchor: Rectangle | null,
+    contents: WebContents,
+  ) => Promise<string | null>;
 }
 
 interface Submission {
@@ -76,6 +82,15 @@ function promptOptions(offer: SaveOffer, { origin, credential }: Submission): Me
         cancelId: 1,
         noLink: true,
       };
+}
+
+function pageRect(value: unknown): Rectangle | null {
+  if (!value || typeof value !== 'object') return null;
+  const { x, y, width, height } = value as Record<string, unknown>;
+  const numbers = [x, y, width, height];
+  return numbers.every((number) => typeof number === 'number' && Number.isFinite(number))
+    ? { x: x as number, y: y as number, width: width as number, height: height as number }
+    : null;
 }
 
 export function installPasswordHandlers({
@@ -166,7 +181,7 @@ export function installPasswordHandlers({
     return origin && typeof id === 'string' ? (storeFor(event.sender)?.login(origin, id) ?? null) : null;
   });
   const choosing = new WeakSet<WebContents>();
-  ipcMain.handle(PageChannel.chooseSavedLogin, async (event) => {
+  ipcMain.handle(PageChannel.chooseSavedLogin, async (event, anchor: unknown) => {
     const origin = mainFrameOrigin(event);
     const frame = event.senderFrame;
     const contents = event.sender;
@@ -177,7 +192,7 @@ export function installPasswordHandlers({
     if (!store || choices.length === 0) return null;
     choosing.add(contents);
     try {
-      const id = await chooseAccount(parent, choices);
+      const id = await chooseAccount(parent, choices, pageRect(anchor), contents);
       if (
         !id ||
         contents.isDestroyed() ||

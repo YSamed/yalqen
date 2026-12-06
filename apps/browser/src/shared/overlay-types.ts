@@ -1,4 +1,5 @@
 import type { PeekFrame } from './link-peek.js';
+import type { SavedLoginChoice } from './settings-types.js';
 export interface ConfirmRequest {
   icon: 'extensions' | 'trash' | 'close';
   image?: string;
@@ -27,6 +28,28 @@ export const ConfirmChannel = {
 export interface ConfirmApi {
   onOpen(listener: (open: ConfirmOpen) => void): () => void;
   answer(answer: ConfirmAnswer): void;
+}
+
+export interface LoginPickerOpen {
+  choices: SavedLoginChoice[];
+  anchor: { x: number; y: number; width: number; height: number };
+  title: string;
+  noUsername: string;
+  manageLabel: string;
+  accent: string;
+  tint: string | null;
+}
+
+export const LoginPickerChannel = {
+  open: 'yalqen-login-picker:open',
+  answer: 'yalqen-login-picker:answer',
+  manage: 'yalqen-login-picker:manage',
+} as const;
+
+export interface LoginPickerApi {
+  onOpen(listener: (open: LoginPickerOpen) => void): () => void;
+  answer(id: string | null): void;
+  manage(): void;
 }
 
 export interface BrowserImportResult {

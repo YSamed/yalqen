@@ -1751,6 +1751,8 @@ export const en = {
   'extensionsPanel.checkingUpdates': 'Checking…',
   'extensionsPanel.updateComplete': 'Update check complete.',
   'extensionsPanel.updateFailed': 'Update: {error}',
+  'loginPicker.title': 'Saved logins for {host}',
+  'loginPicker.manage': 'Manage passwords',
   'passwordHandlers.chooseAccount': 'Choose a saved account',
   'widgets.media': 'Now playing',
   'widgets.play': 'Play',

@@ -1762,6 +1762,8 @@ export const tr: Record<MessageKey, string> = {
   'extensionsPanel.checkingUpdates': 'Kontrol ediliyor…',
   'extensionsPanel.updateComplete': 'Güncelleme kontrolü tamamlandı.',
   'extensionsPanel.updateFailed': 'Güncelleme: {error}',
+  'loginPicker.title': '{host} için kayıtlı girişler',
+  'loginPicker.manage': 'Şifreleri yönet',
   'passwordHandlers.chooseAccount': 'Kayıtlı hesap seç',
   'widgets.media': 'Şu an çalıyor',
   'widgets.play': 'Oynat',

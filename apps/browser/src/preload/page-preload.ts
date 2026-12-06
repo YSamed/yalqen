@@ -470,7 +470,13 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
           for (const input of current.inputs) setValue(input, generated);
           return;
         }
-        const login = (await ipcRenderer.invoke(PageChannel.chooseSavedLogin)) as SubmittedCredential | null;
+        const { x, y, width, height } = pickerButton!.getBoundingClientRect();
+        const login = (await ipcRenderer.invoke(PageChannel.chooseSavedLogin, {
+          x,
+          y,
+          width,
+          height,
+        })) as SubmittedCredential | null;
         if (
           !login ||
           !isFillable(fields.password) ||
@@ -502,10 +508,30 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
   if (mode === 'login') pickerHost!.dataset.yalqenLoginPicker = '';
   else pickerHost!.dataset.yalqenPasswordGenerator = '';
   stylePickerButton(pickerButton!);
-  pickerButton!.textContent = mode === 'generate' ? '✦' : '▾';
+  if (mode === 'generate') pickerButton!.textContent = '✦';
+  else pickerButton!.replaceChildren(keyIcon());
   pickerButton!.ariaLabel = label;
   pickerButton!.title = label;
   positionPicker();
+}
+
+function keyIcon(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  for (const [name, value] of Object.entries({
+    width: '15',
+    height: '15',
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.5',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  }))
+    svg.setAttribute(name, value);
+  path.setAttribute('d', 'M3 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM8 8h5.5M11.5 8v2M13.5 8v2');
+  svg.append(path);
+  return svg;
 }
 
 function generationFields(

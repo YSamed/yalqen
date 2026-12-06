@@ -57,6 +57,7 @@ import type { BookmarkImportResult, HistoryImportResult } from '../library/brows
 import type { CertificateExceptions } from '../privacy/certificates.js';
 import type { CommandBar, CommandBarHost } from '../address-bar/command-bar.js';
 import type { ConfirmDialog } from './confirm-dialog.js';
+import type { LoginPicker } from './login-picker.js';
 import type { ImportScreen } from './import-screen.js';
 import { contextMenuTemplate } from './context-menu.js';
 import {
@@ -231,6 +232,7 @@ export interface AppContext {
   commandBar: CommandBar;
   findBar: FindBar;
   confirmDialog: ConfirmDialog;
+  loginPicker: LoginPicker;
   importScreen: ImportScreen;
   history: HistoryStore;
   repoPrompt: RepoPrompt;
@@ -560,6 +562,7 @@ export class YalqenWindow {
         this.commandBar.keepOnTop(this.window);
         app.importScreen.keepOnTop(this.window);
         app.confirmDialog.keepOnTop(this.window);
+        app.loginPicker.keepOnTop(this.window);
         this.pushState();
         app.onWindowChange(persist);
       },
@@ -813,6 +816,10 @@ export class YalqenWindow {
 
   isFocused(): boolean {
     return !this.window.isDestroyed() && this.window.isFocused();
+  }
+
+  get pageBounds(): Rectangle {
+    return this.pageArea;
   }
 
   get profile(): ProfileKind {

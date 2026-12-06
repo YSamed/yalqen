@@ -1667,6 +1667,8 @@ export const zh = {
   'extensionsPanel.checkingUpdates': '检查…',
   'extensionsPanel.updateComplete': '更新检查完成。',
   'extensionsPanel.updateFailed': '更新：{error}',
+  'loginPicker.title': '{host} 的已保存登录信息',
+  'loginPicker.manage': '管理密码',
   'passwordHandlers.chooseAccount': '选择已保存的帐户',
   'widgets.media': '正在播放',
   'widgets.play': '播放',

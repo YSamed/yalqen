@@ -10,6 +10,7 @@ export function preloadPath(
     | 'command-preload'
     | 'find-preload'
     | 'confirm-preload'
+    | 'login-picker-preload'
     | 'import-preload'
     | 'peek-preload'
     | 'extension-apis',
