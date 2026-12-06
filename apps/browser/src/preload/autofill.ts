@@ -196,7 +196,8 @@ function applyPickerStyle(button: HTMLButtonElement, icon: PickerIcon): void {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   // Opaque, because the button sits over whatever the page draws next to the field.
   const background = dark ? `color-mix(in srgb, ${accent} 18%, #1c1c1e)` : `color-mix(in srgb, ${accent} 12%, #ffffff)`;
-  const color = dark ? accent : `color-mix(in srgb, ${accent} 70%, #000000)`;
+  // Mixed toward the page tone so every accent keeps 3:1 against the tinted background (WCAG non-text contrast).
+  const color = dark ? `color-mix(in srgb, ${accent} 80%, #ffffff)` : `color-mix(in srgb, ${accent} 70%, #000000)`;
   button.style.cssText = `all: initial; box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid color-mix(in srgb, ${accent} 50%, transparent); background: ${background}; color: ${color}; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); cursor: pointer; outline: revert;`;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
