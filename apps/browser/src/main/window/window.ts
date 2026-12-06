@@ -547,6 +547,7 @@ export class YalqenWindow {
       onChange: (persist) => {
         this.syncAgentProjectWithTab();
         this.syncExtensionSidePanel();
+        app.extensionBridge.tabActivated(this.window.id, this.tabs.activeContents());
         if (this.htmlFullScreenTabId && this.htmlFullScreenTabId !== this.tabs.activeTabId) {
           this.htmlFullScreenTabId = null;
           this.syncPageFullScreen();

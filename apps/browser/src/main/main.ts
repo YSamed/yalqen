@@ -434,6 +434,7 @@ function startBrowser(): void {
       removed: (id) => {
         netRequest.forget(id);
         installEvents.forget(id);
+        extensionBridge.forgetUserScripts(id);
       },
     },
   );
@@ -464,6 +465,7 @@ function startBrowser(): void {
         extensionPopupWindows.windowId(contents) ??
         WINDOW_ID_NONE,
       isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? false,
+      tabControl: (contents) => tabsWindowOf(contents)?.tabs.extensionControl(contents) ?? null,
       viewType: (contents) =>
         tabsWindowOf(contents) || extensionPopupWindows.windowId(contents) !== undefined
           ? 'TAB'

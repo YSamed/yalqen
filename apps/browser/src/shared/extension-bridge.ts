@@ -16,6 +16,8 @@ export const ExtensionBridgeChannel = {
   contexts: 'yalqen-extension-bridge:contexts',
   windowCall: 'yalqen-extension-bridge:window-call',
   nativeMessaging: 'yalqen-extension-bridge:native-messaging',
+  tabCall: 'yalqen-extension-bridge:tab-call',
+  userScripts: 'yalqen-extension-bridge:user-scripts',
   subscribe: 'yalqen-extension-bridge:subscribe',
   event: 'yalqen-extension-bridge:event',
 } as const;
@@ -23,6 +25,8 @@ export const ExtensionBridgeChannel = {
 export type ExtensionBridgeEvent =
   | 'tabs.onUpdated'
   | 'tabs.onRemoved'
+  | 'tabs.onCreated'
+  | 'tabs.onActivated'
   | 'cookies.onChanged'
   | 'windows.onFocusChanged'
   | 'windows.onCreated'

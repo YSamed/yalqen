@@ -2159,6 +2159,30 @@ export class TabManager {
     return this.activeContents() === contents;
   }
 
+  extensionControl(contents: WebContents) {
+    const tab = this.tabs.find((candidate) => candidate.view?.webContents === contents);
+    if (!tab) return null;
+    const { id } = tab;
+    return {
+      index: this.here.findIndex((candidate) => candidate.id === id),
+      pinned: tab.pinnedUrl !== null,
+      muted: tab.muted,
+      activate: () => this.activate(id),
+      move: (index: number) => this.move(id, index),
+      duplicate: () => {
+        const copy = this.duplicate(id);
+        return copy ? liveContents(this.find(copy)) : null;
+      },
+      discard: () => this.discard(id),
+      setPinned: (pinned: boolean) => {
+        if ((tab.pinnedUrl !== null) !== pinned) this.togglePin(id);
+      },
+      setMuted: (muted: boolean) => {
+        if (tab.muted !== muted) this.toggleMute(id);
+      },
+    };
+  }
+
   suggestionTabs(): { id: TabId; title: string; url: string }[] {
     return this.tabs.filter((tab) => tab.id !== this.activeId).map(({ id, title, url }) => ({ id, title, url }));
   }

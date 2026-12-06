@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import {
   app,
   ipcMain,
@@ -29,7 +30,7 @@ import {
 } from '../../shared/extension-bridge.js';
 import { callCookies, chromeCookieChange, cookieUrl, extensionGrant, hostPermitted } from './extension-cookies.js';
 import { ExtensionMenus } from './extension-menus.js';
-import { extensionFile } from './extension-manifest.js';
+import { extensionFile, optionsPage, type Manifest } from './extension-manifest.js';
 import { ExtensionLibrary, suggestedFilename, type LibraryNamespace, type LibraryStores } from './extension-library.js';
 import { CHOOSE_NAME_TIMEOUT_MS } from '../library/download-manager.js';
 import type { DownloadEntry } from '../library/downloads.js';
@@ -39,8 +40,30 @@ import { SilentAuthFlows } from './auth-flow.js';
 import { NET_REQUEST_PERMISSIONS, type NetRequestRules } from './net-request.js';
 import type { PopupWindowOptions } from './extension-windows.js';
 import { findNativeHost, NativeMessaging, type NativePortOwner } from './native-messaging.js';
+import {
+  planScripts,
+  registrationFor,
+  USER_SCRIPT_PREFIX,
+  UserScriptFiles,
+  UserScriptStore,
+  EXECUTE_DIRECTORY,
+  type UserScriptState,
+  type WorldProperties,
+} from './user-scripts.js';
 
 const ACTION_COMMANDS = new Set(['_execute_action', '_execute_browser_action', '_execute_page_action']);
+
+export interface ExtensionTabControl {
+  index: number;
+  pinned: boolean;
+  muted: boolean;
+  activate(): void;
+  move(index: number): void;
+  duplicate(): WebContents | null;
+  discard(): boolean;
+  setPinned(pinned: boolean): void;
+  setMuted(muted: boolean): void;
+}
 
 export interface ExtensionBridgeHost {
   open(url: string | null, active: boolean): WebContents | null;
@@ -52,6 +75,7 @@ export interface ExtensionBridgeHost {
   removeWindow(id: number): boolean;
   windowId(contents: WebContents): number;
   isActive(contents: WebContents): boolean;
+  tabControl?(contents: WebContents): ExtensionTabControl | null;
   windows(): ExtensionWindowState[];
   openAction(extensionId: string, contents: WebContents | null): void;
   openActionPopup(
@@ -92,6 +116,14 @@ export class ExtensionBridge {
     findNativeHost(name, extensionId, app.getPath('userData')),
   );
   private readonly nativeOwners = new WeakSet<WebContents>();
+  private readonly activeTabs = new Map<number, number>();
+  private readonly userScriptStore = new UserScriptStore(join(app.getPath('userData'), 'extension-user-scripts'));
+  private readonly userScriptQueues = new Map<string, Promise<unknown>>();
+  private readonly userScriptUndo = new Map<
+    string,
+    { added: string[]; previous: UserScriptState['scripts']; files: UserScriptState['files'] }
+  >();
+  private readonly announcedTabs = new WeakSet<WebContents>();
 
   constructor(
     private readonly session: Session,
@@ -158,6 +190,12 @@ export class ExtensionBridge {
       this.contexts(this.frameExtension(event), filter),
     );
     ipcMain.handle(ExtensionBridgeChannel.frames, (event, tabId) => this.frameList(this.frameExtension(event), tabId));
+    ipcMain.handle(ExtensionBridgeChannel.userScripts, (event, method, args) =>
+      this.userScripts(this.frameExtension(event), method, args),
+    );
+    ipcMain.handle(ExtensionBridgeChannel.tabCall, (event, method, args) =>
+      this.tabCall(this.frameExtension(event), method, args, event.sender),
+    );
     ipcMain.handle(ExtensionBridgeChannel.nativeMessaging, (event, method, args) =>
       this.nativeMessaging(this.frameExtension(event), this.frameOwner(event), method, args),
     );
@@ -173,6 +211,10 @@ export class ExtensionBridge {
       contents.once('destroyed', () => this.frames.delete(contents));
     });
     app.on('web-contents-created', (_event, contents) => this.watch(contents));
+    // A restricted extension runs from a copy that is rebuilt on load, which drops the files of its user scripts.
+    session.extensions.on('extension-loaded', (_event, extension) => {
+      void this.userScriptsQueued(extension.id, () => this.restoreUserScriptFiles(extension)).catch(() => {});
+    });
     session.extensions.on('extension-unloaded', (_event, { id }) => {
       this.menus.call(id, 'removeAll', []);
       for (const notification of this.notifications.get(id)?.values() ?? []) notification.close();
@@ -247,6 +289,12 @@ export class ExtensionBridge {
     if (name || request.waiting.size === 0) request.settle(name);
   }
 
+  tabActivated(windowId: number, contents: WebContents | null): void {
+    if (!contents || contents.session !== this.session || this.activeTabs.get(windowId) === contents.id) return;
+    this.activeTabs.set(windowId, contents.id);
+    this.emit('tabs.onActivated', [{ tabId: contents.id, windowId }]);
+  }
+
   windowCreated(state: ExtensionWindowState): void {
     this.emit('windows.onCreated', [chromeWindow(state)]);
   }
@@ -256,6 +304,7 @@ export class ExtensionBridge {
   }
 
   windowRemoved(id: number): void {
+    this.activeTabs.delete(id);
     this.emit('windows.onRemoved', [id]);
   }
 
@@ -576,6 +625,12 @@ export class ExtensionBridge {
       // Chrome keeps a worker alive while it holds a native port.
       hold: () => (worker.isDestroyed() ? () => {} : worker.startTask().end),
     };
+    worker.ipc.handle(ExtensionBridgeChannel.userScripts, (_event, method, args) =>
+      this.userScripts(extensionId, method, args),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.tabCall, (_event, method, args) =>
+      this.tabCall(extensionId, method, args, undefined, worker),
+    );
     worker.ipc.handle(ExtensionBridgeChannel.nativeMessaging, (_event, method, args) =>
       this.nativeMessaging(extensionId, nativeOwner, method, args),
     );
@@ -658,6 +713,14 @@ export class ExtensionBridge {
     const updated = (change: Record<string, unknown>, only?: string) => {
       if (!isTab()) return;
       lastWindow = this.host.windowId(contents);
+      // shortcut: a tab is announced at its first navigation, since Yalqen attaches it after the contents exist.
+      if (!this.announcedTabs.has(contents)) {
+        this.announcedTabs.add(contents);
+        for (const receiver of this.receivers()) {
+          const extensionId = receiver.extensionId();
+          if (extensionId) receiver.send('tabs.onCreated', [this.tab(contents, extensionId)]);
+        }
+      }
       this.broadcast(
         'tabs.onUpdated',
         contents,
@@ -908,15 +971,321 @@ export class ExtensionBridge {
     return this.grant(extensionId).permissions.includes('tabs');
   }
 
+  forgetUserScripts(extensionId: string): void {
+    void this.userScriptsQueued(extensionId, () => this.userScriptStore.forget(extensionId)).catch(() => {});
+  }
+
+  // One extension's calls run in order, so two registrations never save over each other.
+  private userScriptsQueued<T>(extensionId: string, task: () => Promise<T>): Promise<T> {
+    const next = (this.userScriptQueues.get(extensionId) ?? Promise.resolve()).then(task, task);
+    this.userScriptQueues.set(
+      extensionId,
+      next.catch(() => {}),
+    );
+    return next;
+  }
+
+  private async restoreUserScriptFiles(extension: Electron.Extension): Promise<UserScriptState> {
+    const version = String((extension.manifest as { version?: unknown }).version ?? '');
+    const state = await this.userScriptStore.load(extension.id, version);
+    if (state.scripts.length === 0) return state;
+    const files = new UserScriptFiles(extension.path);
+    const written = Object.fromEntries(
+      await Promise.all(state.scripts.map(async (script) => [script.id, await files.files(script)] as const)),
+    );
+    const next = { ...state, files: written };
+    await this.userScriptStore.save(extension.id, next);
+    return next;
+  }
+
+  private userScripts(extensionId: string, method: unknown, raw: unknown): Promise<unknown> {
+    const extension = this.session.extensions.getExtension(extensionId);
+    if (!extension) throw new Error('Unknown extension');
+    const manifest = extension.manifest as { permissions?: unknown; version?: unknown };
+    if (!Array.isArray(manifest.permissions) || !manifest.permissions.includes('userScripts'))
+      throw new Error('The "userScripts" permission is required');
+    const args = Array.isArray(raw) ? raw : [];
+    const run = async () => {
+      const state = await this.userScriptStore.load(extensionId, String(manifest.version ?? ''));
+      const files = new UserScriptFiles(extension.path);
+      const save = async (next: UserScriptState) => {
+        await this.userScriptStore.save(extensionId, next);
+        await files.keepOnly(Object.values(next.files).flat());
+      };
+      const ids = (filter: unknown) => {
+        const list = (filter as { ids?: unknown } | undefined)?.ids;
+        return Array.isArray(list) ? new Set(list.filter((id): id is string => typeof id === 'string')) : null;
+      };
+      switch (method) {
+        case 'register':
+        case 'update': {
+          const planned = planScripts(state, args[0], method);
+          const written = Object.fromEntries(
+            await Promise.all(planned.map(async (script) => [script.id, await files.files(script)] as const)),
+          );
+          const next = {
+            ...state,
+            scripts:
+              method === 'register'
+                ? [...state.scripts, ...planned]
+                : state.scripts.map((script) => planned.find(({ id }) => id === script.id) ?? script),
+            files: { ...state.files, ...written },
+          };
+          const token = randomUUID();
+          this.userScriptUndo.set(token, {
+            added: method === 'register' ? planned.map(({ id }) => id) : [],
+            previous: state.scripts.filter((script) => planned.some(({ id }) => id === script.id)),
+            files: Object.fromEntries(planned.map(({ id }) => [id, state.files[id] ?? []])),
+          });
+          await this.userScriptStore.save(extensionId, next);
+          return { token, registrations: planned.map((script) => registrationFor(script, written[script.id]!)) };
+        }
+        case 'revert': {
+          const undo = typeof args[0] === 'string' ? this.userScriptUndo.get(args[0]) : undefined;
+          if (!undo) return undefined;
+          this.userScriptUndo.delete(args[0] as string);
+          const added = new Set(undo.added);
+          await save({
+            ...state,
+            scripts: state.scripts
+              .filter((script) => !added.has(script.id))
+              .map((script) => undo.previous.find(({ id }) => id === script.id) ?? script),
+            files: {
+              ...Object.fromEntries(Object.entries(state.files).filter(([id]) => !added.has(id))),
+              ...Object.fromEntries(Object.entries(undo.files).filter(([id]) => !added.has(id))),
+            },
+          });
+          return undefined;
+        }
+        case 'settle':
+          if (typeof args[0] === 'string') this.userScriptUndo.delete(args[0]);
+          await files.keepOnly(Object.values(state.files).flat());
+          return undefined;
+        case 'getScripts': {
+          const wanted = ids(args[0]);
+          return state.scripts.filter((script) => !wanted || wanted.has(script.id));
+        }
+        case 'unregister': {
+          const wanted = ids(args[0]);
+          const removed = state.scripts.filter((script) => !wanted || wanted.has(script.id)).map(({ id }) => id);
+          const gone = new Set(removed);
+          await save({
+            ...state,
+            scripts: state.scripts.filter((script) => !gone.has(script.id)),
+            files: Object.fromEntries(Object.entries(state.files).filter(([id]) => !gone.has(id))),
+          });
+          return removed.map((id) => USER_SCRIPT_PREFIX + id);
+        }
+        case 'registrations': {
+          const restored = await this.restoreUserScriptFiles(extension);
+          return restored.scripts.map((script) => registrationFor(script, restored.files[script.id] ?? []));
+        }
+        case 'configureWorld': {
+          const { worldId, csp, messaging } = (args[0] ?? {}) as Record<string, unknown>;
+          if (worldId !== undefined && (typeof worldId !== 'string' || worldId.startsWith('_')))
+            throw new Error('Invalid worldId.');
+          const world: WorldProperties = {
+            ...(typeof worldId === 'string' ? { worldId } : {}),
+            ...(typeof csp === 'string' ? { csp } : {}),
+            ...(typeof messaging === 'boolean' ? { messaging } : {}),
+          };
+          await this.userScriptStore.save(extensionId, {
+            ...state,
+            worlds: [...state.worlds.filter((item) => item.worldId !== world.worldId), world],
+          });
+          return undefined;
+        }
+        case 'getWorldConfigurations':
+          return state.worlds;
+        case 'resetWorldConfiguration': {
+          const worldId = typeof args[0] === 'string' ? args[0] : undefined;
+          await this.userScriptStore.save(extensionId, {
+            ...state,
+            worlds: state.worlds.filter((item) => item.worldId !== worldId),
+          });
+          return undefined;
+        }
+        case 'executeFiles': {
+          const injection = (args[0] ?? {}) as { js?: unknown; world?: unknown };
+          const [script] = planScripts(
+            { ...state, scripts: [] },
+            [{ id: 'execute', matches: ['<all_urls>'], js: injection.js, world: injection.world }],
+            'register',
+          );
+          return files.files(script!, EXECUTE_DIRECTORY);
+        }
+        default:
+          throw new Error(`Unsupported userScripts method: ${String(method)}`);
+      }
+    };
+    return this.userScriptsQueued(extensionId, run);
+  }
+
+  private tabCall(
+    extensionId: string,
+    method: unknown,
+    raw: unknown,
+    caller?: WebContents,
+    worker?: ServiceWorkerMain,
+  ): unknown {
+    const extension = this.session.extensions.getExtension(extensionId);
+    if (!extension) throw new Error('Unknown extension');
+    const args = Array.isArray(raw) ? raw : [];
+    if (method === 'openOptionsPage') {
+      const page = optionsPage(extension.manifest as Manifest);
+      if (!page) throw new Error('Could not create an options page.');
+      const url = new URL(page, extension.url).href;
+      const open = [...this.watched].find(
+        (contents) => !contents.isDestroyed() && this.host.isTab(contents) && contents.getURL() === url,
+      );
+      if (open) this.host.tabControl?.(open)?.activate();
+      else this.create(extensionId, { url, active: true }, worker);
+      return undefined;
+    }
+    if (method === 'captureVisibleTab') return this.captureVisibleTab(extensionId, args, caller);
+    if (method === 'highlight') {
+      const { tabs, windowId } = (args[0] ?? {}) as { tabs?: unknown; windowId?: unknown };
+      const indexes = Array.isArray(tabs) ? tabs : [tabs];
+      const window = typeof windowId === 'number' ? windowId : this.currentWindow(caller);
+      const target = [...this.watched].find(
+        (contents) =>
+          !contents.isDestroyed() &&
+          this.host.isTab(contents) &&
+          this.host.windowId(contents) === window &&
+          this.host.tabControl?.(contents)?.index === indexes[0],
+      );
+      if (!target) throw new Error(`No tab at index: ${String(indexes[0])}.`);
+      this.host.tabControl?.(target)?.activate();
+      return { ...chromeWindow(this.host.windows().find(({ id }) => id === window) ?? { id: window!, focused: true }) };
+    }
+    if (method === 'move' && Array.isArray(args[0])) {
+      const { index } = (args[1] ?? {}) as { index?: unknown };
+      return args[0].map((id: unknown, offset: number) =>
+        this.tabCall(
+          extensionId,
+          'move',
+          [id, { index: typeof index === 'number' && index !== -1 ? index + offset : index }],
+          caller,
+          worker,
+        ),
+      );
+    }
+    const objectFirst = method === 'update' && typeof args[0] === 'object' && args[0] !== null;
+    const contents = this.targetTab(objectFirst || args[0] === undefined ? null : args[0], caller);
+    const control = this.host.tabControl?.(contents) ?? null;
+    if (method === 'get') return this.tab(contents, extensionId);
+    if (method === 'update') {
+      const properties = (objectFirst ? args[0] : (args[1] ?? {})) as Record<string, unknown>;
+      const url = extensionTabUrl(properties.url, extensionId);
+      if (url) contents.loadURL(url).catch(() => {});
+      if (properties.active === true || properties.highlighted === true) control?.activate();
+      if (typeof properties.pinned === 'boolean') control?.setPinned(properties.pinned);
+      if (typeof properties.muted === 'boolean') {
+        if (control) control.setMuted(properties.muted);
+        else contents.setAudioMuted(properties.muted);
+      }
+      return this.tab(contents, extensionId);
+    }
+    if (method === 'move') {
+      const { index } = (args[1] ?? {}) as { index?: unknown };
+      if (typeof index !== 'number') throw new Error('Move needs an index.');
+      control?.move(index === -1 ? Number.MAX_SAFE_INTEGER : index);
+      return this.tab(contents, extensionId);
+    }
+    if (method === 'duplicate') {
+      const copy = control?.duplicate();
+      if (!copy) throw new Error(`Cannot duplicate tab: ${contents.id}.`);
+      return this.tab(copy, extensionId);
+    }
+    if (method === 'discard') {
+      const before = this.tab(contents, extensionId);
+      if (!control?.discard()) throw new Error(`Cannot discard tab with id: ${contents.id}.`);
+      // shortcut: Yalqen drops the page of a discarded tab, so the tab is reported once with its old id.
+      return { ...before, discarded: true, active: false };
+    }
+    if (method === 'goBack' || method === 'goForward') {
+      const history = contents.navigationHistory;
+      if (method === 'goBack' ? !history.canGoBack() : !history.canGoForward())
+        throw new Error('Cannot find a next page in history.');
+      if (method === 'goBack') history.goBack();
+      else history.goForward();
+      return undefined;
+    }
+    throw new Error(`Unsupported tabs method: ${String(method)}`);
+  }
+
+  private currentWindow(caller?: WebContents): number | undefined {
+    const windows = this.host.windows();
+    const callerWindow = caller ? this.host.windowId(caller) : null;
+    if (windows.some(({ id }) => id === callerWindow)) return callerWindow!;
+    return (windows.find((window) => window.focused) ?? windows[0])?.id;
+  }
+
+  private targetTab(id: unknown, caller?: WebContents): WebContents {
+    if (id !== null && id !== undefined) {
+      // A popup window's page is a tab to extensions too, though it is not in Yalqen's tab strip.
+      const contents =
+        typeof id === 'number'
+          ? ([...this.watched].find(
+              (candidate) =>
+                candidate.id === id &&
+                !candidate.isDestroyed() &&
+                (this.host.isTab(candidate) || this.host.viewType(candidate) === 'TAB'),
+            ) ?? null)
+          : null;
+      if (!contents) throw new Error(`No tab with id: ${String(id)}.`);
+      return contents;
+    }
+    if (caller && this.host.isTab(caller)) return caller;
+    const window = this.currentWindow(caller);
+    const active = [...this.watched].find(
+      (contents) =>
+        !contents.isDestroyed() &&
+        this.host.isTab(contents) &&
+        this.host.windowId(contents) === window &&
+        this.host.isActive(contents),
+    );
+    if (!active) throw new Error('No active tab.');
+    return active;
+  }
+
+  private async captureVisibleTab(extensionId: string, args: unknown[], caller?: WebContents): Promise<string> {
+    const { permissions, hosts } = this.grant(extensionId);
+    // shortcut: activeTab counts at any time, while Chrome grants it only after the user invokes the extension.
+    if (!permissions.includes('activeTab') && !hosts.includes('<all_urls>'))
+      throw new Error("Either the '<all_urls>' or 'activeTab' permission is required.");
+    const [first, second] = args;
+    const options = (typeof first === 'object' && first !== null ? first : (second ?? {})) as {
+      format?: unknown;
+      quality?: unknown;
+    };
+    const window = typeof first === 'number' && first !== -2 ? first : this.currentWindow(caller);
+    const contents = [...this.watched].find(
+      (candidate) =>
+        !candidate.isDestroyed() &&
+        this.host.isTab(candidate) &&
+        this.host.windowId(candidate) === window &&
+        this.host.isActive(candidate),
+    );
+    if (!contents) throw new Error('No active tab.');
+    const image = await contents.capturePage();
+    if (options.format === 'png') return image.toDataURL();
+    const quality = typeof options.quality === 'number' ? Math.max(0, Math.min(100, options.quality)) : 92;
+    return `data:image/jpeg;base64,${image.toJPEG(quality).toString('base64')}`;
+  }
+
   private tab(contents: WebContents, extensionId: string): Record<string, unknown> {
     const seesUrls = this.seesUrls(extensionId);
+    const control = this.host.tabControl?.(contents) ?? null;
     return {
       id: contents.id,
       windowId: this.host.windowId(contents),
-      index: -1,
+      index: control?.index ?? -1,
       active: this.host.isActive(contents),
       highlighted: this.host.isActive(contents),
-      pinned: false,
+      pinned: control?.pinned ?? false,
+      audible: contents.isCurrentlyAudible(),
+      mutedInfo: { muted: control?.muted ?? contents.isAudioMuted() },
       incognito: false,
       discarded: false,
       autoDiscardable: true,
