@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.19](https://github.com/YSamed/yalqen/compare/v0.5.18...v0.5.19) (2026-12-06)
+
+
+### Features
+
+* broaden chrome extension api support ([#607](https://github.com/YSamed/yalqen/issues/607)) ([112fafb](https://github.com/YSamed/yalqen/commit/112fafb25496e9fbf81f8626dd3c06b5b32ef0de))
+* open autofill pickers from the field and filter while typing ([#605](https://github.com/YSamed/yalqen/issues/605)) ([709a1b4](https://github.com/YSamed/yalqen/commit/709a1b4acc49142b33e14134675f2f9649bcebd4))
+* show saved logins in a themed picker overlay ([#603](https://github.com/YSamed/yalqen/issues/603)) ([2851ff8](https://github.com/YSamed/yalqen/commit/2851ff894ea2636e6488b2d4ad3041f7282b4d70))
+
+
+### Bug Fixes
+
+* drop the extension page tab from external message senders so the claude panel finds its account ([#604](https://github.com/YSamed/yalqen/issues/604)) ([edb45fe](https://github.com/YSamed/yalqen/commit/edb45fe3f8af2ee03b1377bbe2660a9c77d7da75))
+* raise dark-mode contrast of the autofill field button icons ([#606](https://github.com/YSamed/yalqen/issues/606)) ([a456bab](https://github.com/YSamed/yalqen/commit/a456bab180efa364f5523ddee9ad56325e5987dc))
+* stop overlays from taking keyboard focus when they load ([#599](https://github.com/YSamed/yalqen/issues/599)) ([7457510](https://github.com/YSamed/yalqen/commit/745751074e7722ee77f9051501c36e35dce47205))
+* strip third-party set-cookie headers so google sign-ins stay signed in ([#601](https://github.com/YSamed/yalqen/issues/601)) ([2e64f47](https://github.com/YSamed/yalqen/commit/2e64f472ef67fedb45a998667d16a90982a2a630))
+
 ## [0.5.18](https://github.com/YSamed/yalqen/compare/v0.5.17...v0.5.18) (2026-12-05)
 
 
