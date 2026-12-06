@@ -16,6 +16,7 @@
     history: 'history',
     command: 'gauge',
     answer: 'calculator',
+    extension: 'extensions',
   } as const;
 
   let input: HTMLInputElement | undefined = $state();
@@ -57,7 +58,8 @@
   }
 
   function detail(suggestion: AddressSuggestion): string {
-    if (suggestion.kind === 'command' || suggestion.kind === 'answer') return suggestion.hint ?? '';
+    if (suggestion.kind === 'command' || suggestion.kind === 'answer' || suggestion.kind === 'extension')
+      return suggestion.hint ?? '';
     return suggestion.kind === 'tab' ? t('commandBar.switchToTab') : displayHost(suggestion.url);
   }
 

@@ -18,6 +18,8 @@ export const ExtensionBridgeChannel = {
   nativeMessaging: 'yalqen-extension-bridge:native-messaging',
   tabCall: 'yalqen-extension-bridge:tab-call',
   userScripts: 'yalqen-extension-bridge:user-scripts',
+  debuggerCall: 'yalqen-extension-bridge:debugger',
+  omnibox: 'yalqen-extension-bridge:omnibox',
   subscribe: 'yalqen-extension-bridge:subscribe',
   event: 'yalqen-extension-bridge:event',
 } as const;
@@ -27,6 +29,15 @@ export type ExtensionBridgeEvent =
   | 'tabs.onRemoved'
   | 'tabs.onCreated'
   | 'tabs.onActivated'
+  | 'tabGroups.onCreated'
+  | 'tabGroups.onUpdated'
+  | 'tabGroups.onRemoved'
+  | 'omnibox.onInputStarted'
+  | 'omnibox.onInputChanged'
+  | 'omnibox.onInputEntered'
+  | 'omnibox.onInputCancelled'
+  | 'debugger.onEvent'
+  | 'debugger.onDetach'
   | 'cookies.onChanged'
   | 'windows.onFocusChanged'
   | 'windows.onCreated'

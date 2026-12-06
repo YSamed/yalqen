@@ -466,6 +466,7 @@ function startBrowser(): void {
         WINDOW_ID_NONE,
       isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? false,
       tabControl: (contents) => tabsWindowOf(contents)?.tabs.extensionControl(contents) ?? null,
+      groupControl: (windowId) => extensionWindowById(windowId)?.tabs.extensionGroups() ?? null,
       viewType: (contents) =>
         tabsWindowOf(contents) || extensionPopupWindows.windowId(contents) !== undefined
           ? 'TAB'

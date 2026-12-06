@@ -27,6 +27,8 @@ interface Bridge {
   nativeMessaging(method: string, args: unknown[]): Promise<unknown>;
   tabCall(method: string, args: unknown[]): Promise<unknown>;
   userScripts(method: string, args: unknown[]): Promise<unknown>;
+  debuggerCall(method: string, args: unknown[]): Promise<unknown>;
+  omnibox(method: string, args: unknown[]): Promise<unknown>;
   silentWebAuthFlow(details: unknown): Promise<string>;
   shortcut(suggested: unknown): string;
   subscribe(event: ExtensionBridgeEvent, dispatch: Dispatch): void;
@@ -57,6 +59,9 @@ const bridge: Bridge = {
   queryTabs: (query) => ipcRenderer.invoke(ExtensionBridgeChannel.queryTabs, query),
   contexts: (filter) => ipcRenderer.invoke(ExtensionBridgeChannel.contexts, filter),
   windowCall: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.windowCall, method, args),
+  omnibox: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.omnibox, method, args).catch(rethrowPlain),
+  debuggerCall: (method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.debuggerCall, method, args).catch(rethrowPlain),
   userScripts: (method, args) =>
     ipcRenderer.invoke(ExtensionBridgeChannel.userScripts, method, args).catch(rethrowPlain),
   tabCall: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.tabCall, method, args).catch(rethrowPlain),
@@ -473,10 +478,9 @@ function installExtensionApis(api: Bridge): void {
     });
   }
 
-  // shortcut: no tab is ever in a group, so Claude's agent tab grouping fails; bridge to Yalqen's tab groups when an extension needs it.
-  if (!chromeApi.tabGroups && permissions.includes('tabGroups')) {
-    const noGroup = (...args: unknown[]) =>
-      settle(Promise.reject(new Error('No group with this id.')), lastArgument(args));
+  define(tabs, 'group', tabCall('group'));
+  define(tabs, 'ungroup', tabCall('ungroup'));
+  if (permissions.includes('tabGroups')) {
     define(chromeApi, 'tabGroups', {
       TAB_GROUP_ID_NONE: -1,
       Color: Object.fromEntries(
@@ -485,34 +489,73 @@ function installExtensionApis(api: Bridge): void {
           color,
         ]),
       ),
-      get: noGroup,
-      update: noGroup,
-      move: noGroup,
-      query: (...args: unknown[]) => settle(Promise.resolve([]), lastArgument(args)),
-      onCreated: event(),
-      onUpdated: event(),
-      onRemoved: event(),
+      get: tabCall('groupGet'),
+      query: tabCall('groupQuery'),
+      update: tabCall('groupUpdate'),
+      move: tabCall('groupMove'),
+      onCreated: event('tabGroups.onCreated'),
+      onUpdated: event('tabGroups.onUpdated'),
+      onRemoved: event('tabGroups.onRemoved'),
       onMoved: event(),
     });
-    for (const name of ['group', 'ungroup']) {
-      if (typeof tabs[name] !== 'function')
-        define(tabs, name, (...args: unknown[]) =>
-          settle(Promise.reject(new Error('Tab groups are not supported.')), lastArgument(args)),
-        );
-    }
   }
 
-  // shortcut: every attach fails, so Claude cannot drive pages over CDP; bridge to webContents.debugger when an extension needs it.
-  if (!chromeApi.debugger && permissions.includes('debugger')) {
-    const unavailable = (...args: unknown[]) =>
-      settle(Promise.reject(new Error('The debugger API is not supported.')), lastArgument(args));
+  const omniboxKeyword = (runtime.getManifest() as { omnibox?: { keyword?: unknown } }).omnibox?.keyword;
+  if (!chromeApi.omnibox && typeof omniboxKeyword === 'string') {
+    const changed = new Set<Listener>();
+    api.subscribe('omnibox.onInputChanged', (text, requestId) => {
+      const suggest = (results: unknown) => void api.omnibox('suggest', [requestId, results]).catch(() => {});
+      for (const listener of [...changed]) {
+        try {
+          listener(text, suggest);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    });
+    define(chromeApi, 'omnibox', {
+      setDefaultSuggestion: (suggestion: unknown, callback: Callback) =>
+        settle(api.omnibox('setDefaultSuggestion', [suggestion]), callback),
+      onInputStarted: event('omnibox.onInputStarted'),
+      onInputChanged: {
+        addListener: (listener: Listener) => void changed.add(listener),
+        removeListener: (listener: Listener) => void changed.delete(listener),
+        hasListener: (listener: Listener) => changed.has(listener),
+        hasListeners: () => changed.size > 0,
+      },
+      onInputEntered: event('omnibox.onInputEntered'),
+      onInputCancelled: event('omnibox.onInputCancelled'),
+      onDeleteSuggestion: event(),
+      OnInputEnteredDisposition: {
+        CURRENT_TAB: 'currentTab',
+        NEW_FOREGROUND_TAB: 'newForegroundTab',
+        NEW_BACKGROUND_TAB: 'newBackgroundTab',
+      },
+      DescriptionStyleType: { URL: 'url', MATCH: 'match', DIM: 'dim' },
+    });
+  }
+
+  // Electron's own chrome.debugger is missing or refuses every target, so it is replaced.
+  if (permissions.includes('debugger')) {
+    const call =
+      (method: string) =>
+      (...args: unknown[]) =>
+        settle(
+          api.debuggerCall(
+            method,
+            args.filter((arg) => typeof arg !== 'function'),
+          ),
+          lastArgument(args),
+        );
     define(chromeApi, 'debugger', {
-      attach: unavailable,
-      detach: unavailable,
-      sendCommand: unavailable,
-      getTargets: (...args: unknown[]) => settle(Promise.resolve([]), lastArgument(args)),
-      onEvent: event(),
-      onDetach: event(),
+      attach: call('attach'),
+      detach: call('detach'),
+      sendCommand: call('sendCommand'),
+      getTargets: call('getTargets'),
+      onEvent: event('debugger.onEvent'),
+      onDetach: event('debugger.onDetach'),
+      DetachReason: { CANCELED_BY_USER: 'canceled_by_user', TARGET_CLOSED: 'target_closed' },
+      TargetInfoType: { PAGE: 'page', BACKGROUND_PAGE: 'background_page', WORKER: 'worker', OTHER: 'other' },
     });
   }
 

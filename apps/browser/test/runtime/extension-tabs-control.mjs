@@ -176,8 +176,8 @@ app
 
     const third = await newTab(`${base}third`);
     await eventually(async () => (await ask()).includes(`created:${third.id}`));
-    bridge.tabActivated(1, third);
-    bridge.tabActivated(1, third);
+    bridge.tabsChanged(1, third);
+    bridge.tabsChanged(1, third);
     await eventually(async () => (await ask()).includes(`activated:${third.id}:1`));
     assert.equal((await ask()).filter((item) => item === `activated:${third.id}:1`).length, 1);
 
