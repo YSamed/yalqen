@@ -61,13 +61,15 @@ app
     let selected = store.choices(origin).find((choice) => choice.username === 'ada').id;
     let gate;
     let prompts = 0;
+    let anchor;
     handlers.installPasswordHandlers({
       storeFor: () => store,
       savesPasswords: (contents) => allowed.has(contents),
       isSettingsFrame: () => false,
       parentOf: (contents) => windows.find((window) => window.webContents === contents),
       onChange: () => {},
-      chooseAccount: async () => {
+      chooseAccount: async (_parent, _choices, rect) => {
+        anchor = rect;
         prompts++;
         if (gate) await gate.promise;
         return selected;
@@ -98,6 +100,10 @@ app
     await clickPicker(page);
     await eventually(page, "password.value === 'secret-a'");
     assert.equal(await page.executeJavaScript('username.value'), 'ada');
+    const button = await page.executeJavaScript(
+      "(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('[data-yalqen-login-picker]').getBoundingClientRect())",
+    );
+    assert.deepEqual(anchor, button);
     assert.deepEqual(await page.executeJavaScript('inputEvents'), ['username', 'password']);
     selected = store.choices(origin).find((choice) => choice.username === 'grace').id;
     await clickPicker(page);

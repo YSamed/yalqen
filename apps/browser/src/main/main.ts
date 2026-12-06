@@ -68,6 +68,7 @@ import {
 } from './library/browser-import.js';
 import { importBookmarksWithDialog, importHistoryWithDialog } from './window/import-dialogs.js';
 import { ConfirmDialog } from './window/confirm-dialog.js';
+import { LoginPicker } from './window/login-picker.js';
 import { ImportScreen } from './window/import-screen.js';
 import { setPageAccent } from './pages/responses.js';
 import { accentHex } from '../shared/accent.js';
@@ -659,6 +660,21 @@ function startBrowser(): void {
       windows.some((window) => window.tabs.hasContents(contents)),
     parentOf: (contents) => settingsParent(contents) ?? windowOf(contents)?.window,
     isSettingsFrame,
+    chooseAccount: (parent, choices, anchor, contents) => {
+      const page = windowOf(contents)?.pageBounds;
+      const zoom = contents.getZoomFactor();
+      // shortcut: assumes the page fills its area unscaled; device emulation can misplace the card until it reports its offset.
+      const rect =
+        page && anchor
+          ? {
+              x: page.x + anchor.x * zoom,
+              y: page.y + anchor.y * zoom,
+              width: anchor.width * zoom,
+              height: anchor.height * zoom,
+            }
+          : { x: 0, y: 0, width: 0, height: 0 };
+      return loginPicker.choose(parent, choices, rect, new URL(contents.mainFrame.url).host, contents);
+    },
     onChange: () => broadcastPasswords((contents) => dataFor(contents)?.passwords.view() ?? null),
   });
   installAutofillHandlers({
@@ -851,6 +867,13 @@ function startBrowser(): void {
     accent: () => accentHex(settings.get().accentColor),
     tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
   });
+  const loginPicker = new LoginPicker({
+    preload: preloadPath('login-picker-preload'),
+    page: rendererPath('login-picker.html'),
+    accent: () => accentHex(settings.get().accentColor),
+    tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
+    manage: () => settingsWindow.open('passwords'),
+  });
   const importScreen = new ImportScreen({
     preload: preloadPath('import-preload'),
     page: rendererPath('import.html'),
@@ -988,6 +1011,7 @@ function startBrowser(): void {
     commandBar,
     findBar,
     confirmDialog,
+    loginPicker,
     importScreen,
     history,
     repoPrompt,
@@ -1499,6 +1523,7 @@ function startBrowser(): void {
     commandBar.destroy();
     findBar.destroy();
     confirmDialog.destroy();
+    loginPicker.destroy();
     importScreen.destroy();
     extensionPopup.close();
     extensions.stopUpdates();
