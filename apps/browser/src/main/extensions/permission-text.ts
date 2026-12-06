@@ -34,6 +34,7 @@ const SILENT = new Set([
 
 const DESCRIBED: Record<string, MessageKey> = {
   bookmarks: 'permissionText.bookmarks',
+  browsingData: 'permissionText.browsingData',
   clipboardRead: 'permissionText.clipboardRead',
   clipboardWrite: 'permissionText.clipboardWrite',
   contentSettings: 'permissionText.contentSettings',
@@ -47,6 +48,7 @@ const DESCRIBED: Record<string, MessageKey> = {
   management: 'permissionText.management',
   nativeMessaging: 'permissionText.nativeMessaging',
   notifications: 'permissionText.notifications',
+  pageCapture: 'permissionText.allSites',
   privacy: 'permissionText.privacy',
   proxy: 'permissionText.allSites',
   readingList: 'permissionText.readingList',

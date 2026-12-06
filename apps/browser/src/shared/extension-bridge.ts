@@ -15,6 +15,12 @@ export const ExtensionBridgeChannel = {
   queryTabs: 'yalqen-extension-bridge:query-tabs',
   contexts: 'yalqen-extension-bridge:contexts',
   windowCall: 'yalqen-extension-bridge:window-call',
+  nativeMessaging: 'yalqen-extension-bridge:native-messaging',
+  tabCall: 'yalqen-extension-bridge:tab-call',
+  userScripts: 'yalqen-extension-bridge:user-scripts',
+  debuggerCall: 'yalqen-extension-bridge:debugger',
+  omnibox: 'yalqen-extension-bridge:omnibox',
+  browserCall: 'yalqen-extension-bridge:browser-call',
   subscribe: 'yalqen-extension-bridge:subscribe',
   event: 'yalqen-extension-bridge:event',
 } as const;
@@ -22,6 +28,22 @@ export const ExtensionBridgeChannel = {
 export type ExtensionBridgeEvent =
   | 'tabs.onUpdated'
   | 'tabs.onRemoved'
+  | 'tabs.onCreated'
+  | 'tabs.onActivated'
+  | 'tabGroups.onCreated'
+  | 'tabGroups.onUpdated'
+  | 'tabGroups.onRemoved'
+  | 'omnibox.onInputStarted'
+  | 'omnibox.onInputChanged'
+  | 'omnibox.onInputEntered'
+  | 'omnibox.onInputCancelled'
+  | 'debugger.onEvent'
+  | 'sessions.onChanged'
+  | 'readingList.onEntryAdded'
+  | 'readingList.onEntryRemoved'
+  | 'readingList.onEntryUpdated'
+  | 'tts.onUtteranceEvent'
+  | 'debugger.onDetach'
   | 'cookies.onChanged'
   | 'windows.onFocusChanged'
   | 'windows.onCreated'
@@ -51,7 +73,9 @@ export type ExtensionBridgeEvent =
   | 'sidePanel.onOpened'
   | 'sidePanel.onClosed'
   | 'action.onClicked'
-  | 'runtime.onInstalled';
+  | 'runtime.onInstalled'
+  | 'runtime.nativeMessage'
+  | 'runtime.nativeDisconnect';
 
 export const WINDOW_ID_NONE = -1;
 

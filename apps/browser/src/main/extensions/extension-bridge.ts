@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import {
   app,
   ipcMain,
   nativeImage,
   Notification,
+  webContents as allWebContents,
   webFrameMain,
   type ContextMenuParams,
   type IpcMainInvokeEvent,
@@ -29,7 +31,7 @@ import {
 } from '../../shared/extension-bridge.js';
 import { callCookies, chromeCookieChange, cookieUrl, extensionGrant, hostPermitted } from './extension-cookies.js';
 import { ExtensionMenus } from './extension-menus.js';
-import { extensionFile } from './extension-manifest.js';
+import { extensionFile, optionsPage, type Manifest } from './extension-manifest.js';
 import { ExtensionLibrary, suggestedFilename, type LibraryNamespace, type LibraryStores } from './extension-library.js';
 import { CHOOSE_NAME_TIMEOUT_MS } from '../library/download-manager.js';
 import type { DownloadEntry } from '../library/downloads.js';
@@ -38,8 +40,69 @@ import { ActionApi, type ActionState } from './action-api.js';
 import { SilentAuthFlows } from './auth-flow.js';
 import { NET_REQUEST_PERMISSIONS, type NetRequestRules } from './net-request.js';
 import type { PopupWindowOptions } from './extension-windows.js';
+import { t } from '../../shared/i18n.js';
+import type { AddressSuggestion } from '../../shared/command-bar-types.js';
+import { debuggableUrl, DebuggerContexts } from './debugger-policy.js';
+import { holdForExtension, releaseForExtension } from '../devtools/page-debugger.js';
+import { findNativeHost, NativeMessaging, type NativePortOwner } from './native-messaging.js';
+import { ExtensionBrowserApis, pageMhtml, type BrowserApiHost } from './browser-apis.js';
+import { ExtensionSpeech } from './extension-speech.js';
+import {
+  planScripts,
+  registrationFor,
+  USER_SCRIPT_PREFIX,
+  UserScriptFiles,
+  UserScriptStore,
+  EXECUTE_DIRECTORY,
+  type UserScriptState,
+  type WorldProperties,
+} from './user-scripts.js';
+
+function pageOrigin(url: string): string {
+  return URL.canParse(url) ? new URL(url).origin : url;
+}
 
 const ACTION_COMMANDS = new Set(['_execute_action', '_execute_browser_action', '_execute_page_action']);
+
+export interface ExtensionTabControl {
+  index: number;
+  pinned: boolean;
+  muted: boolean;
+  activate(): void;
+  move(index: number): void;
+  duplicate(): WebContents | null;
+  discard(): boolean;
+  setPinned(pinned: boolean): void;
+  setMuted(muted: boolean): void;
+  group: string | null;
+  setGroup(name: string | null): boolean;
+}
+
+export interface ExtensionGroupControl {
+  list(): { name: string; collapsed: boolean }[];
+  newName(base: string): string;
+  rename(name: string, next: string): boolean;
+  setCollapsed(name: string, collapsed: boolean): void;
+}
+
+const GROUP_COLORS = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
+
+// Chrome marks up suggestion descriptions with <match>, <dim> and <url>; Yalqen shows the plain text.
+function omniboxSuggestion(keyword: string, content: string, description: string, name: string): AddressSuggestion {
+  const title = description
+    .replace(/<\/?(?:match|dim|url)>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+  return { kind: 'extension', title: title || content, url: `${keyword} ${content}`, hint: name };
+}
+
+// Chrome matches a group title against a pattern where * stands for any text.
+function titleMatches(pattern: string, title: string): boolean {
+  return new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(title);
+}
 
 export interface ExtensionBridgeHost {
   open(url: string | null, active: boolean): WebContents | null;
@@ -51,6 +114,8 @@ export interface ExtensionBridgeHost {
   removeWindow(id: number): boolean;
   windowId(contents: WebContents): number;
   isActive(contents: WebContents): boolean;
+  tabControl?(contents: WebContents): ExtensionTabControl | null;
+  groupControl?(windowId: number): ExtensionGroupControl | null;
   windows(): ExtensionWindowState[];
   openAction(extensionId: string, contents: WebContents | null): void;
   openActionPopup(
@@ -87,6 +152,39 @@ export class ExtensionBridge {
   private readonly sidePanels: SidePanelApi;
   private readonly actions: ActionApi;
   private readonly silentAuth: SilentAuthFlows;
+  private readonly nativeHosts = new NativeMessaging((name, extensionId) =>
+    findNativeHost(name, extensionId, app.getPath('userData')),
+  );
+  private readonly nativeOwners = new WeakSet<WebContents>();
+  private readonly activeTabs = new Map<number, number>();
+  private omniboxSession: { extensionId: string; keyword: string } | null = null;
+  private nextOmniboxRequest = 1;
+  private readonly omniboxRequests = new Map<
+    number,
+    { extensionId: string; keyword: string; text: string; show: (list: AddressSuggestion[]) => void }
+  >();
+  private readonly omniboxDefaults = new Map<string, string>();
+  private nextGroupId = 1;
+  private readonly groupIds = new Map<string, number>();
+  private readonly groupColors = new Map<number, string>();
+  private readonly knownGroups = new Map<number, Map<string, boolean>>();
+  private readonly debuggees = new Map<
+    WebContents,
+    { extensionId: string; release: () => void; contexts: DebuggerContexts }
+  >();
+  private readonly debugWatched = new WeakSet<WebContents>();
+  private readonly userScriptStore = new UserScriptStore(join(app.getPath('userData'), 'extension-user-scripts'));
+  private readonly userScriptQueues = new Map<string, Promise<unknown>>();
+  private readonly userScriptUndo = new Map<
+    string,
+    { added: string[]; previous: UserScriptState['scripts']; files: UserScriptState['files'] }
+  >();
+  private readonly announcedTabs = new WeakSet<WebContents>();
+  private browserApis: ExtensionBrowserApis | null = null;
+  private readonly speech = new ExtensionSpeech((extensionId, requestId, event) =>
+    this.sendTo(extensionId, 'tts.onUtteranceEvent', [requestId, event]),
+  );
+  private readonly invokedTabs = new Map<string, Map<number, string>>();
 
   constructor(
     private readonly session: Session,
@@ -105,8 +203,10 @@ export class ExtensionBridge {
       session.registerPreloadScript({ type, filePath: preloadFile, matches: ['chrome-extension://*/*'] });
     }
     session.serviceWorkers.on('running-status-changed', ({ versionId, runningStatus }) => {
-      if (runningStatus === 'stopped') this.workers.delete(versionId);
-      else if (!this.workers.has(versionId)) this.attachWorker(versionId);
+      if (runningStatus === 'stopped') {
+        this.workers.delete(versionId);
+        this.nativeHosts.disconnectWhere((_id, key) => key === `worker:${versionId}`);
+      } else if (!this.workers.has(versionId)) this.attachWorker(versionId);
     });
     ipcMain.handle(ExtensionBridgeChannel.createTab, (event, properties) =>
       this.create(this.frameExtension(event), properties),
@@ -151,6 +251,24 @@ export class ExtensionBridge {
       this.contexts(this.frameExtension(event), filter),
     );
     ipcMain.handle(ExtensionBridgeChannel.frames, (event, tabId) => this.frameList(this.frameExtension(event), tabId));
+    ipcMain.handle(ExtensionBridgeChannel.omnibox, (event, method, args) =>
+      this.omnibox(this.frameExtension(event), method, args),
+    );
+    ipcMain.handle(ExtensionBridgeChannel.debuggerCall, (event, method, args) =>
+      this.debuggerCall(this.frameExtension(event), method, args, event.sender),
+    );
+    ipcMain.handle(ExtensionBridgeChannel.userScripts, (event, method, args) =>
+      this.userScripts(this.frameExtension(event), method, args),
+    );
+    ipcMain.handle(ExtensionBridgeChannel.tabCall, (event, method, args) =>
+      this.tabCall(this.frameExtension(event), method, args, event.sender),
+    );
+    ipcMain.handle(ExtensionBridgeChannel.nativeMessaging, (event, method, args) =>
+      this.nativeMessaging(this.frameExtension(event), this.frameOwner(event), method, args),
+    );
+    ipcMain.handle(ExtensionBridgeChannel.browserCall, (event, namespace, method, args) =>
+      this.browserCall(this.frameExtension(event), namespace, method, args, event.sender),
+    );
     ipcMain.on(ExtensionBridgeChannel.subscribe, (event) => {
       const contents = event.sender;
       if (contents.session !== session || event.senderFrame !== contents.mainFrame || this.frames.has(contents)) return;
@@ -163,6 +281,10 @@ export class ExtensionBridge {
       contents.once('destroyed', () => this.frames.delete(contents));
     });
     app.on('web-contents-created', (_event, contents) => this.watch(contents));
+    // A restricted extension runs from a copy that is rebuilt on load, which drops the files of its user scripts.
+    session.extensions.on('extension-loaded', (_event, extension) => {
+      void this.userScriptsQueued(extension.id, () => this.restoreUserScriptFiles(extension)).catch(() => {});
+    });
     session.extensions.on('extension-unloaded', (_event, { id }) => {
       this.menus.call(id, 'removeAll', []);
       for (const notification of this.notifications.get(id)?.values() ?? []) notification.close();
@@ -174,6 +296,11 @@ export class ExtensionBridge {
       for (const request of this.filenameRequests.values())
         if (request.waiting.delete(id) && request.waiting.size === 0) request.settle(null);
       this.silentAuth.cancel(id);
+      this.nativeHosts.disconnectWhere((extensionId) => extensionId === id);
+      for (const [contents, { extensionId }] of this.debuggees)
+        if (extensionId === id) this.endDebugging(contents, null);
+      this.speech.forget(id);
+      this.invokedTabs.delete(id);
     });
     session.cookies.on('changed', (_event, cookie, cause, removed) => {
       const change = chromeCookieChange(cookie, cause, removed);
@@ -206,6 +333,37 @@ export class ExtensionBridge {
     });
   }
 
+  attachBrowserApis(host: BrowserApiHost): void {
+    const has = (id: string, permission: string) => this.grant(id).permissions.includes(permission);
+    this.browserApis = new ExtensionBrowserApis(host, (permission, name, args) => {
+      for (const { id } of this.session.extensions.getAllExtensions())
+        if (has(id, permission)) this.deliver(id, name, args);
+    });
+    this.browserApis.sessionsChanged();
+    this.browserApis.readingListChanged();
+  }
+
+  sessionsChanged(): void {
+    this.browserApis?.sessionsChanged();
+  }
+
+  readingListChanged(): void {
+    this.browserApis?.readingListChanged();
+  }
+
+  // Chrome's activeTab: the user invoked the extension on this page, until the tab leaves the page's origin.
+  invoked(extensionId: string, contents: WebContents | null): void {
+    if (!contents || contents.isDestroyed() || contents.session !== this.session || !this.host.isTab(contents)) return;
+    const tabs = this.invokedTabs.get(extensionId) ?? new Map<number, string>();
+    tabs.set(contents.id, pageOrigin(contents.getURL()));
+    this.invokedTabs.set(extensionId, tabs);
+  }
+
+  private wasInvoked(extensionId: string, contents: WebContents): boolean {
+    const origin = this.invokedTabs.get(extensionId)?.get(contents.id);
+    return origin !== undefined && origin === pageOrigin(contents.getURL());
+  }
+
   attachNetRequest(rules: NetRequestRules): void {
     this.netRequest = rules;
   }
@@ -236,6 +394,194 @@ export class ExtensionBridge {
     if (name || request.waiting.size === 0) request.settle(name);
   }
 
+  tabsChanged(windowId: number, contents: WebContents | null): void {
+    this.groupsChanged(windowId);
+    if (!contents || contents.session !== this.session || this.activeTabs.get(windowId) === contents.id) return;
+    this.activeTabs.set(windowId, contents.id);
+    this.emit('tabs.onActivated', [{ tabId: contents.id, windowId }]);
+  }
+
+  private groupKey(windowId: number, name: string): string {
+    return `${windowId}\u0000${name}`;
+  }
+
+  private groupId(windowId: number, name: string): number {
+    const key = this.groupKey(windowId, name);
+    let id = this.groupIds.get(key);
+    if (id === undefined) {
+      id = this.nextGroupId++;
+      this.groupIds.set(key, id);
+    }
+    return id;
+  }
+
+  private groupById(id: unknown): { windowId: number; name: string; collapsed: boolean } {
+    for (const [key, value] of this.groupIds) {
+      if (value !== id) continue;
+      const [windowId, name] = key.split('\u0000');
+      const group = this.host
+        .groupControl?.(Number(windowId))
+        ?.list()
+        .find((item) => item.name === name);
+      if (group) return { windowId: Number(windowId), name: group.name, collapsed: group.collapsed };
+    }
+    throw new Error(`No group with id: ${String(id)}.`);
+  }
+
+  private chromeGroup(windowId: number, name: string, collapsed: boolean): Record<string, unknown> {
+    const id = this.groupId(windowId, name);
+    return { id, windowId, title: name, color: this.groupColors.get(id) ?? 'grey', collapsed, shared: false };
+  }
+
+  // Yalqen names its groups and has no group events, so a change is found by comparing the lists; a rename made
+  // in Yalqen's own interface therefore reads as a removed group and a new one.
+  private groupsChanged(windowId: number): void {
+    const groups = this.host.groupControl?.(windowId)?.list();
+    if (!groups) return;
+    const before = this.knownGroups.get(windowId);
+    const after = new Map(groups.map(({ name, collapsed }) => [name, collapsed]));
+    this.knownGroups.set(windowId, after);
+    if (!before) return;
+    const permitted = (name: ExtensionBridgeEvent, args: unknown[]) => {
+      for (const receiver of this.receivers()) {
+        const extensionId = receiver.extensionId();
+        if (extensionId && this.grant(extensionId).permissions.includes('tabGroups')) receiver.send(name, args);
+      }
+    };
+    for (const [name, collapsed] of after) {
+      const group = this.chromeGroup(windowId, name, collapsed);
+      if (!before.has(name)) permitted('tabGroups.onCreated', [group]);
+      else if (before.get(name) !== collapsed) permitted('tabGroups.onUpdated', [group]);
+    }
+    for (const [name, collapsed] of before) {
+      if (after.has(name)) continue;
+      permitted('tabGroups.onRemoved', [this.chromeGroup(windowId, name, collapsed)]);
+      const key = this.groupKey(windowId, name);
+      this.groupColors.delete(this.groupIds.get(key)!);
+      this.groupIds.delete(key);
+    }
+  }
+
+  private groupCall(extensionId: string, method: unknown, args: unknown[], caller?: WebContents): unknown {
+    if (method === 'group' || method === 'ungroup') {
+      const options = (method === 'group' ? (args[0] ?? {}) : { tabIds: args[0] }) as {
+        tabIds?: unknown;
+        groupId?: unknown;
+        createProperties?: { windowId?: unknown };
+      };
+      const ids = Array.isArray(options.tabIds) ? options.tabIds : [options.tabIds];
+      if (ids.length === 0) throw new Error('No tabs given.');
+      const tabs = ids.map((id) => this.targetTab(id as number, caller));
+      if (method === 'ungroup') {
+        for (const contents of tabs) this.host.tabControl?.(contents)?.setGroup(null);
+        return undefined;
+      }
+      const existing = options.groupId === undefined ? null : this.groupById(options.groupId);
+      const windowId =
+        existing?.windowId ??
+        (typeof options.createProperties?.windowId === 'number'
+          ? options.createProperties.windowId
+          : this.host.windowId(tabs[0]!));
+      if (tabs.some((contents) => this.host.windowId(contents) !== windowId))
+        throw new Error('Moving tabs between windows into a group is not supported.');
+      const groups = this.host.groupControl?.(windowId);
+      if (!groups) throw new Error(`No window with id: ${windowId}.`);
+      const name = existing?.name ?? groups.newName(t('window.newFolderName'));
+      for (const contents of tabs)
+        if (!this.host.tabControl?.(contents)?.setGroup(name)) throw new Error('Cannot add the tab to a group.');
+      return this.groupId(windowId, name);
+    }
+    this.permitted(extensionId, 'tabGroups');
+    if (method === 'groupGet') {
+      const { windowId, name, collapsed } = this.groupById(args[0]);
+      return this.chromeGroup(windowId, name, collapsed);
+    }
+    if (method === 'groupQuery') {
+      const query = (args[0] ?? {}) as Record<string, unknown>;
+      const current = this.currentWindow(caller);
+      return this.host
+        .windows()
+        .flatMap(({ id: windowId }) =>
+          (this.host.groupControl?.(windowId)?.list() ?? []).map(({ name, collapsed }) =>
+            this.chromeGroup(windowId, name, collapsed),
+          ),
+        )
+        .filter(
+          (group) =>
+            (typeof query.collapsed !== 'boolean' || group.collapsed === query.collapsed) &&
+            (typeof query.title !== 'string' || titleMatches(query.title, String(group.title))) &&
+            (typeof query.color !== 'string' || group.color === query.color) &&
+            (typeof query.windowId !== 'number' ||
+              group.windowId === (query.windowId === -2 ? current : query.windowId)),
+        );
+    }
+    if (method === 'groupUpdate') {
+      const group = this.groupById(args[0]);
+      const changes = (args[1] ?? {}) as { title?: unknown; color?: unknown; collapsed?: unknown };
+      const groups = this.host.groupControl?.(group.windowId);
+      const id = this.groupId(group.windowId, group.name);
+      let name = group.name;
+      if (typeof changes.color === 'string') {
+        if (!GROUP_COLORS.includes(changes.color)) throw new Error(`Invalid color: ${changes.color}.`);
+        this.groupColors.set(id, changes.color);
+      }
+      if (typeof changes.title === 'string' && changes.title.trim() !== '' && changes.title !== name) {
+        const next = changes.title;
+        if (groups?.list().some((item) => item.name === next))
+          throw new Error('A group with this title already exists.');
+        // The rename reports a change at once, so the id and the known list move to the new title first.
+        const moveTitle = (from: string, to: string) => {
+          this.groupIds.delete(this.groupKey(group.windowId, from));
+          this.groupIds.set(this.groupKey(group.windowId, to), id);
+          const known = this.knownGroups.get(group.windowId);
+          if (known?.has(from)) {
+            known.set(to, known.get(from)!);
+            known.delete(from);
+          }
+        };
+        moveTitle(name, next);
+        if (!groups?.rename(name, next)) {
+          moveTitle(next, name);
+          throw new Error('Cannot rename the group.');
+        }
+        name = next;
+      }
+      if (typeof changes.collapsed === 'boolean') groups?.setCollapsed(name, changes.collapsed);
+      const updated = this.chromeGroup(
+        group.windowId,
+        name,
+        groups?.list().find((item) => item.name === name)?.collapsed ?? false,
+      );
+      if (changes.color !== undefined || changes.title !== undefined) this.groupsChangedBy(updated);
+      return updated;
+    }
+    if (method === 'groupMove') {
+      const group = this.groupById(args[0]);
+      const { index } = (args[1] ?? {}) as { index?: unknown };
+      if (typeof index !== 'number') throw new Error('Move needs an index.');
+      const members = [...this.watched].filter(
+        (contents) =>
+          !contents.isDestroyed() &&
+          this.host.isTab(contents) &&
+          this.host.windowId(contents) === group.windowId &&
+          this.host.tabControl?.(contents)?.group === group.name,
+      );
+      members.forEach((contents, offset) =>
+        this.host.tabControl?.(contents)?.move(index === -1 ? Number.MAX_SAFE_INTEGER : index + offset),
+      );
+      return this.chromeGroup(group.windowId, group.name, group.collapsed);
+    }
+    throw new Error(`Unsupported tabGroups method: ${String(method)}`);
+  }
+
+  private groupsChangedBy(group: Record<string, unknown>): void {
+    for (const receiver of this.receivers()) {
+      const extensionId = receiver.extensionId();
+      if (extensionId && this.grant(extensionId).permissions.includes('tabGroups'))
+        receiver.send('tabGroups.onUpdated', [group]);
+    }
+  }
+
   windowCreated(state: ExtensionWindowState): void {
     this.emit('windows.onCreated', [chromeWindow(state)]);
   }
@@ -245,23 +591,29 @@ export class ExtensionBridge {
   }
 
   windowRemoved(id: number): void {
+    this.activeTabs.delete(id);
+    this.knownGroups.delete(id);
+    for (const [key, groupId] of this.groupIds)
+      if (key.startsWith(`${id}\u0000`)) {
+        this.groupIds.delete(key);
+        this.groupColors.delete(groupId);
+      }
     this.emit('windows.onRemoved', [id]);
   }
 
   menuItems(contents: WebContents, params: ContextMenuParams): MenuItemConstructorOptions[] {
     if (contents.session !== this.session) return [];
-    return this.session.extensions
-      .getAllExtensions()
-      .flatMap(({ id, name }) =>
-        this.grant(id).permissions.includes('contextMenus')
-          ? this.menus.template(id, name, params, (info) =>
-              this.deliver(id, 'contextMenus.onClicked', [
-                info,
-                this.host.isTab(contents) ? this.tab(contents, id) : undefined,
-              ]),
-            )
-          : [],
-      );
+    return this.session.extensions.getAllExtensions().flatMap(({ id, name }) =>
+      this.grant(id).permissions.includes('contextMenus')
+        ? this.menus.template(id, name, params, (info) => {
+            this.invoked(id, contents);
+            this.deliver(id, 'contextMenus.onClicked', [
+              info,
+              this.host.isTab(contents) ? this.tab(contents, id) : undefined,
+            ]);
+          })
+        : [],
+    );
   }
 
   private permitted(extensionId: string, permission: string): void {
@@ -293,6 +645,7 @@ export class ExtensionBridge {
 
   actionClicked(extensionId: string, contents: WebContents | null): void {
     if (contents && contents.session !== this.session) return;
+    this.invoked(extensionId, contents);
     const tab = contents && this.host.isTab(contents) ? this.tab(contents, extensionId) : undefined;
     this.deliver(extensionId, 'action.onClicked', [tab]);
   }
@@ -433,6 +786,7 @@ export class ExtensionBridge {
     if (contents && contents.session !== this.session) return false;
     const command = this.command(input);
     if (!command) return false;
+    this.invoked(command.extensionId, contents);
     if (ACTION_COMMANDS.has(command.name)) {
       this.host.openAction(command.extensionId, contents);
       return true;
@@ -552,6 +906,72 @@ export class ExtensionBridge {
     );
     worker.ipc.handle(ExtensionBridgeChannel.contexts, (_event, filter) => this.contexts(extensionId, filter));
     worker.ipc.handle(ExtensionBridgeChannel.frames, (_event, tabId) => this.frameList(extensionId, tabId));
+    const nativeOwner: NativePortOwner = {
+      key: `worker:${versionId}`,
+      message: (portId, message) => {
+        if (!worker.isDestroyed())
+          worker.send(ExtensionBridgeChannel.event, 'runtime.nativeMessage', [portId, message]);
+      },
+      disconnect: (portId, error) => {
+        if (!worker.isDestroyed())
+          worker.send(ExtensionBridgeChannel.event, 'runtime.nativeDisconnect', [portId, error]);
+      },
+      // Chrome keeps a worker alive while it holds a native port.
+      hold: () => (worker.isDestroyed() ? () => {} : worker.startTask().end),
+    };
+    worker.ipc.handle(ExtensionBridgeChannel.omnibox, (_event, method, args) =>
+      this.omnibox(extensionId, method, args),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.debuggerCall, (_event, method, args) =>
+      this.debuggerCall(extensionId, method, args, undefined, worker),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.userScripts, (_event, method, args) =>
+      this.userScripts(extensionId, method, args),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.tabCall, (_event, method, args) =>
+      this.tabCall(extensionId, method, args, undefined, worker),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.nativeMessaging, (_event, method, args) =>
+      this.nativeMessaging(extensionId, nativeOwner, method, args),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.browserCall, (_event, namespace, method, args) =>
+      this.browserCall(extensionId, namespace, method, args),
+    );
+  }
+
+  private frameOwner(event: IpcMainInvokeEvent): NativePortOwner {
+    const contents = event.sender;
+    const frame = event.senderFrame;
+    const key = `contents:${contents.id}`;
+    if (!this.nativeOwners.has(contents)) {
+      this.nativeOwners.add(contents);
+      const drop = () => this.nativeHosts.disconnectWhere((_id, owner) => owner === key);
+      contents.once('destroyed', drop);
+      contents.on('did-start-navigation', (details) => {
+        if (details.isMainFrame && !details.isSameDocument) drop();
+      });
+    }
+    const send = (name: ExtensionBridgeEvent, args: unknown[]) => {
+      if (frame && !frame.isDestroyed()) frame.send(ExtensionBridgeChannel.event, name, args);
+    };
+    return {
+      key,
+      message: (portId, message) => send('runtime.nativeMessage', [portId, message]),
+      disconnect: (portId, error) => send('runtime.nativeDisconnect', [portId, error]),
+    };
+  }
+
+  private nativeMessaging(extensionId: string, owner: NativePortOwner, method: unknown, args: unknown): unknown {
+    const manifest = this.session.extensions.getExtension(extensionId)?.manifest as
+      { permissions?: unknown } | undefined;
+    if (!Array.isArray(manifest?.permissions) || !manifest.permissions.includes('nativeMessaging'))
+      throw new Error('The "nativeMessaging" permission is required');
+    const [first, second] = Array.isArray(args) ? args : [];
+    if (method === 'connect' && typeof first === 'string') return this.nativeHosts.connect(extensionId, first, owner);
+    if (method === 'post' && typeof first === 'number') return this.nativeHosts.post(first, second, owner.key);
+    if (method === 'disconnect' && typeof first === 'number') return this.nativeHosts.disconnect(first, owner.key);
+    if (method === 'send' && typeof first === 'string') return this.nativeHosts.sendOnce(extensionId, first, second);
+    throw new Error(`Unknown native messaging call: ${String(method)}`);
   }
 
   private frameExtension(event: IpcMainInvokeEvent): string {
@@ -596,6 +1016,14 @@ export class ExtensionBridge {
     const updated = (change: Record<string, unknown>, only?: string) => {
       if (!isTab()) return;
       lastWindow = this.host.windowId(contents);
+      // shortcut: a tab is announced at its first navigation, since Yalqen attaches it after the contents exist.
+      if (!this.announcedTabs.has(contents)) {
+        this.announcedTabs.add(contents);
+        for (const receiver of this.receivers()) {
+          const extensionId = receiver.extensionId();
+          if (extensionId) receiver.send('tabs.onCreated', [this.tab(contents, extensionId)]);
+        }
+      }
       this.broadcast(
         'tabs.onUpdated',
         contents,
@@ -842,23 +1270,586 @@ export class ExtensionBridge {
     }
   }
 
+  private browserCall(
+    extensionId: string,
+    namespace: unknown,
+    method: unknown,
+    raw: unknown,
+    caller?: WebContents,
+  ): unknown {
+    if (typeof namespace !== 'string' || typeof method !== 'string') throw new Error('Unsupported method');
+    this.permitted(extensionId, namespace);
+    const args = Array.isArray(raw) ? raw : [];
+    if (namespace === 'tts') return this.speech.call(extensionId, method, args);
+    if (namespace === 'search' && method === 'query') return this.search(extensionId, args[0], caller);
+    if (namespace === 'pageCapture' && method === 'saveAsMHTML') return this.saveAsMhtml(extensionId, args[0]);
+    if (namespace === 'tabCapture' && method === 'getMediaStreamId')
+      return this.tabStreamId(extensionId, args[0], caller);
+    if (!this.browserApis) throw new Error(`${namespace} is not available.`);
+    return this.browserApis.call(namespace, method, args, {
+      seesUrls: this.seesUrls(extensionId),
+      tab: (contents) => this.tab(contents, extensionId),
+    });
+  }
+
+  private search(extensionId: string, query: unknown, caller?: WebContents): undefined {
+    const { text, disposition, tabId } = (typeof query === 'object' && query !== null ? query : {}) as Record<
+      string,
+      unknown
+    >;
+    if (disposition !== undefined && tabId !== undefined) throw new Error('Cannot set both disposition and tabId.');
+    const url = this.browserApis?.searchUrl(text);
+    if (!url) throw new Error('search is not available.');
+    if (disposition === 'NEW_TAB' || disposition === 'NEW_WINDOW') {
+      this.create(extensionId, { url, active: true });
+      return undefined;
+    }
+    void this.targetTab(tabId, caller).loadURL(url);
+    return undefined;
+  }
+
+  private saveAsMhtml(extensionId: string, details: unknown): Promise<Uint8Array> {
+    const { tabId } = (typeof details === 'object' && details !== null ? details : {}) as { tabId?: unknown };
+    if (typeof tabId !== 'number') throw new Error('A tabId is required.');
+    const contents = this.targetTab(tabId);
+    const url = contents.getURL();
+    const { permissions, hosts } = this.grant(extensionId);
+    // shortcut: activeTab counts at any time, as in captureVisibleTab.
+    if (!/^https?:/i.test(url) || (!hostPermitted(hosts, url) && !permissions.includes('activeTab')))
+      throw new Error('Cannot access contents of the page.');
+    return pageMhtml(contents);
+  }
+
+  private tabStreamId(extensionId: string, options: unknown, caller?: WebContents): string {
+    const { targetTabId, consumerTabId } = (typeof options === 'object' && options !== null ? options : {}) as Record<
+      string,
+      unknown
+    >;
+    const target = this.targetTab(targetTabId, caller);
+    if (!debuggableUrl(target.getURL()) || !this.wasInvoked(extensionId, target))
+      throw new Error('Extension has not been invoked for the current page (see activeTab permission).');
+    // The id works once and only in the page it was made for, so a worker's id goes to its offscreen document.
+    const consumer =
+      consumerTabId !== undefined
+        ? this.targetTab(consumerTabId)
+        : caller && extensionIdOf(caller.getURL()) === extensionId
+          ? caller
+          : allWebContents
+              .getAllWebContents()
+              .find(
+                (contents) =>
+                  !contents.isDestroyed() &&
+                  contents.getType() === 'remote' &&
+                  extensionIdOf(contents.getURL()) === extensionId,
+              );
+    if (!consumer) throw new Error('No offscreen document to receive the stream.');
+    return target.getMediaSourceId(consumer);
+  }
+
   private seesUrls(extensionId: string): boolean {
     return this.grant(extensionId).permissions.includes('tabs');
   }
 
+  private sendTo(extensionId: string, name: ExtensionBridgeEvent, args: unknown[]): void {
+    for (const receiver of this.receivers()) if (receiver.extensionId() === extensionId) receiver.send(name, args);
+  }
+
+  private endDebugging(contents: WebContents, reason: string | null): void {
+    const session = this.debuggees.get(contents);
+    if (!session) return;
+    this.debuggees.delete(contents);
+    session.release();
+    if (!contents.isDestroyed()) releaseForExtension(contents);
+    if (reason) this.sendTo(session.extensionId, 'debugger.onDetach', [{ tabId: contents.id }, reason]);
+  }
+
+  private debuggerCall(
+    extensionId: string,
+    method: unknown,
+    raw: unknown,
+    caller?: WebContents,
+    worker?: ServiceWorkerMain,
+  ): unknown {
+    this.permitted(extensionId, 'debugger');
+    const args = Array.isArray(raw) ? raw : [];
+    if (method === 'getTargets')
+      return [...this.watched]
+        .filter((contents) => !contents.isDestroyed() && this.host.isTab(contents))
+        .map((contents) => ({
+          type: 'page',
+          id: String(contents.id),
+          tabId: contents.id,
+          title: contents.getTitle(),
+          url: contents.getURL(),
+          attached: this.debuggees.has(contents),
+        }));
+    const target = (args[0] ?? {}) as { tabId?: unknown; sessionId?: unknown };
+    if (typeof target.tabId !== 'number') throw new Error('Only tab targets are supported.');
+    const contents = this.targetTab(target.tabId, caller);
+    const session = this.debuggees.get(contents);
+    if (method === 'attach') {
+      if (session) throw new Error(`Another debugger is already attached to the tab with id: ${contents.id}.`);
+      // Chrome keeps browser and other extensions' pages out of reach.
+      if (!debuggableUrl(contents.getURL())) throw new Error('Cannot attach to this target.');
+      holdForExtension(contents);
+      this.debuggees.set(contents, {
+        extensionId,
+        release: worker && !worker.isDestroyed() ? worker.startTask().end : () => {},
+        contexts: new DebuggerContexts(),
+      });
+      if (!this.debugWatched.has(contents)) {
+        this.debugWatched.add(contents);
+        contents.debugger.on('message', (_event, eventMethod, params, sessionId) => {
+          const debuggee = this.debuggees.get(contents);
+          if (!debuggee || sessionId) return;
+          debuggee.contexts.observe(eventMethod, params);
+          this.sendTo(debuggee.extensionId, 'debugger.onEvent', [{ tabId: contents.id }, eventMethod, params]);
+        });
+        // Chrome ends the session when the tab leaves the web for a browser page.
+        contents.on('did-start-navigation', ({ url, isMainFrame }) => {
+          if (isMainFrame && !debuggableUrl(url)) this.endDebugging(contents, 'target_closed');
+        });
+        contents.debugger.on('detach', () => this.endDebugging(contents, 'canceled_by_user'));
+        contents.once('destroyed', () => this.endDebugging(contents, 'target_closed'));
+      }
+      return undefined;
+    }
+    if (!session || session.extensionId !== extensionId)
+      throw new Error(`Debugger is not attached to the tab with id: ${contents.id}.`);
+    if (method === 'detach') {
+      this.endDebugging(contents, null);
+      return undefined;
+    }
+    if (method === 'sendCommand') {
+      const [, command, raw] = args;
+      if (typeof command !== 'string') throw new Error('A command method is required.');
+      if (target.sessionId !== undefined) throw new Error('Child sessions are not supported.');
+      if (!debuggableUrl(contents.getURL())) throw new Error('Cannot access this target.');
+      const params = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+      const refusal = session.contexts.refusal(command, params);
+      if (refusal) throw new Error(refusal);
+      const contexts = session.contexts;
+      return contents.debugger.sendCommand(command, params).then((result: unknown) => {
+        contexts.created(command, result);
+        return result;
+      });
+    }
+    throw new Error(`Unsupported debugger method: ${String(method)}`);
+  }
+
+  private omniboxMatch(input: string): { extensionId: string; keyword: string; text: string } | null {
+    for (const { id, manifest } of this.session.extensions.getAllExtensions()) {
+      const keyword = (manifest as { omnibox?: { keyword?: unknown } }).omnibox?.keyword;
+      if (typeof keyword !== 'string' || keyword === '') continue;
+      if (input.toLowerCase().startsWith(`${keyword.toLowerCase()} `))
+        return { extensionId: id, keyword, text: input.slice(keyword.length + 1) };
+    }
+    return null;
+  }
+
+  // Text typed after an extension's keyword and a space goes to that extension, as in Chrome's keyword mode.
+  omniboxInput(input: string, show: (list: AddressSuggestion[]) => void): boolean {
+    const match = this.omniboxMatch(input);
+    if (!match) {
+      this.omniboxCancel();
+      return false;
+    }
+    if (this.omniboxSession?.extensionId !== match.extensionId) {
+      this.omniboxCancel();
+      this.omniboxSession = { extensionId: match.extensionId, keyword: match.keyword };
+      this.deliver(match.extensionId, 'omnibox.onInputStarted', []);
+    }
+    const requestId = this.nextOmniboxRequest++;
+    for (const [id, request] of this.omniboxRequests)
+      if (request.extensionId === match.extensionId) this.omniboxRequests.delete(id);
+    this.omniboxRequests.set(requestId, { ...match, show });
+    show([this.omniboxDefault(match)]);
+    this.deliver(match.extensionId, 'omnibox.onInputChanged', [match.text, requestId]);
+    return true;
+  }
+
+  omniboxSubmit(input: string, newTab: boolean): boolean {
+    const match = this.omniboxMatch(input);
+    if (!match) return false;
+    this.omniboxSession = null;
+    this.omniboxRequests.clear();
+    this.deliver(match.extensionId, 'omnibox.onInputEntered', [match.text, newTab ? 'newForegroundTab' : 'currentTab']);
+    return true;
+  }
+
+  omniboxCancel(): void {
+    const session = this.omniboxSession;
+    if (!session) return;
+    this.omniboxSession = null;
+    this.omniboxRequests.clear();
+    this.deliver(session.extensionId, 'omnibox.onInputCancelled', []);
+  }
+
+  private omniboxDefault({ extensionId, keyword, text }: { extensionId: string; keyword: string; text: string }) {
+    const extension = this.session.extensions.getExtension(extensionId);
+    const description = this.omniboxDefaults.get(extensionId)?.replaceAll('%s', text) ?? text;
+    return omniboxSuggestion(keyword, text, description, extension?.name ?? '');
+  }
+
+  private omnibox(extensionId: string, method: unknown, raw: unknown): void {
+    const args = Array.isArray(raw) ? raw : [];
+    if (method === 'setDefaultSuggestion') {
+      const { description } = (args[0] ?? {}) as { description?: unknown };
+      if (typeof description !== 'string') throw new Error('A suggestion needs a description.');
+      this.omniboxDefaults.set(extensionId, description);
+      return;
+    }
+    if (method === 'suggest') {
+      const request = typeof args[0] === 'number' ? this.omniboxRequests.get(args[0]) : undefined;
+      if (!request || request.extensionId !== extensionId || !Array.isArray(args[1])) return;
+      const name = this.session.extensions.getExtension(extensionId)?.name ?? '';
+      const results = args[1].slice(0, 8).flatMap((item: unknown) => {
+        const { content, description } = (item ?? {}) as { content?: unknown; description?: unknown };
+        return typeof content === 'string' && typeof description === 'string'
+          ? [omniboxSuggestion(request.keyword, content, description, name)]
+          : [];
+      });
+      request.show([this.omniboxDefault(request), ...results]);
+      return;
+    }
+    throw new Error(`Unsupported omnibox method: ${String(method)}`);
+  }
+
+  // shortcut: the extension loaded last wins, where Chrome picks the one installed last; differs only if both override.
+  newTabOverride(): string | null {
+    const extension = this.session.extensions
+      .getAllExtensions()
+      .findLast(
+        ({ manifest }) =>
+          typeof (manifest as { chrome_url_overrides?: { newtab?: unknown } }).chrome_url_overrides?.newtab ===
+          'string',
+      );
+    if (!extension) return null;
+    const page = (extension.manifest as { chrome_url_overrides: { newtab: string } }).chrome_url_overrides.newtab;
+    return new URL(page, extension.url).href;
+  }
+
+  forgetUserScripts(extensionId: string): void {
+    void this.userScriptsQueued(extensionId, () => this.userScriptStore.forget(extensionId)).catch(() => {});
+  }
+
+  // One extension's calls run in order, so two registrations never save over each other.
+  private userScriptsQueued<T>(extensionId: string, task: () => Promise<T>): Promise<T> {
+    const next = (this.userScriptQueues.get(extensionId) ?? Promise.resolve()).then(task, task);
+    this.userScriptQueues.set(
+      extensionId,
+      next.catch(() => {}),
+    );
+    return next;
+  }
+
+  private async restoreUserScriptFiles(extension: Electron.Extension): Promise<UserScriptState> {
+    const version = String((extension.manifest as { version?: unknown }).version ?? '');
+    const state = await this.userScriptStore.load(extension.id, version);
+    if (state.scripts.length === 0) return state;
+    const files = new UserScriptFiles(extension.path);
+    const written = Object.fromEntries(
+      await Promise.all(state.scripts.map(async (script) => [script.id, await files.files(script)] as const)),
+    );
+    const next = { ...state, files: written };
+    await this.userScriptStore.save(extension.id, next);
+    return next;
+  }
+
+  private userScripts(extensionId: string, method: unknown, raw: unknown): Promise<unknown> {
+    const extension = this.session.extensions.getExtension(extensionId);
+    if (!extension) throw new Error('Unknown extension');
+    const manifest = extension.manifest as { permissions?: unknown; version?: unknown };
+    if (!Array.isArray(manifest.permissions) || !manifest.permissions.includes('userScripts'))
+      throw new Error('The "userScripts" permission is required');
+    const args = Array.isArray(raw) ? raw : [];
+    const run = async () => {
+      const state = await this.userScriptStore.load(extensionId, String(manifest.version ?? ''));
+      const files = new UserScriptFiles(extension.path);
+      const save = async (next: UserScriptState) => {
+        await this.userScriptStore.save(extensionId, next);
+        await files.keepOnly(Object.values(next.files).flat());
+      };
+      const ids = (filter: unknown) => {
+        const list = (filter as { ids?: unknown } | undefined)?.ids;
+        return Array.isArray(list) ? new Set(list.filter((id): id is string => typeof id === 'string')) : null;
+      };
+      switch (method) {
+        case 'register':
+        case 'update': {
+          const planned = planScripts(state, args[0], method);
+          const written = Object.fromEntries(
+            await Promise.all(planned.map(async (script) => [script.id, await files.files(script)] as const)),
+          );
+          const next = {
+            ...state,
+            scripts:
+              method === 'register'
+                ? [...state.scripts, ...planned]
+                : state.scripts.map((script) => planned.find(({ id }) => id === script.id) ?? script),
+            files: { ...state.files, ...written },
+          };
+          const token = randomUUID();
+          this.userScriptUndo.set(token, {
+            added: method === 'register' ? planned.map(({ id }) => id) : [],
+            previous: state.scripts.filter((script) => planned.some(({ id }) => id === script.id)),
+            files: Object.fromEntries(planned.map(({ id }) => [id, state.files[id] ?? []])),
+          });
+          await this.userScriptStore.save(extensionId, next);
+          return { token, registrations: planned.map((script) => registrationFor(script, written[script.id]!)) };
+        }
+        case 'revert': {
+          const undo = typeof args[0] === 'string' ? this.userScriptUndo.get(args[0]) : undefined;
+          if (!undo) return undefined;
+          this.userScriptUndo.delete(args[0] as string);
+          const added = new Set(undo.added);
+          await save({
+            ...state,
+            scripts: state.scripts
+              .filter((script) => !added.has(script.id))
+              .map((script) => undo.previous.find(({ id }) => id === script.id) ?? script),
+            files: {
+              ...Object.fromEntries(Object.entries(state.files).filter(([id]) => !added.has(id))),
+              ...Object.fromEntries(Object.entries(undo.files).filter(([id]) => !added.has(id))),
+            },
+          });
+          return undefined;
+        }
+        case 'settle':
+          if (typeof args[0] === 'string') this.userScriptUndo.delete(args[0]);
+          await files.keepOnly(Object.values(state.files).flat());
+          return undefined;
+        case 'getScripts': {
+          const wanted = ids(args[0]);
+          return state.scripts.filter((script) => !wanted || wanted.has(script.id));
+        }
+        case 'unregister': {
+          const wanted = ids(args[0]);
+          const removed = state.scripts.filter((script) => !wanted || wanted.has(script.id)).map(({ id }) => id);
+          const gone = new Set(removed);
+          await save({
+            ...state,
+            scripts: state.scripts.filter((script) => !gone.has(script.id)),
+            files: Object.fromEntries(Object.entries(state.files).filter(([id]) => !gone.has(id))),
+          });
+          return removed.map((id) => USER_SCRIPT_PREFIX + id);
+        }
+        case 'registrations': {
+          const restored = await this.restoreUserScriptFiles(extension);
+          return restored.scripts.map((script) => registrationFor(script, restored.files[script.id] ?? []));
+        }
+        case 'configureWorld': {
+          const { worldId, csp, messaging } = (args[0] ?? {}) as Record<string, unknown>;
+          if (worldId !== undefined && (typeof worldId !== 'string' || worldId.startsWith('_')))
+            throw new Error('Invalid worldId.');
+          const world: WorldProperties = {
+            ...(typeof worldId === 'string' ? { worldId } : {}),
+            ...(typeof csp === 'string' ? { csp } : {}),
+            ...(typeof messaging === 'boolean' ? { messaging } : {}),
+          };
+          await this.userScriptStore.save(extensionId, {
+            ...state,
+            worlds: [...state.worlds.filter((item) => item.worldId !== world.worldId), world],
+          });
+          return undefined;
+        }
+        case 'getWorldConfigurations':
+          return state.worlds;
+        case 'resetWorldConfiguration': {
+          const worldId = typeof args[0] === 'string' ? args[0] : undefined;
+          await this.userScriptStore.save(extensionId, {
+            ...state,
+            worlds: state.worlds.filter((item) => item.worldId !== worldId),
+          });
+          return undefined;
+        }
+        case 'executeFiles': {
+          const injection = (args[0] ?? {}) as { js?: unknown; world?: unknown };
+          const [script] = planScripts(
+            { ...state, scripts: [] },
+            [{ id: 'execute', matches: ['<all_urls>'], js: injection.js, world: injection.world }],
+            'register',
+          );
+          return files.files(script!, EXECUTE_DIRECTORY);
+        }
+        default:
+          throw new Error(`Unsupported userScripts method: ${String(method)}`);
+      }
+    };
+    return this.userScriptsQueued(extensionId, run);
+  }
+
+  private tabCall(
+    extensionId: string,
+    method: unknown,
+    raw: unknown,
+    caller?: WebContents,
+    worker?: ServiceWorkerMain,
+  ): unknown {
+    const extension = this.session.extensions.getExtension(extensionId);
+    if (!extension) throw new Error('Unknown extension');
+    const args = Array.isArray(raw) ? raw : [];
+    if (method === 'openOptionsPage') {
+      const page = optionsPage(extension.manifest as Manifest);
+      if (!page) throw new Error('Could not create an options page.');
+      const url = new URL(page, extension.url).href;
+      const open = [...this.watched].find(
+        (contents) => !contents.isDestroyed() && this.host.isTab(contents) && contents.getURL() === url,
+      );
+      if (open) this.host.tabControl?.(open)?.activate();
+      else this.create(extensionId, { url, active: true }, worker);
+      return undefined;
+    }
+    if (method === 'captureVisibleTab') return this.captureVisibleTab(extensionId, args, caller);
+    if (typeof method === 'string' && (method.startsWith('group') || method === 'ungroup'))
+      return this.groupCall(extensionId, method, args, caller);
+    if (method === 'highlight') {
+      const { tabs, windowId } = (args[0] ?? {}) as { tabs?: unknown; windowId?: unknown };
+      const indexes = Array.isArray(tabs) ? tabs : [tabs];
+      const window = typeof windowId === 'number' ? windowId : this.currentWindow(caller);
+      const target = [...this.watched].find(
+        (contents) =>
+          !contents.isDestroyed() &&
+          this.host.isTab(contents) &&
+          this.host.windowId(contents) === window &&
+          this.host.tabControl?.(contents)?.index === indexes[0],
+      );
+      if (!target) throw new Error(`No tab at index: ${String(indexes[0])}.`);
+      this.host.tabControl?.(target)?.activate();
+      return { ...chromeWindow(this.host.windows().find(({ id }) => id === window) ?? { id: window!, focused: true }) };
+    }
+    if (method === 'move' && Array.isArray(args[0])) {
+      const { index } = (args[1] ?? {}) as { index?: unknown };
+      return args[0].map((id: unknown, offset: number) =>
+        this.tabCall(
+          extensionId,
+          'move',
+          [id, { index: typeof index === 'number' && index !== -1 ? index + offset : index }],
+          caller,
+          worker,
+        ),
+      );
+    }
+    const objectFirst = method === 'update' && typeof args[0] === 'object' && args[0] !== null;
+    const contents = this.targetTab(objectFirst || args[0] === undefined ? null : args[0], caller);
+    const control = this.host.tabControl?.(contents) ?? null;
+    if (method === 'get') return this.tab(contents, extensionId);
+    if (method === 'update') {
+      const properties = (objectFirst ? args[0] : (args[1] ?? {})) as Record<string, unknown>;
+      const url = extensionTabUrl(properties.url, extensionId);
+      if (url) contents.loadURL(url).catch(() => {});
+      if (properties.active === true || properties.highlighted === true) control?.activate();
+      if (typeof properties.pinned === 'boolean') control?.setPinned(properties.pinned);
+      if (typeof properties.muted === 'boolean') {
+        if (control) control.setMuted(properties.muted);
+        else contents.setAudioMuted(properties.muted);
+      }
+      return this.tab(contents, extensionId);
+    }
+    if (method === 'move') {
+      const { index } = (args[1] ?? {}) as { index?: unknown };
+      if (typeof index !== 'number') throw new Error('Move needs an index.');
+      control?.move(index === -1 ? Number.MAX_SAFE_INTEGER : index);
+      return this.tab(contents, extensionId);
+    }
+    if (method === 'duplicate') {
+      const copy = control?.duplicate();
+      if (!copy) throw new Error(`Cannot duplicate tab: ${contents.id}.`);
+      return this.tab(copy, extensionId);
+    }
+    if (method === 'discard') {
+      const before = this.tab(contents, extensionId);
+      if (!control?.discard()) throw new Error(`Cannot discard tab with id: ${contents.id}.`);
+      // shortcut: Yalqen drops the page of a discarded tab, so the tab is reported once with its old id.
+      return { ...before, discarded: true, active: false };
+    }
+    if (method === 'goBack' || method === 'goForward') {
+      const history = contents.navigationHistory;
+      if (method === 'goBack' ? !history.canGoBack() : !history.canGoForward())
+        throw new Error('Cannot find a next page in history.');
+      if (method === 'goBack') history.goBack();
+      else history.goForward();
+      return undefined;
+    }
+    throw new Error(`Unsupported tabs method: ${String(method)}`);
+  }
+
+  private currentWindow(caller?: WebContents): number | undefined {
+    const windows = this.host.windows();
+    const callerWindow = caller ? this.host.windowId(caller) : null;
+    if (windows.some(({ id }) => id === callerWindow)) return callerWindow!;
+    return (windows.find((window) => window.focused) ?? windows[0])?.id;
+  }
+
+  private targetTab(id: unknown, caller?: WebContents): WebContents {
+    if (id !== null && id !== undefined) {
+      // A popup window's page is a tab to extensions too, though it is not in Yalqen's tab strip.
+      const contents =
+        typeof id === 'number'
+          ? ([...this.watched].find(
+              (candidate) =>
+                candidate.id === id &&
+                !candidate.isDestroyed() &&
+                (this.host.isTab(candidate) || this.host.viewType(candidate) === 'TAB'),
+            ) ?? null)
+          : null;
+      if (!contents) throw new Error(`No tab with id: ${String(id)}.`);
+      return contents;
+    }
+    if (caller && this.host.isTab(caller)) return caller;
+    const window = this.currentWindow(caller);
+    const active = [...this.watched].find(
+      (contents) =>
+        !contents.isDestroyed() &&
+        this.host.isTab(contents) &&
+        this.host.windowId(contents) === window &&
+        this.host.isActive(contents),
+    );
+    if (!active) throw new Error('No active tab.');
+    return active;
+  }
+
+  private async captureVisibleTab(extensionId: string, args: unknown[], caller?: WebContents): Promise<string> {
+    const { permissions, hosts } = this.grant(extensionId);
+    // shortcut: activeTab counts at any time, while Chrome grants it only after the user invokes the extension.
+    if (!permissions.includes('activeTab') && !hosts.includes('<all_urls>'))
+      throw new Error("Either the '<all_urls>' or 'activeTab' permission is required.");
+    const [first, second] = args;
+    const options = (typeof first === 'object' && first !== null ? first : (second ?? {})) as {
+      format?: unknown;
+      quality?: unknown;
+    };
+    const window = typeof first === 'number' && first !== -2 ? first : this.currentWindow(caller);
+    const contents = [...this.watched].find(
+      (candidate) =>
+        !candidate.isDestroyed() &&
+        this.host.isTab(candidate) &&
+        this.host.windowId(candidate) === window &&
+        this.host.isActive(candidate),
+    );
+    if (!contents) throw new Error('No active tab.');
+    const image = await contents.capturePage();
+    if (options.format === 'png') return image.toDataURL();
+    const quality = typeof options.quality === 'number' ? Math.max(0, Math.min(100, options.quality)) : 92;
+    return `data:image/jpeg;base64,${image.toJPEG(quality).toString('base64')}`;
+  }
+
   private tab(contents: WebContents, extensionId: string): Record<string, unknown> {
     const seesUrls = this.seesUrls(extensionId);
+    const control = this.host.tabControl?.(contents) ?? null;
     return {
       id: contents.id,
       windowId: this.host.windowId(contents),
-      index: -1,
+      index: control?.index ?? -1,
       active: this.host.isActive(contents),
       highlighted: this.host.isActive(contents),
-      pinned: false,
+      pinned: control?.pinned ?? false,
+      groupId: control?.group ? this.groupId(this.host.windowId(contents), control.group) : -1,
+      audible: contents.isCurrentlyAudible(),
+      mutedInfo: { muted: control?.muted ?? contents.isAudioMuted() },
       incognito: false,
       discarded: false,
       autoDiscardable: true,
-      groupId: -1,
       status: contents.isLoading() ? 'loading' : 'complete',
       ...(seesUrls ? { url: contents.getURL(), title: contents.getTitle() } : {}),
     };

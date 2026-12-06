@@ -24,6 +24,12 @@ interface Bridge {
   queryTabs(query: unknown): Promise<unknown[]>;
   contexts(filter: unknown): Promise<unknown[]>;
   windowCall(method: string, args: unknown[]): Promise<unknown>;
+  nativeMessaging(method: string, args: unknown[]): Promise<unknown>;
+  tabCall(method: string, args: unknown[]): Promise<unknown>;
+  userScripts(method: string, args: unknown[]): Promise<unknown>;
+  debuggerCall(method: string, args: unknown[]): Promise<unknown>;
+  omnibox(method: string, args: unknown[]): Promise<unknown>;
+  browserCall(namespace: string, method: string, args: unknown[]): Promise<unknown>;
   silentWebAuthFlow(details: unknown): Promise<string>;
   shortcut(suggested: unknown): string;
   subscribe(event: ExtensionBridgeEvent, dispatch: Dispatch): void;
@@ -33,6 +39,10 @@ const dispatchers = new Map<ExtensionBridgeEvent, Dispatch>();
 ipcRenderer.on(ExtensionBridgeChannel.event, (_event, name: ExtensionBridgeEvent, args: unknown[]) => {
   dispatchers.get(name)?.(...args);
 });
+
+const rethrowPlain = (error: Error): never => {
+  throw new Error(error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+};
 
 const bridge: Bridge = {
   createTab: (properties) => ipcRenderer.invoke(ExtensionBridgeChannel.createTab, properties),
@@ -50,10 +60,17 @@ const bridge: Bridge = {
   queryTabs: (query) => ipcRenderer.invoke(ExtensionBridgeChannel.queryTabs, query),
   contexts: (filter) => ipcRenderer.invoke(ExtensionBridgeChannel.contexts, filter),
   windowCall: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.windowCall, method, args),
-  silentWebAuthFlow: (details) =>
-    ipcRenderer.invoke(ExtensionBridgeChannel.webAuthFlow, details).catch((error: Error) => {
-      throw new Error(error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
-    }),
+  omnibox: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.omnibox, method, args).catch(rethrowPlain),
+  browserCall: (namespace, method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.browserCall, namespace, method, args).catch(rethrowPlain),
+  debuggerCall: (method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.debuggerCall, method, args).catch(rethrowPlain),
+  userScripts: (method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.userScripts, method, args).catch(rethrowPlain),
+  tabCall: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.tabCall, method, args).catch(rethrowPlain),
+  nativeMessaging: (method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.nativeMessaging, method, args).catch(rethrowPlain),
+  silentWebAuthFlow: (details) => ipcRenderer.invoke(ExtensionBridgeChannel.webAuthFlow, details).catch(rethrowPlain),
   shortcut: (suggested) => suggestedShortcut(suggested, globalThis.process?.platform ?? ''),
   subscribe: (event, dispatch) => {
     dispatchers.set(event, dispatch);
@@ -116,7 +133,7 @@ function installExtensionApis(api: Bridge): void {
   const counterpart = (target: Record<string, unknown>): Record<string, unknown> | null => {
     if (!browserApi || browserApi === chromeApi) return null;
     if (target === chromeApi) return browserApi;
-    const name = ['tabs', 'permissions'].find((key) => chromeApi[key] === target);
+    const name = ['tabs', 'permissions', 'runtime'].find((key) => chromeApi[key] === target);
     const mirror = name ? browserApi[name] : null;
     return mirror && typeof mirror === 'object' && mirror !== target ? (mirror as Record<string, unknown>) : null;
   };
@@ -136,6 +153,32 @@ function installExtensionApis(api: Bridge): void {
   const tabRemoved = event('tabs.onRemoved');
   define(tabs, 'onUpdated', tabUpdated);
   define(tabs, 'onRemoved', tabRemoved);
+  define(tabs, 'onCreated', event('tabs.onCreated'));
+  define(tabs, 'onActivated', event('tabs.onActivated'));
+  // Electron's own tabs.get and tabs.update know nothing of Yalqen's tab strip (index, pinned, activation).
+  const tabCall =
+    (method: string) =>
+    (...args: unknown[]) =>
+      settle(
+        api.tabCall(
+          method,
+          args.filter((arg) => typeof arg !== 'function'),
+        ),
+        lastArgument(args),
+      );
+  for (const method of [
+    'get',
+    'update',
+    'move',
+    'duplicate',
+    'discard',
+    'highlight',
+    'goBack',
+    'goForward',
+    'captureVisibleTab',
+  ])
+    define(tabs, method, tabCall(method));
+  define(runtime as unknown as Record<string, unknown>, 'openOptionsPage', tabCall('openOptionsPage'));
   define(runtime as unknown as Record<string, unknown>, 'onInstalled', event('runtime.onInstalled'));
   type ExternalListener = (message: unknown, sender: { tab?: { url?: string } }, sendResponse: unknown) => unknown;
   type NativeEvent = Record<'addListener' | 'removeListener' | 'hasListener', (listener: ExternalListener) => unknown>;
@@ -169,6 +212,206 @@ function installExtensionApis(api: Bridge): void {
   define(runtime as unknown as Record<string, unknown>, 'getContexts', (filter: unknown, callback: Callback) =>
     settle(api.contexts(filter), callback),
   );
+
+  const runtimeApi = runtime as unknown as Record<string, unknown>;
+  // Electron's own connectNative refuses every host as "disabled by the system administrator", so it is replaced.
+  if (permissions.includes('nativeMessaging')) {
+    type PortHandlers = { message(message: unknown): void; disconnect(error: string | null): void };
+    const ports = new Map<number, PortHandlers>();
+    api.subscribe('runtime.nativeMessage', (id, message) => ports.get(id as number)?.message(message));
+    api.subscribe('runtime.nativeDisconnect', (id, error) =>
+      ports.get(id as number)?.disconnect(error as string | null),
+    );
+    const listeners = () => {
+      const set = new Set<Listener>();
+      return {
+        set,
+        event: {
+          addListener: (listener: Listener) => void set.add(listener),
+          removeListener: (listener: Listener) => void set.delete(listener),
+          hasListener: (listener: Listener) => set.has(listener),
+          hasListeners: () => set.size > 0,
+        },
+      };
+    };
+    const fire = (set: Set<Listener>, ...args: unknown[]) => {
+      for (const listener of [...set]) {
+        try {
+          listener(...args);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    };
+    const withLastError = (error: string | null, run: () => void) => {
+      if (error === null) return run();
+      const previous = Object.getOwnPropertyDescriptor(runtimeApi, 'lastError');
+      try {
+        Object.defineProperty(runtimeApi, 'lastError', { value: { message: error }, configurable: true });
+      } catch {
+        return run();
+      }
+      try {
+        run();
+      } finally {
+        if (previous) Object.defineProperty(runtimeApi, 'lastError', previous);
+        else delete runtimeApi.lastError;
+      }
+    };
+    define(runtimeApi, 'connectNative', (application: unknown) => {
+      const onMessage = listeners();
+      const onDisconnect = listeners();
+      let id: number | null = null;
+      let open = true;
+      const queue: unknown[] = [];
+      const port = {
+        name: '',
+        onMessage: onMessage.event,
+        onDisconnect: onDisconnect.event,
+        postMessage: (message: unknown) => {
+          if (!open) throw new Error('Attempting to use a disconnected port object');
+          if (id === null) queue.push(message);
+          else api.nativeMessaging('post', [id, message]).catch(() => {});
+        },
+        disconnect: () => {
+          if (!open) return;
+          open = false;
+          if (id !== null) {
+            ports.delete(id);
+            api.nativeMessaging('disconnect', [id]).catch(() => {});
+          }
+        },
+      };
+      const end = (error: string | null) => {
+        if (!open) return;
+        open = false;
+        if (id !== null) ports.delete(id);
+        withLastError(error, () => fire(onDisconnect.set, port));
+      };
+      api.nativeMessaging('connect', [String(application)]).then(
+        (value) => {
+          id = value as number;
+          if (!open) {
+            api.nativeMessaging('disconnect', [id]).catch(() => {});
+            return;
+          }
+          ports.set(id, { message: (message) => fire(onMessage.set, message, port), disconnect: end });
+          for (const message of queue.splice(0)) api.nativeMessaging('post', [id, message]).catch(() => {});
+        },
+        (error: Error) => end(error.message),
+      );
+      return port;
+    });
+    define(runtimeApi, 'sendNativeMessage', (application: unknown, message: unknown, callback: Callback) =>
+      settle(api.nativeMessaging('send', [String(application), message]), callback),
+    );
+  }
+
+  type ContentScript = { id: string } & Record<string, unknown>;
+  const scripting = chromeApi.scripting as Record<string, (...args: unknown[]) => Promise<unknown>> | undefined;
+  // shortcut: needs the scripting permission too, since user scripts ride on Electron's registered content scripts.
+  if (!chromeApi.userScripts && permissions.includes('userScripts') && scripting) {
+    const PREFIX = 'yalqen-us-';
+    const ours = (id: string) => id.startsWith(PREFIX);
+    const original = (name: string) => scripting[name]!.bind(scripting);
+    const nativeGet = original('getRegisteredContentScripts');
+    const nativeUnregister = original('unregisterContentScripts');
+    const native = {
+      get: (filter?: unknown) => nativeGet(...(filter ? [filter] : [])) as Promise<ContentScript[]>,
+      register: original('registerContentScripts'),
+      update: original('updateContentScripts'),
+      unregister: (ids: string[]) => nativeUnregister({ ids }),
+      execute: original('executeScript'),
+    };
+    const call = (method: string, args: unknown[] = []) => api.userScripts(method, args);
+    // Electron may not keep registered content scripts across restarts, so the worker restores them from Yalqen's copy.
+    const sync = async () => {
+      const wanted = (await call('registrations')) as ContentScript[];
+      const have = new Set((await native.get()).map(({ id }) => id).filter(ours));
+      const stale = [...have].filter((id) => !wanted.some((script) => script.id === id));
+      if (stale.length) await native.unregister(stale);
+      const missing = wanted.filter((script) => !have.has(script.id));
+      if (missing.length) await native.register(missing);
+    };
+    const isWorker =
+      typeof (globalThis as { ServiceWorkerGlobalScope?: unknown }).ServiceWorkerGlobalScope === 'function';
+    const ready = isWorker ? sync().catch((error: unknown) => console.error(error)) : Promise.resolve();
+    const apply = async (method: 'register' | 'update', scripts: unknown) => {
+      await ready;
+      const { token, registrations } = (await call(method, [scripts])) as {
+        token: string;
+        registrations: unknown[];
+      };
+      try {
+        await (method === 'register' ? native.register(registrations) : native.update(registrations));
+      } catch (error) {
+        await call('revert', [token]);
+        throw error;
+      }
+      await call('settle', [token]);
+    };
+    const run = (task: () => Promise<unknown>, callback: Callback) => settle(ready.then(task), callback);
+    define(chromeApi, 'userScripts', {
+      ExecutionWorld: { MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
+      register: (scripts: unknown, callback: Callback) => settle(apply('register', scripts), callback),
+      update: (scripts: unknown, callback: Callback) => settle(apply('update', scripts), callback),
+      getScripts: (filter: unknown, callback: Callback) =>
+        run(
+          () => call('getScripts', [typeof filter === 'function' ? undefined : filter]),
+          lastArgument([filter, callback]),
+        ),
+      unregister: (filter: unknown, callback: Callback) =>
+        run(
+          async () => {
+            const removed = (await call('unregister', [typeof filter === 'function' ? undefined : filter])) as string[];
+            const have = new Set((await native.get()).map(({ id }) => id));
+            const present = removed.filter((id) => have.has(id));
+            if (present.length) await native.unregister(present);
+          },
+          lastArgument([filter, callback]),
+        ),
+      configureWorld: (properties: unknown, callback: Callback) =>
+        run(() => call('configureWorld', [properties]), callback),
+      getWorldConfigurations: (callback: Callback) => run(() => call('getWorldConfigurations'), callback),
+      resetWorldConfiguration: (worldId: unknown, callback: Callback) =>
+        run(
+          () => call('resetWorldConfiguration', [typeof worldId === 'string' ? worldId : undefined]),
+          lastArgument([worldId, callback]),
+        ),
+      execute: (injection: unknown, callback: Callback) =>
+        run(async () => {
+          const { target, world, injectImmediately } = (injection ?? {}) as Record<string, unknown>;
+          const files = await call('executeFiles', [injection]);
+          return native.execute({
+            target,
+            files,
+            world: world === 'MAIN' ? 'MAIN' : 'ISOLATED',
+            ...(typeof injectImmediately === 'boolean' ? { injectImmediately } : {}),
+          });
+        }, callback),
+    });
+    // The extension's own scripting calls must not see or drop the content scripts behind its user scripts.
+    define(scripting, 'getRegisteredContentScripts', (filter: unknown, callback: Callback) =>
+      settle(
+        native
+          .get(typeof filter === 'function' ? undefined : filter)
+          .then((list) => list.filter(({ id }) => !ours(id))),
+        lastArgument([filter, callback]),
+      ),
+    );
+    define(scripting, 'unregisterContentScripts', (filter: unknown, callback: Callback) =>
+      settle(
+        (async () => {
+          const wanted = (typeof filter === 'object' && filter !== null ? filter : {}) as { ids?: unknown };
+          const ids = Array.isArray(wanted.ids)
+            ? (wanted.ids as string[]).filter((id) => !ours(id))
+            : (await native.get()).map(({ id }) => id).filter((id) => !ours(id));
+          if (ids.length) await native.unregister(ids);
+        })(),
+        lastArgument([filter, callback]),
+      ),
+    );
+  }
 
   if (!chromeApi.cookies && permissions.includes('cookies')) {
     const call = (method: string) => (details: unknown, callback: Callback) =>
@@ -238,10 +481,9 @@ function installExtensionApis(api: Bridge): void {
     });
   }
 
-  // shortcut: no tab is ever in a group, so Claude's agent tab grouping fails; bridge to Yalqen's tab groups when an extension needs it.
-  if (!chromeApi.tabGroups && permissions.includes('tabGroups')) {
-    const noGroup = (...args: unknown[]) =>
-      settle(Promise.reject(new Error('No group with this id.')), lastArgument(args));
+  define(tabs, 'group', tabCall('group'));
+  define(tabs, 'ungroup', tabCall('ungroup'));
+  if (permissions.includes('tabGroups')) {
     define(chromeApi, 'tabGroups', {
       TAB_GROUP_ID_NONE: -1,
       Color: Object.fromEntries(
@@ -250,34 +492,174 @@ function installExtensionApis(api: Bridge): void {
           color,
         ]),
       ),
-      get: noGroup,
-      update: noGroup,
-      move: noGroup,
-      query: (...args: unknown[]) => settle(Promise.resolve([]), lastArgument(args)),
-      onCreated: event(),
-      onUpdated: event(),
-      onRemoved: event(),
+      get: tabCall('groupGet'),
+      query: tabCall('groupQuery'),
+      update: tabCall('groupUpdate'),
+      move: tabCall('groupMove'),
+      onCreated: event('tabGroups.onCreated'),
+      onUpdated: event('tabGroups.onUpdated'),
+      onRemoved: event('tabGroups.onRemoved'),
       onMoved: event(),
     });
-    for (const name of ['group', 'ungroup']) {
-      if (typeof tabs[name] !== 'function')
-        define(tabs, name, (...args: unknown[]) =>
-          settle(Promise.reject(new Error('Tab groups are not supported.')), lastArgument(args)),
-        );
-    }
   }
 
-  // shortcut: every attach fails, so Claude cannot drive pages over CDP; bridge to webContents.debugger when an extension needs it.
-  if (!chromeApi.debugger && permissions.includes('debugger')) {
-    const unavailable = (...args: unknown[]) =>
-      settle(Promise.reject(new Error('The debugger API is not supported.')), lastArgument(args));
+  const omniboxKeyword = (runtime.getManifest() as { omnibox?: { keyword?: unknown } }).omnibox?.keyword;
+  if (!chromeApi.omnibox && typeof omniboxKeyword === 'string') {
+    const changed = new Set<Listener>();
+    api.subscribe('omnibox.onInputChanged', (text, requestId) => {
+      const suggest = (results: unknown) => void api.omnibox('suggest', [requestId, results]).catch(() => {});
+      for (const listener of [...changed]) {
+        try {
+          listener(text, suggest);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    });
+    define(chromeApi, 'omnibox', {
+      setDefaultSuggestion: (suggestion: unknown, callback: Callback) =>
+        settle(api.omnibox('setDefaultSuggestion', [suggestion]), callback),
+      onInputStarted: event('omnibox.onInputStarted'),
+      onInputChanged: {
+        addListener: (listener: Listener) => void changed.add(listener),
+        removeListener: (listener: Listener) => void changed.delete(listener),
+        hasListener: (listener: Listener) => changed.has(listener),
+        hasListeners: () => changed.size > 0,
+      },
+      onInputEntered: event('omnibox.onInputEntered'),
+      onInputCancelled: event('omnibox.onInputCancelled'),
+      onDeleteSuggestion: event(),
+      OnInputEnteredDisposition: {
+        CURRENT_TAB: 'currentTab',
+        NEW_FOREGROUND_TAB: 'newForegroundTab',
+        NEW_BACKGROUND_TAB: 'newBackgroundTab',
+      },
+      DescriptionStyleType: { URL: 'url', MATCH: 'match', DIM: 'dim' },
+    });
+  }
+
+  // Electron's own chrome.debugger is missing or refuses every target, so it is replaced.
+  if (permissions.includes('debugger')) {
+    const call =
+      (method: string) =>
+      (...args: unknown[]) =>
+        settle(
+          api.debuggerCall(
+            method,
+            args.filter((arg) => typeof arg !== 'function'),
+          ),
+          lastArgument(args),
+        );
     define(chromeApi, 'debugger', {
-      attach: unavailable,
-      detach: unavailable,
-      sendCommand: unavailable,
-      getTargets: (...args: unknown[]) => settle(Promise.resolve([]), lastArgument(args)),
-      onEvent: event(),
-      onDetach: event(),
+      attach: call('attach'),
+      detach: call('detach'),
+      sendCommand: call('sendCommand'),
+      getTargets: call('getTargets'),
+      onEvent: event('debugger.onEvent'),
+      onDetach: event('debugger.onDetach'),
+      DetachReason: { CANCELED_BY_USER: 'canceled_by_user', TARGET_CLOSED: 'target_closed' },
+      TargetInfoType: { PAGE: 'page', BACKGROUND_PAGE: 'background_page', WORKER: 'worker', OTHER: 'other' },
+    });
+  }
+
+  const browserCall =
+    (namespace: string, method: string) =>
+    (...args: unknown[]) =>
+      settle(
+        api.browserCall(
+          namespace,
+          method,
+          args.filter((arg) => typeof arg !== 'function'),
+        ),
+        lastArgument(args),
+      );
+  const methods = (namespace: string, names: string[]) =>
+    Object.fromEntries(names.map((name) => [name, browserCall(namespace, name)]));
+  if (permissions.includes('sessions'))
+    define(chromeApi, 'sessions', {
+      MAX_SESSION_RESULTS: 25,
+      ...methods('sessions', ['getRecentlyClosed', 'getDevices', 'restore']),
+      onChanged: event('sessions.onChanged'),
+    });
+  if (permissions.includes('topSites')) define(chromeApi, 'topSites', methods('topSites', ['get']));
+  if (permissions.includes('search')) define(chromeApi, 'search', methods('search', ['query']));
+  if (permissions.includes('readingList'))
+    define(chromeApi, 'readingList', {
+      ...methods('readingList', ['addEntry', 'removeEntry', 'updateEntry', 'query']),
+      onEntryAdded: event('readingList.onEntryAdded'),
+      onEntryRemoved: event('readingList.onEntryRemoved'),
+      onEntryUpdated: event('readingList.onEntryUpdated'),
+    });
+  if (permissions.includes('browsingData'))
+    define(
+      chromeApi,
+      'browsingData',
+      methods('browsingData', [
+        'settings',
+        'remove',
+        ...[
+          'Appcache',
+          'Cache',
+          'CacheStorage',
+          'Cookies',
+          'Downloads',
+          'FileSystems',
+          'FormData',
+          'History',
+          'IndexedDB',
+          'LocalStorage',
+          'Passwords',
+          'PluginData',
+          'ServiceWorkers',
+          'WebSQL',
+        ].map((type) => `remove${type}`),
+      ]),
+    );
+  if (permissions.includes('pageCapture'))
+    define(chromeApi, 'pageCapture', {
+      saveAsMHTML: (details: unknown, callback: Callback) =>
+        settle(
+          api
+            .browserCall('pageCapture', 'saveAsMHTML', [details])
+            .then((bytes) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'multipart/related' })),
+          callback,
+        ),
+    });
+  if (permissions.includes('tabCapture'))
+    define(chromeApi, 'tabCapture', {
+      getMediaStreamId: browserCall('tabCapture', 'getMediaStreamId'),
+      getCapturedTabs: (callback: Callback) => settle(Promise.resolve([]), callback),
+      onStatusChanged: event(),
+    });
+  if (permissions.includes('tts')) {
+    const utterances = new Map<string, Listener>();
+    api.subscribe('tts.onUtteranceEvent', (id, utteranceEvent) => {
+      const listener = utterances.get(id as string);
+      if (['end', 'interrupted', 'cancelled', 'error'].includes((utteranceEvent as { type: string }).type))
+        utterances.delete(id as string);
+      try {
+        listener?.(utteranceEvent);
+      } catch (error) {
+        console.error(error);
+      }
+    });
+    define(chromeApi, 'tts', {
+      ...methods('tts', ['getVoices', 'isSpeaking', 'stop', 'pause', 'resume']),
+      speak: (utterance: unknown, options: unknown, callback: Callback) => {
+        if (typeof options === 'function') [options, callback] = [{}, options as Callback];
+        const { onEvent, ...rest } = (typeof options === 'object' && options !== null ? options : {}) as {
+          onEvent?: unknown;
+        };
+        const id = crypto.randomUUID();
+        if (typeof onEvent === 'function') utterances.set(id, onEvent as Listener);
+        return settle(api.browserCall('tts', 'speak', [id, utterance, rest]), callback);
+      },
+      onVoicesChanged: event(),
+      EventType: Object.fromEntries(
+        ['start', 'end', 'word', 'sentence', 'marker', 'interrupted', 'cancelled', 'error', 'pause', 'resume'].map(
+          (type) => [type.toUpperCase(), type],
+        ),
+      ),
     });
   }
 

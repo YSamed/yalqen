@@ -139,7 +139,7 @@ import { PermissionStore } from './privacy/permissions.js';
 import { RequestRuleStore } from './devtools/request-rules.js';
 import { SessionStore, pinnedOnly, type SavedSession } from './tabs/persistence.js';
 import { ClosedTabStore } from './tabs/closed-tabs.js';
-import { SEARCH_ENGINES, isValidSearchTemplate, resolveSearchEngine } from './address-bar/search.js';
+import { SEARCH_ENGINES, buildSearchUrl, isValidSearchTemplate, resolveSearchEngine } from './address-bar/search.js';
 import { SETTINGS_FILE_FORMAT, SettingsStore, parseSettingsFile, withoutLocalKeys } from './app/settings.js';
 import { FolderSync, pinsOf, pinsWindow, samePins } from './library/folder-sync.js';
 import { ProfileRegistry, profileArguments, initializeProfile } from './app/profiles.js';
@@ -303,7 +303,10 @@ function startBrowser(): void {
 
   const windows: YalqenWindow[] = [];
   let folderSync: FolderSync | null = null;
-  const readingListChanged = () => broadcastReadingList(webContents.getAllWebContents());
+  const readingListChanged = () => {
+    broadcastReadingList(webContents.getAllWebContents());
+    extensionBridge.readingListChanged();
+  };
   installReadingListHandlers({
     store: readingList,
     owned: (contents) => windows.some((window) => window.tabs.hasContents(contents)),
@@ -435,6 +438,7 @@ function startBrowser(): void {
       removed: (id) => {
         netRequest.forget(id);
         installEvents.forget(id);
+        extensionBridge.forgetUserScripts(id);
       },
     },
   );
@@ -465,6 +469,8 @@ function startBrowser(): void {
         extensionPopupWindows.windowId(contents) ??
         WINDOW_ID_NONE,
       isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? false,
+      tabControl: (contents) => tabsWindowOf(contents)?.tabs.extensionControl(contents) ?? null,
+      groupControl: (windowId) => extensionWindowById(windowId)?.tabs.extensionGroups() ?? null,
       viewType: (contents) =>
         tabsWindowOf(contents) || extensionPopupWindows.windowId(contents) !== undefined
           ? 'TAB'
@@ -784,6 +790,28 @@ function startBrowser(): void {
   });
   if (process.platform === 'darwin') screenshots.setEnabled(settings.get().screenshotsInDownloads);
   extensionBridge.attachLibrary({ history, bookmarks, downloads, downloadManager, bookmarksChanged });
+  closedTabStore.onChange = () => extensionBridge.sessionsChanged();
+  extensionBridge.attachBrowserApis({
+    closedTabs: () => closedTabs,
+    reopenClosed: (id) => {
+      const window = mainWindow();
+      const before = closedTabs.length;
+      window?.tabs.reopenClosed(id ?? undefined);
+      return window && closedTabs.length < before ? window.tabs.activeContents() : null;
+    },
+    history: () => history.list(),
+    readingList,
+    readingListChanged,
+    searchUrl: (text) => buildSearchUrl(searchEngine(), text),
+    clearLibrary: (since, kinds) => clearLibrary(since, kinds),
+    clearCache: () => daily.clearCache(),
+    clearStorage: async (storages, origins) =>
+      void (await Promise.all(
+        (origins ?? [undefined]).map((origin) =>
+          daily.clearStorageData({ storages: storages as Electron.ClearStorageDataOptions['storages'], origin }),
+        ),
+      )),
+  });
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
   const installEvents = new InstallEvents(daily, path.join(userData, 'extension-versions.json'), (id, details) =>
@@ -1473,8 +1501,7 @@ function startBrowser(): void {
       if (settingsWindow.owns(contents)) window?.focus();
     },
   });
-  const clearData = async (request: ClearDataRequest) => {
-    const since = clearSince(request.range, Date.now());
+  const clearLibrary = (since: number, request: { history: boolean; downloads: boolean }) => {
     if (request.history) {
       history.clearSince(since);
       closedTabStore.clearSince(since);
@@ -1485,6 +1512,9 @@ function startBrowser(): void {
       downloads.removeSince(since);
       downloadsChanged();
     }
+  };
+  const clearData = async (request: ClearDataRequest) => {
+    clearLibrary(clearSince(request.range, Date.now()), request);
     const regular = regularSessions();
     if (request.siteData) {
       await Promise.all(regular.map((browsing) => browsing.clearStorageData()));

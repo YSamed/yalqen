@@ -66,8 +66,18 @@ export class ReadingListStore {
     ]);
   }
   setRead(id: string, read: boolean): boolean {
+    return this.update(id, { read });
+  }
+  update(id: string, changes: { read?: boolean; title?: string }): boolean {
     if (!this.entries.some((entry) => entry.id === id)) return false;
-    return this.replace(this.entries.map((entry) => (entry.id === id ? { ...entry, read } : entry)));
+    const title = changes.title?.replace(/\s+/g, ' ').trim().slice(0, 512);
+    return this.replace(
+      this.entries.map((entry) =>
+        entry.id === id
+          ? { ...entry, ...(changes.read !== undefined && { read: changes.read }), ...(title && { title }) }
+          : entry,
+      ),
+    );
   }
   remove(id: string): boolean {
     if (!this.entries.some((entry) => entry.id === id)) return false;

@@ -11,13 +11,27 @@ const PROTOCOL_VERSION = '1.3';
 const SCREENSHOT_WORLD_ID = 1005;
 const captures = new WeakMap<WebContents, Promise<Buffer>>();
 const leases = new WeakMap<WebContents, number>();
+const extensionHolds = new WeakSet<WebContents>();
 
 export function attachDebugger(contents: WebContents): void {
   if (!contents.debugger.isAttached()) contents.debugger.attach(PROTOCOL_VERSION);
 }
 
 export function detachDebugger(contents: WebContents): void {
+  if (extensionHolds.has(contents)) return;
   if (!leases.get(contents) && !contents.isDestroyed() && contents.debugger.isAttached()) contents.debugger.detach();
+}
+
+// An extension shares the page's one debugger session with Yalqen, which must not detach it underneath the extension.
+export function holdForExtension(contents: WebContents): void {
+  attachDebugger(contents);
+  extensionHolds.add(contents);
+}
+
+// shortcut: dropping the session also drops an unleased one Yalqen attached meanwhile (tab freezer), as tab overrides already do.
+export function releaseForExtension(contents: WebContents): void {
+  extensionHolds.delete(contents);
+  detachDebugger(contents);
 }
 
 export async function withDebugger<T>(contents: WebContents, operation: () => Promise<T>): Promise<T> {

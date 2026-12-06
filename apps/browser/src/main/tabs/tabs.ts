@@ -138,6 +138,7 @@ export function focusNewTabSearch(contents: WebContents): void {
 }
 
 interface TabManagerOptions {
+  newTabOverride?: () => string | null;
   window: BaseWindow;
   pagePreload: string;
   pageTheme: string;
@@ -535,6 +536,9 @@ export class TabManager {
     }: { activate?: boolean; isPrivate?: boolean; developer?: boolean; space?: string } = {},
   ): TabId {
     if (this.routeAppNavigation(null, url)) return this.activeId ?? '';
+    // Chrome keeps an extension's new tab page out of private windows.
+    if (url === NEW_TAB_URL && !(isPrivate ?? this.options.privateWindow) && !developer)
+      url = this.options.newTabOverride?.() ?? url;
     const upgraded = this.options.upgradeHttp(url);
     const windowMode = isPrivate === undefined && developer === undefined;
     const tab = this.createRecord(
@@ -2157,6 +2161,52 @@ export class TabManager {
 
   isActiveContents(contents: WebContents): boolean {
     return this.activeContents() === contents;
+  }
+
+  extensionControl(contents: WebContents) {
+    const tab = this.tabs.find((candidate) => candidate.view?.webContents === contents);
+    if (!tab) return null;
+    const { id } = tab;
+    return {
+      index: this.here.findIndex((candidate) => candidate.id === id),
+      pinned: tab.pinnedUrl !== null,
+      muted: tab.muted,
+      activate: () => this.activate(id),
+      move: (index: number) => this.move(id, index),
+      duplicate: () => {
+        const copy = this.duplicate(id);
+        return copy ? liveContents(this.find(copy)) : null;
+      },
+      discard: () => this.discard(id),
+      setPinned: (pinned: boolean) => {
+        if ((tab.pinnedUrl !== null) !== pinned) this.togglePin(id);
+      },
+      setMuted: (muted: boolean) => {
+        if (tab.muted !== muted) this.toggleMute(id);
+      },
+      group: tab.group,
+      setGroup: (value: string | null) => {
+        const name = value === null ? null : tabGroupName(value);
+        if (value !== null && !name) return false;
+        if (name && !this.hasGroup(name) && this.groupView().length >= 50) return false;
+        if (tab.group === name) return true;
+        tab.group = name;
+        if (name) this.expandGroup(name);
+        this.changed(true);
+        return true;
+      },
+    };
+  }
+
+  extensionGroups() {
+    return {
+      list: () => this.groupView(),
+      newName: (base: string) => this.newGroupName(base),
+      rename: (name: string, next: string) => name === next || this.renameGroup(name, next),
+      setCollapsed: (name: string, collapsed: boolean) => {
+        if (this.collapsedGroups.has(name) !== collapsed) this.toggleGroup(name);
+      },
+    };
   }
 
   suggestionTabs(): { id: TabId; title: string; url: string }[] {

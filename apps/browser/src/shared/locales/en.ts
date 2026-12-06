@@ -1659,6 +1659,7 @@ export const en = {
   'permissionText.someSites': 'Read and change your data on {sites}',
   'permissionText.someSitesMore': 'Read and change your data on {sites} and {count} more sites',
   'permissionText.blockContent': 'Block content on any page',
+  'permissionText.browsingData': 'Delete your browsing data',
   'permissionText.bookmarks': 'Read and change your bookmarks',
   'permissionText.clipboardRead': 'Read data you copy and paste',
   'permissionText.clipboardWrite': 'Modify data you copy and paste',

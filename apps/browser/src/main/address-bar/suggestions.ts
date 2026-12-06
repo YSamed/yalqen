@@ -65,6 +65,7 @@ export const MAX_SUGGESTIONS = 6;
 const KIND_ORDER: Record<AddressSuggestion['kind'], number> = {
   answer: 0,
   command: 0,
+  extension: 0,
   tab: 1,
   bookmark: 2,
   history: 3,

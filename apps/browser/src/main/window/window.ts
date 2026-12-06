@@ -413,6 +413,7 @@ export class YalqenWindow {
       window: this.window,
       onSubmit: (input, mode, engine) => {
         this.preconnector.cancel();
+        if (!engine && !this.isPrivate && app.extensionBridge.omniboxSubmit(input, mode === 'new-tab')) return;
         if (engine) {
           this.openInput(input, resolveSearchEngine(engine, null), mode === 'new-tab');
           return;
@@ -426,9 +427,17 @@ export class YalqenWindow {
       },
       onDismiss: () => {
         this.preconnector.cancel();
+        app.extensionBridge.omniboxCancel();
         if (!this.tabs.focusActive()) this.uiContents.focus();
       },
       onInput: (input) => {
+        if (
+          !this.isPrivate &&
+          app.extensionBridge.omniboxInput(input, (list) => this.commandBar.showSuggestions(this.window, input, list))
+        ) {
+          this.preconnector.cancel();
+          return;
+        }
         if (isDevCommandInput(input)) {
           this.preconnector.cancel();
           this.commandBar.showSuggestions(this.window, input, matchDevCommands(input));
@@ -547,6 +556,7 @@ export class YalqenWindow {
       onChange: (persist) => {
         this.syncAgentProjectWithTab();
         this.syncExtensionSidePanel();
+        app.extensionBridge.tabsChanged(this.window.id, this.tabs.activeContents());
         if (this.htmlFullScreenTabId && this.htmlFullScreenTabId !== this.tabs.activeTabId) {
           this.htmlFullScreenTabId = null;
           this.syncPageFullScreen();
@@ -618,6 +628,7 @@ export class YalqenWindow {
         return origin !== null && app.permissionsFor(browsing, isPrivate)?.get(origin, 'popups') === 'allow';
       },
       upgradeHttp: (url) => app.httpsOnly.upgrade(url),
+      newTabOverride: () => app.extensionBridge.newTabOverride(),
       httpsOnlyWarning: (https, http) => app.httpsOnly.warn(https, http),
       onProceedHttp: (token, currentUrl) => app.httpsOnly.proceed(token, currentUrl),
       threatGuard: app.threatGuard,
@@ -1648,7 +1659,8 @@ export class YalqenWindow {
     this.commandBar.open(this.commandHost, {
       placeholder: this.app.searchEngine().placeholder,
       mode: 'navigate',
-      value: url === NEW_TAB_URL || url === 'about:blank' ? '' : url,
+      value:
+        url === NEW_TAB_URL || url === 'about:blank' || url === this.app.extensionBridge.newTabOverride() ? '' : url,
       engines: SEARCH_ENGINES.map(({ id, label }) => ({ id, label })),
       material: this.material(),
       accent: this.accent(),
@@ -2617,7 +2629,10 @@ export class YalqenWindow {
 
   private extensionActionHandlers(anchor: AnchorRect) {
     return {
-      openPopup: (url: string) => this.openExtensionPopup(url, anchor),
+      openPopup: (url: string) => {
+        this.app.extensionBridge.invoked(new URL(url).hostname, this.tabs.activeContents());
+        this.openExtensionPopup(url, anchor);
+      },
       openOptions: (url: string) => this.tabs.open(url, { isPrivate: false }),
       clickAction: (id: string) => this.app.extensionBridge.actionClicked(id, this.tabs.activeContents()),
       toggleSidePanel: (id: string) => this.toggleExtensionSidePanel(id),
