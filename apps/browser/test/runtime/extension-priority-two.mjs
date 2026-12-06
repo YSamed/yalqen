@@ -162,7 +162,6 @@ app
     );
     const other = await browsing.extensions.loadExtension(writeExtension('other', { permissions: ['debugger'] }, ''));
     assert.equal(bridge.newTabOverride(), `chrome-extension://${extension.id}/newtab.html`);
-    changed();
 
     const page = new BrowserWindow({ show: false, webPreferences: { session: browsing } });
     windows.push(page);

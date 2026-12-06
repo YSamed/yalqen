@@ -29,6 +29,7 @@ interface Bridge {
   userScripts(method: string, args: unknown[]): Promise<unknown>;
   debuggerCall(method: string, args: unknown[]): Promise<unknown>;
   omnibox(method: string, args: unknown[]): Promise<unknown>;
+  browserCall(namespace: string, method: string, args: unknown[]): Promise<unknown>;
   silentWebAuthFlow(details: unknown): Promise<string>;
   shortcut(suggested: unknown): string;
   subscribe(event: ExtensionBridgeEvent, dispatch: Dispatch): void;
@@ -60,6 +61,8 @@ const bridge: Bridge = {
   contexts: (filter) => ipcRenderer.invoke(ExtensionBridgeChannel.contexts, filter),
   windowCall: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.windowCall, method, args),
   omnibox: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.omnibox, method, args).catch(rethrowPlain),
+  browserCall: (namespace, method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.browserCall, namespace, method, args).catch(rethrowPlain),
   debuggerCall: (method, args) =>
     ipcRenderer.invoke(ExtensionBridgeChannel.debuggerCall, method, args).catch(rethrowPlain),
   userScripts: (method, args) =>
@@ -556,6 +559,107 @@ function installExtensionApis(api: Bridge): void {
       onDetach: event('debugger.onDetach'),
       DetachReason: { CANCELED_BY_USER: 'canceled_by_user', TARGET_CLOSED: 'target_closed' },
       TargetInfoType: { PAGE: 'page', BACKGROUND_PAGE: 'background_page', WORKER: 'worker', OTHER: 'other' },
+    });
+  }
+
+  const browserCall =
+    (namespace: string, method: string) =>
+    (...args: unknown[]) =>
+      settle(
+        api.browserCall(
+          namespace,
+          method,
+          args.filter((arg) => typeof arg !== 'function'),
+        ),
+        lastArgument(args),
+      );
+  const methods = (namespace: string, names: string[]) =>
+    Object.fromEntries(names.map((name) => [name, browserCall(namespace, name)]));
+  if (permissions.includes('sessions'))
+    define(chromeApi, 'sessions', {
+      MAX_SESSION_RESULTS: 25,
+      ...methods('sessions', ['getRecentlyClosed', 'getDevices', 'restore']),
+      onChanged: event('sessions.onChanged'),
+    });
+  if (permissions.includes('topSites')) define(chromeApi, 'topSites', methods('topSites', ['get']));
+  if (permissions.includes('search')) define(chromeApi, 'search', methods('search', ['query']));
+  if (permissions.includes('readingList'))
+    define(chromeApi, 'readingList', {
+      ...methods('readingList', ['addEntry', 'removeEntry', 'updateEntry', 'query']),
+      onEntryAdded: event('readingList.onEntryAdded'),
+      onEntryRemoved: event('readingList.onEntryRemoved'),
+      onEntryUpdated: event('readingList.onEntryUpdated'),
+    });
+  if (permissions.includes('browsingData'))
+    define(
+      chromeApi,
+      'browsingData',
+      methods('browsingData', [
+        'settings',
+        'remove',
+        ...[
+          'Appcache',
+          'Cache',
+          'CacheStorage',
+          'Cookies',
+          'Downloads',
+          'FileSystems',
+          'FormData',
+          'History',
+          'IndexedDB',
+          'LocalStorage',
+          'Passwords',
+          'PluginData',
+          'ServiceWorkers',
+          'WebSQL',
+        ].map((type) => `remove${type}`),
+      ]),
+    );
+  if (permissions.includes('pageCapture'))
+    define(chromeApi, 'pageCapture', {
+      saveAsMHTML: (details: unknown, callback: Callback) =>
+        settle(
+          api
+            .browserCall('pageCapture', 'saveAsMHTML', [details])
+            .then((bytes) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'multipart/related' })),
+          callback,
+        ),
+    });
+  if (permissions.includes('tabCapture'))
+    define(chromeApi, 'tabCapture', {
+      getMediaStreamId: browserCall('tabCapture', 'getMediaStreamId'),
+      getCapturedTabs: (callback: Callback) => settle(Promise.resolve([]), callback),
+      onStatusChanged: event(),
+    });
+  if (permissions.includes('tts')) {
+    const utterances = new Map<string, Listener>();
+    api.subscribe('tts.onUtteranceEvent', (id, utteranceEvent) => {
+      const listener = utterances.get(id as string);
+      if (['end', 'interrupted', 'cancelled', 'error'].includes((utteranceEvent as { type: string }).type))
+        utterances.delete(id as string);
+      try {
+        listener?.(utteranceEvent);
+      } catch (error) {
+        console.error(error);
+      }
+    });
+    define(chromeApi, 'tts', {
+      ...methods('tts', ['getVoices', 'isSpeaking', 'stop', 'pause', 'resume']),
+      speak: (utterance: unknown, options: unknown, callback: Callback) => {
+        if (typeof options === 'function') [options, callback] = [{}, options as Callback];
+        const { onEvent, ...rest } = (typeof options === 'object' && options !== null ? options : {}) as {
+          onEvent?: unknown;
+        };
+        const id = crypto.randomUUID();
+        if (typeof onEvent === 'function') utterances.set(id, onEvent as Listener);
+        return settle(api.browserCall('tts', 'speak', [id, utterance, rest]), callback);
+      },
+      onVoicesChanged: event(),
+      EventType: Object.fromEntries(
+        ['start', 'end', 'word', 'sentence', 'marker', 'interrupted', 'cancelled', 'error', 'pause', 'resume'].map(
+          (type) => [type.toUpperCase(), type],
+        ),
+      ),
     });
   }
 

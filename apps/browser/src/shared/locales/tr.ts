@@ -1670,6 +1670,7 @@ export const tr: Record<MessageKey, string> = {
   'permissionText.someSites': '{sites} üzerindeki verilerinizi okuyup değiştirebilir',
   'permissionText.someSitesMore': '{sites} ve {count} site daha üzerindeki verilerinizi okuyup değiştirebilir',
   'permissionText.blockContent': 'Herhangi bir sayfadaki içeriği engelleyebilir',
+  'permissionText.browsingData': 'Tarama verilerinizi silebilir',
   'permissionText.bookmarks': 'Yer işaretlerinizi okuyup değiştirebilir',
   'permissionText.clipboardRead': 'Kopyalayıp yapıştırdığınız verileri okuyabilir',
   'permissionText.clipboardWrite': 'Kopyalayıp yapıştırdığınız verileri değiştirebilir',

@@ -20,6 +20,7 @@ export const ExtensionBridgeChannel = {
   userScripts: 'yalqen-extension-bridge:user-scripts',
   debuggerCall: 'yalqen-extension-bridge:debugger',
   omnibox: 'yalqen-extension-bridge:omnibox',
+  browserCall: 'yalqen-extension-bridge:browser-call',
   subscribe: 'yalqen-extension-bridge:subscribe',
   event: 'yalqen-extension-bridge:event',
 } as const;
@@ -37,6 +38,11 @@ export type ExtensionBridgeEvent =
   | 'omnibox.onInputEntered'
   | 'omnibox.onInputCancelled'
   | 'debugger.onEvent'
+  | 'sessions.onChanged'
+  | 'readingList.onEntryAdded'
+  | 'readingList.onEntryRemoved'
+  | 'readingList.onEntryUpdated'
+  | 'tts.onUtteranceEvent'
   | 'debugger.onDetach'
   | 'cookies.onChanged'
   | 'windows.onFocusChanged'

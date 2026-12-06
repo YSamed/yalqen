@@ -81,8 +81,10 @@ export class ClosedTabStore {
         this.tabs.push(...data.tabs.slice(-MAX_CLOSED_TABS).flatMap((tab) => sanitize(tab) ?? []));
     } catch {}
   }
+  onChange: (() => void) | null = null;
   changed(): void {
     this.json.schedule(() => this.snapshot());
+    this.onChange?.();
   }
   clearSince(since: number): void {
     const keep = this.tabs.filter((tab) => (tab.closedAt ?? 0) < since);

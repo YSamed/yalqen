@@ -5,6 +5,7 @@ import {
   ipcMain,
   nativeImage,
   Notification,
+  webContents as allWebContents,
   webFrameMain,
   type ContextMenuParams,
   type IpcMainInvokeEvent,
@@ -44,6 +45,8 @@ import type { AddressSuggestion } from '../../shared/command-bar-types.js';
 import { debuggableUrl, DebuggerContexts } from './debugger-policy.js';
 import { holdForExtension, releaseForExtension } from '../devtools/page-debugger.js';
 import { findNativeHost, NativeMessaging, type NativePortOwner } from './native-messaging.js';
+import { ExtensionBrowserApis, pageMhtml, type BrowserApiHost } from './browser-apis.js';
+import { ExtensionSpeech } from './extension-speech.js';
 import {
   planScripts,
   registrationFor,
@@ -54,6 +57,10 @@ import {
   type UserScriptState,
   type WorldProperties,
 } from './user-scripts.js';
+
+function pageOrigin(url: string): string {
+  return URL.canParse(url) ? new URL(url).origin : url;
+}
 
 const ACTION_COMMANDS = new Set(['_execute_action', '_execute_browser_action', '_execute_page_action']);
 
@@ -173,6 +180,11 @@ export class ExtensionBridge {
     { added: string[]; previous: UserScriptState['scripts']; files: UserScriptState['files'] }
   >();
   private readonly announcedTabs = new WeakSet<WebContents>();
+  private browserApis: ExtensionBrowserApis | null = null;
+  private readonly speech = new ExtensionSpeech((extensionId, requestId, event) =>
+    this.sendTo(extensionId, 'tts.onUtteranceEvent', [requestId, event]),
+  );
+  private readonly invokedTabs = new Map<string, Map<number, string>>();
 
   constructor(
     private readonly session: Session,
@@ -254,6 +266,9 @@ export class ExtensionBridge {
     ipcMain.handle(ExtensionBridgeChannel.nativeMessaging, (event, method, args) =>
       this.nativeMessaging(this.frameExtension(event), this.frameOwner(event), method, args),
     );
+    ipcMain.handle(ExtensionBridgeChannel.browserCall, (event, namespace, method, args) =>
+      this.browserCall(this.frameExtension(event), namespace, method, args, event.sender),
+    );
     ipcMain.on(ExtensionBridgeChannel.subscribe, (event) => {
       const contents = event.sender;
       if (contents.session !== session || event.senderFrame !== contents.mainFrame || this.frames.has(contents)) return;
@@ -284,6 +299,8 @@ export class ExtensionBridge {
       this.nativeHosts.disconnectWhere((extensionId) => extensionId === id);
       for (const [contents, { extensionId }] of this.debuggees)
         if (extensionId === id) this.endDebugging(contents, null);
+      this.speech.forget(id);
+      this.invokedTabs.delete(id);
     });
     session.cookies.on('changed', (_event, cookie, cause, removed) => {
       const change = chromeCookieChange(cookie, cause, removed);
@@ -314,6 +331,37 @@ export class ExtensionBridge {
         }
       },
     });
+  }
+
+  attachBrowserApis(host: BrowserApiHost): void {
+    const has = (id: string, permission: string) => this.grant(id).permissions.includes(permission);
+    this.browserApis = new ExtensionBrowserApis(host, (permission, name, args) => {
+      for (const { id } of this.session.extensions.getAllExtensions())
+        if (has(id, permission)) this.deliver(id, name, args);
+    });
+    this.browserApis.sessionsChanged();
+    this.browserApis.readingListChanged();
+  }
+
+  sessionsChanged(): void {
+    this.browserApis?.sessionsChanged();
+  }
+
+  readingListChanged(): void {
+    this.browserApis?.readingListChanged();
+  }
+
+  // Chrome's activeTab: the user invoked the extension on this page, until the tab leaves the page's origin.
+  invoked(extensionId: string, contents: WebContents | null): void {
+    if (!contents || contents.isDestroyed() || contents.session !== this.session || !this.host.isTab(contents)) return;
+    const tabs = this.invokedTabs.get(extensionId) ?? new Map<number, string>();
+    tabs.set(contents.id, pageOrigin(contents.getURL()));
+    this.invokedTabs.set(extensionId, tabs);
+  }
+
+  private wasInvoked(extensionId: string, contents: WebContents): boolean {
+    const origin = this.invokedTabs.get(extensionId)?.get(contents.id);
+    return origin !== undefined && origin === pageOrigin(contents.getURL());
   }
 
   attachNetRequest(rules: NetRequestRules): void {
@@ -388,10 +436,6 @@ export class ExtensionBridge {
   // Yalqen names its groups and has no group events, so a change is found by comparing the lists; a rename made
   // in Yalqen's own interface therefore reads as a removed group and a new one.
   private groupsChanged(windowId: number): void {
-    const wanted = this.session.extensions
-      .getAllExtensions()
-      .some(({ id }) => this.grant(id).permissions.includes('tabGroups'));
-    if (!wanted) return;
     const groups = this.host.groupControl?.(windowId)?.list();
     if (!groups) return;
     const before = this.knownGroups.get(windowId);
@@ -559,18 +603,17 @@ export class ExtensionBridge {
 
   menuItems(contents: WebContents, params: ContextMenuParams): MenuItemConstructorOptions[] {
     if (contents.session !== this.session) return [];
-    return this.session.extensions
-      .getAllExtensions()
-      .flatMap(({ id, name }) =>
-        this.grant(id).permissions.includes('contextMenus')
-          ? this.menus.template(id, name, params, (info) =>
-              this.deliver(id, 'contextMenus.onClicked', [
-                info,
-                this.host.isTab(contents) ? this.tab(contents, id) : undefined,
-              ]),
-            )
-          : [],
-      );
+    return this.session.extensions.getAllExtensions().flatMap(({ id, name }) =>
+      this.grant(id).permissions.includes('contextMenus')
+        ? this.menus.template(id, name, params, (info) => {
+            this.invoked(id, contents);
+            this.deliver(id, 'contextMenus.onClicked', [
+              info,
+              this.host.isTab(contents) ? this.tab(contents, id) : undefined,
+            ]);
+          })
+        : [],
+    );
   }
 
   private permitted(extensionId: string, permission: string): void {
@@ -602,6 +645,7 @@ export class ExtensionBridge {
 
   actionClicked(extensionId: string, contents: WebContents | null): void {
     if (contents && contents.session !== this.session) return;
+    this.invoked(extensionId, contents);
     const tab = contents && this.host.isTab(contents) ? this.tab(contents, extensionId) : undefined;
     this.deliver(extensionId, 'action.onClicked', [tab]);
   }
@@ -742,6 +786,7 @@ export class ExtensionBridge {
     if (contents && contents.session !== this.session) return false;
     const command = this.command(input);
     if (!command) return false;
+    this.invoked(command.extensionId, contents);
     if (ACTION_COMMANDS.has(command.name)) {
       this.host.openAction(command.extensionId, contents);
       return true;
@@ -888,6 +933,9 @@ export class ExtensionBridge {
     );
     worker.ipc.handle(ExtensionBridgeChannel.nativeMessaging, (_event, method, args) =>
       this.nativeMessaging(extensionId, nativeOwner, method, args),
+    );
+    worker.ipc.handle(ExtensionBridgeChannel.browserCall, (_event, namespace, method, args) =>
+      this.browserCall(extensionId, namespace, method, args),
     );
   }
 
@@ -1220,6 +1268,82 @@ export class ExtensionBridge {
       const extensionId = receiver.extensionId();
       if (extensionId && this.grant(extensionId).permissions.includes('webNavigation')) receiver.send(name, [event]);
     }
+  }
+
+  private browserCall(
+    extensionId: string,
+    namespace: unknown,
+    method: unknown,
+    raw: unknown,
+    caller?: WebContents,
+  ): unknown {
+    if (typeof namespace !== 'string' || typeof method !== 'string') throw new Error('Unsupported method');
+    this.permitted(extensionId, namespace);
+    const args = Array.isArray(raw) ? raw : [];
+    if (namespace === 'tts') return this.speech.call(extensionId, method, args);
+    if (namespace === 'search' && method === 'query') return this.search(extensionId, args[0], caller);
+    if (namespace === 'pageCapture' && method === 'saveAsMHTML') return this.saveAsMhtml(extensionId, args[0]);
+    if (namespace === 'tabCapture' && method === 'getMediaStreamId')
+      return this.tabStreamId(extensionId, args[0], caller);
+    if (!this.browserApis) throw new Error(`${namespace} is not available.`);
+    return this.browserApis.call(namespace, method, args, {
+      seesUrls: this.seesUrls(extensionId),
+      tab: (contents) => this.tab(contents, extensionId),
+    });
+  }
+
+  private search(extensionId: string, query: unknown, caller?: WebContents): undefined {
+    const { text, disposition, tabId } = (typeof query === 'object' && query !== null ? query : {}) as Record<
+      string,
+      unknown
+    >;
+    if (disposition !== undefined && tabId !== undefined) throw new Error('Cannot set both disposition and tabId.');
+    const url = this.browserApis?.searchUrl(text);
+    if (!url) throw new Error('search is not available.');
+    if (disposition === 'NEW_TAB' || disposition === 'NEW_WINDOW') {
+      this.create(extensionId, { url, active: true });
+      return undefined;
+    }
+    void this.targetTab(tabId, caller).loadURL(url);
+    return undefined;
+  }
+
+  private saveAsMhtml(extensionId: string, details: unknown): Promise<Uint8Array> {
+    const { tabId } = (typeof details === 'object' && details !== null ? details : {}) as { tabId?: unknown };
+    if (typeof tabId !== 'number') throw new Error('A tabId is required.');
+    const contents = this.targetTab(tabId);
+    const url = contents.getURL();
+    const { permissions, hosts } = this.grant(extensionId);
+    // shortcut: activeTab counts at any time, as in captureVisibleTab.
+    if (!/^https?:/i.test(url) || (!hostPermitted(hosts, url) && !permissions.includes('activeTab')))
+      throw new Error('Cannot access contents of the page.');
+    return pageMhtml(contents);
+  }
+
+  private tabStreamId(extensionId: string, options: unknown, caller?: WebContents): string {
+    const { targetTabId, consumerTabId } = (typeof options === 'object' && options !== null ? options : {}) as Record<
+      string,
+      unknown
+    >;
+    const target = this.targetTab(targetTabId, caller);
+    if (!debuggableUrl(target.getURL()) || !this.wasInvoked(extensionId, target))
+      throw new Error('Extension has not been invoked for the current page (see activeTab permission).');
+    // The id works once and only in the page it was made for, so a worker's id goes to its offscreen document.
+    const consumer =
+      consumerTabId !== undefined
+        ? this.targetTab(consumerTabId)
+        : caller && extensionIdOf(caller.getURL()) === extensionId
+          ? caller
+          : allWebContents
+              .getAllWebContents()
+              .find(
+                (contents) =>
+                  !contents.isDestroyed() &&
+                  contents.getType() === 'remote' &&
+                  extensionIdOf(contents.getURL()) === extensionId,
+              );
+    if (!consumer) throw new Error('No offscreen document to receive the stream.');
+    return target.getMediaSourceId(consumer);
   }
 
   private seesUrls(extensionId: string): boolean {

@@ -2629,7 +2629,10 @@ export class YalqenWindow {
 
   private extensionActionHandlers(anchor: AnchorRect) {
     return {
-      openPopup: (url: string) => this.openExtensionPopup(url, anchor),
+      openPopup: (url: string) => {
+        this.app.extensionBridge.invoked(new URL(url).hostname, this.tabs.activeContents());
+        this.openExtensionPopup(url, anchor);
+      },
       openOptions: (url: string) => this.tabs.open(url, { isPrivate: false }),
       clickAction: (id: string) => this.app.extensionBridge.actionClicked(id, this.tabs.activeContents()),
       toggleSidePanel: (id: string) => this.toggleExtensionSidePanel(id),

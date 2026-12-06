@@ -1580,6 +1580,7 @@ export const zh = {
   'permissionText.someSites': '读取和更改您在 {sites} 上的数据',
   'permissionText.someSitesMore': '读取和更改您在 {sites} 和另外 {count} 个网站上的数据',
   'permissionText.blockContent': '阻止任何页面上的内容',
+  'permissionText.browsingData': '删除您的浏览数据',
   'permissionText.bookmarks': '读取和更改您的书签',
   'permissionText.clipboardRead': '读取您复制和粘贴的数据',
   'permissionText.clipboardWrite': '修改您复制和粘贴的数据',
