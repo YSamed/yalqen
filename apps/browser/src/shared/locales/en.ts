@@ -211,6 +211,7 @@ export const en = {
   'oneTimeCode.none': 'No code found in your open mail tabs',
   'autofill.fillAddress': 'Choose a saved address',
   'autofill.fillCard': 'Choose a saved card',
+  'autofill.manage': 'Manage autofill',
   'autofill.fillOnSite': 'Fill on {host}',
   'autofill.cardReason': 'Manage or fill a saved payment card',
   'autofill.failed': 'Could not save or open the record. Check the fields or retry authentication.',

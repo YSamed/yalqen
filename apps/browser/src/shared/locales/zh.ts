@@ -205,6 +205,7 @@ export const zh = {
   'oneTimeCode.none': '在您打开的邮件标签页中未找到代码',
   'autofill.fillAddress': '选择已保存的地址',
   'autofill.fillCard': '选择已保存的卡',
+  'autofill.manage': '管理自动填充',
   'autofill.fillOnSite': '填写{host}',
   'autofill.cardReason': '管理或填写已保存的支付卡',
   'autofill.failed': '无法保存或打开记录。检查字段或重试身份验证。',
