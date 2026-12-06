@@ -272,18 +272,19 @@ app
     await second.loadURL(`http://localhost:${server.address().port}/elsewhere`);
     assert.match((await run(streamId)).error, /has not been invoked/);
 
-    // tts: CI runners on Linux and Windows have no speech engine, so there the voice list is empty.
+    // Some CI runners enumerate voices even when their audio environment cannot play speech.
     const voices = await run('chrome.tts.getVoices()');
-    if (voices.length > 0) {
-      assert.ok(voices[0].voiceName && voices[0].eventTypes.includes('end'));
+    assert.ok(Array.isArray(voices));
+    for (const voice of voices) assert.ok(voice.voiceName && voice.eventTypes.includes('end'));
+    if (process.platform === 'darwin' && voices.length > 0) {
       assert.equal(await run('chrome.runtime.sendMessage({ speak: true })'), 'ok');
       await eventually(async () => (await seen()).includes('tts:end'));
       assert.deepEqual(
         (await seen()).filter((item) => item.startsWith('tts:') && item !== 'tts:word'),
         ['tts:start', 'tts:end'],
       );
-      assert.equal(await run('chrome.tts.isSpeaking()'), false);
-    } else console.log('SKIP: chrome.tts speech, no voices on this machine');
+    } else console.log('SKIP: real speech playback requires a macOS runner with an installed voice');
+    assert.equal(await run('chrome.tts.isSpeaking()'), false);
 
     console.log('PASS: extension sessions, topSites, readingList, search, browsingData, pageCapture, tabCapture, tts');
   })
