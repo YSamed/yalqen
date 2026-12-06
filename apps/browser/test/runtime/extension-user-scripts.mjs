@@ -38,10 +38,6 @@ async function eventually(predicate) {
   }
 }
 
-const WORKER = `chrome.scripting.registerContentScripts([
-  { id: 'own', js: ['own.js'], matches: ['<all_urls>'], runAt: 'document_end' },
-]).catch(() => {});`;
-
 app
   .whenReady()
   .then(async () => {
@@ -57,10 +53,8 @@ app
         version: '1.0',
         permissions: ['userScripts', 'scripting', 'storage'],
         host_permissions: ['<all_urls>'],
-        background: { service_worker: 'worker.js' },
       }),
     );
-    fs.writeFileSync(path.join(source, 'worker.js'), WORKER);
     fs.writeFileSync(path.join(source, 'own.js'), 'document.documentElement.dataset.own = "yes";');
     fs.writeFileSync(path.join(source, 'page.html'), '<title>Extension page</title>');
 
@@ -102,14 +96,17 @@ app
     const page = new BrowserWindow({ show: false, webPreferences: { session: browsing } });
     windows.push(page);
     await page.loadURL(`chrome-extension://${extension.id}/page.html`);
-    const inWorker = (code) =>
+    const inExtension = (code) =>
       page.webContents.executeJavaScript(code).catch((error) => ({ error: String(error.message ?? error) }));
     const ok = async (code) => {
-      const result = await inWorker(code);
+      const result = await inExtension(code);
       if (result && result.error) throw new Error(result.error);
       return result;
     };
 
+    await ok(`chrome.scripting.registerContentScripts([
+      { id: 'own', js: ['own.js'], matches: ['<all_urls>'], runAt: 'document_end' },
+    ])`);
     assert.equal(await ok(`typeof (self.browser || chrome).userScripts.register`), 'function');
     await ok(`chrome.userScripts.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true })`);
     assert.deepEqual(await ok('chrome.userScripts.getWorldConfigurations()'), [
@@ -120,7 +117,7 @@ app
       { id: 'content', world: 'USER_SCRIPT', allFrames: true, runAt: 'document_start', matches: ['<all_urls>'],
         includeGlobs: ['*/page*', '*/child*'], js: [{ code: "document.documentElement.dataset.iso = 'yes';" }] },
     ])`);
-    const duplicate = await inWorker(
+    const duplicate = await inExtension(
       `chrome.userScripts.register([{ id: 'inject', matches: ['<all_urls>'], js: [{ code: '' }] }])`,
     );
     assert.match(duplicate.error, /Duplicate script ID 'inject'/);
@@ -175,7 +172,7 @@ app
 
     await ok(`chrome.userScripts.update([{ id: 'inject', js: [{ code: 'window.mainMark = "updated";' }] }])`);
     assert.equal((await visit(`${base}page`)).atParse.main, 'updated');
-    const missing = await inWorker(`chrome.userScripts.update([{ id: 'nope', runAt: 'document_end' }])`);
+    const missing = await inExtension(`chrome.userScripts.update([{ id: 'nope', runAt: 'document_end' }])`);
     assert.match(missing.error, /does not exist/);
 
     const executed = await ok(
