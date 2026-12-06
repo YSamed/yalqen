@@ -3,7 +3,7 @@ import type {
   ConfirmApi,
   FindBarApi,
   ImportApi,
-  LoginPickerApi,
+  AutofillPickerApi,
   PeekApi,
   SettingsApi,
   YalqenApi,
@@ -25,7 +25,7 @@ declare global {
     yalqenPeek: PeekApi;
     yalqenConfirm: ConfirmApi;
     yalqenImport: ImportApi;
-    yalqenLoginPicker: LoginPickerApi;
+    yalqenAutofillPicker: AutofillPickerApi;
   }
 
   interface Navigator {

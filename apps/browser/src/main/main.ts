@@ -25,6 +25,7 @@ import {
   HISTORY_URL,
   NEW_TAB_URL,
   IpcChannel,
+  PageChannel,
   type ChromeLayout,
   type ClearDataRequest,
   type ConfirmRequest,
@@ -68,7 +69,7 @@ import {
 } from './library/browser-import.js';
 import { importBookmarksWithDialog, importHistoryWithDialog } from './window/import-dialogs.js';
 import { ConfirmDialog } from './window/confirm-dialog.js';
-import { LoginPicker } from './window/login-picker.js';
+import { AutofillPicker } from './window/autofill-picker.js';
 import { ImportScreen } from './window/import-screen.js';
 import { setPageAccent } from './pages/responses.js';
 import { accentHex } from '../shared/accent.js';
@@ -652,6 +653,19 @@ function startBrowser(): void {
     sessions: [daily, privateBrowsing, developer],
     parentOf: (contents) => windowOf(contents)?.window,
   });
+  const pickerAnchor = (contents: Electron.WebContents, anchor: Electron.Rectangle | null): Electron.Rectangle => {
+    const page = windowOf(contents)?.pageBounds;
+    const zoom = contents.getZoomFactor();
+    // shortcut: assumes the page fills its area unscaled; device emulation can misplace the card until it reports its offset.
+    return page && anchor
+      ? {
+          x: page.x + anchor.x * zoom,
+          y: page.y + anchor.y * zoom,
+          width: anchor.width * zoom,
+          height: anchor.height * zoom,
+        }
+      : { x: 0, y: 0, width: 0, height: 0 };
+  };
   installPasswordHandlers({
     storeFor: (contents) => dataFor(contents)?.passwords ?? null,
     savesPasswords: (contents) =>
@@ -660,21 +674,22 @@ function startBrowser(): void {
       windows.some((window) => window.tabs.hasContents(contents)),
     parentOf: (contents) => settingsParent(contents) ?? windowOf(contents)?.window,
     isSettingsFrame,
-    chooseAccount: (parent, choices, anchor, contents) => {
-      const page = windowOf(contents)?.pageBounds;
-      const zoom = contents.getZoomFactor();
-      // shortcut: assumes the page fills its area unscaled; device emulation can misplace the card until it reports its offset.
-      const rect =
-        page && anchor
-          ? {
-              x: page.x + anchor.x * zoom,
-              y: page.y + anchor.y * zoom,
-              width: anchor.width * zoom,
-              height: anchor.height * zoom,
-            }
-          : { x: 0, y: 0, width: 0, height: 0 };
-      return loginPicker.choose(parent, choices, rect, new URL(contents.mainFrame.url).host, contents);
-    },
+    chooseAccount: (parent, choices, anchor, contents, filter) =>
+      autofillPicker.choose({
+        window: parent,
+        contents,
+        anchor: pickerAnchor(contents, anchor),
+        focus: anchor?.focus,
+        title: t('loginPicker.title', { host: new URL(contents.mainFrame.url).host }),
+        items: choices.map(({ id, username }) => ({
+          id,
+          title: username || t('passwordsPanel.noUsername'),
+          muted: !username,
+        })),
+        filter,
+        manageLabel: t('loginPicker.manage'),
+        manage: () => settingsWindow.open('passwords'),
+      }),
     onChange: () => broadcastPasswords((contents) => dataFor(contents)?.passwords.view() ?? null),
   });
   installAutofillHandlers({
@@ -685,6 +700,22 @@ function startBrowser(): void {
       windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.activeContents() === contents),
     parentOf: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.window,
     changed: () => broadcastAutofill((contents) => dataFor(contents)?.autofill.view() ?? null),
+    choose: (parent, origin, choices, anchor, contents) =>
+      autofillPicker.choose({
+        window: parent,
+        contents,
+        anchor: pickerAnchor(contents, anchor),
+        focus: anchor?.focus,
+        title: t('autofill.fillOnSite', { host: new URL(origin).host }),
+        items: choices.map(({ id, kind, label, detail }) => ({
+          id,
+          title: label,
+          detail,
+          icon: kind === 'card' ? 'card' : 'home',
+        })),
+        manageLabel: t('autofill.manage'),
+        manage: () => settingsWindow.open('autofill'),
+      }),
   });
   installOneTimeCodeHandlers({
     allowed: (contents) =>
@@ -700,6 +731,21 @@ function startBrowser(): void {
             windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
         ),
     parentOf: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.window,
+    choose: (parent, origin, codes, anchor, contents) =>
+      autofillPicker.choose({
+        window: parent,
+        contents,
+        anchor: pickerAnchor(contents, anchor),
+        focus: anchor?.focus,
+        title: t('autofill.fillOnSite', { host: new URL(origin).host }),
+        items: codes.map(({ code, source, context }) => ({
+          id: code,
+          title: code,
+          detail: `${context} · ${source}`,
+          icon: 'key',
+        })),
+        emptyLabel: t('oneTimeCode.none'),
+      }),
   });
 
   const bookmarksChanged = () => {
@@ -867,12 +913,12 @@ function startBrowser(): void {
     accent: () => accentHex(settings.get().accentColor),
     tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
   });
-  const loginPicker = new LoginPicker({
-    preload: preloadPath('login-picker-preload'),
-    page: rendererPath('login-picker.html'),
+  ipcMain.handle(PageChannel.pickerAccent, () => accentHex(settings.get().accentColor));
+  const autofillPicker = new AutofillPicker({
+    preload: preloadPath('autofill-picker-preload'),
+    page: rendererPath('autofill-picker.html'),
     accent: () => accentHex(settings.get().accentColor),
     tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
-    manage: () => settingsWindow.open('passwords'),
   });
   const importScreen = new ImportScreen({
     preload: preloadPath('import-preload'),
@@ -1011,7 +1057,7 @@ function startBrowser(): void {
     commandBar,
     findBar,
     confirmDialog,
-    loginPicker,
+    autofillPicker,
     importScreen,
     history,
     repoPrompt,
@@ -1523,7 +1569,7 @@ function startBrowser(): void {
     commandBar.destroy();
     findBar.destroy();
     confirmDialog.destroy();
-    loginPicker.destroy();
+    autofillPicker.destroy();
     importScreen.destroy();
     extensionPopup.close();
     extensions.stopUpdates();

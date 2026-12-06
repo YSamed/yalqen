@@ -62,14 +62,16 @@ app
     let gate;
     let prompts = 0;
     let anchor;
+    let filter;
     handlers.installPasswordHandlers({
       storeFor: () => store,
       savesPasswords: (contents) => allowed.has(contents),
       isSettingsFrame: () => false,
       parentOf: (contents) => windows.find((window) => window.webContents === contents),
       onChange: () => {},
-      chooseAccount: async (_parent, _choices, rect) => {
+      chooseAccount: async (_parent, _choices, rect, _contents, text) => {
         anchor = rect;
+        filter = text;
         prompts++;
         if (gate) await gate.promise;
         return selected;
@@ -103,7 +105,7 @@ app
     const button = await page.executeJavaScript(
       "(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('[data-yalqen-login-picker]').getBoundingClientRect())",
     );
-    assert.deepEqual(anchor, button);
+    assert.deepEqual(anchor, { ...button, focus: true });
     assert.deepEqual(await page.executeJavaScript('inputEvents'), ['username', 'password']);
     selected = store.choices(origin).find((choice) => choice.username === 'grace').id;
     await clickPicker(page);
@@ -135,6 +137,61 @@ app
     await new Promise((resolve) => setTimeout(resolve, 250));
     assert.equal(await page.executeJavaScript('password.value'), '');
     gate = null;
+
+    const fieldClick = await open(`${origin}/login`);
+    await eventually(fieldClick, "!!document.querySelector('[data-yalqen-login-picker]')");
+    await fieldClick.executeJavaScript(`
+      window.submits = 0;
+      window.pageKeys = 0;
+      document.forms[0].addEventListener('submit', (event) => { submits++; event.preventDefault(); });
+      document.addEventListener('keydown', () => pageKeys++);
+      username.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      username.click();
+    `);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.equal(prompts, 4);
+    gate = {
+      promise: new Promise((resolve) => {
+        release = resolve;
+      }),
+    };
+    await clickPicker(fieldClick, '#username');
+    while (prompts < 5) await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(filter, '');
+    assert.deepEqual(
+      anchor,
+      await fieldClick.executeJavaScript(
+        '(({ x, y, width, height }) => ({ x, y, width, height, focus: false }))(username.getBoundingClientRect())',
+      ),
+    );
+    const press = (contents, keyCode) => {
+      for (const type of ['keyDown', 'char', 'keyUp']) contents.sendInputEvent({ type, keyCode });
+    };
+    press(fieldClick, 'Down');
+    press(fieldClick, 'Enter');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(await fieldClick.executeJavaScript('[submits, pageKeys]'), [0, 0]);
+    release();
+    await eventually(fieldClick, "password.value === 'secret-g' && username.value === 'grace'");
+
+    const plainEnter = await open(`${origin}/login`);
+    await eventually(plainEnter, "!!document.querySelector('[data-yalqen-login-picker]')");
+    await plainEnter.executeJavaScript(`
+      window.enters = 0;
+      document.addEventListener('keydown', (event) => event.key === 'Enter' && enters++);
+    `);
+    gate = {
+      promise: new Promise((resolve) => {
+        release = resolve;
+      }),
+    };
+    await clickPicker(plainEnter, '#username');
+    while (prompts < 6) await new Promise((resolve) => setTimeout(resolve, 30));
+    press(plainEnter, 'Enter');
+    await eventually(plainEnter, 'enters === 1');
+    release();
+    gate = null;
+
     const privatePage = await open(`${origin}/login`, true);
     assert.equal(await privatePage.executeJavaScript("!!document.querySelector('[data-yalqen-login-picker]')"), false);
     const signup = await open(`${origin}/signup`);
