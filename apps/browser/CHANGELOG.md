@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.19](https://github.com/YSamed/yalqen/compare/v0.5.18...v0.5.19) (2026-12-06)
+
+
+### Features
+
+* show saved logins in a themed picker overlay ([#603](https://github.com/YSamed/yalqen/issues/603)) ([2851ff8](https://github.com/YSamed/yalqen/commit/2851ff894ea2636e6488b2d4ad3041f7282b4d70))
+
+
+### Bug Fixes
+
+* drop the extension page tab from external message senders so the claude panel finds its account ([#604](https://github.com/YSamed/yalqen/issues/604)) ([edb45fe](https://github.com/YSamed/yalqen/commit/edb45fe3f8af2ee03b1377bbe2660a9c77d7da75))
+* stop overlays from taking keyboard focus when they load ([#599](https://github.com/YSamed/yalqen/issues/599)) ([7457510](https://github.com/YSamed/yalqen/commit/745751074e7722ee77f9051501c36e35dce47205))
+* strip third-party set-cookie headers so google sign-ins stay signed in ([#601](https://github.com/YSamed/yalqen/issues/601)) ([2e64f47](https://github.com/YSamed/yalqen/commit/2e64f472ef67fedb45a998667d16a90982a2a630))
+
 ## [0.5.18](https://github.com/YSamed/yalqen/compare/v0.5.17...v0.5.18) (2026-12-05)
 
 
