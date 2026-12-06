@@ -31,6 +31,7 @@ const PAGES = {
   command: 'command-preload',
   find: 'find-preload',
   confirm: 'confirm-preload',
+  'autofill-picker': 'autofill-picker-preload',
   import: 'import-preload',
   peek: 'peek-preload',
 };

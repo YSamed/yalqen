@@ -38,8 +38,9 @@ interface PasswordHandlerOptions {
   chooseAccount?: (
     parent: BaseWindow,
     choices: readonly SavedLoginChoice[],
-    anchor: Rectangle | null,
+    anchor: PageAnchor | null,
     contents: WebContents,
+    filter: string,
   ) => Promise<string | null>;
 }
 
@@ -84,12 +85,16 @@ function promptOptions(offer: SaveOffer, { origin, credential }: Submission): Me
       };
 }
 
-function pageRect(value: unknown): Rectangle | null {
+export interface PageAnchor extends Rectangle {
+  focus: boolean;
+}
+
+export function pageRect(value: unknown): PageAnchor | null {
   if (!value || typeof value !== 'object') return null;
-  const { x, y, width, height } = value as Record<string, unknown>;
+  const { x, y, width, height, focus } = value as Record<string, unknown>;
   const numbers = [x, y, width, height];
   return numbers.every((number) => typeof number === 'number' && Number.isFinite(number))
-    ? { x: x as number, y: y as number, width: width as number, height: height as number }
+    ? { x: x as number, y: y as number, width: width as number, height: height as number, focus: focus === true }
     : null;
 }
 
@@ -181,7 +186,7 @@ export function installPasswordHandlers({
     return origin && typeof id === 'string' ? (storeFor(event.sender)?.login(origin, id) ?? null) : null;
   });
   const choosing = new WeakSet<WebContents>();
-  ipcMain.handle(PageChannel.chooseSavedLogin, async (event, anchor: unknown) => {
+  ipcMain.handle(PageChannel.chooseSavedLogin, async (event, anchor: unknown, filter: unknown) => {
     const origin = mainFrameOrigin(event);
     const frame = event.senderFrame;
     const contents = event.sender;
@@ -192,7 +197,13 @@ export function installPasswordHandlers({
     if (!store || choices.length === 0) return null;
     choosing.add(contents);
     try {
-      const id = await chooseAccount(parent, choices, pageRect(anchor), contents);
+      const id = await chooseAccount(
+        parent,
+        choices,
+        pageRect(anchor),
+        contents,
+        typeof filter === 'string' ? filter.slice(0, 200) : '',
+      );
       if (
         !id ||
         contents.isDestroyed() ||

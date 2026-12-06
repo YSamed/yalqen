@@ -39,7 +39,7 @@ import { WEB_STORE_ORIGIN } from '../shared/web-store.js';
 import { selectLogin } from '../shared/login-selection.js';
 import { setupGoogleSignInPage } from './google-sign-in.js';
 import { setupWebStorePage } from './web-store.js';
-import { setupAutofill, stylePickerButton } from './autofill.js';
+import { anchorOf, pickerIsOpen, setupAutofill, stylePickerButton, withPicker } from './autofill.js';
 import { setupTabTransition } from './tab-transition.js';
 import { setupMediaSession } from './media-session.js';
 import { SiteStorageChannel } from '../shared/site-storage.js';
@@ -448,8 +448,6 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
       const mode = pickerMode;
       const generation = mode === 'generate' ? generationFields(fields.password) : null;
       const values = generation?.inputs.map((input) => input.value);
-      const username = fields.username?.value;
-      const password = fields.password.value;
       picking = true;
       pickerButton!.disabled = true;
       try {
@@ -470,28 +468,7 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
           for (const input of current.inputs) setValue(input, generated);
           return;
         }
-        const { x, y, width, height } = pickerButton!.getBoundingClientRect();
-        const login = (await ipcRenderer.invoke(PageChannel.chooseSavedLogin, {
-          x,
-          y,
-          width,
-          height,
-        })) as SubmittedCredential | null;
-        if (
-          !login ||
-          !isFillable(fields.password) ||
-          (fields.username &&
-            (!fields.username.isConnected ||
-              fields.username.disabled ||
-              !isShown(fields.username) ||
-              (fields.username.readOnly && fields.username.value.trim() !== login.username))) ||
-          fields.username?.value !== username ||
-          fields.password.value !== password
-        )
-          return;
-        if (fields.username && !fields.username.readOnly) setValue(fields.username, login.username);
-        setValue(fields.password, login.password);
-        filledPasswords.add(fields.password);
+        await chooseLogin(fields, pickerButton!);
       } catch {
       } finally {
         picking = false;
@@ -534,6 +511,46 @@ function keyIcon(): SVGSVGElement {
   return svg;
 }
 
+async function openLoginChoice(fields: LoginFields, anchor: Element): Promise<void> {
+  if (picking || pickerIsOpen()) return;
+  picking = true;
+  try {
+    await chooseLogin(fields, anchor);
+  } catch {
+  } finally {
+    picking = false;
+  }
+}
+
+async function chooseLogin(fields: LoginFields, anchor: Element): Promise<void> {
+  const password = fields.password.value;
+  const filterField = fields.username && !fields.username.readOnly ? fields.username : null;
+  const login = (await withPicker(
+    () =>
+      ipcRenderer.invoke(
+        PageChannel.chooseSavedLogin,
+        anchorOf(anchor, anchor === pickerButton),
+        filterField?.value ?? '',
+      ),
+    [fields.username, fields.password, pickerHost].filter((field) => field !== null),
+    filterField,
+  )) as SubmittedCredential | null;
+  if (
+    !login ||
+    !isFillable(fields.password) ||
+    fields.password.value !== password ||
+    (fields.username &&
+      (!fields.username.isConnected ||
+        fields.username.disabled ||
+        !isShown(fields.username) ||
+        (fields.username.readOnly && fields.username.value.trim() !== login.username)))
+  )
+    return;
+  if (fields.username && !fields.username.readOnly) setValue(fields.username, login.username);
+  setValue(fields.password, login.password);
+  filledPasswords.add(fields.password);
+}
+
 function generationFields(
   target?: HTMLInputElement,
 ): { password: HTMLInputElement; inputs: HTMLInputElement[]; length: number } | null {
@@ -557,10 +574,12 @@ function generationFields(
 function fillFromGesture(event: Event): void {
   if (!event.isTrusted || !(event.target instanceof Element)) return;
   const field = event.target instanceof HTMLInputElement ? event.target : event.target.closest('label')?.control;
-  if (field instanceof HTMLInputElement) void fillLogin(field, true);
+  if (!(field instanceof HTMLInputElement)) return;
+  savedLogins = null;
+  void fillLogin(field, true, event.type === 'pointerdown');
 }
 
-async function fillLogin(target?: HTMLInputElement, byUser = false): Promise<void> {
+async function fillLogin(target?: HTMLInputElement, byUser = false, openChoice = false): Promise<void> {
   target ??= document.activeElement instanceof HTMLInputElement ? document.activeElement : undefined;
   const generation = generationFields(target);
   if (generation) {
@@ -594,7 +613,10 @@ async function fillLogin(target?: HTMLInputElement, byUser = false): Promise<voi
   if (target !== fields.password && target !== fields.username) return;
   const typed = fields.username?.value;
   const choice = selectLogin(choices, typed ?? '');
-  if (!choice) return;
+  if (!choice) {
+    if (openChoice) await openLoginChoice(fields, target);
+    return;
+  }
   const login = (await ipcRenderer
     .invoke(PageChannel.fillSavedLogin, choice.id)
     .catch(() => null)) as SubmittedCredential | null;
@@ -656,7 +678,22 @@ if (window === window.top && (location.protocol === 'https:' || location.protoco
   document.addEventListener(
     'focusin',
     (event) => {
-      if (event.target instanceof HTMLInputElement) void fillLogin(event.target);
+      if (!(event.target instanceof HTMLInputElement)) return;
+      if (event.isTrusted) savedLogins = null;
+      void fillLogin(event.target);
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'ArrowDown' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const fields = pickerFields;
+      const field = event.target;
+      if (!event.isTrusted || pickerMode !== 'login' || !fields || pickerHost?.hidden) return;
+      if ((field !== fields.password && field !== fields.username) || fields.password.value) return;
+      event.preventDefault();
+      void openLoginChoice(fields, field === fields.password ? fields.password : fields.username!);
     },
     { capture: true },
   );

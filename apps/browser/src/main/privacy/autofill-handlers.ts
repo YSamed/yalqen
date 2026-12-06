@@ -3,7 +3,7 @@ import { t } from '../../shared/i18n.js';
 import { AutofillChannel, PageChannel } from '../../shared/types.js';
 import type { AutofillInfo } from '../../shared/autofill.js';
 import { handleSettingsCall, isSettingsFrame } from '../app/settings-page.js';
-import { confirmOwner } from './password-handlers.js';
+import { confirmOwner, pageRect, type PageAnchor } from './password-handlers.js';
 import { passwordOrigin } from './passwords.js';
 import type { AutofillStore } from './autofill.js';
 interface Host {
@@ -12,7 +12,13 @@ interface Host {
   parentOf(contents: WebContents): BaseWindow | undefined;
   changed(): void;
   authenticate?(reason: string): Promise<boolean>;
-  choose?(parent: BaseWindow, origin: string, choices: AutofillInfo[]): Promise<string | null>;
+  choose?(
+    parent: BaseWindow,
+    origin: string,
+    choices: AutofillInfo[],
+    anchor: PageAnchor | null,
+    contents: WebContents,
+  ): Promise<string | null>;
 }
 function chooseRecord(parent: BaseWindow, origin: string, choices: AutofillInfo[]): Promise<string | null> {
   return new Promise((resolve) => {
@@ -59,7 +65,7 @@ export function installAutofillHandlers({
       cardLabel: t('autofill.fillCard'),
     };
   });
-  ipcMain.handle(PageChannel.chooseAutofill, async (event, kind: unknown) => {
+  ipcMain.handle(PageChannel.chooseAutofill, async (event, kind: unknown, anchor: unknown) => {
     const origin = permitted(event),
       contents = event.sender,
       frame = event.senderFrame,
@@ -83,7 +89,7 @@ export function installAutofillHandlers({
     contents.on('did-start-navigation', navigation);
     choosing.add(contents);
     try {
-      const id = await choose(parent, origin, choices);
+      const id = await choose(parent, origin, choices, pageRect(anchor), contents);
       if (!id || !choices.some((choice) => choice.id === id) || !current()) return null;
       if (kind === 'card' && (!(await authenticate(t('autofill.cardReason'))) || !current())) return null;
       const record = store.read(id);

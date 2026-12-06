@@ -216,6 +216,7 @@ export const tr: Record<MessageKey, string> = {
   'oneTimeCode.none': 'Açık mail sekmelerinde kod bulunamadı',
   'autofill.fillAddress': 'Kayıtlı adres seç',
   'autofill.fillCard': 'Kayıtlı kart seç',
+  'autofill.manage': 'Otomatik doldurmayı yönet',
   'autofill.fillOnSite': '{host} üzerinde doldur',
   'autofill.cardReason': 'Kayıtlı ödeme kartını yönet veya doldur',
   'autofill.failed':
