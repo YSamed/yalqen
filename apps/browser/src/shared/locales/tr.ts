@@ -216,6 +216,7 @@ export const tr: Record<MessageKey, string> = {
   'oneTimeCode.none': 'Açık mail sekmelerinde kod bulunamadı',
   'autofill.fillAddress': 'Kayıtlı adres seç',
   'autofill.fillCard': 'Kayıtlı kart seç',
+  'autofill.manage': 'Otomatik doldurmayı yönet',
   'autofill.fillOnSite': '{host} üzerinde doldur',
   'autofill.cardReason': 'Kayıtlı ödeme kartını yönet veya doldur',
   'autofill.failed':
@@ -1762,6 +1763,8 @@ export const tr: Record<MessageKey, string> = {
   'extensionsPanel.checkingUpdates': 'Kontrol ediliyor…',
   'extensionsPanel.updateComplete': 'Güncelleme kontrolü tamamlandı.',
   'extensionsPanel.updateFailed': 'Güncelleme: {error}',
+  'loginPicker.title': '{host} için kayıtlı girişler',
+  'loginPicker.manage': 'Şifreleri yönet',
   'passwordHandlers.chooseAccount': 'Kayıtlı hesap seç',
   'widgets.media': 'Şu an çalıyor',
   'widgets.play': 'Oynat',

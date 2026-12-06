@@ -137,6 +137,35 @@ function installExtensionApis(api: Bridge): void {
   define(tabs, 'onUpdated', tabUpdated);
   define(tabs, 'onRemoved', tabRemoved);
   define(runtime as unknown as Record<string, unknown>, 'onInstalled', event('runtime.onInstalled'));
+  type ExternalListener = (message: unknown, sender: { tab?: { url?: string } }, sendResponse: unknown) => unknown;
+  type NativeEvent = Record<'addListener' | 'removeListener' | 'hasListener', (listener: ExternalListener) => unknown>;
+  const messageExternal = (runtime as unknown as { onMessageExternal?: NativeEvent }).onMessageExternal;
+  if (messageExternal) {
+    // Electron reports a page framed by a side panel or popup as sent from a tab; Chrome sends no tab there, and
+    // Claude's panel leaves out the account when it sees one.
+    // shortcut: any tab showing an extension page counts as such a host, also an options page opened in a real tab.
+    const wrappers = new WeakMap<ExternalListener, ExternalListener>();
+    const wrap = (listener: ExternalListener) => {
+      let wrapper = wrappers.get(listener);
+      if (!wrapper) {
+        wrapper = (message, sender, sendResponse) => {
+          if (!sender?.tab?.url?.startsWith('chrome-extension://')) return listener(message, sender, sendResponse);
+          const { tab: _extensionHost, ...frameSender } = sender;
+          return listener(message, frameSender, sendResponse);
+        };
+        wrappers.set(listener, wrapper);
+      }
+      return wrapper;
+    };
+    const native = {
+      add: messageExternal.addListener.bind(messageExternal),
+      remove: messageExternal.removeListener.bind(messageExternal),
+      has: messageExternal.hasListener.bind(messageExternal),
+    };
+    define(messageExternal, 'addListener', (listener: ExternalListener) => native.add(wrap(listener)));
+    define(messageExternal, 'removeListener', (listener: ExternalListener) => native.remove(wrap(listener)));
+    define(messageExternal, 'hasListener', (listener: ExternalListener) => native.has(wrap(listener)));
+  }
   define(runtime as unknown as Record<string, unknown>, 'getContexts', (filter: unknown, callback: Callback) =>
     settle(api.contexts(filter), callback),
   );

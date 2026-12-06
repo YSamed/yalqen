@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import cookies from '../../../dist/main/privacy/third-party-cookies.js';
 
-const { headerValues, requestCookieNames, responseCookieNames, siteOf } = cookies;
+const { siteOf } = cookies;
 
 test('sites are registrable domains, public suffixes included', () => {
   assert.equal(siteOf('https://www.example.com/a'), 'example.com');
@@ -30,16 +30,6 @@ test('private public suffixes keep hosted tenants separate', () => {
   assert.notEqual(siteOf('https://first.blogspot.com/'), siteOf('https://second.blogspot.com/'));
 });
 
-test('cookie names are read from request and response headers', () => {
-  assert.deepEqual(requestCookieNames('a=1; b=two=2;  c='), ['a', 'b', 'c']);
-  assert.deepEqual(responseCookieNames(['id=9; Path=/; HttpOnly', ' x = 1 ', '=nameless']), ['id', 'x']);
-  assert.deepEqual(headerValues({ 'Set-Cookie': ['a=1'], 'set-cookie': 'b=2', Other: 'x' }, 'set-cookie'), [
-    'a=1',
-    'b=2',
-  ]);
-  assert.deepEqual(headerValues(undefined, 'set-cookie'), []);
-});
-
 test('cookie listeners are attached only while blocking is on', () => {
   const calls = [];
   const webRequest = Object.fromEntries(
@@ -48,12 +38,14 @@ test('cookie listeners are attached only while blocking is on', () => {
       (...args) => calls.push([name, args.at(-1) !== null]),
     ]),
   );
-  const session = { webRequest, cookies: { remove: async () => {} } };
+  const session = { webRequest };
   cookies.setThirdPartyCookieBlocking(session, false);
   assert.deepEqual(calls, []);
   cookies.setThirdPartyCookieBlocking(session, true);
   cookies.setThirdPartyCookieBlocking(session, true);
   assert.deepEqual(calls, [
+    ['onBeforeSendHeaders', true],
+    ['onHeadersReceived', true],
     ['onBeforeSendHeaders', true],
     ['onHeadersReceived', true],
     ['onCompleted', true],
@@ -64,6 +56,8 @@ test('cookie listeners are attached only while blocking is on', () => {
   assert.deepEqual(calls, [
     ['onBeforeSendHeaders', true],
     ['onHeadersReceived', true],
+    ['onBeforeSendHeaders', true],
+    ['onHeadersReceived', true],
     ['onCompleted', false],
     ['onErrorOccurred', false],
   ]);
@@ -71,7 +65,6 @@ test('cookie listeners are attached only while blocking is on', () => {
 
 function fixture(allowed) {
   const listeners = {};
-  const removed = [];
   const session = {
     webRequest: Object.fromEntries(
       ['onBeforeSendHeaders', 'onHeadersReceived', 'onCompleted', 'onErrorOccurred'].map((name) => [
@@ -81,11 +74,6 @@ function fixture(allowed) {
         },
       ]),
     ),
-    cookies: {
-      remove: async (url, name) => {
-        removed.push([url, name]);
-      },
-    },
   };
   let url = 'https://www.example.com/';
   let destroyed = false;
@@ -106,11 +94,13 @@ function fixture(allowed) {
     });
     return response;
   };
+  const receive = (id, responseHeaders) =>
+    new Promise((resolve) => listeners.onHeadersReceived({ id, url: 'https://x/', responseHeaders }, resolve));
   return {
     session,
     listeners,
-    removed,
     request,
+    receive,
     navigate: (value) => {
       url = value;
     },
@@ -142,33 +132,29 @@ test('cached classification follows page navigation, schemes and unavailable con
   assert.deepEqual(f.request('https://tracker.net/c.js'), {});
 });
 
-test('blocking keeps existing cookie names, removes new response cookies and cleans failed requests', () => {
+test('third-party responses lose every Set-Cookie header and failed requests are forgotten', async () => {
   const f = fixture();
   const url = 'https://tracker.net/p';
   assert.deepEqual(f.request(url, { requestHeaders: { cOoKiE: 'old=1; keep=2', Other: 'x' } }), {
     requestHeaders: { Other: 'x' },
   });
-  f.listeners.onCompleted({ id: 1, url, responseHeaders: { 'Set-Cookie': ['old=2', 'keep=3', 'fresh=4; Path=/'] } });
-  assert.deepEqual(f.removed, [[url, 'fresh']]);
+  assert.deepEqual(await f.receive(1, { 'Set-Cookie': ['SID=anon'], 'set-cookie': ['fresh=4'], Other: ['y'] }), {
+    responseHeaders: { Other: ['y'] },
+  });
+  assert.deepEqual(await f.receive(1, { 'Set-Cookie': ['late=1'] }), {});
+  f.request(url, { id: 4 });
+  assert.deepEqual(await f.receive(4, { Other: ['y'] }), {});
   f.request(url, { id: 2 });
   f.listeners.onErrorOccurred({ id: 2 });
-  f.listeners.onCompleted({ id: 2, url, responseHeaders: { 'Set-Cookie': ['unexpected=1'] } });
-  assert.equal(f.removed.length, 1);
-  f.request(url, { id: 3, requestHeaders: {} });
-  f.listeners.onCompleted({ id: 3, url, responseHeaders: { 'set-cookie': 'fresh=5' } });
-  assert.equal(f.removed.length, 2);
+  assert.deepEqual(await f.receive(2, { 'Set-Cookie': ['unexpected=1'] }), {});
+  assert.deepEqual(await f.receive(3, { 'Set-Cookie': ['first-party=1'] }), {});
 });
 
-test('extension pages keep their cookies and the response cookies they receive', () => {
+test('extension pages keep their cookies and the response cookies they receive', async () => {
   const f = fixture();
   f.navigate('chrome-extension://fcoeoabgfenejglbffodgkkbkcdhcgfn/sidepanel.html');
   assert.deepEqual(f.request('https://claude.ai/api/bootstrap', { resourceType: 'xhr' }), {});
-  f.listeners.onCompleted({
-    id: 1,
-    url: 'https://claude.ai/api/bootstrap',
-    responseHeaders: { 'Set-Cookie': ['s=1'] },
-  });
-  assert.deepEqual(f.removed, []);
+  assert.deepEqual(await f.receive(1, { 'Set-Cookie': ['s=1'] }), {});
   f.navigate('https://www.example.com/');
   assert.deepEqual(f.request('https://claude.ai/api/bootstrap', { id: 2 }), { requestHeaders: { Accept: '*/*' } });
 });
@@ -183,21 +169,17 @@ test('cookie blocking distinguishes hosted tenants and follows tenant navigation
   assert.deepEqual(f.request('https://alice.github.io/script.js'), { requestHeaders: { Accept: '*/*' } });
 });
 
-test('a third-party request redirected to the page site keeps first-party response cookies', () => {
+test('a third-party request redirected to the page site keeps first-party response cookies', async () => {
   const f = fixture();
   f.request('https://tracker.net/redirect');
+  assert.deepEqual(await f.receive(1, { 'Set-Cookie': ['tracker=1'] }), { responseHeaders: {} });
   assert.deepEqual(f.request('https://www.example.com/final'), {});
-  f.listeners.onCompleted({
-    id: 1,
-    url: 'https://www.example.com/final',
-    responseHeaders: { 'Set-Cookie': ['first-party=1'] },
-  });
-  assert.deepEqual(f.removed, []);
+  assert.deepEqual(await f.receive(1, { 'Set-Cookie': ['first-party=1'] }), {});
 
   f.request('https://www.example.com/redirect', { id: 2 });
+  assert.deepEqual(await f.receive(2, { 'Set-Cookie': ['first-party=1'] }), {});
   f.request('https://tracker.net/final', { id: 2 });
-  f.listeners.onCompleted({ id: 2, url: 'https://tracker.net/final', responseHeaders: { 'Set-Cookie': ['fresh=1'] } });
-  assert.deepEqual(f.removed, [['https://tracker.net/final', 'fresh']]);
+  assert.deepEqual(await f.receive(2, { 'Set-Cookie': ['fresh=1'] }), { responseHeaders: {} });
 });
 
 test('domain eviction and independently enabled sessions preserve classification', () => {
@@ -217,12 +199,11 @@ test('domain eviction and independently enabled sessions preserve classification
   assert.deepEqual(a.request('https://example.com/p'), { requestHeaders: { Accept: '*/*' } });
 });
 
-test('a page exception preserves third-party cookies and follows changes without replacing listeners', () => {
+test('a page exception preserves third-party cookies and follows changes without replacing listeners', async () => {
   let allowed = true;
   const f = fixture((url) => allowed && url === 'https://www.example.com/');
   assert.deepEqual(f.request('https://tracker.net/p'), {});
-  f.listeners.onCompleted({ id: 1, url: 'https://tracker.net/p', responseHeaders: { 'Set-Cookie': ['fresh=1'] } });
-  assert.deepEqual(f.removed, []);
+  assert.deepEqual(await f.receive(1, { 'Set-Cookie': ['fresh=1'] }), {});
   allowed = false;
   assert.deepEqual(f.request('https://tracker.net/p'), { requestHeaders: { Accept: '*/*' } });
   allowed = true;
@@ -234,7 +215,6 @@ test('document requests carry the color scheme hint, other requests do not', () 
   const listeners = {};
   const session = {
     webRequest: new Proxy({}, { get: (_, name) => (listener) => (listeners[name] = listener) }),
-    cookies: { remove: async () => {} },
   };
   cookies.setThirdPartyCookieBlocking(
     session,

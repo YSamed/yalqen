@@ -7,6 +7,8 @@ export function createOverlayView(preload?: string): WebContentsView {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      // A freshly loaded overlay (hover preview, tooltip) would otherwise take keyboard focus from the page; interactive overlays focus themselves.
+      focusOnNavigation: false,
     },
   });
   view.setBackgroundColor('#00000000');

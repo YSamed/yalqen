@@ -3,6 +3,7 @@ import { t } from '../../shared/i18n.js';
 import { PageChannel } from '../../shared/types.js';
 import { findOneTimeCodes, isWebmail, MAIL_TEXT_SCRIPT, type OneTimeCode } from '../../shared/one-time-code.js';
 import { passwordOrigin } from './passwords.js';
+import { pageRect, type PageAnchor } from './password-handlers.js';
 
 const MAIL_WORLD_ID = 1040;
 const READ_TIMEOUT = 2_000;
@@ -13,7 +14,13 @@ interface Host {
   parentOf(contents: WebContents): BaseWindow | undefined;
   isMail?(url: string): boolean;
   read?(contents: WebContents): Promise<string>;
-  choose?(parent: BaseWindow, origin: string, codes: OneTimeCode[]): Promise<string | null>;
+  choose?(
+    parent: BaseWindow,
+    origin: string,
+    codes: OneTimeCode[],
+    anchor: PageAnchor | null,
+    contents: WebContents,
+  ): Promise<string | null>;
 }
 
 async function readMail(contents: WebContents): Promise<string> {
@@ -84,7 +91,7 @@ export function installOneTimeCodeHandlers({
     available: Boolean(permitted(event)) && sources(event.sender).length > 0,
     label: t('oneTimeCode.fill'),
   }));
-  ipcMain.handle(PageChannel.chooseOneTimeCode, async (event) => {
+  ipcMain.handle(PageChannel.chooseOneTimeCode, async (event, anchor: unknown) => {
     const origin = permitted(event),
       contents = event.sender,
       frame = event.senderFrame,
@@ -114,7 +121,7 @@ export function installOneTimeCodeHandlers({
         if (codes.length >= 5) break;
       }
       if (!current()) return null;
-      const code = await choose(parent, origin, codes);
+      const code = await choose(parent, origin, codes, pageRect(anchor), contents);
       if (!code || !codes.some((item) => item.code === code) || !current()) return null;
       return code;
     } catch {

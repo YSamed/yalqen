@@ -29,6 +29,51 @@ export interface ConfirmApi {
   answer(answer: ConfirmAnswer): void;
 }
 
+export interface PickerItem {
+  id: string;
+  title: string;
+  detail?: string;
+  icon?: 'card' | 'home' | 'key';
+  muted?: boolean;
+}
+
+export interface PickerRequest {
+  title: string;
+  items: PickerItem[];
+  emptyLabel?: string;
+  manageLabel?: string;
+  // Starting text for lists that narrow as the user types.
+  filter?: string;
+  // The card takes keyboard focus and handles keys itself instead of the page forwarding them.
+  focus?: boolean;
+}
+
+export interface AutofillPickerOpen extends PickerRequest {
+  token: number;
+  accent: string;
+  tint: string | null;
+}
+
+export type PickerKey = 'ArrowUp' | 'ArrowDown' | 'Enter' | 'Escape';
+
+export const AutofillPickerChannel = {
+  open: 'yalqen-autofill-picker:open',
+  key: 'yalqen-autofill-picker:key',
+  filter: 'yalqen-autofill-picker:filter',
+  size: 'yalqen-autofill-picker:size',
+  answer: 'yalqen-autofill-picker:answer',
+  manage: 'yalqen-autofill-picker:manage',
+} as const;
+
+export interface AutofillPickerApi {
+  onOpen(listener: (open: AutofillPickerOpen) => void): () => void;
+  onKey(listener: (key: PickerKey) => void): () => void;
+  onFilter(listener: (text: string) => void): () => void;
+  size(token: number, width: number, height: number): void;
+  answer(token: number, id: string | null): void;
+  manage(token: number): void;
+}
+
 export interface BrowserImportResult {
   bookmarks: number;
   visits: number;
