@@ -11,9 +11,9 @@ const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-ex
 app.setPath('userData', path.join(profile, 'profile'));
 const windows = [];
 const deadline = setTimeout(() => app.exit(1), 30000);
-const server = http.createServer((req, res) => {
+const server = http.createServer((_req, res) => {
   res.setHeader('Content-Type', 'text/html');
-  res.end(`<title>${req.url}</title>`);
+  res.end('<title>Tab controls test page</title>');
 });
 process.on('uncaughtException', (error) => {
   console.error(error);

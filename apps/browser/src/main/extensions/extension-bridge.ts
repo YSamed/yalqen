@@ -90,7 +90,7 @@ const GROUP_COLORS = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple'
 // Chrome marks up suggestion descriptions with <match>, <dim> and <url>; Yalqen shows the plain text.
 function omniboxSuggestion(keyword: string, content: string, description: string, name: string): AddressSuggestion {
   const title = description
-    .replace(/<[^>]*>/g, '')
+    .replace(/<\/?(?:match|dim|url)>/g, '')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')

@@ -34,17 +34,29 @@ test('a host message over 1 MB is refused', () => {
 });
 
 test('the host manifest must allow the extension origin', () => {
-  const manifest = (origins) =>
-    JSON.stringify({ name: 'org.keepassxc.keepassxc_browser', type: 'stdio', path: 'proxy', allowed_origins: origins });
-  const host = hostFromManifest(manifest([ORIGIN]), '/hosts/x.json', 'org.keepassxc.keepassxc_browser', ID);
+  const name = 'org.keepassxc.keepassxc_browser';
+  const manifest = (origins) => JSON.stringify({ name, type: 'stdio', path: '/hosts/proxy', allowed_origins: origins });
+  const host = hostFromManifest(manifest([ORIGIN]), '/hosts/x.json', name, ID, 'darwin');
   assert.deepEqual(host, { path: '/hosts/proxy', origin: ORIGIN });
-  assert.throws(
-    () => hostFromManifest(manifest(['chrome-extension://other/']), '/x.json', 'org.keepassxc.keepassxc_browser', ID),
-    { message: NATIVE_HOST_FORBIDDEN },
-  );
-  assert.throws(() => hostFromManifest(manifest([ORIGIN]), '/x.json', 'other.name', ID), {
+  assert.throws(() => hostFromManifest(manifest(['chrome-extension://other/']), '/x.json', name, ID, 'darwin'), {
+    message: NATIVE_HOST_FORBIDDEN,
+  });
+  assert.throws(() => hostFromManifest(manifest([ORIGIN]), '/x.json', 'other.name', ID, 'darwin'), {
     message: NATIVE_HOST_NOT_FOUND,
   });
+});
+
+test('only Windows host manifests can use paths relative to the manifest', () => {
+  const manifest = JSON.stringify({ name: 'a.b', type: 'stdio', path: 'proxy.exe', allowed_origins: [ORIGIN] });
+  assert.deepEqual(hostFromManifest(manifest, 'C:\\hosts\\a.b.json', 'a.b', ID, 'win32'), {
+    path: 'C:\\hosts\\proxy.exe',
+    origin: ORIGIN,
+  });
+  for (const platform of ['darwin', 'linux']) {
+    assert.throws(() => hostFromManifest(manifest, '/hosts/a.b.json', 'a.b', ID, platform), {
+      message: NATIVE_HOST_NOT_FOUND,
+    });
+  }
 });
 
 test('Yalqen reads its own folder before the Chrome folders on macOS', () => {

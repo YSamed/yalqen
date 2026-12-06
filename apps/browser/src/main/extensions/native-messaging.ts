@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join, posix, win32 } from 'node:path';
 
 export const NATIVE_HOST_NOT_FOUND = 'Specified native messaging host not found.';
 export const NATIVE_HOST_FORBIDDEN = 'Access to the specified native messaging host is forbidden.';
@@ -46,6 +46,7 @@ export interface NativeHost {
 }
 
 export function manifestCandidates(name: string, platform: string, home: string, userData: string): string[] {
+  const { join } = platform === 'win32' ? win32 : posix;
   const dirs = BROWSER_DIRS[platform];
   const own = join(userData, 'NativeMessagingHosts');
   if (!dirs) return [join(own, `${name}.json`)];
@@ -61,16 +62,24 @@ function registryManifest(key: string): Promise<string | null> {
   });
 }
 
-export function hostFromManifest(raw: string, manifestPath: string, name: string, extensionId: string): NativeHost {
+export function hostFromManifest(
+  raw: string,
+  manifestPath: string,
+  name: string,
+  extensionId: string,
+  platform: string = process.platform,
+): NativeHost {
   const manifest = JSON.parse(raw) as { name?: unknown; path?: unknown; type?: unknown; allowed_origins?: unknown };
   const origin = `chrome-extension://${extensionId}/`;
   if (manifest.name !== name || manifest.type !== 'stdio' || typeof manifest.path !== 'string')
     throw new Error(NATIVE_HOST_NOT_FOUND);
   if (!Array.isArray(manifest.allowed_origins) || !manifest.allowed_origins.includes(origin))
     throw new Error(NATIVE_HOST_FORBIDDEN);
+  const paths = platform === 'win32' ? win32 : posix;
+  if (paths.isAbsolute(manifest.path)) return { path: manifest.path, origin };
   // Only Windows manifests may name a path relative to the manifest file.
-  const path = isAbsolute(manifest.path) ? manifest.path : resolve(dirname(manifestPath), manifest.path);
-  return { path, origin };
+  if (platform !== 'win32' || manifest.path === '') throw new Error(NATIVE_HOST_NOT_FOUND);
+  return { path: paths.resolve(paths.dirname(manifestPath), manifest.path), origin };
 }
 
 export async function findNativeHost(
@@ -93,9 +102,7 @@ export async function findNativeHost(
     const raw = await readFile(manifestPath, 'utf8').catch(() => null);
     if (raw === null) continue;
     try {
-      const host = hostFromManifest(raw, manifestPath, name, extensionId);
-      if (platform !== 'win32' && !isAbsolute(host.path)) continue;
-      return host;
+      return hostFromManifest(raw, manifestPath, name, extensionId, platform);
     } catch (error) {
       if ((error as Error).message === NATIVE_HOST_FORBIDDEN) throw error;
     }

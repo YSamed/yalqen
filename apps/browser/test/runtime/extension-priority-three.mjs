@@ -14,7 +14,9 @@ const windows = [];
 const deadline = setTimeout(() => app.exit(1), 40000);
 const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'text/html');
-  res.end(`<title>${req.url}</title><h1>page ${req.url}</h1>`);
+  res.end(
+    req.url === '/second' ? '<title>Second page</title><h1>page /second</h1>' : '<title>Extension test page</title>',
+  );
 });
 process.on('uncaughtException', (error) => {
   console.error(error);

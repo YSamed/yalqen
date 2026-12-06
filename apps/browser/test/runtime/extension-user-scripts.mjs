@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => {
     );
     return;
   }
-  res.end(`<title>${req.url}</title>
+  res.end(`<title>User scripts test page</title>
 <script>window.atParse = { main: window.mainMark, iso: document.documentElement.dataset.iso, limited: window.limitedMark };
 addEventListener('message', (event) => (window.child = event.data));</script>
 <iframe src="http://localhost:${server.address().port}/child"></iframe>`);
