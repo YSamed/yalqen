@@ -108,7 +108,7 @@ app
       // local document redirect first and otherwise falls through to the threat guard.
       const threatBlocked = () => false;
       session.webRequest.onBeforeRequest((details, callback) =>
-        callback(localPages.localPageRedirect(details) ?? { cancel: threatBlocked(details) }),
+        callback(localPages.localPageGate(details, true, threatBlocked(details))),
       );
       await window.loadURL(page);
       const run = (script) => window.webContents.executeJavaScript(script, true);
@@ -136,6 +136,38 @@ app
         })()`),
         ['blocked', 'blocked'],
       );
+      // A CORS-mode image or stylesheet must fail to load, or it would come back
+      // untainted and readable.
+      assert.deepEqual(
+        await run(`(async () => {
+          const load = (element) =>
+            new Promise((resolve) => {
+              element.onload = () => resolve(element);
+              element.onerror = () => resolve(null);
+              setTimeout(resolve, 2000, null);
+            });
+          const image = new Image();
+          image.crossOrigin = 'anonymous';
+          image.src = 'image.png';
+          let pixels = 'blocked';
+          if (await load(image)) {
+            const context = document.createElement('canvas').getContext('2d');
+            context.drawImage(image, 0, 0);
+            try { context.getImageData(0, 0, 1, 1); pixels = 'read'; } catch {}
+          }
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.crossOrigin = 'anonymous';
+          link.href = 'style.css';
+          document.head.append(link);
+          let rules = 'blocked';
+          if (await load(link)) {
+            try { link.sheet.cssRules; rules = 'read'; } catch {}
+          }
+          return [pixels, rules];
+        })()`),
+        ['blocked', 'blocked'],
+      );
       // Fragment links and relative History API calls resolve against the document
       // origin, not the resource origin.
       assert.deepEqual(
@@ -156,6 +188,21 @@ app
       );
       const found = await run(PROBE);
       for (const [way, result] of Object.entries(found)) assert.equal(result, 'blocked', way);
+
+      // Another origin in the same session cannot read the document or its resources.
+      const documentAddress = window.webContents.getURL();
+      const foreign = new BrowserWindow({ show: false, webPreferences: { session, sandbox: true } });
+      await foreign.loadURL('data:text/html,<p>foreign</p>');
+      const resourceAddress = documentAddress.replace('.doc/index.html', '.res/image.png');
+      assert.deepEqual(
+        await foreign.webContents.executeJavaScript(
+          `Promise.all(${JSON.stringify([documentAddress, resourceAddress])}.map((address) =>
+            fetch(address).then((response) => (response.ok ? 'read' : 'blocked'), () => 'blocked')))`,
+          true,
+        ),
+        ['blocked', 'blocked'],
+      );
+      foreign.destroy();
       window.webContents.setWindowOpenHandler(() => ({
         action: 'allow',
         overrideBrowserWindowOptions: { show: false, webPreferences: { session, sandbox: true } },

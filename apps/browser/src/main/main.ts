@@ -90,7 +90,7 @@ import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
 import { serveInterface } from './pages/interface-pages.js';
-import { clearLocalPages, localPageGate, localPageRedirect, initializeLocalPages } from './pages/local-pages.js';
+import { clearLocalPages, localPageGate, localPageVerdict, initializeLocalPages } from './pages/local-pages.js';
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
 import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
@@ -931,7 +931,7 @@ function startBrowser(): void {
     (session, url) => siteProtections.isAllowed('adBlocking', url, session === privateBrowsing),
     (details) => threatGuard.blocked(details),
     (session, details) => netRequest.decide(session, details),
-    (session, details) => localPageRedirect(details, session !== privateBrowsing),
+    (session, details) => localPageVerdict(details, session !== privateBrowsing),
   );
   adBlocker.setEnabled(settings.get().adBlocking);
   const searchEngine = () => resolveSearchEngine(settings.get().searchEngine, settings.get().customSearchTemplate);

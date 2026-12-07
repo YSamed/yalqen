@@ -35,7 +35,7 @@ export class AdBlocker {
     private readonly localFile: (
       session: Session,
       details: OnBeforeRequestListenerDetails,
-    ) => { redirectURL: string } | null = () => null,
+    ) => { redirectURL: string } | { cancel: true } | null = () => null,
   ) {}
 
   setEnabled(enabled: boolean): void {

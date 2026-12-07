@@ -22,6 +22,8 @@ const xhtml = write(
 );
 write('page/style.css', 'body { color: red }');
 write('page/script.js', 'window.scriptRan = true');
+write('page/module.mjs', 'export default 1');
+write('page/font.woff2', 'font');
 write('page/image.png', fs.readFileSync('resources/icon-512.png'));
 write('page/child.html', '<p>child</p>');
 write('page/data.json', '{"ok":true}');
@@ -103,19 +105,34 @@ test('a non-document path at the document origin is refused', async () => {
   assert.equal(image.status, 404);
 });
 
-test('own resources load with their content types and allow cross-origin loads', async () => {
+test('own resources load with their content types; only scripts allow the document origin', async () => {
   const address = localPages.openLocalPage(page);
   const token = tokenOf(address);
-  for (const [name, type] of [
-    ['image.png', 'image/png'],
-    ['style.css', 'text/css; charset=utf-8'],
-    ['script.js', 'text/javascript; charset=utf-8'],
+  for (const [name, type, cors] of [
+    ['image.png', 'image/png', null],
+    ['style.css', 'text/css; charset=utf-8', null],
+    ['script.js', 'text/javascript; charset=utf-8', `yalqen-local://${token}.doc`],
   ]) {
     const response = await localPages.serveLocalRequest(resUrl(token, name), new Headers());
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), new RegExp(type.split(';')[0]));
-    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    assert.equal(response.headers.get('access-control-allow-origin'), cors);
   }
+});
+
+test('CORS-mode requests are refused except own module scripts and fonts', async () => {
+  const address = localPages.openLocalPage(page);
+  const token = tokenOf(address);
+  const own = `yalqen-local://${token}.doc`;
+  const request = (url, origin) => localPages.serveLocalRequest(url, new Headers({ origin }));
+  assert.equal((await request(resUrl(token, 'image.png'), own)).status, 404);
+  assert.equal((await request(resUrl(token, 'style.css'), own)).status, 404);
+  assert.equal((await request(resUrl(token, 'module.mjs'), own)).status, 200);
+  assert.equal((await request(resUrl(token, 'font.woff2'), own)).status, 200);
+  assert.equal((await request(resUrl(token, 'module.mjs'), 'https://example.com')).status, 404);
+  assert.equal((await request(resUrl(token, 'module.mjs'), 'null')).status, 404);
+  assert.equal((await request(address, own)).status, 404);
+  assert.equal((await request(address, 'https://example.com')).status, 404);
 });
 
 test('a document reached through a resource or another document origin moves to its own origin', async () => {
@@ -272,4 +289,21 @@ test('the request gate lets a document redirect win over the threat verdict', ()
   assert.deepEqual(localPages.localPageGate({ url: pathToFileURL(pdf).href, resourceType: 'mainFrame' }, true, false), {
     cancel: false,
   });
+});
+
+test('only the own document origin loads subresources from its resource origin', () => {
+  const address = localPages.openLocalPage(page);
+  const token = tokenOf(address);
+  const own = { origin: `yalqen-local://${token}.doc` };
+  const verdict = (url, resourceType, frame) => localPages.localPageVerdict({ url, resourceType, frame });
+  assert.equal(verdict(resUrl(token, 'image.png'), 'image', own), null);
+  assert.equal(verdict(resUrl(token, 'script.js'), 'script', own), null);
+  assert.equal(verdict(address, 'mainFrame', null), null);
+  assert.equal(verdict(resUrl(token, 'child.html'), 'subFrame', { origin: 'https://example.com' }), null);
+  assert.deepEqual(verdict(resUrl(token, 'image.png'), 'xhr', { origin: 'https://example.com' }), { cancel: true });
+  assert.deepEqual(verdict(resUrl(token, 'image.png'), 'image', { origin: 'https://example.com' }), { cancel: true });
+  assert.deepEqual(verdict(resUrl(token, 'image.png'), 'xhr', own), { cancel: true });
+  assert.deepEqual(verdict(resUrl(token, 'image.png'), 'image', null), { cancel: true });
+  assert.deepEqual(verdict(address, 'xhr', { origin: 'https://example.com' }), { cancel: true });
+  assert.equal(verdict('https://example.com/', 'xhr', own), null);
 });

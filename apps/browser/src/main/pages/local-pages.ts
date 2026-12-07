@@ -22,6 +22,12 @@ const RES_SUFFIX = '.res';
 const MAX_ENTRIES = 256;
 const STORE_VERSION = 2;
 const DOCUMENT_EXTENSIONS = new Set(['.html', '.htm', '.xhtml', '.svg']);
+// Electron does not enforce CORS on protocol.handle responses: a CORS-mode request
+// (one that carries Origin) reads the body back whatever the response headers say.
+// So the handler refuses every CORS-mode request except module scripts and fonts
+// from the document's own origin; <img crossorigin> or <link crossorigin> would
+// otherwise read pixels or rules, and another origin could read the bytes.
+const CORS_EXTENSIONS = new Set(['.js', '.mjs', '.woff', '.woff2', '.ttf', '.otf']);
 const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -279,13 +285,13 @@ function injectSvgBase(markup: string, base: string): string {
 function responseHeaders(
   contentType: string,
   length?: number,
-  options: { cors?: boolean } = {},
+  options: { corsOrigin?: string } = {},
 ): Record<string, string> {
   return {
     'content-type': contentType,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    ...(options.cors ? { 'access-control-allow-origin': '*' } : {}),
+    ...(options.corsOrigin ? { 'access-control-allow-origin': options.corsOrigin, vary: 'origin' } : {}),
     ...(length === undefined ? {} : { 'content-length': String(length) }),
   };
 }
@@ -345,14 +351,56 @@ export function localPageRedirect(
   return target ? { redirectURL: target } : null;
 }
 
-// The request gate used by main.ts: a local document redirect wins over the
-// session's other verdict (the threat guard on the developer session).
+interface LocalRequestDetails {
+  url: string;
+  resourceType: string;
+  frame?: { origin: string } | null;
+}
+
+const SUBRESOURCE_TYPES = new Set(['image', 'stylesheet', 'script', 'font', 'media']);
+
+function frameOrigin(details: LocalRequestDetails): string | null {
+  try {
+    return details.frame?.origin ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Electron treats a fetch of this scheme from any page as readable, and does not
+// always send Origin, so the handler alone cannot tell a page's own <img> from a
+// foreign page reading the directory. Only the page's own document origin may load
+// subresources from its resource origin, and only as subresources.
+function localResourceAllowed(details: LocalRequestDetails): boolean {
+  if (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') return true;
+  let host: string;
+  try {
+    host = new URL(details.url).host;
+  } catch {
+    return false;
+  }
+  if (!host.endsWith(RES_SUFFIX) || !SUBRESOURCE_TYPES.has(details.resourceType)) return false;
+  return frameOrigin(details) === `${LOCAL_SCHEME}://${host.slice(0, -RES_SUFFIX.length)}${DOC_SUFFIX}`;
+}
+
+// The verdict for local requests in every browsing session's request gate: redirect
+// a file: document, refuse a foreign read of the local scheme, otherwise no say.
+export function localPageVerdict(
+  details: LocalRequestDetails,
+  persist = true,
+): { redirectURL: string } | { cancel: true } | null {
+  if (details.url.startsWith(`${LOCAL_SCHEME}:`)) return localResourceAllowed(details) ? null : { cancel: true };
+  return localPageRedirect(details, persist);
+}
+
+// The request gate used by main.ts: a local verdict wins over the session's other
+// verdict (the threat guard on the developer session).
 export function localPageGate(
-  details: { url: string; resourceType: string },
+  details: LocalRequestDetails,
   persist: boolean,
   blocked: boolean,
 ): { redirectURL: string } | { cancel: boolean } {
-  return localPageRedirect(details, persist) ?? { cancel: blocked };
+  return localPageVerdict(details, persist) ?? { cancel: blocked };
 }
 
 export async function serveLocalRequest(address: string, headers: Headers): Promise<Response> {
@@ -388,6 +436,10 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
   const target = inside(entry.directory, relative);
   if (!target) return notFound();
   const extension = path.extname(target).toLowerCase();
+  const pageOrigin = `${LOCAL_SCHEME}://${token}${DOC_SUFFIX}`;
+  const requestOrigin = headers.get('origin');
+  if (requestOrigin !== null && (documentOrigin || requestOrigin !== pageOrigin || !CORS_EXTENSIONS.has(extension)))
+    return notFound();
 
   if (documentOrigin) {
     if (target !== entry.file) {
@@ -430,6 +482,7 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
   const info = await fs.stat(target).catch(() => null);
   if (!info?.isFile()) return notFound();
   const contentType = CONTENT_TYPES[extension] ?? 'application/octet-stream';
+  const corsOrigin = CORS_EXTENSIONS.has(extension) ? pageOrigin : undefined;
   const range = headers.get('range');
   if (range) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
@@ -452,7 +505,7 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
         return new Response(Readable.toWeb(createReadStream(target, { start, end })) as unknown as ReadableStream, {
           status: 206,
           headers: {
-            ...responseHeaders(contentType, end - start + 1, { cors: true }),
+            ...responseHeaders(contentType, end - start + 1, { corsOrigin }),
             'accept-ranges': 'bytes',
             'content-range': `bytes ${start}-${end}/${info.size}`,
           },
@@ -462,7 +515,7 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
     }
   }
   return new Response(Readable.toWeb(createReadStream(target)) as unknown as ReadableStream, {
-    headers: { ...responseHeaders(contentType, info.size, { cors: true }), 'accept-ranges': 'bytes' },
+    headers: { ...responseHeaders(contentType, info.size, { corsOrigin }), 'accept-ranges': 'bytes' },
   });
 }
 
