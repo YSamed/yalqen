@@ -32,6 +32,10 @@ export class AdBlocker {
       session: Session,
       details: OnBeforeRequestListenerDetails,
     ) => NetRequestVerdict | null = () => null,
+    private readonly localFile: (
+      session: Session,
+      details: OnBeforeRequestListenerDetails,
+    ) => { redirectURL: string } | null = () => null,
   ) {}
 
   setEnabled(enabled: boolean): void {
@@ -136,6 +140,11 @@ export class AdBlocker {
   private applyRequestGate(): void {
     for (const session of this.sessions) {
       session.webRequest.onBeforeRequest((details, callback) => {
+        const local = this.localFile(session, details);
+        if (local) {
+          callback(local);
+          return;
+        }
         const verdict = this.blocked(details) ? { cancel: true } : this.extensionRules(session, details);
         if (verdict) callback(verdict);
         else if (this.wanted && this.blocker) this.blocker.onBeforeRequest(details, callback);

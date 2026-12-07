@@ -90,6 +90,7 @@ import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
 import { serveInterface } from './pages/interface-pages.js';
+import { localPageRedirect, initializeLocalPages } from './pages/local-pages.js';
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
 import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
@@ -218,6 +219,7 @@ app.commandLine.appendSwitch('enable-features', 'SpareRendererForSitePerProcess'
 
 function startBrowser(): void {
   const userData = app.getPath('userData');
+  initializeLocalPages(userData);
   app.userAgentFallback = chromeUserAgent(app.userAgentFallback);
   serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
   const sessions = openBrowsingSessions();
@@ -924,8 +926,12 @@ function startBrowser(): void {
     (session, url) => siteProtections.isAllowed('adBlocking', url, session === privateBrowsing),
     (details) => threatGuard.blocked(details),
     (session, details) => netRequest.decide(session, details),
+    (session, details) => localPageRedirect(details, session !== privateBrowsing && session !== developer),
   );
   adBlocker.setEnabled(settings.get().adBlocking);
+  // Developer windows turn ad blocking off, so their session has no request gate of
+  // its own; local documents still need the isolated origin there.
+  developer.webRequest.onBeforeRequest((details, callback) => callback(localPageRedirect(details, false) ?? {}));
   const searchEngine = () => resolveSearchEngine(settings.get().searchEngine, settings.get().customSearchTemplate);
   const commandBar = new CommandBar({
     preload: preloadPath('command-preload'),
