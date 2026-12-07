@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.20](https://github.com/YSamed/yalqen/compare/v0.5.19...v0.5.20) (2026-12-07)
+
+
+### Bug Fixes
+
+* follow firefox two-week cadence in google sign-in user agent ([#610](https://github.com/YSamed/yalqen/issues/610)) ([81a09bd](https://github.com/YSamed/yalqen/commit/81a09bd4fb74d91f3fa9f280f16051015287d240))
+
 ## [0.5.19](https://github.com/YSamed/yalqen/compare/v0.5.18...v0.5.19) (2026-12-06)
 
 
