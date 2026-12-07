@@ -25,6 +25,7 @@ function withDir(run) {
 test('web pages and files can be bookmarked', () => {
   assert.equal(canBookmark('https://a.com/'), true);
   assert.equal(canBookmark('file:///tmp/a.html'), true);
+  assert.equal(canBookmark('yalqen-local://token.doc/index.html'), true);
   assert.equal(canBookmark('yalqen://newtab/'), false);
   assert.equal(canBookmark('javascript:alert(1)'), false);
 });

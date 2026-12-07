@@ -132,3 +132,40 @@ test('scriptlets sharing global helpers can be injected one after another', asyn
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the local document redirect wins over the threat and extension gates', () => {
+  const session = {
+    webRequest: {
+      onBeforeRequest(listener) {
+        this.listener = listener;
+      },
+      onBeforeSendHeaders() {},
+      onHeadersReceived() {},
+    },
+  };
+  const cache = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-')), 'filters.bin');
+  const blocker = new adblock.AdBlocker(
+    [session],
+    cache,
+    () => false,
+    () => true,
+    () => ({ cancel: true }),
+    (_session, details) =>
+      details.url.startsWith('file:') ? { redirectURL: 'yalqen-local://localdoc/token/index.html' } : null,
+  );
+  try {
+    blocker.setEnabled(false);
+    const answer = (details) => {
+      let value;
+      session.webRequest.listener(details, (result) => (value = result));
+      return value;
+    };
+    assert.deepEqual(answer({ url: 'file:///page/index.html', resourceType: 'mainFrame' }), {
+      redirectURL: 'yalqen-local://localdoc/token/index.html',
+    });
+    assert.deepEqual(answer({ url: 'https://example.com/', resourceType: 'mainFrame' }), { cancel: true });
+  } finally {
+    blocker.destroy();
+    fs.rmSync(path.dirname(cache), { recursive: true, force: true });
+  }
+});

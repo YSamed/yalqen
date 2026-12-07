@@ -5,6 +5,7 @@ const EXPLICIT_SCHEMES = new Set([
   'http:',
   'https:',
   'file:',
+  'yalqen-local:',
   'about:',
   'data:',
   'view-source:',

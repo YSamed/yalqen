@@ -5,6 +5,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { ImportSource } from './browser-import.js';
 import { JsonFile } from '../storage/json-file.js';
+import { LOCAL_SCHEME } from '../pages/local-pages.js';
 import { searchKey } from '../address-bar/suggestions.js';
 
 export interface Bookmark {
@@ -49,7 +50,7 @@ const MAX_BULK_BOOKMARKS = 1000;
 
 export function canBookmark(url: string): boolean {
   try {
-    return ['https:', 'http:', 'file:'].includes(new URL(url).protocol);
+    return ['https:', 'http:', 'file:', `${LOCAL_SCHEME}:`].includes(new URL(url).protocol);
   } catch {
     return false;
   }

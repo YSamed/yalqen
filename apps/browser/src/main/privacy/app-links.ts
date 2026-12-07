@@ -2,6 +2,7 @@ import { app, dialog, type BaseWindow, type MessageBoxOptions, type Session, typ
 import { t } from '../../shared/i18n.js';
 import { INTERNAL_SCHEME } from '../../shared/types.js';
 import { permissionOrigin, type PermissionStore } from './permissions.js';
+import { LOCAL_SCHEME } from '../pages/local-pages.js';
 
 const NOT_APP_LINKS = new Set([
   'http',
@@ -18,6 +19,7 @@ const NOT_APP_LINKS = new Set([
   'devtools',
   'filesystem',
   INTERNAL_SCHEME,
+  LOCAL_SCHEME,
 ]);
 
 export function appLinkScheme(url: string | undefined): string | null {

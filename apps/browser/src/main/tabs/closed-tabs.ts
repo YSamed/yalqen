@@ -13,6 +13,7 @@ const PROTOCOLS = new Set([
   'http:',
   'https:',
   'file:',
+  'yalqen-local:',
   'about:',
   'yalqen:',
   'chrome-extension:',

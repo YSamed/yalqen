@@ -50,6 +50,14 @@ test('closed tabs survive restart in order with history and consumed entries sta
     ['first'],
   );
 });
+test('a closed local document keeps its isolated address', (t) => {
+  const { directory, store } = fixture(t);
+  const local = { ...record('local-doc'), url: 'yalqen-local://token.doc/index.html' };
+  store.tabs.push(local);
+  store.changed();
+  store.saveNow();
+  assert.equal(new closed.ClosedTabStore(directory).tabs[0].url, 'yalqen-local://token.doc/index.html');
+});
 test('the persisted list stays bounded and history clearing removes the selected time range immediately', (t) => {
   const { directory, store } = fixture(t);
   store.tabs.push(...Array.from({ length: 130 }, (_, i) => record(String(i), i)));

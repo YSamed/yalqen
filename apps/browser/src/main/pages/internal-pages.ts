@@ -3,6 +3,7 @@ import path from 'node:path';
 import { protocol, type Session } from 'electron';
 import { getLocale, t, type MessageKey } from '../../shared/i18n.js';
 import { INTERNAL_SCHEME } from '../../shared/types.js';
+import { LOCAL_SCHEME } from './local-pages.js';
 import type { HistoryEntry } from '../library/history.js';
 import { serveArchive } from './archive-page.js';
 import type { SavedTab } from '../tabs/persistence.js';
@@ -25,6 +26,10 @@ const ASSET_TYPES: Record<string, string> = {
 export function registerInternalScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: INTERNAL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    {
+      scheme: LOCAL_SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+    },
   ]);
 }
 
