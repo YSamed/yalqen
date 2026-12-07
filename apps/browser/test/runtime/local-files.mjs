@@ -10,13 +10,16 @@ import localFiles from '../../dist/main/privacy/local-files.js';
 import * as localPages from '../../dist/main/pages/local-pages.js';
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: localPages.LOCAL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  {
+    scheme: localPages.LOCAL_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+  },
 ]);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-local-files-'));
 app.setPath('userData', path.join(root, 'profile'));
 localFiles.isolateLocalPages();
-const deadline = setTimeout(() => app.exit(1), 40_000);
+const deadline = setTimeout(() => app.exit(1), 60_000);
 registerBeforeQuit(() => clearTimeout(deadline));
 registerWillQuit(() => removeDirectory(root));
 app.on('window-all-closed', () => {});
@@ -29,9 +32,11 @@ const write = (name, content) => {
 };
 const secret = write('private/secret.txt', 'secret-text');
 const json = write('private/secret.json', '{"token":"secret-text"}');
+const secretImage = write('private/secret.png', fs.readFileSync('resources/icon-512.png'));
 const read = `fetch(${JSON.stringify(secret)}).then((response) => response.text())`;
 write('page/style.css', 'body { color: rgb(1, 2, 3) }');
 write('page/script.js', 'window.scriptRan = true');
+write('page/module.mjs', 'window.moduleRan = "module";');
 write('page/worker.js', `${read}.then(postMessage, () => postMessage('blocked'))`);
 write(
   'page/child.html',
@@ -40,8 +45,12 @@ write(
 write('page/image.png', fs.readFileSync('resources/icon-512.png'));
 const page = write(
   'page/index.html',
-  '<!doctype html><link rel="stylesheet" href="style.css"><script src="script.js"></script><img src="image.png"><p>Local page</p>',
+  '<!doctype html><link rel="stylesheet" href="style.css"><script src="script.js"></script><script type="module" src="module.mjs"></script><img src="image.png"><p>Local page</p>',
 );
+const siblingA = write('page/a.html', '<!doctype html><p>a</p>');
+const siblingB = write('page/b.html', '<!doctype html><p>b</p>');
+const readme = write('page/README', 'plain readme');
+const notes = write('page/data.json', '{"ok":true}');
 
 const PROBE = `(async () => {
   const soon = (promise) =>
@@ -62,8 +71,17 @@ const PROBE = `(async () => {
   };
   const message = soon(new Promise((resolve) => addEventListener('message', ({ data }) => resolve(data))));
   const blob = URL.createObjectURL(new Blob([${JSON.stringify(`${read}.then(postMessage, () => postMessage('blocked'))`)}]));
+  const fileImage = (address) =>
+    soon(new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve('loaded');
+      image.onerror = () => resolve('blocked');
+      image.src = address;
+    }));
   return {
     fetch: await soon(${read}),
+    ownResource: await soon(fetch(new URL('style.css', document.baseURI)).then((response) => response.text())),
+    fileImage: await fileImage(${JSON.stringify(secretImage)}),
     xhr: await soon(new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
       request.onload = () => resolve(request.responseText);
@@ -86,12 +104,21 @@ app
     browsing.spaces.set('persist:space-test', sessions.openSpaceSession(browsing, 'persist:space-test'));
     for (const session of sessions.eachSession(browsing)) {
       const window = new BrowserWindow({ show: false, webPreferences: { session, sandbox: true } });
-      session.webRequest.onBeforeRequest((details, callback) => callback(localPages.localPageRedirect(details) ?? {}));
+      // Mirror main.ts: one onBeforeRequest listener per session that answers the
+      // local document redirect first and otherwise falls through to the threat guard.
+      const threatBlocked = () => false;
+      session.webRequest.onBeforeRequest((details, callback) =>
+        callback(localPages.localPageRedirect(details) ?? { cancel: threatBlocked(details) }),
+      );
       await window.loadURL(page);
       const run = (script) => window.webContents.executeJavaScript(script, true);
+      assert.ok(window.webContents.getURL().startsWith('yalqen-local://'));
+      assert.match(new URL(window.webContents.getURL()).host, /^[0-9a-f-]{36}\.doc$/);
       assert.deepEqual(
-        await run('[getComputedStyle(document.body).color, window.scriptRan, document.images[0].naturalWidth]'),
-        ['rgb(1, 2, 3)', true, 512],
+        await run(
+          '[getComputedStyle(document.body).color, window.scriptRan, window.moduleRan, document.images[0].naturalWidth]',
+        ),
+        ['rgb(1, 2, 3)', true, 'module', 512],
       );
       assert.deepEqual(
         await run(`(() => {
@@ -109,6 +136,24 @@ app
         })()`),
         ['blocked', 'blocked'],
       );
+      // Fragment links and relative History API calls resolve against the document
+      // origin, not the resource origin.
+      assert.deepEqual(
+        await run(`(() => {
+          const link = document.createElement('a');
+          link.href = '#part';
+          link.textContent = 'part';
+          document.body.append(link);
+          link.click();
+          const fragment = location.hash;
+          const page = location.href;
+          history.pushState({}, '', 'pushed-state');
+          const pushed = location.pathname.endsWith('pushed-state');
+          history.replaceState({}, '', page);
+          return [fragment, pushed, page.includes('.doc/')];
+        })()`),
+        ['#part', true, true],
+      );
       const found = await run(PROBE);
       for (const [way, result] of Object.entries(found)) assert.equal(result, 'blocked', way);
       window.webContents.setWindowOpenHandler(() => ({
@@ -121,6 +166,27 @@ app
         try { return opened.document.body.innerText; } catch { return 'blocked'; }
       })()`);
       assert.equal(popup, 'blocked');
+
+      // Two local documents in the same directory have different origins: storage is
+      // not shared and a page cannot open a sibling and read it.
+      await window.loadURL(siblingA);
+      await run(`localStorage.setItem('shared', 'a')`);
+      await window.loadURL(siblingB);
+      assert.equal(await run(`localStorage.getItem('shared')`), null);
+      const siblingRead = await run(`(async () => {
+        const opened = open('a.html');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        try { return opened.document.body.innerText; } catch { return 'blocked'; }
+      })()`);
+      assert.equal(siblingRead, 'blocked');
+
+      // Non-document local files keep the native file: viewer they had before.
+      await window.loadURL(notes);
+      assert.ok(window.webContents.getURL().startsWith('file:'));
+      assert.equal(await run(`document.body.innerText.includes('"ok":true')`), true);
+      await window.loadURL(readme);
+      assert.ok(window.webContents.getURL().startsWith('file:'));
+      assert.equal(await run(`document.body.innerText.includes('plain readme')`), true);
       window.destroy();
     }
     console.log('PASS: local pages load their own images, styles and scripts but cannot read other local files');

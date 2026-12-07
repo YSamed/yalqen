@@ -73,7 +73,7 @@
 
   function validUrl(url: string): boolean {
     try {
-      return ['https:', 'http:', 'file:'].includes(new URL(url.trim()).protocol);
+      return ['https:', 'http:', 'file:', 'yalqen-local:'].includes(new URL(url.trim()).protocol);
     } catch {
       return false;
     }

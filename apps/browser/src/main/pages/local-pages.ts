@@ -1,51 +1,26 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, createReadStream, openSync, readFileSync, readSync, unlinkSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import type { Session } from 'electron';
+import { writeFileAtomic } from '../storage/json-file.js';
 import { notFound } from './responses.js';
 
 // Local files used to be opened as file:// pages. Electron keeps the
 // grantFileProtocolExtraPrivileges fuse on for castLabs signing, so a file:// page
 // shares an origin with every other local file: an image can be drawn to a canvas,
 // a stylesheet read through the CSSOM, and a script executed. Chrome taints those
-// reads; this scheme restores that by serving a local document and its resources
-// from two different origins. The document still loads its own images, styles and
-// scripts, but cannot read them back, and absolute file: references are refused by
-// the document's policy.
+// reads; this scheme restores that by giving every local document its own origin and
+// serving the document's resources from a second origin. The document still loads its
+// own images, styles and scripts, but cannot read them back, and absolute file:
+// references are refused by the document's policy.
 export const LOCAL_SCHEME = 'yalqen-local';
-const DOC_HOST = 'localdoc';
-const RES_HOST = 'localres';
+const DOC_SUFFIX = '.doc';
+const RES_SUFFIX = '.res';
 const MAX_ENTRIES = 256;
-// file: documents that keep the native handler. The viewer renders these without a
-// script-capable document, so they do not need the isolated origin.
-const NATIVE_EXTENSIONS = new Set([
-  '.pdf',
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.gif',
-  '.webp',
-  '.avif',
-  '.ico',
-  '.bmp',
-  '.txt',
-  '.md',
-  '.mp4',
-  '.webm',
-  '.mp3',
-  '.wav',
-  '.ogg',
-  '.flac',
-  '.woff',
-  '.woff2',
-  '.ttf',
-  '.otf',
-  '.mhtml',
-  '.mht',
-]);
+const STORE_VERSION = 2;
 const DOCUMENT_EXTENSIONS = new Set(['.html', '.htm', '.xhtml', '.svg']);
 const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -82,46 +57,82 @@ const CONTENT_TYPES: Record<string, string> = {
 
 // The document may load its own resources from the resource origin, but file: is
 // never a source, so an absolute file: image, stylesheet or script is refused even
-// though the document itself is local.
+// though the document itself is local. The policy is close to what a normal saved
+// page expects: eval, wasm, blob: assets, network subresources and https: frames
+// stay allowed, because the origin split (not the policy) is what blocks local reads.
 const DOCUMENT_CSP = [
   "default-src 'none'",
   'base-uri yalqen-local:',
-  "script-src 'unsafe-inline' yalqen-local: https:",
-  "style-src 'unsafe-inline' yalqen-local: https:",
-  'img-src data: yalqen-local: https:',
-  'media-src data: yalqen-local: https:',
-  'font-src data: yalqen-local: https:',
+  "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: yalqen-local: http: https:",
+  "style-src 'unsafe-inline' blob: yalqen-local: http: https:",
+  'img-src data: blob: yalqen-local: http: https:',
+  'media-src data: blob: yalqen-local: http: https:',
+  'font-src data: blob: yalqen-local: http: https:',
   'connect-src http: https: ws: wss: data: blob:',
   'worker-src http: https: data: blob:',
   'object-src http: https: data: blob:',
-  "frame-src 'none'",
+  'frame-src http: https:',
   "frame-ancestors 'none'",
 ].join('; ');
 
+// A local page's base URL points at its resource origin, so relative links would
+// resolve there. Fragment links and relative History API calls are fixed up in the
+// page itself; the resource origin also redirects document navigations, so this only
+// avoids a round trip.
+const PAGE_SHIM = `(() => {
+  const page = location.href;
+  const fix = (value) => (value == null ? value : new URL(value, page).href);
+  const push = history.pushState;
+  const replace = history.replaceState;
+  history.pushState = function (state, title, url) { return push.call(history, state, title, fix(url)); };
+  history.replaceState = function (state, title, url) { return replace.call(history, state, title, fix(url)); };
+  addEventListener('click', (event) => {
+    const link = event.target && event.target.closest ? event.target.closest('a[href^="#"]') : null;
+    if (!link) return;
+    event.preventDefault();
+    const hash = link.getAttribute('href').slice(1);
+    if (hash) location.hash = hash;
+    else history.replaceState(history.state, '', page);
+  }, true);
+})();`;
+
 interface Entry {
+  file: string;
   directory: string;
   at: number;
   persist: boolean;
 }
 
 const entries = new Map<string, Entry>();
+const tokensByFile = new Map<string, string>();
 let storeFile: string | null = null;
 
 interface SavedEntry {
   token: string;
-  directory: string;
+  file: string;
 }
 
-// Tokens stay valid across restarts so a restored local tab or a bookmark opens the
-// same document again. The file lists only directories the user opened.
+function addEntry(token: string, file: string, persist: boolean, at: number): void {
+  entries.set(token, { file, directory: path.dirname(file), at, persist });
+  tokensByFile.set(file, token);
+}
+
+function dropEntry(token: string): void {
+  const entry = entries.get(token);
+  entries.delete(token);
+  if (entry && tokensByFile.get(entry.file) === token) tokensByFile.delete(entry.file);
+}
+
+// Tokens are stable per file so a restored tab, a bookmark or a reopened file keep
+// the same origin, and only the directories the user opened are written to disk.
 export function initializeLocalPages(directory: string): void {
   storeFile = path.join(directory, 'local-pages.json');
   try {
     const data = JSON.parse(readFileSync(storeFile, 'utf8')) as { version?: unknown; entries?: unknown };
-    if (data.version !== 1 || !Array.isArray(data.entries)) return;
+    if (data.version !== STORE_VERSION || !Array.isArray(data.entries)) return;
     for (const value of data.entries.slice(0, MAX_ENTRIES) as SavedEntry[]) {
-      if (typeof value?.token !== 'string' || typeof value?.directory !== 'string') continue;
-      entries.set(value.token, { directory: value.directory, at: 0, persist: true });
+      if (typeof value?.token !== 'string' || typeof value?.file !== 'string') continue;
+      addEntry(value.token, path.resolve(value.file), true, 0);
     }
   } catch {}
 }
@@ -130,12 +141,19 @@ function persistLocalPages(): void {
   if (!storeFile) return;
   const saved = [...entries]
     .filter(([, entry]) => entry.persist)
-    .map(([token, entry]): SavedEntry => ({ token, directory: entry.directory }));
+    .map(([token, entry]): SavedEntry => ({ token, file: entry.file }));
+  const content = JSON.stringify({ version: STORE_VERSION, entries: saved });
+  if (!writeFileAtomic(storeFile, content)) console.warn('[local-pages] could not save the open directories');
+}
+
+// Clear browsing data also forgets which local files were opened.
+export function clearLocalPages(): void {
+  entries.clear();
+  tokensByFile.clear();
+  if (!storeFile) return;
   try {
-    writeFileSync(storeFile, JSON.stringify({ version: 1, entries: saved }), { mode: 0o600 });
-  } catch (error) {
-    console.warn('[local-pages] could not save the open directories:', error);
-  }
+    unlinkSync(storeFile);
+  } catch {}
 }
 
 function decodeSegment(segment: string): string | null {
@@ -155,14 +173,21 @@ function encodePath(relative: string): string {
     .join('/');
 }
 
-function documentUrl(token: string, relative: string): string {
-  return `${LOCAL_SCHEME}://${DOC_HOST}/${encodeURIComponent(token)}/${encodePath(relative)}`;
+function documentUrl(token: string): string {
+  const entry = entries.get(token);
+  return entry ? `${LOCAL_SCHEME}://${token}${DOC_SUFFIX}/${encodePath(path.basename(entry.file))}` : '';
+}
+
+function resourceBase(token: string): string {
+  const entry = entries.get(token);
+  return entry ? `${LOCAL_SCHEME}://${token}${RES_SUFFIX}/${encodePath(path.basename(entry.file))}` : '';
 }
 
 function inside(directory: string, relative: string): string | null {
   if (!relative || relative.includes('\0')) return null;
   const resolved = path.resolve(directory, relative);
-  return resolved.startsWith(directory + path.sep) ? resolved : null;
+  const prefix = directory.endsWith(path.sep) ? directory : directory + path.sep;
+  return resolved.startsWith(prefix) ? resolved : null;
 }
 
 async function readHead(file: string): Promise<Buffer | null> {
@@ -177,22 +202,129 @@ async function readHead(file: string): Promise<Buffer | null> {
   }
 }
 
-export function openLocalPage(file: string, persist = true): string | null {
-  const name = path.basename(file);
-  if (!name) return null;
-  const token = randomUUID();
-  entries.set(token, { directory: path.dirname(file), at: Date.now(), persist });
-  while (entries.size > MAX_ENTRIES) {
-    const oldest = entries.keys().next().value;
-    if (oldest === undefined) break;
-    entries.delete(oldest);
+function readHeadSync(file: string): Buffer | null {
+  let handle: number;
+  try {
+    handle = openSync(file, 'r');
+  } catch {
+    return null;
   }
-  persistLocalPages();
-  return documentUrl(token, name);
+  try {
+    const buffer = Buffer.alloc(1024);
+    const bytesRead = readSync(handle, buffer, 0, buffer.length, 0);
+    return buffer.subarray(0, bytesRead);
+  } catch {
+    return null;
+  } finally {
+    closeSync(handle);
+  }
 }
 
-// Redirect a top-level file: document to the isolated viewer. Files the native
-// viewer renders without script keep their file: URL.
+function documentKind(extension: string, data: Buffer): 'html' | 'xhtml' | 'svg' | null {
+  if (extension === '.svg') return 'svg';
+  if (extension === '.xhtml') return 'xhtml';
+  if (extension === '.html' || extension === '.htm') return 'html';
+  const head = data.subarray(0, 1024).toString('utf8').trimStart().toLowerCase();
+  if (
+    head.startsWith('<!doctype html') ||
+    head.startsWith('<html') ||
+    head.startsWith('<head') ||
+    head.startsWith('<body')
+  )
+    return 'html';
+  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'svg';
+  return null;
+}
+
+function isDocumentFile(extension: string, data?: Buffer): boolean {
+  if (DOCUMENT_EXTENSIONS.has(extension)) return true;
+  // A file with a known non-document type is never sniffed.
+  if (CONTENT_TYPES[extension]) return false;
+  return documentKind(extension, data ?? Buffer.alloc(0)) !== null;
+}
+
+function declaresCharset(data: Buffer): boolean {
+  const head = data.subarray(0, 2048).toString('latin1');
+  return /<meta[^>]+charset\s*=/i.test(head) || /<\?xml[^>]+encoding\s*=/i.test(head);
+}
+
+function isUtf8(data: Buffer): boolean {
+  return Buffer.compare(Buffer.from(data.toString('utf8'), 'utf8'), data) === 0;
+}
+
+function documentContentType(kind: 'html' | 'xhtml' | 'svg', data: Buffer): string {
+  const base = kind === 'svg' ? 'image/svg+xml' : kind === 'xhtml' ? 'application/xhtml+xml' : 'text/html';
+  // Let a page's own <meta charset> or XML declaration win; only add utf-8 when the
+  // page does not declare anything and the bytes really are UTF-8.
+  return declaresCharset(data) || !isUtf8(data) ? base : `${base}; charset=utf-8`;
+}
+
+function injectBase(markup: string, base: string, options: { shim: boolean; xml: boolean }): string {
+  const baseTag = options.xml ? `<base href="${base}"/>` : `<base href="${base}">`;
+  const head = `${baseTag}${options.shim ? `<script>${PAGE_SHIM}</script>` : ''}`;
+  if (/<head(\s[^>]*)?>/i.test(markup)) return markup.replace(/<head(\s[^>]*)?>/i, (match) => `${match}${head}`);
+  if (/<html(\s[^>]*)?>/i.test(markup))
+    return markup.replace(/<html(\s[^>]*)?>/i, (match) => `${match}<head>${head}</head>`);
+  if (/<!doctype[^>]*>/i.test(markup))
+    return markup.replace(/<!doctype[^>]*>/i, (match) => `${match}<head>${head}</head>`);
+  return `<head>${head}</head>${markup}`;
+}
+
+function injectSvgBase(markup: string, base: string): string {
+  return markup.replace(/<svg(\s[^>]*)?>/i, (match) =>
+    /xml:base\s*=/i.test(match) ? match : match.replace(/^<svg/i, `<svg xml:base="${base}"`),
+  );
+}
+
+function responseHeaders(
+  contentType: string,
+  length?: number,
+  options: { cors?: boolean } = {},
+): Record<string, string> {
+  return {
+    'content-type': contentType,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    ...(options.cors ? { 'access-control-allow-origin': '*' } : {}),
+    ...(length === undefined ? {} : { 'content-length': String(length) }),
+  };
+}
+
+export function openLocalPage(file: string, persist = true): string | null {
+  const resolved = path.resolve(file);
+  const name = path.basename(resolved);
+  if (!name) return null;
+  const existing = tokensByFile.get(resolved);
+  if (existing && entries.has(existing)) {
+    const entry = entries.get(existing);
+    if (entry) {
+      entry.at = Date.now();
+      entry.persist ||= persist;
+      persistLocalPages();
+      return documentUrl(existing);
+    }
+  }
+  const token = randomUUID();
+  addEntry(token, resolved, persist, Date.now());
+  while (entries.size > MAX_ENTRIES) {
+    let oldestToken: string | undefined;
+    let oldestAt = Infinity;
+    for (const [candidate, entry] of entries) {
+      if (entry.at < oldestAt) {
+        oldestAt = entry.at;
+        oldestToken = candidate;
+      }
+    }
+    if (!oldestToken) break;
+    dropEntry(oldestToken);
+  }
+  persistLocalPages();
+  return documentUrl(token);
+}
+
+// Redirect a top-level file: document to the isolated viewer. Only HTML-like
+// documents move: PDF, images, text, media, source files and directory listings keep
+// the native file: viewer they had before.
 export function localPageRedirect(
   details: { url: string; resourceType: string },
   persist = true,
@@ -206,49 +338,21 @@ export function localPageRedirect(
   } catch {
     return null;
   }
+  if (file.endsWith(path.sep)) return null;
   const extension = path.extname(file).toLowerCase();
-  if (NATIVE_EXTENSIONS.has(extension)) return null;
+  if (!isDocumentFile(extension, readHeadSync(file) ?? Buffer.alloc(0))) return null;
   const target = openLocalPage(file, persist);
   return target ? { redirectURL: target } : null;
 }
 
-function documentKind(extension: string, data: Buffer): 'html' | 'svg' | null {
-  if (extension === '.svg') return 'svg';
-  if (['.html', '.htm', '.xhtml'].includes(extension)) return 'html';
-  const head = data.subarray(0, 1024).toString('utf8').trimStart().toLowerCase();
-  if (
-    head.startsWith('<!doctype html') ||
-    head.startsWith('<html') ||
-    head.startsWith('<head') ||
-    head.startsWith('<body')
-  )
-    return 'html';
-  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'svg';
-  return null;
-}
-
-function injectBase(html: string, base: string): string {
-  const tag = `<base href="${base}">`;
-  if (/<head(\s[^>]*)?>/i.test(html)) return html.replace(/<head(\s[^>]*)?>/i, (match) => `${match}${tag}`);
-  if (/<html(\s[^>]*)?>/i.test(html))
-    return html.replace(/<html(\s[^>]*)?>/i, (match) => `${match}<head>${tag}</head>`);
-  if (/<!doctype[^>]*>/i.test(html)) return html.replace(/<!doctype[^>]*>/i, (match) => `${match}<head>${tag}</head>`);
-  return `<head>${tag}</head>${html}`;
-}
-
-function injectSvgBase(svg: string, base: string): string {
-  return svg.replace(/<svg(\s[^>]*)?>/i, (match) =>
-    /xml:base\s*=/i.test(match) ? match : match.replace(/^<svg/i, `<svg xml:base="${base}"`),
-  );
-}
-
-function responseHeaders(contentType: string, length?: number): Record<string, string> {
-  return {
-    'content-type': contentType,
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-    ...(length === undefined ? {} : { 'content-length': String(length) }),
-  };
+// The request gate used by main.ts: a local document redirect wins over the
+// session's other verdict (the threat guard on the developer session).
+export function localPageGate(
+  details: { url: string; resourceType: string },
+  persist: boolean,
+  blocked: boolean,
+): { redirectURL: string } | { cancel: boolean } {
+  return localPageRedirect(details, persist) ?? { cancel: blocked };
 }
 
 export async function serveLocalRequest(address: string, headers: Headers): Promise<Response> {
@@ -258,48 +362,70 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
   } catch {
     return notFound();
   }
-  if (url.protocol !== `${LOCAL_SCHEME}:` || (url.host !== DOC_HOST && url.host !== RES_HOST)) return notFound();
+  let token: string;
+  let documentOrigin: boolean;
+  if (url.protocol !== `${LOCAL_SCHEME}:`) return notFound();
+  if (url.host.endsWith(DOC_SUFFIX)) {
+    token = url.host.slice(0, -DOC_SUFFIX.length);
+    documentOrigin = true;
+  } else if (url.host.endsWith(RES_SUFFIX)) {
+    token = url.host.slice(0, -RES_SUFFIX.length);
+    documentOrigin = false;
+  } else {
+    return notFound();
+  }
+  const entry = entries.get(token);
+  if (!entry) return notFound();
+  entry.at = Date.now();
+
   const segments: string[] = [];
   for (const part of url.pathname.split('/').filter(Boolean)) {
     const decoded = decodeSegment(part);
     if (decoded === null) return notFound();
     segments.push(decoded);
   }
-  const token = segments.shift();
-  if (!token) return notFound();
-  const entry = entries.get(token);
-  if (!entry) return notFound();
-  entry.at = Date.now();
   const relative = segments.join('/');
   const target = inside(entry.directory, relative);
   if (!target) return notFound();
   const extension = path.extname(target).toLowerCase();
 
-  if (url.host === DOC_HOST) {
+  if (documentOrigin) {
+    if (target !== entry.file) {
+      // Another file reached through this document's origin moves to its own
+      // origin, so two local files never share a window's origin.
+      const info = await fs.stat(target).catch(() => null);
+      if (!info?.isFile()) return notFound();
+      if (!isDocumentFile(extension, (await readHead(target)) ?? Buffer.alloc(0))) return notFound();
+      const other = openLocalPage(target, entry.persist);
+      return other ? Response.redirect(other, 302) : notFound();
+    }
     const data = await fs.readFile(target).catch(() => null);
     if (!data) return notFound();
     const kind = documentKind(extension, data);
     if (!kind) return notFound();
-    const base = `${LOCAL_SCHEME}://${RES_HOST}/${encodeURIComponent(token)}/`;
-    const text = data.toString('utf8');
-    const body = kind === 'svg' ? injectSvgBase(text, base) : injectBase(text, base);
-    return new Response(body, {
+    // Read and inject as latin1 so every byte of a non-UTF-8 page survives the round
+    // trip; the injected tags and URL are ASCII.
+    const markup = data.toString('latin1');
+    const body =
+      kind === 'svg'
+        ? injectSvgBase(markup, resourceBase(token))
+        : injectBase(markup, resourceBase(token), { shim: kind === 'html', xml: kind === 'xhtml' });
+    return new Response(Buffer.from(body, 'latin1'), {
       headers: {
-        ...responseHeaders(kind === 'svg' ? 'image/svg+xml; charset=utf-8' : 'text/html; charset=utf-8'),
+        ...responseHeaders(documentContentType(kind, data)),
         'content-security-policy': DOCUMENT_CSP,
       },
     });
   }
 
-  // Documents reached through a base-relative link are served by the document
-  // origin, so a local page never becomes a document on the resource origin.
-  const isDocument =
-    DOCUMENT_EXTENSIONS.has(extension) ||
-    (!CONTENT_TYPES[extension] && documentKind(extension, (await readHead(target)) ?? Buffer.alloc(0)));
-  // SVG is also a resource (an <img> source); only a navigation to it moves to the
-  // document origin, so a page cannot draw a local SVG to a canvas and read it.
+  // Documents reached through the resource origin move to their own document
+  // origin. SVG is also an image source, so only a navigation moves it.
   const navigates = (headers.get('accept') ?? '').toLowerCase().includes('text/html');
-  if (isDocument && (extension !== '.svg' || navigates)) return Response.redirect(documentUrl(token, relative), 302);
+  const sniffed = DOCUMENT_EXTENSIONS.has(extension) ? null : await readHead(target);
+  if (isDocumentFile(extension, sniffed ?? Buffer.alloc(0)) && (extension !== '.svg' || navigates)) {
+    const other = openLocalPage(target, entry.persist);
+    return other ? Response.redirect(other, 302) : notFound();
+  }
 
   const info = await fs.stat(target).catch(() => null);
   if (!info?.isFile()) return notFound();
@@ -308,26 +434,42 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
   if (range) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
     if (match) {
-      const start = match[1] ? Number(match[1]) : 0;
-      const end = match[2] ? Math.min(Number(match[2]), info.size - 1) : info.size - 1;
+      const [, first, last] = match;
+      let start: number;
+      let end: number;
+      if (!first) {
+        // bytes=-N asks for the final N bytes, not the first N + 1.
+        const suffix = Number(last);
+        if (!Number.isFinite(suffix) || suffix <= 0 || info.size === 0)
+          return rangeNotSatisfiable(contentType, info.size);
+        start = Math.max(0, info.size - suffix);
+        end = info.size - 1;
+      } else {
+        start = Number(first);
+        end = last ? Math.min(Number(last), info.size - 1) : info.size - 1;
+      }
       if (Number.isFinite(start) && start <= end && start < info.size) {
         return new Response(Readable.toWeb(createReadStream(target, { start, end })) as unknown as ReadableStream, {
           status: 206,
           headers: {
-            ...responseHeaders(contentType, end - start + 1),
+            ...responseHeaders(contentType, end - start + 1, { cors: true }),
             'accept-ranges': 'bytes',
             'content-range': `bytes ${start}-${end}/${info.size}`,
           },
         });
       }
-      return new Response(null, {
-        status: 416,
-        headers: { ...responseHeaders(contentType), 'content-range': `bytes */${info.size}` },
-      });
+      return rangeNotSatisfiable(contentType, info.size);
     }
   }
   return new Response(Readable.toWeb(createReadStream(target)) as unknown as ReadableStream, {
-    headers: { ...responseHeaders(contentType, info.size), 'accept-ranges': 'bytes' },
+    headers: { ...responseHeaders(contentType, info.size, { cors: true }), 'accept-ranges': 'bytes' },
+  });
+}
+
+function rangeNotSatisfiable(contentType: string, size: number): Response {
+  return new Response(null, {
+    status: 416,
+    headers: { ...responseHeaders(contentType), 'content-range': `bytes */${size}` },
   });
 }
 

@@ -90,7 +90,7 @@ import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
 import { serveInterface } from './pages/interface-pages.js';
-import { localPageRedirect, initializeLocalPages } from './pages/local-pages.js';
+import { clearLocalPages, localPageGate, localPageRedirect, initializeLocalPages } from './pages/local-pages.js';
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
 import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
@@ -231,7 +231,11 @@ function startBrowser(): void {
     () => broadcastSettings(settingsView()),
   );
   const threatGuard = new ThreatGuard(threatLists);
-  developer.webRequest.onBeforeRequest((details, callback) => callback({ cancel: threatGuard.blocked(details) }));
+  // Electron keeps one onBeforeRequest listener per session, so the local document
+  // redirect and the threat guard share the developer session's single listener.
+  developer.webRequest.onBeforeRequest((details, callback) =>
+    callback(localPageGate(details, false, threatGuard.blocked(details))),
+  );
   const siteProtections = new SiteProtections(
     () => settings.get(),
     (patch) => updateSettings(patch),
@@ -627,6 +631,7 @@ function startBrowser(): void {
     beforeClose: async () => {
       if (!settings.get().clearOnExit) return;
       storageOrigins.clear();
+      clearLocalPages();
       await Promise.allSettled(
         regularSessions().flatMap((browsing) => [browsing.clearStorageData(), browsing.clearCache()]),
       );
@@ -926,12 +931,9 @@ function startBrowser(): void {
     (session, url) => siteProtections.isAllowed('adBlocking', url, session === privateBrowsing),
     (details) => threatGuard.blocked(details),
     (session, details) => netRequest.decide(session, details),
-    (session, details) => localPageRedirect(details, session !== privateBrowsing && session !== developer),
+    (session, details) => localPageRedirect(details, session !== privateBrowsing),
   );
   adBlocker.setEnabled(settings.get().adBlocking);
-  // Developer windows turn ad blocking off, so their session has no request gate of
-  // its own; local documents still need the isolated origin there.
-  developer.webRequest.onBeforeRequest((details, callback) => callback(localPageRedirect(details, false) ?? {}));
   const searchEngine = () => resolveSearchEngine(settings.get().searchEngine, settings.get().customSearchTemplate);
   const commandBar = new CommandBar({
     preload: preloadPath('command-preload'),
@@ -1525,6 +1527,7 @@ function startBrowser(): void {
     if (request.siteData) {
       await Promise.all(regular.map((browsing) => browsing.clearStorageData()));
       storageOrigins.clear();
+      clearLocalPages();
     }
     if (request.cache) await Promise.all(regular.map((browsing) => browsing.clearCache()));
   };

@@ -6,7 +6,9 @@
   let { tab }: { tab: TabSnapshot } = $props();
 
   const send = window.yalqen.send;
-  const webPage = $derived(tab.url.startsWith('http') || tab.url.startsWith('file:'));
+  const webPage = $derived(
+    tab.url.startsWith('http') || tab.url.startsWith('file:') || tab.url.startsWith('yalqen-local:'),
+  );
 </script>
 
 {#if webPage}
