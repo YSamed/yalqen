@@ -15,11 +15,12 @@ const FIREFOX_PLATFORMS: Partial<Record<NodeJS.Platform, string>> = {
   win32: 'Windows NT 10.0; Win64; x64',
 };
 
-const FIREFOX_145_RELEASE = Date.UTC(2025, 10, 11);
-const FIREFOX_RELEASE_INTERVAL_MS = 28 * 24 * 60 * 60 * 1000;
+// Firefox ships every two weeks since 155; earlier dates never occur at runtime, so they clamp to 155.
+const FIREFOX_155_RELEASE = Date.UTC(2026, 8, 1);
+const FIREFOX_RELEASE_INTERVAL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function firefoxVersion(now: number): number {
-  return 145 + Math.max(0, Math.floor((now - FIREFOX_145_RELEASE) / FIREFOX_RELEASE_INTERVAL_MS));
+  return 155 + Math.max(0, Math.floor((now - FIREFOX_155_RELEASE) / FIREFOX_RELEASE_INTERVAL_MS));
 }
 
 export function signInUserAgent(url: string, platform: NodeJS.Platform, now = Date.now()): string | null {

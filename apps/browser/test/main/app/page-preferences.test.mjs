@@ -28,13 +28,15 @@ test('google sign-in gets a firefox user agent for the platform', () => {
   assert.equal(signInUserAgent('not a url', 'darwin'), null);
 });
 
-test('the sign-in firefox version follows the four-week release train', () => {
-  assert.equal(firefoxVersion(Date.UTC(2025, 0, 1)), 145);
-  assert.equal(firefoxVersion(Date.UTC(2025, 10, 11)), 145);
-  assert.equal(firefoxVersion(Date.UTC(2025, 11, 9)), 146);
-  assert.equal(firefoxVersion(Date.UTC(2026, 10, 9)), 157);
+test('the sign-in firefox version follows the two-week release train', () => {
+  assert.equal(firefoxVersion(Date.UTC(2026, 0, 1)), 155);
+  assert.equal(firefoxVersion(Date.UTC(2026, 8, 1)), 155);
+  assert.equal(firefoxVersion(Date.UTC(2026, 8, 29)), 157);
+  assert.equal(firefoxVersion(Date.UTC(2026, 9, 13)), 158);
+  assert.equal(firefoxVersion(Date.UTC(2026, 11, 7)), 161);
+  assert.equal(firefoxVersion(Date.UTC(2026, 11, 8)), 162);
   assert.match(
-    signInUserAgent('https://accounts.google.com/', 'darwin', Date.UTC(2026, 10, 9)),
-    /rv:157\.0\) Gecko\/20100101 Firefox\/157\.0$/,
+    signInUserAgent('https://accounts.google.com/', 'darwin', Date.UTC(2026, 11, 7)),
+    /rv:161\.0\) Gecko\/20100101 Firefox\/161\.0$/,
   );
 });
