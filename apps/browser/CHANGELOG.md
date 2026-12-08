@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.21](https://github.com/YSamed/yalqen/compare/v0.5.20...v0.5.21) (2026-12-08)
+
+
+### Features
+
+* make green the default accent color ([2aa7fde](https://github.com/YSamed/yalqen/commit/2aa7fde0eb5d1e94542839d59411b2e0284b21c4))
+* make green the default accent color ([#618](https://github.com/YSamed/yalqen/issues/618)) ([36c94a9](https://github.com/YSamed/yalqen/commit/36c94a92988fb474f1e1a633fd35866b497ba0c7))
+
+
+### Bug Fixes
+
+* isolate local document and resource origins ([#609](https://github.com/YSamed/yalqen/issues/609)) ([b0f1ea4](https://github.com/YSamed/yalqen/commit/b0f1ea418ffea404c8744ac695cc77bae00e1c03))
+
 ## [0.5.20](https://github.com/YSamed/yalqen/compare/v0.5.19...v0.5.20) (2026-12-07)
 
 
