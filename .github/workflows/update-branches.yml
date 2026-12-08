@@ -1,0 +1,33 @@
+name: Update branches
+
+# The "Protect main" ruleset requires up-to-date branches, so every merge leaves queued PRs BEHIND.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-branches
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      # Dependabot rebases its own PRs and stops doing so once someone else pushes to them.
+      - run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,isDraft,author,headRefName,autoMergeRequest \
+            --jq '.[] | select(.isDraft | not)
+                      | select(.author.login != "app/dependabot")
+                      | select(.autoMergeRequest != null or (.headRefName | startswith("release-please--")))
+                      | .number' |
+          while read -r pr; do
+            echo "Updating #$pr"
+            gh pr update-branch "$pr" --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not update #$pr (conflict or already current)"
+          done
+        env:
+          GH_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
