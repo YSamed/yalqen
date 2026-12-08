@@ -80,7 +80,7 @@ test('unknown or mistyped fields fall back', () => {
       downloadDirectory: null,
       syncFolder: null,
       displayName: '',
-      accentColor: 'orange',
+      accentColor: 'mint',
       dismissedUpdate: '',
       defaultBrowserPromptDismissed: false,
       agentBridge: false,
@@ -295,7 +295,7 @@ test('the invitation name is trimmed, single-spaced and capped, and the accent s
   assert.equal(values.displayName, 'Ada Lovelace');
   assert.equal(values.accentColor, 'ocean');
   assert.equal(sanitizeSettings({ displayName: 'x'.repeat(80) }).displayName.length, 40);
-  assert.equal(sanitizeSettings({ accentColor: '#ff0000' }).accentColor, 'orange');
+  assert.equal(sanitizeSettings({ accentColor: '#ff0000' }).accentColor, 'mint');
   const legacy = sanitizeSettings({
     invitationSeen: true,
     welcomeCompleted: true,

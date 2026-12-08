@@ -10,7 +10,7 @@ export const ACCENT_COLORS = [
 ] as const;
 export type AccentColorId = (typeof ACCENT_COLORS)[number]['id'];
 export const PRIVATE_ACCENT = '#d4d4d8';
-export const DEFAULT_ACCENT: AccentColorId = 'orange';
+export const DEFAULT_ACCENT: AccentColorId = 'mint';
 
 const HEX = new Map<string, string>(ACCENT_COLORS.map(({ id, hex }) => [id, hex]));
 

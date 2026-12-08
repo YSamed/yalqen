@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron';
 import { PageChannel, type PickerKey } from '../shared/types.js';
 import { autofillField, autofillValues, type AutofillAvailability, type AutofillData } from '../shared/autofill.js';
 import { isOneTimeCodeField, type OneTimeCodeAvailability } from '../shared/one-time-code.js';
+import { accentHex, DEFAULT_ACCENT } from '../shared/accent.js';
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 function control(value: unknown): value is Control {
@@ -188,8 +189,7 @@ const PICKER_ICONS = {
 };
 export type PickerIcon = keyof typeof PICKER_ICONS;
 
-const DEFAULT_ACCENT = '#f28c28';
-let accent = DEFAULT_ACCENT;
+let accent = accentHex(DEFAULT_ACCENT);
 const styled = new Map<HTMLButtonElement, PickerIcon>();
 
 function applyPickerStyle(button: HTMLButtonElement, icon: PickerIcon): void {

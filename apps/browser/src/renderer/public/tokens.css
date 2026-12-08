@@ -6,7 +6,7 @@
   --text: light-dark(#1a1b1e, #f3f3f4);
   --text-muted: light-dark(#62646b, #9c9da3);
   --orange-accent: #f28c28;
-  --accent: var(--orange-accent);
+  --accent: #1d9a6c;
   --warn: light-dark(#a34a06, #f0a35c);
   --success: light-dark(#1d7542, #63c98f);
   --page: light-dark(#ffffff, #111113);
