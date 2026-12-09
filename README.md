@@ -8,9 +8,9 @@
   <p>Your browser, AI and developer tools. One workspace.</p>
 
   <p>
-    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="Download for macOS" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="Download for Windows" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="Download for Linux" width="260"></picture></a>
+    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="Download for macOS" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="Download for Windows" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="Download for Linux" width="240"></picture></a>
     <br>
     Or install with <a href="docs/README.md#macos">Homebrew</a>
     <br>

@@ -8,9 +8,9 @@
   <p>浏览器、AI 与开发者工具。汇于同一工作空间。</p>
 
   <p>
-    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="下载 macOS 版" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="下载 Windows 版" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="下载 Linux 版" width="260"></picture></a>
+    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="下载 macOS 版" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="下载 Windows 版" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="下载 Linux 版" width="240"></picture></a>
     <br>
     或使用 <a href="docs/README.zh-CN.md#macos">Homebrew 安装</a>
     <br>
