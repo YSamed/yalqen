@@ -4,13 +4,13 @@
     <img src="assets/readme/wordmark-light.png" alt="Yalqen" width="360">
   </picture>
 
-  <h3>从想法到屏幕。</h3>
-  <p>浏览器、AI 与开发者工具。汇于同一工作空间。</p>
+  <h3>只是一个浏览器。但属于你。</h3>
+  <p>空间、垂直标签页和分屏视图。免费，持续开发中。</p>
 
   <p>
-    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="下载 macOS 版" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="下载 Windows 版" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="下载 Linux 版" width="260"></picture></a>
+    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="下载 macOS 版" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="下载 Windows 版" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="下载 Linux 版" width="240"></picture></a>
     <br>
     或使用 <a href="docs/README.zh-CN.md#macos">Homebrew 安装</a>
     <br>

@@ -4,13 +4,13 @@
     <img src="assets/readme/wordmark-light.png" alt="Yalqen" width="360">
   </picture>
 
-  <h3>Fikirden ekrana.</h3>
-  <p>Tarayıcı, yapay zekâ ve geliştirici araçları. Tek bir çalışma alanında.</p>
+  <h3>Sadece bir tarayıcı. Ama senin.</h3>
+  <p>Alanlar, dikey sekmeler ve bölünmüş görünüm. Ücretsiz ve aktif olarak geliştiriliyor.</p>
 
   <p>
-    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="macOS için indir" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="Windows için indir" width="260"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="Linux için indir" width="260"></picture></a>
+    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="macOS için indir" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="Windows için indir" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="Linux için indir" width="240"></picture></a>
     <br>
     Ya da <a href="docs/README.tr.md#macos">Homebrew ile kur</a>
     <br>
