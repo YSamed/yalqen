@@ -5,14 +5,13 @@ const repo = process.env.GITHUB_REPOSITORY ?? 'YSamed/yalqen'
 const outDir = process.argv[2] ?? 'badges'
 
 const palette = {
-  light: { fill: '#ffffff', stroke: '#e3e2e8', strong: '#1d1d22', muted: '#6a6a75', divider: '#dcdbe2', shadow: 0.1 },
-  dark: { fill: '#161b22', stroke: '#30363d', strong: '#f0f6fc', muted: '#9198a1', divider: '#3d444d', shadow: 0 },
+  light: { strong: '#0f1c1f', muted: '#6a7274' },
+  dark: { strong: '#ffffff', muted: '#a2a7a8' },
 }
 
 const fontSize = 14
-const height = 36
-const margin = { x: 10, top: 6, bottom: 14 }
-const fontFamily = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+const height = 24
+const fontFamily = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 
 const regularWidths = {
   ' ': 278, ',': 278, '.': 278, a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222,
@@ -39,37 +38,29 @@ function releasedAgo(publishedAt, now) {
 
 const escapeXml = (text) => text.replace(/[<>&'"]/g, (char) => `&#${char.charCodeAt(0)};`)
 
-function renderBadge(groups, theme) {
+function renderBadge(stats, theme) {
   const colors = palette[theme]
-  const cy = margin.top + height / 2
-  const baseline = cy + fontSize * 0.35
-  let x = margin.x + 16
-  let body = `<circle cx="${x + 4}" cy="${cy}" r="8" fill="#2fb344" fill-opacity=".18"/><circle cx="${x + 4}" cy="${cy}" r="4" fill="#2fb344"/>`
-  x += 18
+  const baseline = height / 2 + fontSize * 0.35
+  let x = 1
+  let body = `<circle cx="${x + 3.5}" cy="${height / 2}" r="3.5" fill="#2fb344"/>`
+  x += 7
 
-  groups.forEach((group, index) => {
-    if (index > 0) {
-      x += 12
-      body += `<rect x="${x}" y="${margin.top + 10}" width="1" height="${height - 20}" fill="${colors.divider}"/>`
-      x += 13
-    }
-    group.forEach(({ text, bold }, position) => {
-      if (position > 0) x += 6
-      const width = textWidth(text, bold)
-      const weight = bold ? ' font-weight="650"' : ''
-      body += `<text x="${x}" y="${baseline}" fill="${bold ? colors.strong : colors.muted}"${weight} textLength="${width}" lengthAdjust="spacing">${escapeXml(text)}</text>`
-      x += width
-    })
-  })
+  const segments = stats.flatMap(({ title, subtitle }, index) => [
+    ...(index > 0 ? [{ text: '·', bold: false, gap: 10 }] : []),
+    { text: title, bold: true, gap: index > 0 ? 10 : 8 },
+    { text: subtitle, bold: false, gap: 6 },
+  ])
+  for (const { text, bold, gap } of segments) {
+    x += gap
+    const width = textWidth(text, bold)
+    const weight = bold ? ' font-weight="650"' : ''
+    body += `<text x="${x}" y="${baseline}" fill="${bold ? colors.strong : colors.muted}"${weight} textLength="${width}" lengthAdjust="spacing">${escapeXml(text)}</text>`
+    x += width
+  }
 
-  const pillWidth = x + 16 - margin.x
-  const totalWidth = pillWidth + margin.x * 2
-  const totalHeight = height + margin.top + margin.bottom
-  const label = escapeXml(groups.map((group) => group.map((segment) => segment.text).join(' ')).join(', '))
-  const shadow = colors.shadow
-    ? `<defs><filter id="s" x="-10%" y="-40%" width="120%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#3c3c5a" flood-opacity="${colors.shadow}"/></filter></defs>`
-    : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${totalHeight}" viewBox="0 0 ${totalWidth} ${totalHeight}" role="img" aria-label="${label}"><title>${label}</title>${shadow}<rect x="${margin.x + 0.5}" y="${margin.top + 0.5}" width="${pillWidth - 1}" height="${height - 1}" rx="${(height - 1) / 2}" fill="${colors.fill}" stroke="${colors.stroke}"${shadow && ' filter="url(#s)"'}/><g font-family="${fontFamily}" font-size="${fontSize}">${body}</g></svg>\n`
+  const width = x + 1
+  const label = escapeXml(stats.map(({ title, subtitle }) => `${title} ${subtitle}`).join(', '))
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><g font-family="${fontFamily}" font-size="${fontSize}">${body}</g></svg>\n`
 }
 
 async function stableReleases() {
@@ -111,10 +102,10 @@ const unique = await uniqueDownloads()
 const historicalDownloads = 103
 const displayedDownloads = unique === null ? downloads : historicalDownloads + unique
 
-const groups = [
-  [{ text: latest.tag_name, bold: true }, { text: releasedAgo(latest.published_at, Date.now()), bold: false }],
-  [{ text: displayedDownloads.toLocaleString('en-US'), bold: true }, { text: 'downloads', bold: false }],
+const stats = [
+  { title: latest.tag_name, subtitle: releasedAgo(latest.published_at, Date.now()) },
+  { title: displayedDownloads.toLocaleString('en-US'), subtitle: 'downloads' },
 ]
 mkdirSync(outDir, { recursive: true })
-for (const theme of ['light', 'dark']) writeFileSync(join(outDir, `release-${theme}.svg`), renderBadge(groups, theme))
+for (const theme of ['light', 'dark']) writeFileSync(join(outDir, `release-${theme}.svg`), renderBadge(stats, theme))
 console.log(`${latest.tag_name}, ${downloads} GitHub DMG and EXE downloads, ${unique ?? 'no'} unique downloads, ${displayedDownloads} displayed downloads (historical baseline: ${historicalDownloads})`)
