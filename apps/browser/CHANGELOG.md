@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.22](https://github.com/YSamed/yalqen/compare/v0.5.21...v0.5.22) (2026-12-09)
+
+
+### Features
+
+* switch to the new wave logo and remove the orange brand ([#621](https://github.com/YSamed/yalqen/issues/621)) ([00bb0c7](https://github.com/YSamed/yalqen/commit/00bb0c7426bfe948793de4b784ed6e8e84950125))
+
+
+### Bug Fixes
+
+* strip chromium client hints from tabs presenting firefox ([#619](https://github.com/YSamed/yalqen/issues/619)) ([932a32b](https://github.com/YSamed/yalqen/commit/932a32bf1c61b3ec2f300cf52f7778ef11aefa73))
+
 ## [0.5.21](https://github.com/YSamed/yalqen/compare/v0.5.20...v0.5.21) (2026-12-08)
 
 
