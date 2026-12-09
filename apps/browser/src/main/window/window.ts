@@ -3122,6 +3122,7 @@ export class YalqenWindow {
     this.sidePanel?.place(reserved ? bounds : null);
     this.pageArea = bounds;
     this.commandBar.updateArea(this.window, bounds);
+    this.app.importScreen.updateArea(this.window);
     this.placeFloatingChat();
     this.findBar.relayout(this.window);
     this.peek.relayout();

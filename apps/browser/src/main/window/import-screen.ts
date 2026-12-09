@@ -1,4 +1,11 @@
-import { ipcMain, type BaseWindow, type IpcMainEvent, type WebContents, type WebContentsView } from 'electron';
+import {
+  ipcMain,
+  type BaseWindow,
+  type Rectangle,
+  type IpcMainEvent,
+  type WebContents,
+  type WebContentsView,
+} from 'electron';
 import { ImportChannel, type BrowserImportResult } from '../../shared/types.js';
 import { getLocale } from '../../shared/i18n.js';
 import { loadRenderer } from '../app/dev-renderer.js';
@@ -8,6 +15,7 @@ interface ImportScreenOptions {
   preload: string;
   page: string;
   run: (name: string) => Promise<BrowserImportResult>;
+  pageArea: (window: BaseWindow) => Rectangle | null;
 }
 
 interface OpenScreen {
@@ -41,12 +49,17 @@ export class ImportScreen {
     try {
       await loadRenderer(contents, this.options.page, { lang: getLocale() });
       if (this.current?.view !== view || contents.isDestroyed()) return;
+      this.sendArea();
       contents.send(ImportChannel.open, browsers);
       contents.focus();
     } catch (error) {
       console.warn('[import] could not open the import screen:', error);
       if (this.current?.view === view) this.close();
     }
+  }
+
+  updateArea(window: BaseWindow): void {
+    if (this.current?.window === window) this.fit();
   }
 
   keepOnTop(window: BaseWindow): void {
@@ -78,7 +91,14 @@ export class ImportScreen {
     if (!current || current.window.isDestroyed()) return;
     const { width, height } = current.window.getContentBounds();
     current.view.setBounds({ x: 0, y: 0, width, height });
+    this.sendArea();
   };
+
+  private sendArea(): void {
+    const current = this.current;
+    const area = current && this.options.pageArea(current.window);
+    if (area && !current.view.webContents.isDestroyed()) current.view.webContents.send(ImportChannel.area, area);
+  }
 
   private readonly onClose = (event: IpcMainEvent): void => {
     if (event.sender === this.current?.view.webContents) this.close();
