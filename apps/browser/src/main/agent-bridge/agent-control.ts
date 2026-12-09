@@ -4,7 +4,7 @@ import { createOverlayView, raiseToTop } from '../window/overlay-view.js';
 const EDGE = 3;
 const BANNER_WIDTH = 260;
 const BANNER_HEIGHT = 40;
-const COLOR = '#f28c28';
+const COLOR = '#1d9a6c';
 const STOP_URL = 'https://stop.yalqen.invalid/';
 
 function bannerPage(label: string, stop: string): string {

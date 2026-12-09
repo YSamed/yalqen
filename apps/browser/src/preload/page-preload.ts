@@ -100,7 +100,7 @@ function coverUntilDark(tone: string): void {
 if (location.href.split('#')[0] === NEW_TAB_URL && window === window.top) {
   ipcRenderer.on(PageChannel.newTabMarkColor, (_event, color: string) => {
     document.documentElement?.style.setProperty('--mark-color', color);
-    document.documentElement?.toggleAttribute('data-mark-tint', color.toLowerCase() !== accentHex('orange'));
+    document.documentElement?.toggleAttribute('data-mark-tint', color.toLowerCase() !== accentHex('mint'));
   });
 }
 

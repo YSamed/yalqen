@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { accentCss } from '../../shared/accent';
   import { onMount, tick } from 'svelte';
   import type { AutofillPickerOpen, PickerItem, PickerKey } from '../../shared/types';
   import Icon from '../ui/Icon.svelte';
@@ -54,7 +53,7 @@
   onMount(() => {
     const offs = [
       api.onOpen((next) => {
-        document.documentElement.style.setProperty('--accent', accentCss(next.accent));
+        document.documentElement.style.setProperty('--accent', next.accent);
         filter = next.filter ?? '';
         active = next.focus ? 0 : -1;
         open = next;

@@ -172,8 +172,9 @@ button:not(:disabled) {
 :root[data-material='glass'] {
   --card-sidebar-top: rgb(220 220 248 / 0.22);
   --card-sidebar-bottom: rgb(248 230 236 / 0.22);
-  /* A tinted frame needs more body than the plain glass to read as colored glass. */
-  --card-frame-alpha: 0.4;
+  /* Same glass as the website's product demo, so the app and the site show one tone. */
+  --card-frame-alpha: 0.32;
+  --page-veil: rgb(from var(--page) r g b / 0.3);
 }
 
 @media (prefers-color-scheme: dark) {

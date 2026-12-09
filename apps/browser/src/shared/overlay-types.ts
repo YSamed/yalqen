@@ -1,3 +1,4 @@
+import type { AnchorRect } from './chrome-types.js';
 import type { PeekFrame } from './link-peek.js';
 export interface ConfirmRequest {
   icon: 'extensions' | 'trash' | 'close';
@@ -85,10 +86,12 @@ export const ImportChannel = {
   open: 'yalqen-import:open',
   run: 'yalqen-import:run',
   close: 'yalqen-import:close',
+  area: 'yalqen-import:area',
 } as const;
 
 export interface ImportApi {
   onOpen(listener: (browsers: string[]) => void): () => void;
+  onArea(listener: (area: AnchorRect) => void): () => void;
   run(name: string): Promise<BrowserImportResult>;
   close(): void;
 }

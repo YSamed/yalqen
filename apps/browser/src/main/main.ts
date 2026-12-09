@@ -960,6 +960,7 @@ function startBrowser(): void {
     preload: preloadPath('import-preload'),
     page: rendererPath('import.html'),
     run: (name) => importBrowser(name, context),
+    pageArea: (base) => windows.find((window) => window.window === base)?.pageBounds ?? null,
   });
   setPageAccent(accentHex(settings.get().accentColor));
   nativeTheme.themeSource = settings.get().theme;

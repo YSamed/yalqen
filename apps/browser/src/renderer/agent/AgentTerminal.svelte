@@ -156,8 +156,8 @@
       terminal.options.theme = {
         background: styles.backgroundColor,
         foreground: styles.color,
-        cursor: '#f28c28',
-        selectionBackground: theme.matches ? '#634428' : '#fce7d1',
+        cursor: '#1d9a6c',
+        selectionBackground: theme.matches ? '#1c4739' : '#d2ebe2',
       };
     };
     setTheme();
