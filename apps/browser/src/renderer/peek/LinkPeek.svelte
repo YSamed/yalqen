@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { accentCss } from '../../shared/accent';
   import { displayHost } from '../../shared/hosts';
   import {
     PEEK_HEADER,
@@ -179,7 +178,7 @@
   class:docked
   class:tinted={!!current?.tint}
   class:waiting={!current}
-  style:--accent={current && accentCss(current.accent)}
+  style:--accent={current && current.accent}
   style:--frame-primary={current?.tint}
   role="dialog"
   aria-label={t('linkPeek.pageTitle')}
@@ -248,7 +247,7 @@
     <button
       type="button"
       class="resize {edge}"
-      style:--accent={current && accentCss(current.accent)}
+      style:--accent={current && current.accent}
       style:--left="{card.x}px"
       style:--top="{card.y}px"
       style:--width="{card.width}px"
