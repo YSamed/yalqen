@@ -4,8 +4,8 @@
     <img src="assets/readme/wordmark-light.png" alt="Yalqen" width="360">
   </picture>
 
-  <h3>From idea to screen.</h3>
-  <p>Your browser, AI and developer tools. One workspace.</p>
+  <h3>Just a browser. But yours.</h3>
+  <p>Spaces, vertical tabs and split view. Free and actively developed.</p>
 
   <p>
     <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="Download for macOS" width="240"></picture></a>

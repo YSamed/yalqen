@@ -4,8 +4,8 @@
     <img src="assets/readme/wordmark-light.png" alt="Yalqen" width="360">
   </picture>
 
-  <h3>Fikirden ekrana.</h3>
-  <p>Tarayıcı, yapay zekâ ve geliştirici araçları. Tek bir çalışma alanında.</p>
+  <h3>Sadece bir tarayıcı. Ama senin.</h3>
+  <p>Alanlar, dikey sekmeler ve bölünmüş görünüm. Ücretsiz ve aktif olarak geliştiriliyor.</p>
 
   <p>
     <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="macOS için indir" width="240"></picture></a>
