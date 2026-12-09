@@ -12,9 +12,7 @@
     <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="下载 Windows 版" width="240"></picture></a>
     <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="下载 Linux 版" width="240"></picture></a>
     <br>
-    或使用 <a href="docs/README.zh-CN.md#macos">Homebrew 安装</a>
-    <br>
-    <a href="https://github.com/YSamed/yalqen/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://ysamed.github.io/yalqen/release-dark.svg"><img src="https://ysamed.github.io/yalqen/release-light.svg" alt="最新版本和总下载量" height="48"></picture></a>
+    <a href="https://github.com/YSamed/yalqen/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://ysamed.github.io/yalqen/release-dark.svg"><img src="https://ysamed.github.io/yalqen/release-light.svg" alt="最新版本和总下载量" height="24"></picture></a>
   </p>
 </div>
 
