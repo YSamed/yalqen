@@ -4,6 +4,10 @@ import { signInUserAgent } from '../app/page-preferences.js';
 
 const SIGN_IN_ORIGIN = 'https://accounts.google.com/';
 
+function withoutClientHints(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers).filter(([key]) => !key.toLowerCase().startsWith('sec-ch-ua')));
+}
+
 export function signInRequestHeaders(
   url: string,
   headers: Record<string, string>,
@@ -20,8 +24,18 @@ export function signInRequestHeaders(
   return rewritten;
 }
 
+// Firefox sends no client hints, so a tab presenting Firefox must not leak Chromium ones from its subresources.
+export function signInTabHeaders(tabUserAgent: string, headers: Record<string, string>): Record<string, string> | null {
+  if (!tabUserAgent.includes(' Firefox/')) return null;
+  return Object.keys(headers).some((key) => key.toLowerCase().startsWith('sec-ch-ua'))
+    ? withoutClientHints(headers)
+    : null;
+}
+
 export function rewriteSignInHeaders(session: Session): void {
-  setSendStage(session, HEADER_STAGE.signIn, ({ url }, headers) =>
-    url.startsWith(SIGN_IN_ORIGIN) ? signInRequestHeaders(url, headers, process.platform) : null,
-  );
+  setSendStage(session, HEADER_STAGE.signIn, ({ url, webContents }, headers) => {
+    if (url.startsWith(SIGN_IN_ORIGIN)) return signInRequestHeaders(url, headers, process.platform);
+    if (!webContents || webContents.isDestroyed()) return null;
+    return signInTabHeaders(webContents.getUserAgent(), headers);
+  });
 }
