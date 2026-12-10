@@ -218,6 +218,7 @@ export const zh = {
   'extensions.accessCancelled': '站点访问权限未更改。',
   'extensions.accessPrompt': '更改 {name} 的站点访问权限？',
   'extensions.accessGrantPrompt': '允许 {name} 在 {site} 上进行此浏览器会话吗？',
+  'extensions.accessGrantShort': '允许 {name} 在此网站上运行吗？',
   'extensions.accessReloadDetail':
     '打开的网页将重新加载以应用访问权限并删除之前注入的脚本。如果您选择留在任何页面，访问权限不会改变。',
   'extensions.accessGrantDetail':
@@ -1646,6 +1647,7 @@ export const zh = {
   'agentActions.allow': '允许',
   'agentActions.deny': '不允许',
   'agentActions.confirm': '允许代理执行此操作吗？ {action}',
+  'agentActions.bubbleTitle': '允许代理执行此操作吗？',
   'agentActions.confirmDetail':
     'Yalqen 将在此标签页中进行操作，就像您所做的一样。您可以随时使用页面上方的“停止”按钮停止它。',
   'agentActions.passed': '验证通过',

@@ -636,8 +636,8 @@ export class YalqenWindow {
       httpsOnlyWarning: (https, http) => app.httpsOnly.warn(https, http),
       onProceedHttp: (token, currentUrl) => app.httpsOnly.proceed(token, currentUrl),
       threatGuard: app.threatGuard,
-      confirmHttpRedirect: async (url) => {
-        const { response } = await dialog.showMessageBox(this.window, {
+      confirmHttpRedirect: async (url, contents) => {
+        const options: Electron.MessageBoxOptions = {
           type: 'warning',
           message: t('window.httpRedirectMessage'),
           detail: t('window.httpRedirectDetail', { host: new URL(url).host }),
@@ -645,7 +645,13 @@ export class YalqenWindow {
           defaultId: 0,
           cancelId: 0,
           noLink: true,
+        };
+        const asked = app.sitePrompts.askMessage(contents, options, {
+          badge: ['warning'],
+          icons: ['back', 'external'],
+          detail: new URL(url).host,
         });
+        const { response } = asked ? { response: await asked } : await dialog.showMessageBox(this.window, options);
         if (response === 1) app.httpsOnly.allowHost(url);
         return response === 1;
       },
@@ -1948,17 +1954,24 @@ export class YalqenWindow {
   agentActionWindow(): ActionWindow {
     return {
       tabs: this.tabs,
-      confirm: async (action, detail) => {
+      confirm: async (action, detail, contents) => {
         if (this.window.isDestroyed()) return false;
         this.focus();
-        const { response } = await dialog.showMessageBox(this.window, {
+        const options: Electron.MessageBoxOptions = {
           type: 'question',
           buttons: [t('agentActions.allow'), t('agentActions.deny')],
           defaultId: 1,
           cancelId: 1,
           message: t('agentActions.confirm', { action }),
           detail: [detail, t('agentActions.confirmDetail')].filter(Boolean).join('\n\n'),
+        };
+        const asked = this.app.sitePrompts.askMessage(contents, options, {
+          badge: ['sparkle'],
+          icons: ['check', 'block'],
+          title: t('agentActions.bubbleTitle'),
+          detail: action,
         });
+        const { response } = asked ? { response: await asked } : await dialog.showMessageBox(this.window, options);
         return response === 0;
       },
       showControl: (onStop) => this.agentControl.show(onStop),

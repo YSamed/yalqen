@@ -2,6 +2,7 @@ import { dialog, type BaseWindow, type WebContents } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { extensionSite, parseExtensionAccess } from '../../shared/extension-sites.js';
 import type { ExtensionManager } from './extensions.js';
+import type { AskMessage } from '../window/site-prompts.js';
 
 export interface ApprovedExtensionReload {
   current(): boolean;
@@ -12,6 +13,8 @@ interface AccessHost {
   pages(): WebContents[];
   approveReload(contents: WebContents): Promise<ApprovedExtensionReload | null>;
   dialogs?: Pick<typeof dialog, 'showMessageBox'>;
+  askMessage?: AskMessage;
+  contentsOf?: (parent: BaseWindow | undefined) => WebContents | null;
 }
 export class ExtensionAccessController {
   private busy = false;
@@ -67,7 +70,22 @@ export class ExtensionAccessController {
         noLink: true,
       };
       const dialogs = this.host.dialogs ?? dialog;
-      const result = parent ? await dialogs.showMessageBox(parent, options) : await dialogs.showMessageBox(options);
+      const asked = this.host.askMessage?.(
+        this.host.contentsOf?.(parent),
+        { ...options, defaultId: 0 },
+        {
+          badge: ['extensions'],
+          icons: ['check', 'close'],
+          title: site ? t('extensions.accessGrantShort', { name: entry.name }) : undefined,
+          detail: site ?? '',
+          userStarted: true,
+        },
+      );
+      const result = asked
+        ? { response: await asked }
+        : parent
+          ? await dialogs.showMessageBox(parent, options)
+          : await dialogs.showMessageBox(options);
       if (result.response !== 0 || !current()) return t('extensions.accessCancelled');
       const pages = this.host.pages();
       const approved: ApprovedExtensionReload[] = [];

@@ -67,6 +67,7 @@ function permissionRequest(host: string, kinds: SitePermission[]): SitePromptReq
       { id: 'once', label: t('permissionHandlers.allowOnce'), icon: 'clock' },
       { id: 'block', label: t('permissionHandlers.block'), icon: 'block' },
     ],
+    siteSettings: true,
   };
 }
 

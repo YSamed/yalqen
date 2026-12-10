@@ -155,7 +155,15 @@ export type SitePromptIcon =
   | 'microphone'
   | 'globe'
   | 'bell'
-  | 'warning';
+  | 'warning'
+  | 'key'
+  | 'profile'
+  | 'back'
+  | 'forward'
+  | 'plus'
+  | 'trash'
+  | 'sparkle'
+  | 'extensions';
 
 export interface SitePromptAction {
   id: string;
@@ -170,6 +178,9 @@ export interface SitePromptRequest {
   actions: SitePromptAction[];
   // Closing the bubble answers with this action instead of leaving the request waiting behind its chip.
   dismissAs?: string;
+  keepOnNavigation?: boolean;
+  userStarted?: boolean;
+  siteSettings?: boolean;
 }
 
 export interface SitePromptBadge {
@@ -182,7 +193,7 @@ export interface SitePromptOpen extends SitePromptRequest {
   anchor: AnchorRect;
   favicon: string | null;
   tint: string | null;
-  settingsLabel: string;
+  settingsLabel: string | null;
 }
 
 export const SitePromptChannel = {

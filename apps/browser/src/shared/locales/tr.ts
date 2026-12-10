@@ -231,6 +231,7 @@ export const tr: Record<MessageKey, string> = {
   'extensions.accessCancelled': 'Site erişimi değiştirilmedi.',
   'extensions.accessPrompt': '{name} için site erişimi değiştirilsin mi?',
   'extensions.accessGrantPrompt': '{name}, bu tarayıcı oturumunda {site} üzerinde çalışsın mı?',
+  'extensions.accessGrantShort': '{name} bu sitede çalışsın mı?',
   'extensions.accessReloadDetail':
     'Erişimi uygulamak ve daha önce eklenmiş betikleri kaldırmak için açık web sayfaları yeniden yüklenecek. Herhangi bir sayfada kalmayı seçerseniz erişim değiştirilmez.',
   'extensions.accessGrantDetail':
@@ -1741,6 +1742,7 @@ export const tr: Record<MessageKey, string> = {
   'agentActions.allow': 'İzin ver',
   'agentActions.deny': 'İzin verme',
   'agentActions.confirm': 'Ajan şunu yapsın mı? {action}',
+  'agentActions.bubbleTitle': 'Ajan bunu yapsın mı?',
   'agentActions.confirmDetail':
     'Yalqen bu sekmede sizin yerinize işlem yapacak. Sayfanın üstündeki Durdur butonuyla istediğiniz an durdurabilirsiniz.',
   'agentActions.passed': 'Doğrulama başarılı',

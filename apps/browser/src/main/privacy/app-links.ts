@@ -143,6 +143,7 @@ export function promptAppLink(
               { id: 'cancel', label: t('appLinks.cancel'), icon: 'close' },
             ],
             dismissAs: 'cancel',
+            siteSettings: true,
           })
         : null;
     if (!answer) return fallback(prompt, contents);

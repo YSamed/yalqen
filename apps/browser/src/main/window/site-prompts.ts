@@ -2,6 +2,7 @@ import {
   ipcMain,
   type BaseWindow,
   type IpcMainEvent,
+  type MessageBoxOptions,
   type MenuItemConstructorOptions,
   type Rectangle,
   type WebContents,
@@ -11,12 +12,53 @@ import {
   SitePromptChannel,
   type AnchorRect,
   type SitePromptBadge,
+  type SitePromptIcon,
   type SitePromptRequest,
 } from '../../shared/types.js';
 import { getLocale, t } from '../../shared/i18n.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { cardMenu } from './card-menu.js';
 import { createOverlayView, raiseToTop } from './overlay-view.js';
+
+export interface MessageLook {
+  badge: SitePromptIcon[];
+  icons: SitePromptIcon[];
+  title?: string;
+  detail?: string;
+  keepOnNavigation?: boolean;
+  userStarted?: boolean;
+}
+
+export type AskMessage = (
+  contents: WebContents | null | undefined,
+  options: MessageBoxOptions,
+  look: MessageLook,
+) => Promise<number> | null;
+
+// A native message box as a bubble request with the same response indexes. The default button comes first
+// and cancel last unless cancel is the default.
+export function messageRequest(
+  options: MessageBoxOptions,
+  look: MessageLook,
+): { request: SitePromptRequest; cancel: number } {
+  const buttons = options.buttons ?? [];
+  const cancel = options.cancelId ?? buttons.length - 1;
+  const first = options.defaultId ?? 0;
+  const order = [first, ...[...buttons.keys()].filter((index) => index !== first && index !== cancel)];
+  if (cancel !== first && buttons[cancel] !== undefined) order.push(cancel);
+  return {
+    cancel,
+    request: {
+      title: look.title ?? options.message,
+      detail: look.detail ?? options.detail,
+      badge: look.badge,
+      actions: order.map((index) => ({ id: String(index), label: buttons[index], icon: look.icons[index] ?? 'check' })),
+      dismissAs: String(cancel),
+      keepOnNavigation: look.keepOnNavigation,
+      userStarted: look.userStarted,
+    },
+  };
+}
 
 export interface SitePromptWindow {
   window: BaseWindow;
@@ -57,6 +99,7 @@ const PAGE_CORNER_INSET = 12;
 
 export class SitePrompts {
   private readonly pending = new Map<WebContents, Pending>();
+  private readonly parked = new Map<WebContents, Pending[]>();
   private readonly queues = new Map<WebContents, Promise<unknown>>();
   private overlay: Overlay | null = null;
   private nextId = 1;
@@ -71,12 +114,14 @@ export class SitePrompts {
   // Requests from one tab wait for each other; other tabs ask at the same time behind their own chips.
   // Contents outside a browser window get null, so the caller falls back to a native dialog.
   // A queued request whose answer arrived meanwhile (stillNeeded false) settles with null without showing.
+  // A request the user just started skips the queue; the one waiting behind the chip comes back after it.
   ask(
     contents: WebContents,
     request: SitePromptRequest,
     stillNeeded: () => boolean = () => true,
   ): Promise<string | null> | null {
     if (contents.isDestroyed() || !this.options.windowFor(contents)) return null;
+    if (request.userStarted) return this.wait(contents, request);
     const answer = (this.queues.get(contents) ?? Promise.resolve()).then(() =>
       stillNeeded() ? this.wait(contents, request) : null,
     );
@@ -87,6 +132,13 @@ export class SitePrompts {
     });
     return settled;
   }
+
+  // Closing the bubble, navigating or closing the tab all answer with the cancel button.
+  readonly askMessage: AskMessage = (contents, options, look) => {
+    if (!contents) return null;
+    const { request, cancel } = messageRequest(options, look);
+    return this.ask(contents, request)?.then((action) => (action === null ? cancel : Number(action))) ?? null;
+  };
 
   badgeFor(contents: WebContents | null): SitePromptBadge | null {
     const pending = contents ? this.pending.get(contents) : undefined;
@@ -131,20 +183,20 @@ export class SitePrompts {
     ipcMain.off(SitePromptChannel.settings, this.onSettings);
     ipcMain.off(SitePromptChannel.pick, this.onPick);
     this.hide();
-    for (const contents of [...this.pending.keys()]) this.finish(contents, null);
+    for (const waiting of [...this.parked.values()].flat()) this.finish(waiting, null);
+    for (const pending of [...this.pending.values()]) this.finish(pending, null);
   }
 
   private wait(contents: WebContents, request: SitePromptRequest): Promise<string | null> {
     if (contents.isDestroyed()) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const end = () => this.finish(contents, null);
+      const end = () => this.finish(pending, null);
       const navigated = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
-        if (details.isMainFrame && !details.isSameDocument) end();
+        if (details.isMainFrame && !details.isSameDocument && !request.keepOnNavigation) end();
       };
       const fallback = setTimeout(() => {
-        const pending = this.pending.get(contents);
-        const host = pending && !pending.shown ? this.options.windowFor(contents) : null;
-        if (!pending || !host?.active) return;
+        const host = this.pending.get(contents) === pending && !pending.shown ? this.options.windowFor(contents) : null;
+        if (!host?.active) return;
         pending.shown = true;
         const { x, y } = host.pageArea;
         this.showPending(host, pending, { x: x + PAGE_CORNER_INSET, y: y + PAGE_CORNER_INSET, width: 0, height: 0 });
@@ -152,7 +204,7 @@ export class SitePrompts {
       fallback.unref();
       contents.once('destroyed', end);
       contents.on('did-start-navigation', navigated);
-      this.pending.set(contents, {
+      const pending: Pending = {
         id: this.nextId++,
         contents,
         request,
@@ -163,15 +215,27 @@ export class SitePrompts {
           contents.off('destroyed', end);
           contents.off('did-start-navigation', navigated);
         },
-      });
+      };
+      const current = this.pending.get(contents);
+      if (current) {
+        if (this.overlay?.pending === current) this.hide();
+        this.parked.set(contents, [...(this.parked.get(contents) ?? []), current]);
+      }
+      this.pending.set(contents, pending);
       this.options.changed(contents);
     });
   }
 
-  private finish(contents: WebContents, action: string | null): void {
-    const pending = this.pending.get(contents);
-    if (!pending) return;
-    this.pending.delete(contents);
+  private finish(pending: Pending, action: string | null): void {
+    const { contents } = pending;
+    const parked = this.parked.get(contents) ?? [];
+    if (this.pending.get(contents) === pending) {
+      const previous = parked.pop();
+      if (previous) this.pending.set(contents, previous);
+      else this.pending.delete(contents);
+    } else if (parked.includes(pending)) parked.splice(parked.indexOf(pending), 1);
+    else return;
+    if (parked.length === 0) this.parked.delete(contents);
     pending.stop();
     if (this.overlay?.pending === pending) this.hide();
     pending.resolve(action);
@@ -185,7 +249,7 @@ export class SitePrompts {
         anchor,
         favicon: host.favicon,
         tint: host.tint,
-        settingsLabel: t('sitePrompt.siteSettings'),
+        settingsLabel: pending.request.siteSettings ? t('sitePrompt.siteSettings') : null,
       }),
     );
   }
@@ -246,13 +310,13 @@ export class SitePrompts {
   private readonly onAnswer = (event: IpcMainEvent, action: unknown): void => {
     const pending = this.fromOverlay(event)?.pending;
     if (pending && typeof action === 'string' && pending.request.actions.some((item) => item.id === action))
-      this.finish(pending.contents, action);
+      this.finish(pending, action);
   };
 
   private readonly onDismiss = (event: IpcMainEvent): void => {
     const overlay = this.fromOverlay(event);
     if (!overlay) return;
-    if (overlay.pending?.request.dismissAs) this.finish(overlay.pending.contents, overlay.pending.request.dismissAs);
+    if (overlay.pending?.request.dismissAs) this.finish(overlay.pending, overlay.pending.request.dismissAs);
     else this.hide();
   };
 

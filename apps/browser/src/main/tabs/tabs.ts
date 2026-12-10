@@ -195,7 +195,7 @@ interface TabManagerOptions {
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
-  confirmHttpRedirect: (url: string) => Promise<boolean>;
+  confirmHttpRedirect: (url: string, contents: WebContents) => Promise<boolean>;
   onContextMenu: (contents: WebContents, params: ContextMenuParams) => void;
   onPeek: (url: string, isPrivate: boolean, developer: boolean) => void;
   requestRules: () => readonly RequestRule[];
@@ -2894,7 +2894,7 @@ export class TabManager {
       if (!this.options.upgradeHttp(event.url)) return;
       event.preventDefault();
       const http = event.url;
-      void this.options.confirmHttpRedirect(http).then((follow) => {
+      void this.options.confirmHttpRedirect(http, contents).then((follow) => {
         if (!follow || tab.view !== view || contents.isDestroyed()) return;
         const load = () => {
           if (tab.view !== view || contents.isDestroyed()) return;

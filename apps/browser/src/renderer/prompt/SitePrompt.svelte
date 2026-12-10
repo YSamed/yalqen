@@ -85,7 +85,7 @@
         {:else if open.favicon && !brokenFavicon}
           <img class="favicon" src={open.favicon} alt="" onerror={() => (brokenFavicon = true)} />
         {:else}
-          <span class="icon"><Icon name="globe" /></span>
+          <span class="icon"><Icon name={open.badge[0] ?? 'globe'} /></span>
         {/if}
         <div class="heading">
           <h1 id="site-prompt-title">{open.title}</h1>
@@ -99,12 +99,14 @@
           <span class="label">{action.label}</span>
         </button>
       {/each}
-      <div class="divider"></div>
-      <button type="button" class="item" onclick={() => api.openSettings()}>
-        <span class="icon"><Icon name="sliders" /></span>
-        <span class="label">{open.settingsLabel}</span>
-        <span class="trail"><Icon name="forward" size={14} /></span>
-      </button>
+      {#if open.settingsLabel}
+        <div class="divider"></div>
+        <button type="button" class="item" onclick={() => api.openSettings()}>
+          <span class="icon"><Icon name="sliders" /></span>
+          <span class="label">{open.settingsLabel}</span>
+          <span class="trail"><Icon name="forward" size={14} /></span>
+        </button>
+      {/if}
     </div>
   </div>
 {/if}

@@ -225,6 +225,7 @@ export const en = {
   'extensions.accessCancelled': 'Site access was not changed.',
   'extensions.accessPrompt': 'Change site access for {name}?',
   'extensions.accessGrantPrompt': 'Allow {name} on {site} for this browser session?',
+  'extensions.accessGrantShort': 'Allow {name} on this site?',
   'extensions.accessReloadDetail':
     'Open web pages will reload to apply access and remove previously injected scripts. If you choose to stay on any page, access will not change.',
   'extensions.accessGrantDetail':
@@ -1730,6 +1731,7 @@ export const en = {
   'agentActions.allow': 'Allow',
   'agentActions.deny': 'Don’t Allow',
   'agentActions.confirm': 'Allow the agent to do this? {action}',
+  'agentActions.bubbleTitle': 'Allow the agent to do this?',
   'agentActions.confirmDetail':
     'Yalqen will act in this tab as if you did it. You can stop it at any time with the Stop button above the page.',
   'agentActions.passed': 'Verification passed',

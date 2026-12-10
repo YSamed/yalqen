@@ -43,7 +43,7 @@ class ActionDenied extends Error {}
 
 export interface ActionWindow {
   tabs: TabManager;
-  confirm(message: string, detail: string): Promise<boolean>;
+  confirm(message: string, detail: string, contents?: WebContents): Promise<boolean>;
   showControl(onStop: () => void): void;
   hideControl(): void;
   showVerification(verification: Verification): void;
@@ -445,7 +445,7 @@ export class ActionRunner {
     }
     const { window, tab, contents, runtime } = this.locate(tabId);
     if (policy === 'ask' || this.stopped.has(tabId)) {
-      if (!(await window.confirm(description, detail)))
+      if (!(await window.confirm(description, detail, contents)))
         throw new ActionDenied(`The user did not allow: ${description}.`);
       this.stopped.delete(tabId);
     }

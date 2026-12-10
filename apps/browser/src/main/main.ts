@@ -265,6 +265,7 @@ function startBrowser(): void {
   const webAppStore = new WebAppStore(userData);
   const webApps = new WebAppController({
     store: webAppStore,
+    askMessage: (contents, options, look) => sitePrompts.askMessage(contents, options, look),
     open: (webApp) => {
       openWindow({ url: webApp.startUrl, webApp });
     },
@@ -539,6 +540,8 @@ function startBrowser(): void {
     settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : undefined;
   const extensionAccess = new ExtensionAccessController({
     extensions,
+    askMessage: (contents, options, look) => sitePrompts.askMessage(contents, options, look),
+    contentsOf: (parent) => windows.find((window) => window.window === parent)?.tabs.activeContents() ?? null,
     pages: () =>
       webContents
         .getAllWebContents()
@@ -671,7 +674,7 @@ function startBrowser(): void {
   });
   // Touch ID passkeys are turned on once at startup, when the setting is on and the release is signed for them.
   enablePasskeys(settings.get().touchIdPasskeys);
-  const pickAccount = pickAccountWithDialog((contents) => windowOf(contents)?.window);
+  const pickAccount = pickAccountWithDialog((contents) => windowOf(contents)?.window, sitePrompts.askMessage);
   for (const browsing of eachSession(sessions)) watchAccountChoices(browsing, pickAccount);
   const addPermissionHandlers = installPermissionHandlers({
     sessions: [
@@ -703,6 +706,7 @@ function startBrowser(): void {
       : { x: 0, y: 0, width: 0, height: 0 };
   };
   installPasswordHandlers({
+    askMessage: sitePrompts.askMessage,
     storeFor: (contents) => dataFor(contents)?.passwords ?? null,
     savesPasswords: (contents) =>
       isRegularSession(sessions, contents.session) &&
