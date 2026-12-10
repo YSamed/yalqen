@@ -13,6 +13,7 @@ const PRELOADS = [
   'peek-preload',
   'page-preload',
   'extension-apis',
+  'google-sign-in',
 ];
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(project, 'dist/preload');
