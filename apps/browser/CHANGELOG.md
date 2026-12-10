@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.23](https://github.com/YSamed/yalqen/compare/v0.5.22...v0.5.23) (2026-12-10)
+
+
+### Features
+
+* ask before drm and show site prompts as cards in the address bar ([#633](https://github.com/YSamed/yalqen/issues/633)) ([445a826](https://github.com/YSamed/yalqen/commit/445a82695f567fe188e4635a9bab0d8092aa7942))
+
+
+### Bug Fixes
+
+* pass google sign-in with chrome apis instead of a firefox user agent ([#629](https://github.com/YSamed/yalqen/issues/629)) ([fec9ee6](https://github.com/YSamed/yalqen/commit/fec9ee658749376f8c022682c69aed58f81e5e26))
+* run the tab preload in pages opened with window.open ([#631](https://github.com/YSamed/yalqen/issues/631)) ([4280cd9](https://github.com/YSamed/yalqen/commit/4280cd92bc8872f31af72cff21c1e198e8073372))
+
 ## [0.5.22](https://github.com/YSamed/yalqen/compare/v0.5.21...v0.5.22) (2026-12-09)
 
 
