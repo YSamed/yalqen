@@ -5,6 +5,7 @@ import {
   type Rectangle,
   type Session,
   type WebContents,
+  type WebPreferences,
 } from 'electron';
 import {
   BOOKMARKS_URL,
@@ -26,8 +27,6 @@ import {
   type TabSnapshot,
 } from '../../shared/types.js';
 import { withoutHash } from '../address-bar/url.js';
-import { signInUserAgent } from '../app/page-preferences.js';
-import { authRedirectExtension } from '../../shared/extension-bridge.js';
 import { unreadCount } from '../../shared/unread.js';
 import { leavesFavoriteSite, leavesPinnedSite } from './pinned-home.js';
 import { previewKind } from '../../shared/previews.js';
@@ -2471,14 +2470,20 @@ export class TabManager {
     return this.placement.place(tab, view);
   }
 
-  private openChild(url: string, opener: Tab, webContents: WebContents | undefined): WebContents {
+  private openChild(
+    url: string,
+    opener: Tab,
+    webContents: WebContents | undefined,
+    webPreferences: WebPreferences,
+  ): WebContents {
     const tab = this.createRecord({ url }, opener.isPrivate, opener.developer);
     tab.space = opener.space;
     tab.openerId = opener.id;
     this.tabs.push(tab);
     let view: WebContentsView;
     if (webContents) {
-      view = new WebContentsView({ webContents });
+      // An adopted WebContents keeps only the preferences given here, so the preload would be dropped.
+      view = new WebContentsView({ webContents, webPreferences });
       this.mount(tab, view);
     } else {
       view = this.ensureLive(tab);
@@ -2780,14 +2785,14 @@ export class TabManager {
           return { action: 'deny' };
         }
         if (opensInPlace(url) && !this.options.upgradeHttp(url)) {
+          // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
+          const webPreferences = pageWebPreferences(this.options.pagePreload, this.options.darkStart ?? false);
           return {
             action: 'allow',
             outlivesOpener: true,
-            // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
-            overrideBrowserWindowOptions: {
-              webPreferences: pageWebPreferences(this.options.pagePreload, this.options.darkStart ?? false),
-            },
-            createWindow: (options) => this.openChild(url, tab, (options as { webContents?: WebContents }).webContents),
+            overrideBrowserWindowOptions: { webPreferences },
+            createWindow: (options) =>
+              this.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences),
           };
         }
         this.open(url, { isPrivate: tab.isPrivate, developer: tab.developer });
@@ -2864,8 +2869,6 @@ export class TabManager {
       if (isMainFrame) this.options.threatGuard?.navigating(contents, url);
       if (!isMainFrame || isSameDocument) return;
       this.navigations.set(tab, (this.navigations.get(tab) ?? 0) + 1);
-      const userAgent = signInUserAgent(url, process.platform) ?? contents.session.getUserAgent();
-      if (contents.getUserAgent() !== userAgent) contents.setUserAgent(userAgent);
       this.syncAgentFor(tab, url);
       const hadTranslationState = tab.translation !== 'idle' || tab.pageLanguage !== null;
       this.translation.reset(tab);
@@ -2879,17 +2882,6 @@ export class TabManager {
     const contents = view.webContents;
     listen('will-redirect', (event) => {
       if (!event.isMainFrame) return;
-      const userAgent = signInUserAgent(event.url, process.platform) ?? contents.session.getUserAgent();
-      if (contents.getUserAgent() !== userAgent && !authRedirectExtension(event.url)) {
-        event.preventDefault();
-        const url = event.url;
-        setTimeout(() => {
-          if (tab.view !== view || contents.isDestroyed()) return;
-          contents.setUserAgent(userAgent);
-          void contents.loadURL(url).catch(() => {});
-        }, 0);
-        return;
-      }
       if (this.routeAppNavigation(tab, event.url)) {
         event.preventDefault();
         return;

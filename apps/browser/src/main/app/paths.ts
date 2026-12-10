@@ -14,7 +14,8 @@ export function preloadPath(
     | 'autofill-picker-preload'
     | 'import-preload'
     | 'peek-preload'
-    | 'extension-apis',
+    | 'extension-apis'
+    | 'google-sign-in',
 ): string {
   return path.join(DIST, 'preload', `${name}.js`);
 }

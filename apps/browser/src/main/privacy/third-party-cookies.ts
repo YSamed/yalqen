@@ -2,7 +2,6 @@ import type { Session } from 'electron';
 import { getDomain } from 'tldts';
 import { withColorSchemeHint } from './color-scheme-hint.js';
 import { HEADER_STAGE, setReceiveStage, setSendStage } from './header-stages.js';
-import { signInRequestHeaders } from './sign-in-headers.js';
 
 export function siteOf(url: string, domains?: Map<string, string>): string | null {
   try {
@@ -60,9 +59,8 @@ export function setThirdPartyCookieBlocking(
     thirdParty.delete(details.id);
     const page = details.resourceType === 'mainFrame' ? null : pageOf(details);
     const request = page ? siteOf(details.url, domains) : null;
-    const signIn = signInRequestHeaders(details.url, headers, process.platform);
     const isDocument = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
-    const rewritten = signIn ?? (isDocument ? withColorSchemeHint(headers, darkColors()) : null);
+    const rewritten = isDocument ? withColorSchemeHint(headers, darkColors()) : null;
     // Chrome treats extension pages as first-party for their host permissions; Claude's panel checks claude.ai this way.
     // shortcut: every extension page is exempt, not only hosts it has permission for; check host access if one abuses it.
     const extensionPage = page?.url.startsWith('chrome-extension:') ?? false;
