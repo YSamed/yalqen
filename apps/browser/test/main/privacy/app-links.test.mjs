@@ -99,3 +99,33 @@ test('the same link asked for again while its prompt is up gets one prompt', asy
   assert.deepEqual([first, second], [true, true]);
   assert.equal(prompts.length, 1);
 });
+
+test('the site bubble asks to open an app, Always is offered only to web sites, and closing it cancels', async () => {
+  const asked = [];
+  const answers = ['always', 'cancel'];
+  const fallback = async () => ({ open: true, always: false, fallback: true });
+  const confirm = appLinks.promptAppLink(
+    { ask: (_contents, request) => (asked.push(request), Promise.resolve(answers.shift())) },
+    fallback,
+  );
+  const contents = { isDestroyed: () => false };
+  assert.deepEqual(await confirm({ app: 'Slack', host: 'app.slack.com' }, contents), { open: true, always: true });
+  assert.deepEqual(
+    asked[0].actions.map((action) => action.id),
+    ['open', 'always', 'cancel'],
+  );
+  assert.equal(asked[0].dismissAs, 'cancel');
+  assert.equal(asked[0].detail, 'app.slack.com');
+  assert.deepEqual(await confirm({ app: 'Slack', host: null }, contents), { open: false, always: false });
+  assert.deepEqual(
+    asked[1].actions.map((action) => action.id),
+    ['open', 'cancel'],
+  );
+});
+
+test('app links fall back to the native dialog outside a browser window', async () => {
+  const fallback = async () => ({ open: true, always: false, fallback: true });
+  const confirm = appLinks.promptAppLink({ ask: () => null }, fallback);
+  assert.equal((await confirm({ app: 'Zoom', host: 'zoom.us' }, { isDestroyed: () => false })).fallback, true);
+  assert.equal((await confirm({ app: 'Zoom', host: 'zoom.us' }, null)).fallback, true);
+});

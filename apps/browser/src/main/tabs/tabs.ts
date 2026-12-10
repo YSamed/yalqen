@@ -22,6 +22,7 @@ import {
   type PageOverrides,
   type RequestRule,
   type TabId,
+  type SitePromptBadge,
   type TabSnapshot,
 } from '../../shared/types.js';
 import { withoutHash } from '../address-bar/url.js';
@@ -191,6 +192,7 @@ interface TabManagerOptions {
   isBookmarked: (url: string) => boolean;
   darkStart?: boolean;
   siteDark?: (url: string) => boolean;
+  sitePrompt?: (contents: WebContents | null) => SitePromptBadge | null;
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
@@ -3098,6 +3100,7 @@ export class TabManager {
       dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : this.options.siteDark?.(tab.url),
       security: tab.failed ? 'local' : securityState(tab.url, this.options.hasCertificateException(tab.url)),
       blockedPopups: tab.blockedPopups.length,
+      prompt: this.options.sitePrompt?.(liveContents(tab)) ?? null,
       overrides: tab.overrides,
       translation: { status: tab.translation, available: this.translation.available(tab) },
       autoReloadSeconds: tab.autoReload?.seconds ?? null,

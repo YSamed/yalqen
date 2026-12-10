@@ -10,6 +10,7 @@
   import Icon from '../ui/Icon.svelte';
   import NavigationButtons from './NavigationButtons.svelte';
   import PageActions from './PageActions.svelte';
+  import PromptChip from './PromptChip.svelte';
   import PanelToggle from './PanelToggle.svelte';
   import LoadProgress from './LoadProgress.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -308,9 +309,10 @@
                       title={current && item === 'normal' && tab.security !== 'local'
                         ? t('toolbar.siteInfo')
                         : t(MODE_LABEL[item])}
-                      onclick={() => {
+                      onclick={(event) => {
                         if (!current) send({ type: 'set-tab-mode', mode: item });
-                        else if (item === 'normal' && tab.security !== 'local') send({ type: 'open-site-info' });
+                        else if (item === 'normal' && tab.security !== 'local')
+                          send({ type: 'open-site-info', anchor: anchorRect(event.currentTarget) });
                       }}
                     >
                       <Icon name={modeIcon(item, tab)} size={13} />
@@ -340,6 +342,7 @@
                   <span class="label crumb">{siteLabel(tab)}</span>
                 {/if}
               </button>
+              {#if tab.prompt}<PromptChip badge={tab.prompt} />{/if}
               <PageActions {tab} />
             </div>
           </li>
@@ -400,6 +403,7 @@
                 <span class="label crumb">{siteLabel(tab)}</span>
               {/if}
             </button>
+            {#if tab.id === activeTab?.id && tab.prompt}<PromptChip badge={tab.prompt} />{/if}
             {#if tab.id === activeTab?.id}<PageActions {tab} />{/if}
           </div>
           <IconButton

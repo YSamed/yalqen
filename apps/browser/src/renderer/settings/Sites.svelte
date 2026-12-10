@@ -66,7 +66,7 @@
     { value: 'deny', label: t('siteInfo.block') },
   ];
 
-  const promptKinds: PromptPermission[] = ['notifications', 'geolocation', 'camera', 'microphone'];
+  const promptKinds: PromptPermission[] = ['notifications', 'geolocation', 'camera', 'microphone', 'drm'];
   const defaultChoices = [
     { value: 'ask' as const, label: t('siteInfo.ask') },
     { value: 'deny' as const, label: t('siteInfo.block') },
@@ -252,7 +252,11 @@
 
 <h2>{t('sites.defaultPermissions')}</h2>
 {#each promptKinds as kind (kind)}
-  <SettingRow title={t(`permissions.${kind}`)} hint={t('sites.defaultPermissionsHint')} labelFor={`default-${kind}`}>
+  <SettingRow
+    title={t(`permissions.${kind}`)}
+    hint={t(kind === 'drm' ? 'sites.drmHint' : 'sites.defaultPermissionsHint')}
+    labelFor={`default-${kind}`}
+  >
     <Select
       controlled
       id={`default-${kind}`}

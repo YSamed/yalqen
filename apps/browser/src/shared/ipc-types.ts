@@ -74,7 +74,7 @@ export type UiAction =
   | { type: 'set-titlebar-tone'; tone: 'light' | 'dark' | null }
   | { type: 'stop' }
   | { type: 'reset-zoom' }
-  | { type: 'open-site-info' }
+  | { type: 'open-site-info'; anchor?: AnchorRect }
   | { type: 'set-tab-mode'; mode: import('./tab-modes').TabMode }
   | { type: 'open-blocked-popups' }
   | { type: 'toggle-bookmark' }
@@ -96,6 +96,8 @@ export type UiAction =
   | { type: 'set-sidebar-footer-items'; items: SidebarFooterItem[] }
   | { type: 'install-update' }
   | { type: 'open-extensions-menu'; anchor: AnchorRect }
+  | { type: 'open-site-prompt'; anchor: AnchorRect; auto: boolean }
+  | { type: 'close-site-prompt' }
   | { type: 'open-history' }
   | { type: 'toggle-translation' }
   | { type: 'open-app-menu' }

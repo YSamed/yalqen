@@ -11,6 +11,7 @@ export const SITE_PERMISSIONS: readonly SitePermission[] = [
   'microphone',
   'geolocation',
   'notifications',
+  'drm',
   'popups',
   'apps',
 ];
@@ -53,6 +54,7 @@ export function permissionOrigin(url: string | undefined): string | null {
 export function permissionQuestion(host: string, kinds: readonly SitePermission[]): string {
   if (kinds.includes('geolocation')) return t('permissions.askLocation', { host });
   if (kinds.includes('notifications')) return t('permissions.askNotifications', { host });
+  if (kinds.includes('drm')) return t('permissions.askDrm', { host });
   if (kinds.includes('camera')) {
     return t(kinds.includes('microphone') ? 'permissions.askCameraAndMicrophone' : 'permissions.askCamera', { host });
   }

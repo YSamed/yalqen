@@ -45,6 +45,7 @@ test('questions name what the site wants', () => {
   assert.equal(permissionQuestion('a.com', ['microphone']), 'a.com mikrofonunuzu kullanmak istiyor.');
   assert.equal(permissionQuestion('a.com', ['geolocation']), 'a.com konumunuzu öğrenmek istiyor.');
   assert.equal(permissionQuestion('a.com', ['notifications']), 'a.com bildirim göstermek istiyor.');
+  assert.equal(permissionQuestion('a.com', ['drm']), 'a.com korumalı içerik (DRM) oynatmak istiyor.');
 });
 
 test('decisions are asked for, saved per site and survive a restart', () => {

@@ -1,6 +1,7 @@
 import type {
   CommandBarApi,
   ConfirmApi,
+  SitePromptApi,
   FindBarApi,
   ImportApi,
   AutofillPickerApi,
@@ -24,6 +25,7 @@ declare global {
     yalqenFind: FindBarApi;
     yalqenPeek: PeekApi;
     yalqenConfirm: ConfirmApi;
+    yalqenSitePrompt: SitePromptApi;
     yalqenImport: ImportApi;
     yalqenAutofillPicker: AutofillPickerApi;
   }

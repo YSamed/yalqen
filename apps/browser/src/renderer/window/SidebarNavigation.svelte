@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { TabSnapshot } from '../../shared/types';
   import { t } from '../../shared/i18n';
+  import { anchorRect } from './anchor';
   import { isNewTab, siteLabel } from './format';
   import LoadProgress from './LoadProgress.svelte';
   import NavigationButtons from './NavigationButtons.svelte';
   import PanelToggle from './PanelToggle.svelte';
+  import PromptChip from './PromptChip.svelte';
 
   let { tab, height, leadingInset }: { tab: TabSnapshot | null; height: number; leadingInset: number } = $props();
 
@@ -17,19 +19,22 @@
     <PanelToggle collapsed={false} />
     <NavigationButtons {tab} />
   </div>
-  <button
-    class="address"
-    class:blank
-    title={t('toolbar.addressTitle')}
-    onclick={() => send({ type: 'open-address' })}
-    oncontextmenu={(event) => {
-      event.preventDefault();
-      if (!blank) send({ type: 'open-site-info' });
-    }}
-  >
-    {#key tab?.id}<LoadProgress loading={tab?.loading ?? false} />{/key}
-    <span class="label">{tab && !blank ? siteLabel(tab) : t('commandBar.placeholder')}</span>
-  </button>
+  <div class="address-row" data-prompt-anchor>
+    <button
+      class="address"
+      class:blank
+      title={t('toolbar.addressTitle')}
+      onclick={() => send({ type: 'open-address' })}
+      oncontextmenu={(event) => {
+        event.preventDefault();
+        if (!blank) send({ type: 'open-site-info', anchor: anchorRect(event.currentTarget) });
+      }}
+    >
+      {#key tab?.id}<LoadProgress loading={tab?.loading ?? false} />{/key}
+      <span class="label">{tab && !blank ? siteLabel(tab) : t('commandBar.placeholder')}</span>
+    </button>
+    {#if tab?.prompt && !blank}<span class="prompt-slot"><PromptChip badge={tab.prompt} /></span>{/if}
+  </div>
 </div>
 
 <style>
@@ -87,6 +92,16 @@
     font: inherit;
     font-size: 14px;
     -webkit-app-region: no-drag;
+  }
+
+  .address-row {
+    position: relative;
+  }
+
+  .prompt-slot {
+    position: absolute;
+    top: 8px;
+    right: 7px;
   }
 
   .address:hover {

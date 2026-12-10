@@ -102,7 +102,7 @@ import { chromeUserAgent } from './app/page-preferences.js';
 import { FindBar } from './window/find-bar.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
 import { miniWindowUrl } from './app/launch.js';
-import { widevineReady } from './app/widevine.js';
+import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
 import { LAZY_SAVE_DELAY_MS } from './storage/json-file.js';
@@ -133,7 +133,8 @@ import { captureClip, pickedSelector } from './tabs/tab-picker.js';
 import { WebAppController } from './app/web-app-controller.js';
 import { webAppContains } from '../shared/web-apps.js';
 import { installDisplayMediaHandler } from './privacy/display-media.js';
-import { AppLinks, confirmAppLink } from './privacy/app-links.js';
+import { AppLinks, confirmAppLink, promptAppLink } from './privacy/app-links.js';
+import { SitePrompts } from './window/site-prompts.js';
 import { enablePasskeys, pickAccountWithDialog, watchAccountChoices } from './privacy/passkeys.js';
 import { installPermissionHandlers } from './privacy/permission-handlers.js';
 import { PermissionStore } from './privacy/permissions.js';
@@ -213,7 +214,8 @@ const profileRegistry = selectedProfile.registry!;
 const primary = selectedProfile.primary;
 const externalUrls = new ExternalUrlInbox(primary);
 
-const chosenLanguage = new SettingsStore(app.getPath('userData')).get().interfaceLanguage;
+const launchSettings = new SettingsStore(app.getPath('userData')).get();
+const chosenLanguage = launchSettings.interfaceLanguage;
 if (chosenLanguage !== 'system') app.commandLine.appendSwitch('lang', chosenLanguage);
 app.commandLine.appendSwitch('enable-features', 'SpareRendererForSitePerProcess');
 
@@ -643,9 +645,29 @@ function startBrowser(): void {
 
   applyPageLanguage(sessions, getLocale());
   applyCookieBlocking(sessions, settings.get().blockThirdPartyCookies, cookiesAllowed);
+  const sitePrompts = new SitePrompts({
+    preload: preloadPath('prompt-preload'),
+    page: rendererPath('prompt.html'),
+    windowFor: (contents) => {
+      const owner = windows.find((window) => window.tabs.hasContents(contents));
+      if (!owner || owner.window.isDestroyed()) return null;
+      return {
+        window: owner.window,
+        active: owner.tabs.activeContents() === contents && owner.window.isVisible(),
+        pageArea: owner.pageBounds,
+        favicon: owner.tabs.snapshotFor()?.faviconUrl ?? null,
+        tint: owner.menuTint(),
+      };
+    },
+    changed: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.pushState(),
+    openSettings: () => settingsWindow.open('sites'),
+  });
   const appLinks = new AppLinks({
     storeFor: permissionsFor,
-    confirm: confirmAppLink((contents) => windowOf(contents)?.window),
+    confirm: promptAppLink(
+      sitePrompts,
+      confirmAppLink((contents) => windowOf(contents)?.window),
+    ),
   });
   // Touch ID passkeys are turned on once at startup, when the setting is on and the release is signed for them.
   enablePasskeys(settings.get().touchIdPasskeys);
@@ -661,6 +683,7 @@ function startBrowser(): void {
     parentOf: (contents) => windowOf(contents)?.window,
     blockedRequests: () => settings.get().blockedPermissionRequests,
     appLinks,
+    prompt: (contents, request) => sitePrompts.ask(contents, request),
   });
   const addDisplayMediaHandler = installDisplayMediaHandler({
     sessions: [daily, privateBrowsing, developer],
@@ -1094,6 +1117,7 @@ function startBrowser(): void {
     commandBar,
     findBar,
     confirmDialog,
+    sitePrompts,
     autofillPicker,
     importScreen,
     history,
@@ -1754,7 +1778,8 @@ if (!primary) {
   app.whenReady().then(async () => {
     bench?.mark('app-ready');
     if (!app.isPackaged) app.dock?.setIcon(appIcon);
-    await widevineReady();
+    if (launchSettings.blockedPermissionRequests.includes('drm')) removeWidevine();
+    else await widevineReady();
     startBrowser();
   });
 }
