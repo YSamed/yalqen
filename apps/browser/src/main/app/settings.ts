@@ -92,7 +92,7 @@ const THEMES = new Set<string>(['system', 'light', 'dark'] satisfies ThemeSource
 const SECURE_DNS = new Set<string>(['off', 'automatic', 'cloudflare', 'google', 'quad9'] satisfies SecureDnsSetting[]);
 const STARTUP_BEHAVIORS = new Set<string>(['restore', 'new-tab', 'pages'] satisfies Settings['startupBehavior'][]);
 
-const PROMPT_PERMISSIONS: readonly PromptPermission[] = ['camera', 'microphone', 'geolocation', 'notifications'];
+const PROMPT_PERMISSIONS: readonly PromptPermission[] = ['camera', 'microphone', 'geolocation', 'notifications', 'drm'];
 
 function sanitizeBlockedPermissions(value: unknown, fallback: PromptPermission[]): PromptPermission[] {
   if (!Array.isArray(value)) return fallback;

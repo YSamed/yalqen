@@ -14,6 +14,7 @@ import {
 import { t } from '../../shared/i18n.js';
 import { PageChannel, PasswordsChannel, type SubmittedCredential, type SavedLoginChoice } from '../../shared/types.js';
 import { generatePassword } from './password-tools.js';
+import type { AskMessage } from '../window/site-prompts.js';
 import { transferPasswords } from './password-transfer.js';
 import { chooseLogin } from './login-menu.js';
 import { passwordOrigin, sanitizeCredential, type Cipher, type PasswordStore, type SaveOffer } from './passwords.js';
@@ -33,6 +34,7 @@ interface PasswordHandlerOptions {
   parentOf: (contents: WebContents) => BaseWindow | undefined;
   isSettingsFrame: (event: IpcMainInvokeEvent) => boolean;
   onChange: () => void;
+  askMessage?: AskMessage;
   authenticate?: (reason: string) => Promise<boolean>;
   transferDialogs?: Pick<typeof dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>;
   chooseAccount?: (
@@ -104,6 +106,7 @@ export function installPasswordHandlers({
   parentOf,
   isSettingsFrame,
   onChange,
+  askMessage,
   chooseAccount = chooseLogin,
   authenticate = confirmOwner,
   transferDialogs = dialog,
@@ -121,9 +124,16 @@ export function installPasswordHandlers({
         if (!offer || contents.isDestroyed()) return;
         const parent = parentOf(contents);
         const options = promptOptions(offer, submission);
-        const { response } = parent
-          ? await dialog.showMessageBox(parent, options)
-          : await dialog.showMessageBox(options);
+        const asked = askMessage?.(contents, options, {
+          badge: ['key'],
+          icons: offer === 'save' ? ['check', 'block', 'clock'] : ['check', 'clock'],
+          keepOnNavigation: true,
+        });
+        const { response } = asked
+          ? { response: await asked }
+          : parent
+            ? await dialog.showMessageBox(parent, options)
+            : await dialog.showMessageBox(options);
         if (response === 0) store.save(submission.origin, submission.credential);
         else if (offer === 'save' && response === 1) store.neverSave(submission.origin);
         else return;

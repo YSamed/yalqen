@@ -8,6 +8,7 @@ const PRELOADS = [
   'command-preload',
   'find-preload',
   'confirm-preload',
+  'prompt-preload',
   'autofill-picker-preload',
   'import-preload',
   'peek-preload',

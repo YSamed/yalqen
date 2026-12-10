@@ -23,6 +23,7 @@ import {
   type PageOverrides,
   type RequestRule,
   type TabId,
+  type SitePromptBadge,
   type TabSnapshot,
 } from '../../shared/types.js';
 import { withoutHash } from '../address-bar/url.js';
@@ -190,10 +191,11 @@ interface TabManagerOptions {
   isBookmarked: (url: string) => boolean;
   darkStart?: boolean;
   siteDark?: (url: string) => boolean;
+  sitePrompt?: (contents: WebContents | null) => SitePromptBadge | null;
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
-  confirmHttpRedirect: (url: string) => Promise<boolean>;
+  confirmHttpRedirect: (url: string, contents: WebContents) => Promise<boolean>;
   onContextMenu: (contents: WebContents, params: ContextMenuParams) => void;
   onPeek: (url: string, isPrivate: boolean, developer: boolean) => void;
   requestRules: () => readonly RequestRule[];
@@ -2892,7 +2894,7 @@ export class TabManager {
       if (!this.options.upgradeHttp(event.url)) return;
       event.preventDefault();
       const http = event.url;
-      void this.options.confirmHttpRedirect(http).then((follow) => {
+      void this.options.confirmHttpRedirect(http, contents).then((follow) => {
         if (!follow || tab.view !== view || contents.isDestroyed()) return;
         const load = () => {
           if (tab.view !== view || contents.isDestroyed()) return;
@@ -3090,6 +3092,7 @@ export class TabManager {
       dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : this.options.siteDark?.(tab.url),
       security: tab.failed ? 'local' : securityState(tab.url, this.options.hasCertificateException(tab.url)),
       blockedPopups: tab.blockedPopups.length,
+      prompt: this.options.sitePrompt?.(liveContents(tab)) ?? null,
       overrides: tab.overrides,
       translation: { status: tab.translation, available: this.translation.available(tab) },
       autoReloadSeconds: tab.autoReload?.seconds ?? null,

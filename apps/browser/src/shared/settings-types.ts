@@ -167,7 +167,7 @@ export interface PhoneLinkView {
 
 export type SettingsTransferResult = 'cancelled' | 'done' | 'failed';
 
-export type SitePermission = 'camera' | 'microphone' | 'geolocation' | 'notifications' | 'popups' | 'apps';
+export type SitePermission = 'camera' | 'microphone' | 'geolocation' | 'notifications' | 'drm' | 'popups' | 'apps';
 export type PromptPermission = Exclude<SitePermission, 'popups' | 'apps'>;
 export type PermissionDecision = 'allow' | 'deny';
 export type SystemDevice = 'camera' | 'microphone' | 'screen';

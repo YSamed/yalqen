@@ -2,6 +2,7 @@
   import type { TabSnapshot } from '../../shared/types';
   import { t } from '../../shared/i18n';
   import IconButton from '../ui/IconButton.svelte';
+  import { anchorRect } from './anchor';
 
   let { tab }: { tab: TabSnapshot } = $props();
 
@@ -51,7 +52,7 @@
       tone="muted"
       class="site-settings"
       label={t('toolbar.siteSettings')}
-      onclick={() => send({ type: 'open-site-info' })}
+      onclick={(event) => send({ type: 'open-site-info', anchor: anchorRect(event.currentTarget) })}
     />
   </span>
 {/if}

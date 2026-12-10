@@ -1,5 +1,6 @@
 import { app, dialog, type BaseWindow, type MessageBoxOptions, type Session, type WebContents } from 'electron';
 import { t } from '../../shared/i18n.js';
+import type { SitePromptRequest } from '../../shared/types.js';
 import { INTERNAL_SCHEME } from '../../shared/types.js';
 import { permissionOrigin, type PermissionStore } from './permissions.js';
 import { LOCAL_SCHEME } from '../pages/local-pages.js';
@@ -120,5 +121,33 @@ export function confirmAppLink(parentOf: (contents: WebContents) => BaseWindow |
       ? await dialog.showMessageBox(parent, options)
       : await dialog.showMessageBox(options);
     return { open: response === 0, always: checkboxChecked };
+  };
+}
+
+type AppLinkConfirm = ReturnType<typeof confirmAppLink>;
+
+export function promptAppLink(
+  prompts: { ask(contents: WebContents, request: SitePromptRequest): Promise<string | null> | null },
+  fallback: AppLinkConfirm,
+): AppLinkConfirm {
+  return async (prompt, contents) => {
+    const answer =
+      contents && !contents.isDestroyed()
+        ? prompts.ask(contents, {
+            title: t('appLinks.question', { app: prompt.app }),
+            ...(prompt.host ? { detail: prompt.host } : {}),
+            badge: ['external'],
+            actions: [
+              { id: 'open', label: t('appLinks.open', { app: prompt.app }), icon: 'external' },
+              ...(prompt.host ? [{ id: 'always', label: t('appLinks.alwaysShort'), icon: 'check' as const }] : []),
+              { id: 'cancel', label: t('appLinks.cancel'), icon: 'close' },
+            ],
+            dismissAs: 'cancel',
+            siteSettings: true,
+          })
+        : null;
+    if (!answer) return fallback(prompt, contents);
+    const action = await answer;
+    return { open: action === 'open' || action === 'always', always: action === 'always' };
   };
 }

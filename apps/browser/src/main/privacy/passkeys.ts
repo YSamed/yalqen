@@ -11,6 +11,7 @@ import {
   type WebContents,
 } from 'electron';
 import { t } from '../../shared/i18n.js';
+import type { AskMessage } from '../window/site-prompts.js';
 
 // Touch ID passkeys: Electron's WebAuthn platform authenticator keeps passkeys in the macOS Keychain, bound to the
 // Secure Enclave. It needs this keychain group in the app's signature, which only signed releases carry: they
@@ -91,7 +92,10 @@ export async function chooseAccount(
   return undefined;
 }
 
-export function pickAccountWithDialog(parentOf: (contents: WebContents) => BaseWindow | undefined) {
+export function pickAccountWithDialog(
+  parentOf: (contents: WebContents) => BaseWindow | undefined,
+  askMessage?: AskMessage,
+) {
   return (contents: WebContents | null): PickAccount =>
     async ({ site, accounts, hasPrevious, hasNext }) => {
       const buttons: { label: string; pick: AccountPick }[] = accounts.map((label, index) => ({ label, pick: index }));
@@ -107,8 +111,21 @@ export function pickAccountWithDialog(parentOf: (contents: WebContents) => BaseW
         cancelId: buttons.length - 1,
         noLink: true,
       };
-      const parent = contents && !contents.isDestroyed() ? parentOf(contents) : undefined;
-      const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+      const live = contents && !contents.isDestroyed() ? contents : null;
+      const asked = askMessage?.(live, options, {
+        badge: ['key'],
+        detail: '',
+        userStarted: true,
+        icons: buttons.map(({ pick }) =>
+          typeof pick === 'number' ? 'profile' : pick === 'previous' ? 'back' : pick === 'next' ? 'forward' : 'close',
+        ),
+      });
+      const parent = live ? parentOf(live) : undefined;
+      const { response } = asked
+        ? { response: await asked }
+        : parent
+          ? await dialog.showMessageBox(parent, options)
+          : await dialog.showMessageBox(options);
       return buttons[response]?.pick ?? null;
     };
 }

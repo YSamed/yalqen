@@ -3,10 +3,12 @@ import { t } from '../../shared/i18n.js';
 import type { WebAppInfo } from '../../shared/web-apps.js';
 import { WebAppStore, parseWebAppManifest, type WebAppManifest } from '../library/web-apps.js';
 import { withDebugger } from '../devtools/page-debugger.js';
+import type { AskMessage } from '../window/site-prompts.js';
 interface Host {
   store: WebAppStore;
   open(app: WebAppInfo): void;
-  confirm?(parent: BaseWindow, app: WebAppManifest, remove: boolean): Promise<boolean>;
+  confirm?(parent: BaseWindow, app: WebAppManifest, remove: boolean, contents?: WebContents): Promise<boolean>;
+  askMessage?: AskMessage;
 }
 export class WebAppController {
   private readonly pending = new WeakSet<WebContents>();
@@ -14,17 +16,25 @@ export class WebAppController {
   constructor(private readonly host: Host) {
     this.confirm =
       host.confirm ??
-      (async (parent, app, remove) => {
-        const result = await dialog.showMessageBox(parent, {
+      (async (parent, app, remove, contents) => {
+        const options: Electron.MessageBoxOptions = {
           type: 'question',
           message: t(remove ? 'webApps.removeQuestion' : 'webApps.installQuestion', { name: app.name }),
           detail: remove ? t('webApps.removeDetail') : `${app.startUrl}\n\n${t('webApps.installDetail')}`,
           buttons: [t('internalPages.cancel'), t(remove ? 'webApps.remove' : 'webApps.install')],
-          defaultId: 0,
+          defaultId: 1,
           cancelId: 0,
           noLink: true,
+        };
+        const asked = host.askMessage?.(contents, options, {
+          badge: ['plus'],
+          icons: ['close', remove ? 'trash' : 'plus'],
+          detail: remove ? undefined : new URL(app.startUrl).host,
+          userStarted: true,
         });
-        return result.response === 1;
+        return (
+          (asked ? await asked : (await dialog.showMessageBox(parent, { ...options, defaultId: 0 })).response) === 1
+        );
       });
   }
   async install(parent: BaseWindow, contents: WebContents, allowed: () => boolean): Promise<boolean> {
@@ -52,7 +62,7 @@ export class WebAppController {
         await dialog.showMessageBox(parent, { type: 'info', message: t('webApps.unavailable') });
         return false;
       }
-      if (!(await this.confirm(parent, manifest, false)) || !current()) return false;
+      if (!(await this.confirm(parent, manifest, false, contents)) || !current()) return false;
       const saved = this.host.store.install(manifest);
       if (!saved) {
         await dialog.showMessageBox(parent, { type: 'info', message: t('webApps.failed') });

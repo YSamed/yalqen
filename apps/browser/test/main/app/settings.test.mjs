@@ -179,9 +179,9 @@ test('blocked permission requests keep known prompt kinds once, never popups', (
   assert.deepEqual(sanitizeSettings(null).blockedPermissionRequests, []);
   assert.deepEqual(
     sanitizeSettings({
-      blockedPermissionRequests: ['notifications', 'popups', 'notifications', 'midi', 3, 'geolocation'],
+      blockedPermissionRequests: ['notifications', 'popups', 'notifications', 'midi', 3, 'drm', 'geolocation'],
     }).blockedPermissionRequests,
-    ['geolocation', 'notifications'],
+    ['geolocation', 'notifications', 'drm'],
   );
   assert.deepEqual(sanitizeSettings({ blockedPermissionRequests: 'camera' }).blockedPermissionRequests, []);
 });

@@ -94,6 +94,7 @@ import {
 import { readPreview, CALENDAR_OPEN_SCRIPT, type PreviewTab } from '../tabs/previews.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
 import { isPeekable } from '../tabs/popups.js';
+import type { SitePrompts } from './site-prompts.js';
 import { createOverlayView } from './overlay-view.js';
 import { validTooltip } from '../../shared/tooltip.js';
 import { PageNotice } from './page-notice.js';
@@ -232,6 +233,7 @@ export interface AppContext {
   commandBar: CommandBar;
   findBar: FindBar;
   confirmDialog: ConfirmDialog;
+  sitePrompts: SitePrompts;
   autofillPicker: AutofillPicker;
   importScreen: ImportScreen;
   history: HistoryStore;
@@ -572,6 +574,7 @@ export class YalqenWindow {
         this.commandBar.keepOnTop(this.window);
         app.importScreen.keepOnTop(this.window);
         app.confirmDialog.keepOnTop(this.window);
+        app.sitePrompts.keepOnTop(this.window);
         app.autofillPicker.keepOnTop(this.window);
         this.pushState();
         app.onWindowChange(persist);
@@ -608,6 +611,7 @@ export class YalqenWindow {
       isBookmarked: (url) => app.bookmarks.has(url),
       darkStart: true,
       siteDark: this.isPrivate ? undefined : (url) => darkApplies(app.settings.get(), url),
+      sitePrompt: (contents) => app.sitePrompts.badgeFor(contents),
       onPageCommand: (page, command, params, contents) => {
         if (page === 'bookmarks') {
           if (command === 'import') void importBookmarksWithDialog(this.window, app.importBookmarks);
@@ -632,8 +636,8 @@ export class YalqenWindow {
       httpsOnlyWarning: (https, http) => app.httpsOnly.warn(https, http),
       onProceedHttp: (token, currentUrl) => app.httpsOnly.proceed(token, currentUrl),
       threatGuard: app.threatGuard,
-      confirmHttpRedirect: async (url) => {
-        const { response } = await dialog.showMessageBox(this.window, {
+      confirmHttpRedirect: async (url, contents) => {
+        const options: Electron.MessageBoxOptions = {
           type: 'warning',
           message: t('window.httpRedirectMessage'),
           detail: t('window.httpRedirectDetail', { host: new URL(url).host }),
@@ -641,7 +645,13 @@ export class YalqenWindow {
           defaultId: 0,
           cancelId: 0,
           noLink: true,
+        };
+        const asked = app.sitePrompts.askMessage(contents, options, {
+          badge: ['warning'],
+          icons: ['back', 'external'],
+          detail: new URL(url).host,
         });
+        const { response } = asked ? { response: await asked } : await dialog.showMessageBox(this.window, options);
         if (response === 1) app.httpsOnly.allowHost(url);
         return response === 1;
       },
@@ -1944,17 +1954,24 @@ export class YalqenWindow {
   agentActionWindow(): ActionWindow {
     return {
       tabs: this.tabs,
-      confirm: async (action, detail) => {
+      confirm: async (action, detail, contents) => {
         if (this.window.isDestroyed()) return false;
         this.focus();
-        const { response } = await dialog.showMessageBox(this.window, {
+        const options: Electron.MessageBoxOptions = {
           type: 'question',
           buttons: [t('agentActions.allow'), t('agentActions.deny')],
           defaultId: 1,
           cancelId: 1,
           message: t('agentActions.confirm', { action }),
           detail: [detail, t('agentActions.confirmDetail')].filter(Boolean).join('\n\n'),
+        };
+        const asked = this.app.sitePrompts.askMessage(contents, options, {
+          badge: ['sparkle'],
+          icons: ['check', 'block'],
+          title: t('agentActions.bubbleTitle'),
+          detail: action,
         });
+        const { response } = asked ? { response: await asked } : await dialog.showMessageBox(this.window, options);
         return response === 0;
       },
       showControl: (onStop) => this.agentControl.show(onStop),
@@ -2288,7 +2305,7 @@ export class YalqenWindow {
         break;
       }
       case 'open-site-info':
-        void this.openSiteInfo();
+        void this.openSiteInfo(action.anchor ? sanitizeAnchor(action.anchor) : null);
         break;
       case 'toggle-panel':
         app.updateSettings({ panelCollapsed: !app.settings.get().panelCollapsed });
@@ -2405,6 +2422,12 @@ export class YalqenWindow {
       case 'open-extensions-menu':
         this.openExtensionsMenu(sanitizeAnchor(action.anchor));
         break;
+      case 'open-site-prompt':
+        this.app.sitePrompts.open(this.tabs.activeContents(), sanitizeAnchor(action.anchor), action.auto === true);
+        break;
+      case 'close-site-prompt':
+        this.app.sitePrompts.close(this.window);
+        break;
       case 'set-titlebar-tone':
         this.titleBarSurfaceTone = action.tone === 'light' || action.tone === 'dark' ? action.tone : null;
         this.applyTitleBarTheme();
@@ -2427,7 +2450,7 @@ export class YalqenWindow {
     }
   }
 
-  private async openSiteInfo(): Promise<void> {
+  private async openSiteInfo(anchor: AnchorRect | null): Promise<void> {
     const template = await siteInfoMenu({
       tabs: this.tabs,
       permissions: (browsing, isPrivate) => this.app.permissionsFor(browsing, isPrivate),
@@ -2452,7 +2475,8 @@ export class YalqenWindow {
       },
       clearSiteData: () => this.runDevCommand('clear-site-data'),
     });
-    if (template && !this.window.isDestroyed()) this.popup(template);
+    if (!template || this.window.isDestroyed()) return;
+    if (!anchor || !this.app.sitePrompts.menu(this.tabs.activeContents(), anchor, template)) this.popup(template);
   }
 
   private showPreview(value: unknown): void {

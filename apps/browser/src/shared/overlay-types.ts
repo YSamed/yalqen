@@ -143,3 +143,88 @@ export interface PeekApi {
   send(action: PeekAction): void;
   setFrame(frame: PeekFrame): void;
 }
+
+export type SitePromptIcon =
+  | 'check'
+  | 'clock'
+  | 'block'
+  | 'close'
+  | 'external'
+  | 'shield'
+  | 'camera'
+  | 'microphone'
+  | 'globe'
+  | 'bell'
+  | 'warning'
+  | 'key'
+  | 'profile'
+  | 'back'
+  | 'forward'
+  | 'plus'
+  | 'trash'
+  | 'sparkle'
+  | 'extensions';
+
+export interface SitePromptAction {
+  id: string;
+  label: string;
+  icon: SitePromptIcon;
+}
+
+export interface SitePromptRequest {
+  title: string;
+  detail?: string;
+  badge: SitePromptIcon[];
+  actions: SitePromptAction[];
+  // Closing the bubble answers with this action instead of leaving the request waiting behind its chip.
+  dismissAs?: string;
+  keepOnNavigation?: boolean;
+  userStarted?: boolean;
+  siteSettings?: boolean;
+}
+
+export interface SitePromptBadge {
+  id: number;
+  icons: SitePromptIcon[];
+  open: boolean;
+}
+
+export interface SitePromptOpen extends SitePromptRequest {
+  anchor: AnchorRect;
+  favicon: string | null;
+  tint: string | null;
+  settingsLabel: string | null;
+}
+
+export const SitePromptChannel = {
+  open: 'yalqen-site-prompt:open',
+  answer: 'yalqen-site-prompt:answer',
+  dismiss: 'yalqen-site-prompt:dismiss',
+  settings: 'yalqen-site-prompt:settings',
+  menu: 'yalqen-site-prompt:menu',
+  pick: 'yalqen-site-prompt:pick',
+} as const;
+
+export interface CardMenuRow {
+  id: number;
+  label: string;
+  type: 'normal' | 'checkbox' | 'radio' | 'separator' | 'submenu';
+  enabled: boolean;
+  checked?: boolean;
+  items?: CardMenuRow[];
+}
+
+export interface CardMenuOpen {
+  anchor: AnchorRect;
+  tint: string | null;
+  items: CardMenuRow[];
+}
+
+export interface SitePromptApi {
+  onOpen(listener: (open: SitePromptOpen) => void): () => void;
+  onMenu(listener: (open: CardMenuOpen) => void): () => void;
+  pick(id: number): void;
+  answer(action: string): void;
+  dismiss(): void;
+  openSettings(): void;
+}

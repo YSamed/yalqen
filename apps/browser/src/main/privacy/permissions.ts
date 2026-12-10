@@ -11,6 +11,7 @@ export const SITE_PERMISSIONS: readonly SitePermission[] = [
   'microphone',
   'geolocation',
   'notifications',
+  'drm',
   'popups',
   'apps',
 ];
@@ -50,13 +51,22 @@ export function permissionOrigin(url: string | undefined): string | null {
   }
 }
 
+type QuestionKind = 'Location' | 'Notifications' | 'Drm' | 'Camera' | 'CameraAndMicrophone' | 'Microphone';
+
+function questionKind(kinds: readonly SitePermission[]): QuestionKind {
+  if (kinds.includes('geolocation')) return 'Location';
+  if (kinds.includes('notifications')) return 'Notifications';
+  if (kinds.includes('drm')) return 'Drm';
+  if (kinds.includes('camera')) return kinds.includes('microphone') ? 'CameraAndMicrophone' : 'Camera';
+  return 'Microphone';
+}
+
 export function permissionQuestion(host: string, kinds: readonly SitePermission[]): string {
-  if (kinds.includes('geolocation')) return t('permissions.askLocation', { host });
-  if (kinds.includes('notifications')) return t('permissions.askNotifications', { host });
-  if (kinds.includes('camera')) {
-    return t(kinds.includes('microphone') ? 'permissions.askCameraAndMicrophone' : 'permissions.askCamera', { host });
-  }
-  return t('permissions.askMicrophone', { host });
+  return t(`permissions.ask${questionKind(kinds)}`, { host });
+}
+
+export function permissionTitle(kinds: readonly SitePermission[]): string {
+  return t(`permissions.title${questionKind(kinds)}`);
 }
 
 interface SavedPermissions {

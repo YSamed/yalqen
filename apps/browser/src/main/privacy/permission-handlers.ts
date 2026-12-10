@@ -2,6 +2,7 @@ import { dialog, type BaseWindow, type MessageBoxOptions, type Session, type Web
 import {
   permissionOrigin,
   permissionQuestion,
+  permissionTitle,
   requestedPermissions,
   type PermissionStore,
   type SitePermission,
@@ -9,10 +10,28 @@ import {
 import { t } from '../../shared/i18n.js';
 import { openSystemSettings, requestSystemAccess } from './system-access.js';
 import type { AppLinks } from './app-links.js';
+import type { SitePromptIcon, SitePromptRequest } from '../../shared/types.js';
+import { HEADER_STAGE, setReceiveStage } from './header-stages.js';
 
 const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem']);
 
 type MediaDevice = 'camera' | 'microphone';
+
+// Electron never asks a permission handler before Widevine runs on macOS, so DRM is gated by Permissions Policy,
+// which nested frames cannot lift. Service worker fetches carry no webContents, so they get the policy too.
+// shortcut: a page a service worker builds itself or serves from a cache filled earlier skips the policy, gate EME in Chromium if that matters.
+const DRM_BLOCKED_POLICY = 'encrypted-media=()';
+// shortcut: the prompt depends on Chromium's console wording, recheck it on every Electron upgrade.
+const DRM_VIOLATION = /^(Permissions policy violation: encrypted-media\b|Encrypted Media access has been blocked)/;
+
+const carriesDocument = (details: { resourceType: string; webContents?: WebContents }): boolean =>
+  details.resourceType === 'mainFrame' ||
+  (!details.webContents && (details.resourceType === 'xhr' || details.resourceType === 'other'));
+
+function withBlockedDrm(headers: Record<string, string[]>): Record<string, string[]> {
+  const name = Object.keys(headers).find((key) => key.toLowerCase() === 'permissions-policy') ?? 'Permissions-Policy';
+  return { ...headers, [name]: [...(headers[name] ?? []), DRM_BLOCKED_POLICY] };
+}
 
 const mediaDevices = (kinds: readonly SitePermission[]): MediaDevice[] =>
   kinds.filter((kind): kind is MediaDevice => kind === 'camera' || kind === 'microphone');
@@ -23,6 +42,35 @@ interface PermissionHandlerOptions {
   parentOf: (contents: WebContents) => BaseWindow | undefined;
   blockedRequests: () => readonly SitePermission[];
   appLinks: AppLinks;
+  prompt?: (
+    contents: WebContents,
+    request: SitePromptRequest,
+    stillNeeded: () => boolean,
+  ) => Promise<string | null> | null;
+}
+
+const PROMPT_ICONS: Record<SitePermission, SitePromptIcon> = {
+  camera: 'camera',
+  microphone: 'microphone',
+  geolocation: 'globe',
+  notifications: 'bell',
+  drm: 'shield',
+  popups: 'external',
+  apps: 'external',
+};
+
+function permissionRequest(host: string, kinds: SitePermission[]): SitePromptRequest {
+  return {
+    title: permissionTitle(kinds),
+    detail: host,
+    badge: kinds.map((kind) => PROMPT_ICONS[kind]),
+    actions: [
+      { id: 'allow', label: t('permissionHandlers.allow'), icon: 'check' },
+      { id: 'once', label: t('permissionHandlers.allowOnce'), icon: 'clock' },
+      { id: 'block', label: t('permissionHandlers.block'), icon: 'block' },
+    ],
+    siteSettings: true,
+  };
 }
 
 export function installPermissionHandlers({
@@ -31,18 +79,17 @@ export function installPermissionHandlers({
   parentOf,
   blockedRequests,
   appLinks,
+  prompt,
 }: PermissionHandlerOptions): (browsing: Session, isPrivate: boolean) => void {
-  let prompts: Promise<unknown> = Promise.resolve();
-  const ask = (
+  let nativePrompts: Promise<unknown> = Promise.resolve();
+  const nativeAsk = (
     contents: WebContents,
-    store: PermissionStore,
     origin: string,
     kinds: SitePermission[],
-  ): Promise<boolean> => {
-    const answer = prompts.then(async () => {
-      const decided = store.decide(origin, kinds);
-      if (decided !== 'ask') return decided === 'allow';
-      if (kinds.some((kind) => blockedRequests().includes(kind))) return false;
+    stillNeeded: () => boolean,
+  ): Promise<number> => {
+    const answer = nativePrompts.then(async () => {
+      if (!stillNeeded()) return -1;
       const parent = parentOf(contents);
       const options: MessageBoxOptions = {
         type: 'question',
@@ -54,13 +101,30 @@ export function installPermissionHandlers({
         noLink: true,
       };
       const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
-      if (response === 0) store.set(origin, kinds, 'allow');
-      else if (response === 1) store.allowOnce(origin, kinds);
-      else store.set(origin, kinds, 'deny');
-      return response !== 2;
+      return response;
     });
-    prompts = answer.catch(() => {});
+    nativePrompts = answer.catch(() => {});
     return answer;
+  };
+  const NATIVE_ANSWERS = ['allow', 'once', 'block'] as const;
+
+  const ask = async (
+    contents: WebContents,
+    store: PermissionStore,
+    origin: string,
+    kinds: SitePermission[],
+  ): Promise<boolean> => {
+    const undecided = () =>
+      store.decide(origin, kinds) === 'ask' && !kinds.some((kind) => blockedRequests().includes(kind));
+    if (!undecided()) return store.decide(origin, kinds) === 'allow';
+    const bubble = prompt?.(contents, permissionRequest(new URL(origin).host, kinds), undecided);
+    const action = bubble ? await bubble : NATIVE_ANSWERS[await nativeAsk(contents, origin, kinds, undecided)];
+    // Re-read the store: the native queue or another tab may have answered for this site meanwhile.
+    if (!action || !undecided()) return store.decide(origin, kinds) === 'allow';
+    if (action === 'allow') store.set(origin, kinds, 'allow');
+    else if (action === 'once') store.allowOnce(origin, kinds);
+    else store.set(origin, kinds, 'deny');
+    return action !== 'block';
   };
 
   const systemAccess = async (contents: WebContents, kinds: readonly SitePermission[]): Promise<boolean> => {
@@ -85,7 +149,36 @@ export function installPermissionHandlers({
     return true;
   };
 
+  const watchedForDrm = new WeakSet<WebContents>();
+  const askingDrm = new WeakSet<WebContents>();
+  const drmAllowed = (store: PermissionStore | null, origin: string | null): boolean =>
+    !!store && !!origin && !blockedRequests().includes('drm') && store.decide(origin, ['drm']) === 'allow';
+
+  const watchForDrm = (contents: WebContents, browsing: Session, isPrivate: boolean) => {
+    if (watchedForDrm.has(contents)) return;
+    watchedForDrm.add(contents);
+    contents.on('console-message', ({ message }) => {
+      if (askingDrm.has(contents) || !DRM_VIOLATION.test(message)) return;
+      const origin = permissionOrigin(contents.getURL());
+      const store = storeFor(browsing, isPrivate);
+      if (!origin || !store || store.decide(origin, ['drm']) !== 'ask') return;
+      askingDrm.add(contents);
+      ask(contents, store, origin, ['drm'])
+        .then((allowed) => {
+          if (allowed && !contents.isDestroyed()) contents.reload();
+        })
+        .catch(() => {})
+        .finally(() => askingDrm.delete(contents));
+    });
+  };
+
   const add = (browsing: Session, isPrivate: boolean) => {
+    setReceiveStage(browsing, HEADER_STAGE.drm, (details, headers) => {
+      if (!carriesDocument(details)) return null;
+      if (drmAllowed(storeFor(browsing, isPrivate), permissionOrigin(details.url))) return null;
+      if (details.webContents) watchForDrm(details.webContents, browsing, isPrivate);
+      return { responseHeaders: withBlockedDrm(headers) };
+    });
     browsing.setPermissionRequestHandler((contents, permission, callback, details) => {
       if (ALLOWED_PERMISSIONS.has(permission)) {
         callback(true);

@@ -99,4 +99,4 @@ export function setReceiveStage(session: Session, order: number, stage: ReceiveS
   attachHeaderStages(session);
 }
 
-export const HEADER_STAGE = { cookies: 20, adBlock: 30, extensions: 40, localFiles: 50 } as const;
+export const HEADER_STAGE = { cookies: 20, adBlock: 30, extensions: 40, localFiles: 50, drm: 60 } as const;

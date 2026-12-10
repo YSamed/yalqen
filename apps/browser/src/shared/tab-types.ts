@@ -1,5 +1,6 @@
 import type { AgentEpisodePreview } from './agent.js';
 import type { PageOverrides } from './page-override-types.js';
+import type { SitePromptBadge } from './overlay-types.js';
 
 export type TabId = string;
 
@@ -43,6 +44,7 @@ export interface TabSnapshot {
   bookmarked: boolean;
   dark?: boolean;
   blockedPopups: number;
+  prompt?: SitePromptBadge | null;
   overrides: PageOverrides;
   translation: TabTranslation;
   autoReloadSeconds: number | null;
