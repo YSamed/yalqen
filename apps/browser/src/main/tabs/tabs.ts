@@ -25,8 +25,6 @@ import {
   type TabSnapshot,
 } from '../../shared/types.js';
 import { withoutHash } from '../address-bar/url.js';
-import { signInUserAgent } from '../app/page-preferences.js';
-import { authRedirectExtension } from '../../shared/extension-bridge.js';
 import { unreadCount } from '../../shared/unread.js';
 import { leavesFavoriteSite, leavesPinnedSite } from './pinned-home.js';
 import { previewKind } from '../../shared/previews.js';
@@ -2862,8 +2860,6 @@ export class TabManager {
       if (isMainFrame) this.options.threatGuard?.navigating(contents, url);
       if (!isMainFrame || isSameDocument) return;
       this.navigations.set(tab, (this.navigations.get(tab) ?? 0) + 1);
-      const userAgent = signInUserAgent(url, process.platform) ?? contents.session.getUserAgent();
-      if (contents.getUserAgent() !== userAgent) contents.setUserAgent(userAgent);
       this.syncAgentFor(tab, url);
       const hadTranslationState = tab.translation !== 'idle' || tab.pageLanguage !== null;
       this.translation.reset(tab);
@@ -2877,17 +2873,6 @@ export class TabManager {
     const contents = view.webContents;
     listen('will-redirect', (event) => {
       if (!event.isMainFrame) return;
-      const userAgent = signInUserAgent(event.url, process.platform) ?? contents.session.getUserAgent();
-      if (contents.getUserAgent() !== userAgent && !authRedirectExtension(event.url)) {
-        event.preventDefault();
-        const url = event.url;
-        setTimeout(() => {
-          if (tab.view !== view || contents.isDestroyed()) return;
-          contents.setUserAgent(userAgent);
-          void contents.loadURL(url).catch(() => {});
-        }, 0);
-        return;
-      }
       if (this.routeAppNavigation(tab, event.url)) {
         event.preventDefault();
         return;
