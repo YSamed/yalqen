@@ -2,6 +2,7 @@ import { dialog, type BaseWindow, type MessageBoxOptions, type Session, type Web
 import {
   permissionOrigin,
   permissionQuestion,
+  permissionTitle,
   requestedPermissions,
   type PermissionStore,
   type SitePermission,
@@ -60,7 +61,8 @@ const PROMPT_ICONS: Record<SitePermission, SitePromptIcon> = {
 
 function permissionRequest(host: string, kinds: SitePermission[]): SitePromptRequest {
   return {
-    title: permissionQuestion(host, kinds),
+    title: permissionTitle(kinds),
+    detail: host,
     badge: kinds.map((kind) => PROMPT_ICONS[kind]),
     actions: [
       { id: 'allow', label: t('permissionHandlers.allow'), icon: 'check' },

@@ -80,13 +80,16 @@
       style:--menu-tint={open.tint}
     >
       <header>
-        {#if warning}
-          <span class="icon warning"><Icon name="warning" /></span>
-        {:else if open.favicon && !brokenFavicon}
-          <img class="favicon" src={open.favicon} alt="" onerror={() => (brokenFavicon = true)} />
-        {:else}
-          <span class="icon"><Icon name={open.badge[0] ?? 'globe'} /></span>
-        {/if}
+        <span class="tile" class:warning>
+          {#if warning}
+            <Icon name="warning" size={18} />
+          {:else if open.favicon && !brokenFavicon}
+            <img class="favicon" src={open.favicon} alt="" onerror={() => (brokenFavicon = true)} />
+            {#if open.badge[0]}<span class="badge"><Icon name={open.badge[0]} size={11} /></span>{/if}
+          {:else}
+            <Icon name={open.badge[0] ?? 'globe'} size={18} />
+          {/if}
+        </span>
         <div class="heading">
           <h1 id="site-prompt-title">{open.title}</h1>
           {#if open.detail}<p>{open.detail}</p>{/if}
@@ -114,9 +117,37 @@
 <style>
   header {
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 14px 10px 8px;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 8px 8px;
+  }
+
+  .tile {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--menu-hover);
+  }
+
+  .tile.warning {
+    color: var(--warn);
+  }
+
+  .badge {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: light-dark(#e6e6e9, #3a3d42);
+    box-shadow: 0 0 0 2px var(--menu-surface);
   }
 
   .heading {
@@ -140,13 +171,12 @@
   }
 
   .favicon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
   }
 
-  .icon.warning {
-    color: var(--warn);
+  .item.default .icon {
+    color: var(--accent);
   }
 </style>

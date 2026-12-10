@@ -8,7 +8,7 @@ import i18n from '../../../dist/shared/i18n.js';
 
 i18n.setLocale('tr');
 
-const { PermissionStore, permissionOrigin, permissionQuestion, requestedPermissions } = permissions;
+const { PermissionStore, permissionOrigin, permissionQuestion, permissionTitle, requestedPermissions } = permissions;
 const SITE = 'https://meet.example.com';
 
 function withStore(run) {
@@ -46,6 +46,11 @@ test('questions name what the site wants', () => {
   assert.equal(permissionQuestion('a.com', ['geolocation']), 'a.com konumunuzu öğrenmek istiyor.');
   assert.equal(permissionQuestion('a.com', ['notifications']), 'a.com bildirim göstermek istiyor.');
   assert.equal(permissionQuestion('a.com', ['drm']), 'a.com korumalı içerik (DRM) oynatmak istiyor.');
+});
+
+test('bubble titles name the permission without the site', () => {
+  assert.equal(permissionTitle(['camera', 'microphone']), 'Kamera ve mikrofon kullanılsın mı?');
+  assert.equal(permissionTitle(['drm']), 'Korumalı içerik (DRM) oynatılsın mı?');
 });
 
 test('decisions are asked for, saved per site and survive a restart', () => {

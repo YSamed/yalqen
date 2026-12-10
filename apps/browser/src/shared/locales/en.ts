@@ -1613,6 +1613,12 @@ export const en = {
   'permissions.askCamera': '{host} wants to use your camera.',
   'permissions.askMicrophone': '{host} wants to use your microphone.',
   'permissions.askCameraAndMicrophone': '{host} wants to use your camera and microphone.',
+  'permissions.titleLocation': 'Share your location?',
+  'permissions.titleNotifications': 'Allow notifications?',
+  'permissions.titleDrm': 'Play protected content (DRM)?',
+  'permissions.titleCamera': 'Use your camera?',
+  'permissions.titleCameraAndMicrophone': 'Use your camera and microphone?',
+  'permissions.titleMicrophone': 'Use your microphone?',
 
   'siteInfo.secure': 'Connection Is Secure',
   'siteInfo.insecure': "Connection to This Site Isn't Secure",

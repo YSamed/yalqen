@@ -1625,6 +1625,12 @@ export const tr: Record<MessageKey, string> = {
   'permissions.askCamera': '{host} kameranızı kullanmak istiyor.',
   'permissions.askMicrophone': '{host} mikrofonunuzu kullanmak istiyor.',
   'permissions.askCameraAndMicrophone': '{host} kameranızı ve mikrofonunuzu kullanmak istiyor.',
+  'permissions.titleLocation': 'Konumunuz paylaşılsın mı?',
+  'permissions.titleNotifications': 'Bildirimlere izin verilsin mi?',
+  'permissions.titleDrm': 'Korumalı içerik (DRM) oynatılsın mı?',
+  'permissions.titleCamera': 'Kamera kullanılsın mı?',
+  'permissions.titleCameraAndMicrophone': 'Kamera ve mikrofon kullanılsın mı?',
+  'permissions.titleMicrophone': 'Mikrofon kullanılsın mı?',
 
   'siteInfo.secure': 'Bağlantı güvenli',
   'siteInfo.insecure': 'Bu siteye bağlantı güvenli değil',
