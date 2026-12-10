@@ -37,7 +37,6 @@ import {
 } from '../shared/agent.js';
 import { WEB_STORE_ORIGIN } from '../shared/web-store.js';
 import { selectLogin } from '../shared/login-selection.js';
-import { setupGoogleSignInPage } from './google-sign-in.js';
 import { setupWebStorePage } from './web-store.js';
 import { anchorOf, pickerIsOpen, setupAutofill, stylePickerButton, withPicker } from './autofill.js';
 import { setupTabTransition } from './tab-transition.js';
@@ -220,7 +219,6 @@ window.addEventListener('pointerdown', () => ipcRenderer.send(PageChannel.pointe
 });
 
 if (location.origin === WEB_STORE_ORIGIN && window === window.top) setupWebStorePage();
-if (location.hostname === 'accounts.google.com') setupGoogleSignInPage();
 
 function subscribe<T>(name: string, listener: (value: T) => void): () => void {
   const handler = (_event: IpcRendererEvent, value: T) => listener(value);

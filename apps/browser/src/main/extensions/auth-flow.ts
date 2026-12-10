@@ -1,6 +1,5 @@
 import { WebContentsView, type Session, type WebContents } from 'electron';
 import { authRedirectExtension } from '../../shared/extension-bridge.js';
-import { signInUserAgent } from '../app/page-preferences.js';
 
 export const SILENT_AUTH_MAX_MS = 60_000;
 const INTERACTION_REQUIRED = 'User interaction required.';
@@ -86,8 +85,6 @@ export class SilentAuthFlows {
       // shortcut: permission prompts and subframe external-protocol prompts still reach the shared session handlers, deny them per view if a silent flow ever triggers one.
       contents.setWindowOpenHandler(() => ({ action: 'deny' }));
       contents.setAudioMuted(true);
-      // shortcut: the Google sign-in user agent is set only when the flow starts there, follow tabs.ts if a redirect into Google needs it.
-      contents.setUserAgent(signInUserAgent(url, process.platform) ?? this.session.getUserAgent());
       contents.on('will-navigate', navigate);
       contents.on('will-redirect', navigate);
       contents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {

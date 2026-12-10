@@ -3,9 +3,9 @@ import type { Locale } from '../../shared/i18n.js';
 import { forgetCertificates, rememberCertificates } from '../privacy/certificate-details.js';
 import { serveLocalPages } from '../pages/local-pages.js';
 import { protectLocalFiles } from '../privacy/local-files.js';
-import { rewriteSignInHeaders } from '../privacy/sign-in-headers.js';
 import { setThirdPartyCookieBlocking } from '../privacy/third-party-cookies.js';
 import { acceptLanguages, spellCheckerLanguages } from './page-preferences.js';
+import { preloadPath } from './paths.js';
 
 interface BrowsingSessions {
   daily: Session;
@@ -35,8 +35,13 @@ export function openSpaceSession(sessions: BrowsingSessions, partition: string):
 function prepareSession(browsing: Session): void {
   protectLocalFiles(browsing);
   serveLocalPages(browsing);
-  rewriteSignInHeaders(browsing);
   rememberCertificates(browsing);
+  // A session preload, because the tab preload never reaches window.open popups such as Google's add-account page.
+  browsing.registerPreloadScript({
+    type: 'frame',
+    filePath: preloadPath('google-sign-in'),
+    matches: ['https://accounts.google.com/*'],
+  });
 }
 
 export function eachSession({ daily, privateBrowsing, developer, spaces }: BrowsingSessions): Session[] {
