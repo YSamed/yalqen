@@ -8,9 +8,9 @@
   <p>Spaces, vertical tabs and split view. Free and actively developed.</p>
 
   <p>
-    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="Download for macOS" width="240"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="Download for Windows" width="240"></picture></a>
-    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="Download for Linux" width="240"></picture></a>
+    <a href="https://yalqen.com/api/download"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-macos-dark.png"><img src="assets/readme/card-macos.png" alt="Download for macOS" width="200"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=windows"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-windows-dark.png"><img src="assets/readme/card-windows.png" alt="Download for Windows" width="200"></picture></a>
+    <a href="https://yalqen.com/api/download?platform=linux"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/card-linux-dark.png"><img src="assets/readme/card-linux.png" alt="Download for Linux" width="200"></picture></a>
     <br>
     <a href="https://github.com/YSamed/yalqen/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://ysamed.github.io/yalqen/release-dark.svg"><img src="https://ysamed.github.io/yalqen/release-light.svg" alt="Latest release and total downloads" height="24"></picture></a>
   </p>
