@@ -376,6 +376,9 @@ export const tr: Record<MessageKey, string> = {
   'window.unsavedChangesDetail': 'Yaptığınız değişiklikler kaydedilmemiş olabilir.',
   'window.stay': 'Kal',
   'window.exitFullScreen': 'Tam ekrandan çık',
+  'window.minimize': 'Simge durumuna küçült',
+  'window.maximize': 'Ekranı kapla',
+  'window.restore': 'Önceki boyuta getir',
   'window.leave': 'Ayrıl',
   'window.unresponsiveTitle': 'Bir sayfa yanıt vermiyor',
   'window.unresponsiveMessage': 'Yine de kapatılsın mı? Bu sayfadaki kaydedilmemiş işler kaybolur.',
@@ -1034,6 +1037,8 @@ export const tr: Record<MessageKey, string> = {
   'settings.addressInSidebar': 'Adres çubuğu kenar çubuğunda',
   'settings.addressInSidebarHint':
     'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Bölünmüş görünüm ve gizli kenar çubuğu araç çubuğunu kullanmaya devam eder.',
+  'settings.addressInSidebarHintNewWindows':
+    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Bölünmüş görünüm ve gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Pencere düğmeleri de oraya taşınır ve değişiklik bundan sonra açılan pencerelerde geçerli olur.',
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',

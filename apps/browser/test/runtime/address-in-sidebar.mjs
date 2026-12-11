@@ -63,6 +63,35 @@ finish(
     }
     console.log('PASS: a hidden sidebar, a split, a web app and the setting turned off use the toolbar');
 
+    const drawn = { ...state, drawnCaption: true, windowMenu: true };
+    ui.push(drawn);
+    await ui.center('.panel .buttons [aria-label="Minimize"]');
+    const menu = await ui.center('.menu-button');
+    const drawnToggle = await ui.center('.panel .buttons .panel-toggle');
+    assert.ok(menu.right <= drawnToggle.left);
+    assert.ok(Math.abs(menu.y - drawnToggle.y) <= 1);
+    const back = await ui.center('.panel .address-row [aria-label="Back"]');
+    const drawnField = await ui.center(address);
+    assert.ok(back.right <= drawnField.left);
+    const close = await ui.center('.panel .buttons [aria-label="Close Window"]');
+    assert.ok(close.right <= drawnField.right + 8);
+    await ui.click('.panel .buttons [aria-label="Minimize"]');
+    await ui.click('.panel .buttons [aria-label="Maximize"]');
+    ui.push({ ...drawn, windowMaximized: true });
+    await ui.click('.panel .buttons [aria-label="Restore"]');
+    assert.deepEqual(
+      ui.actions.filter((action) => action.type === 'window-control').map((action) => action.control),
+      ['minimize', 'toggle-maximize', 'toggle-maximize'],
+    );
+    console.log('PASS: drawn window buttons sit on the top row and navigation moves into the address field');
+
+    ui.push({ ...drawn, panelCollapsed: true });
+    await ui.center('.toolbar');
+    await ui.center('.caption-corner [aria-label="Minimize"]');
+    ui.push(drawn);
+    await ui.eventually(`!document.querySelector('.caption-corner')`);
+    console.log('PASS: the window buttons move to the corner when the toolbar comes back');
+
     ui.push({ ...state, profile: 'developer', developer: true, modeSwitch: true, tabModes: true });
     await ui.eventually(`document.querySelectorAll('.panel .navigation button').length === 5`);
     console.log('PASS: a developer window shows only the navigation buttons and the address');

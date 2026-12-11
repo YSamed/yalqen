@@ -82,6 +82,7 @@ export interface BrowserState {
   windowMenu?: boolean;
   panelCollapsed: boolean;
   addressInSidebar?: boolean;
+  drawnCaption?: boolean;
   tabModes?: boolean;
   bookmarksPanel?: import('./bookmarks-panel').BookmarksPanelView | null;
   modeSwitch?: boolean;

@@ -369,6 +369,9 @@ export const en = {
   'window.unsavedChangesDetail': 'Changes you made may not be saved.',
   'window.stay': 'Stay',
   'window.exitFullScreen': 'Exit Full Screen',
+  'window.minimize': 'Minimize',
+  'window.maximize': 'Maximize',
+  'window.restore': 'Restore',
   'window.leave': 'Leave',
   'window.unresponsiveTitle': 'A page is not responding',
   'window.unresponsiveMessage': 'Close it anyway? Unsaved work on this page will be lost.',
@@ -1025,6 +1028,8 @@ export const en = {
   'settings.addressInSidebar': 'Address bar in the sidebar',
   'settings.addressInSidebarHint':
     'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar.',
+  'settings.addressInSidebarHintNewWindows':
+    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar. The window buttons move there too, and the change applies to windows opened after it.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open outside the pinned tab.',

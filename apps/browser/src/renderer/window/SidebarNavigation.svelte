@@ -4,22 +4,36 @@
   import { anchorRect } from './anchor';
   import { isNewTab, siteLabel } from './format';
   import LoadProgress from './LoadProgress.svelte';
+  import CaptionButtons from './CaptionButtons.svelte';
   import NavigationButtons from './NavigationButtons.svelte';
   import PanelToggle from './PanelToggle.svelte';
   import PromptChip from './PromptChip.svelte';
 
-  let { tab, height, leadingInset }: { tab: TabSnapshot | null; height: number; leadingInset: number } = $props();
+  let {
+    tab,
+    height,
+    leadingInset,
+    caption = false,
+    maximized = false,
+  }: {
+    tab: TabSnapshot | null;
+    height: number;
+    leadingInset: number;
+    caption?: boolean;
+    maximized?: boolean;
+  } = $props();
 
   const send = window.yalqen.send;
   const blank = $derived(!tab || isNewTab(tab.url));
 </script>
 
 <div class="navigation">
-  <div class="buttons" style:height="{height}px" style:padding-left="{leadingInset}px">
+  <div class="buttons" class:drawn-caption={caption} style:height="{height}px" style:padding-left="{leadingInset}px">
     <PanelToggle collapsed={false} />
-    <NavigationButtons {tab} />
+    {#if caption}<CaptionButtons {maximized} />{:else}<NavigationButtons {tab} />{/if}
   </div>
-  <div class="address-row" data-prompt-anchor>
+  <div class="address-row" class:with-navigation={caption} data-prompt-anchor>
+    {#if caption}<span class="inline-navigation"><NavigationButtons {tab} /></span>{/if}
     <button
       class="address"
       class:blank
@@ -50,7 +64,13 @@
     padding-top: var(--card-top);
   }
 
-  .buttons :global(.icon-btn) {
+  /* The drawn row lines up with the app menu button, which has no card offset. */
+  .buttons.drawn-caption {
+    padding-top: 0;
+  }
+
+  .buttons :global(.icon-btn),
+  .inline-navigation :global(.icon-btn) {
     /* Four buttons must fit beside the traffic lights without a wider sidebar. */
     width: 24px;
     height: 24px;
@@ -65,15 +85,18 @@
     color: rgb(from var(--text) r g b / 0.82);
   }
 
-  .buttons :global(.icon-btn:hover:not(:disabled)) {
+  .buttons :global(.icon-btn:hover:not(:disabled)),
+  .inline-navigation :global(.icon-btn:hover:not(:disabled)) {
     background-color: var(--surface-hover);
   }
 
-  .buttons :global(.icon-btn:disabled) {
+  .buttons :global(.icon-btn:disabled),
+  .inline-navigation :global(.icon-btn:disabled) {
     opacity: 0.5;
   }
 
-  .buttons :global(.icon-btn svg) {
+  .buttons :global(.icon-btn svg),
+  .inline-navigation :global(.icon-btn svg) {
     stroke-width: 1.15;
   }
 
@@ -96,6 +119,31 @@
 
   .address-row {
     position: relative;
+  }
+
+  /* Windows and Linux keep the window buttons on the top row, so navigation moves into the address field. */
+  .address-row.with-navigation {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    margin: 1px 0 4px;
+    padding-left: 4px;
+    border-radius: 10px;
+    background: var(--card-tile);
+  }
+
+  .inline-navigation {
+    display: flex;
+    flex: none;
+    -webkit-app-region: no-drag;
+  }
+
+  .with-navigation .address {
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding-left: 6px;
+    background: transparent;
   }
 
   .prompt-slot {

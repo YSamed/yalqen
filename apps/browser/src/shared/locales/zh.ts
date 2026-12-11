@@ -352,6 +352,9 @@ export const zh = {
   'window.unsavedChangesDetail': '您所做的更改可能不会保存。',
   'window.stay': '保留',
   'window.exitFullScreen': '退出全屏',
+  'window.minimize': '最小化',
+  'window.maximize': '最大化',
+  'window.restore': '还原',
   'window.leave': '离开',
   'window.unresponsiveTitle': '有页面未响应',
   'window.unresponsiveMessage': '仍要关闭吗？此页面中未保存的内容将会丢失。',
@@ -981,6 +984,8 @@ export const zh = {
   'settings.addressInSidebar': '地址栏置于侧边栏',
   'settings.addressInSidebarHint':
     '后退、前进、重新加载和地址移到侧边栏顶部，页面上方的工具栏不再显示。分割视图和隐藏侧边栏时仍使用工具栏。',
+  'settings.addressInSidebarHintNewWindows':
+    '后退、前进、重新加载和地址移到侧边栏顶部，页面上方的工具栏不再显示。分割视图和隐藏侧边栏时仍使用工具栏。窗口按钮也会移到那里，更改将应用于之后打开的窗口。',
   'settings.pinnedTabsStayHome': '将固定标签页保留在其站点上',
   'settings.pinnedTabsStayHomeHint':
     '固定标签页会在其固定的地址重新打开。其他站点的链接和输入的地址会在固定标签页之外打开。',
