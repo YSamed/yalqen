@@ -50,6 +50,7 @@ export interface SavedTab {
   closedAt?: number;
   inactiveSince?: number;
   history: SavedHistory | null;
+  link?: string;
 }
 
 export interface SavedGroups {

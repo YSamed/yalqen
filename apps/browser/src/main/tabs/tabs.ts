@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   WebContentsView,
   type BaseWindow,
@@ -67,6 +68,7 @@ import { resizeWeights } from '../../shared/split-layout.js';
 import type { PersistChange, SavedGroups, SavedTab, SavedWindow } from './persistence.js';
 import { isActivation, mayOpenWindow, opensInPlace, opensPeek, recordBlocked } from './popups.js';
 import { captureHistory, createTab, liveContents, savedTab, type Tab } from './tab.js';
+import { mirrorOrder, type MirrorChange, type MirrorState, type MirrorTab } from './shared-tabs.js';
 import { edgeColor } from './page-color.js';
 import { checkBeforeUnload } from './before-unload.js';
 import { keepsPlaying, TabFreezer } from './tab-freezer.js';
@@ -164,6 +166,7 @@ interface TabManagerOptions {
   isFavorite?: (url: string) => boolean;
   pictureInPicture?: () => boolean;
   onChange: (persist: PersistChange) => void;
+  sharedActivity?: (link: string) => number | null;
   spaceIds?: () => string[];
   spaceSeed?: (id: string) => SavedWindow | null;
   spaceSession?: (space: string) => Session | null;
@@ -1327,7 +1330,7 @@ export class TabManager {
         edited: tab.edited,
         autoReload: tab.autoReload !== null,
         hasLiveChild: this.tabs.some((item) => item.openerId === tab.id && !!item.view),
-        inactiveSince: tab.inactiveSince,
+        inactiveSince: Math.max(tab.inactiveSince, this.options.sharedActivity?.(tab.link) ?? 0),
       };
       if (!shouldArchive(candidate, now, hours)) continue;
       this.closeApproved(tab.id);
@@ -2114,7 +2117,7 @@ export class TabManager {
     }
   }
 
-  importIntoSpace(saved: SavedWindow, space: string): void {
+  importIntoSpace(saved: SavedWindow, space: string, keepLinks = false): void {
     let state = this.groupStates.get(space);
     if (!state) this.groupStates.set(space, (state = { collapsed: new Set(), parents: new Map() }));
     const existing = new Set(
@@ -2123,7 +2126,9 @@ export class TabManager {
     for (const [name, parent] of parseGroupParents(saved.groupParents))
       if (!state.parents.has(name) && canNestGroup(state.parents, name, parent)) state.parents.set(name, parent);
     for (const name of saved.collapsedGroups ?? []) if (!existing.has(name)) state.collapsed.add(name);
-    this.tabs.push(...saved.tabs.map((tab) => this.createRecord({ ...tab, space })));
+    this.tabs.push(
+      ...saved.tabs.map((tab) => this.createRecord({ ...tab, link: keepLinks ? tab.link : randomUUID(), space })),
+    );
     this.changed(true);
   }
 
@@ -2142,12 +2147,159 @@ export class TabManager {
     if (pinned.length) this.options.onClosedChanged?.();
     if (pinned.some((tab) => tab.id === this.spaceActive.get(space))) this.spaceActive.delete(space);
     this.autoReloader.sync();
-    this.importIntoSpace({ ...saved, tabs: saved.tabs.filter((tab) => tab.pinnedUrl) }, space);
+    this.importIntoSpace({ ...saved, tabs: saved.tabs.filter((tab) => tab.pinnedUrl) }, space, true);
     if (!lostActive) return;
     this.activeId = null;
     const target = this.listOrder()[0];
     if (target) this.activate(target.id);
     else this.open();
+  }
+
+  mirrorState(): MirrorState {
+    const favorites = new Set(this.favoriteTabs.values());
+    const tabs: MirrorTab[] = this.tabs
+      .filter(
+        (tab) => this.mirrors(tab) && !favorites.has(tab.id) && (tab.pinnedUrl !== null || tab.url !== NEW_TAB_URL),
+      )
+      .map((tab) => ({
+        link: tab.link,
+        url: tab.url,
+        title: tab.title,
+        faviconUrl: tab.faviconUrl,
+        pinnedUrl: tab.pinnedUrl,
+        group: tab.group,
+        space: tab.space,
+        inactiveSince: this.isVisible(tab) ? Date.now() : tab.inactiveSince,
+      }));
+    const groupParents = Object.fromEntries(
+      [...this.groupStates].map(([space, state]) => [space, Object.fromEntries(state.parents)]),
+    );
+    return { tabs, groupParents };
+  }
+
+  activityOf(link: string): number | null {
+    const tab = this.tabs.find((item) => item.link === link && this.mirrors(item));
+    if (!tab) return null;
+    return this.isVisible(tab) ? Date.now() : tab.inactiveSince;
+  }
+
+  applyMirror({ state, added, removed }: MirrorChange): void {
+    const spaces = this.spaceIds();
+    const byLink = new Map(this.tabs.filter((tab) => this.mirrors(tab)).map((tab) => [tab.link, tab]));
+    let next: TabId | null | undefined;
+    let changed = false;
+    const visible = this.visibleIds().join();
+    for (const link of removed) {
+      const tab = byLink.get(link);
+      // A copy with unsaved input stays here; closing it elsewhere must not lose what was typed.
+      if (!tab || (tab.edited && liveContents(tab))) continue;
+      if (tab.id === this.activeId) next = this.leaveSplit(tab.id) ?? this.listNeighbor(tab.id);
+      this.dropMirrored(tab);
+      byLink.delete(link);
+      changed = true;
+    }
+    for (const source of state.tabs) {
+      if (!spaces.includes(source.space)) continue;
+      const tab = byLink.get(source.link);
+      if (tab) {
+        changed = this.updateMirrored(tab, source) || changed;
+        continue;
+      }
+      if (!added.has(source.link)) continue;
+      const copy = this.createRecord({ ...source, id: undefined });
+      this.tabs.push(copy);
+      byLink.set(source.link, copy);
+      this.seeded.add(source.space);
+      changed = true;
+    }
+    const slots = this.tabs.flatMap((tab, index) => (this.mirrors(tab) ? [index] : []));
+    const ordered = mirrorOrder(
+      slots.map((slot) => this.tabs[slot]),
+      (tab) => tab.link,
+      state.tabs.map((tab) => tab.link),
+    );
+    slots.forEach((slot, index) => {
+      if (this.tabs[slot] === ordered[index]) return;
+      this.tabs[slot] = ordered[index];
+      changed = true;
+    });
+    for (const [space, parents] of Object.entries(state.groupParents)) {
+      if (
+        !spaces.includes(space) ||
+        JSON.stringify(Object.fromEntries(this.groupParentsOf(space))) === JSON.stringify(parents)
+      )
+        continue;
+      this.setGroupParentsOf(space, parseGroupParents(parents));
+      changed = true;
+    }
+    if (!changed) return;
+    this.autoReloader.sync();
+    const active = this.active();
+    if (next !== undefined || !active || active.space !== this.space) {
+      this.activeId = null;
+      const target = (next && this.find(next)) || this.listOrder()[0];
+      if (target) this.activate(target.id);
+      else this.open();
+      return;
+    }
+    if (this.visibleIds().join() !== visible) this.showVisible();
+    this.changed(true);
+  }
+
+  private mirrors(tab: Tab): boolean {
+    return !tab.isPrivate && !tab.developer;
+  }
+
+  private updateMirrored(tab: Tab, source: MirrorTab): boolean {
+    let changed = false;
+    if (tab.pinnedUrl !== source.pinnedUrl) {
+      tab.pinnedUrl = source.pinnedUrl;
+      if (!tab.pinnedUrl) this.openedPinned.delete(tab.id);
+      changed = true;
+    }
+    if (tab.group !== source.group) {
+      tab.group = source.group;
+      changed = true;
+    }
+    if (tab.space !== source.space) {
+      this.leaveSplit(tab.id);
+      tab.space = source.space;
+      this.seeded.add(source.space);
+      changed = true;
+    }
+    if (!tab.view && tab.url !== source.url) {
+      tab.url = source.url;
+      tab.title = source.title;
+      tab.faviconUrl = source.faviconUrl;
+      tab.history = null;
+      changed = true;
+    }
+    if (source.inactiveSince > tab.inactiveSince && !this.isVisible(tab)) tab.inactiveSince = source.inactiveSince;
+    return changed;
+  }
+
+  private dropMirrored(tab: Tab): void {
+    this.leaveSplit(tab.id);
+    this.reanchorOpenedPinned(tab.id);
+    this.openedPinned.delete(tab.id);
+    this.selected.delete(tab.id);
+    if (this.selectionAnchor === tab.id) this.selectionAnchor = null;
+    if (this.fullScreenId === tab.id) this.fullScreenId = null;
+    if (this.spaceActive.get(tab.space) === tab.id) this.spaceActive.delete(tab.space);
+    this.shown = this.shown.filter((item) => item !== tab);
+    this.destroyView(tab);
+    this.tabs.splice(this.tabs.indexOf(tab), 1);
+    this.endMode(modeOf(tab));
+  }
+
+  private groupParentsOf(space: string): Map<string, string> {
+    return this.groupStates.get(space)?.parents ?? new Map();
+  }
+
+  private setGroupParentsOf(space: string, parents: Map<string, string>): void {
+    const state = this.groupStates.get(space);
+    if (state) state.parents = parents;
+    else this.groupStates.set(space, { collapsed: new Set(), parents });
   }
 
   toSavedWindow(only?: string): SavedWindow {
@@ -2175,6 +2327,7 @@ export class TabManager {
       activeTabId: kept.some((tab) => tab.id === active) ? active! : (kept[0]?.id ?? null),
       tabs: kept.map((tab) => ({
         ...savedTab(tab),
+        link: tab.link,
         inactiveSince: this.isVisible(tab) ? Date.now() : tab.inactiveSince,
       })),
       ...groupsOf(only ?? DEFAULT_SPACE_ID),
@@ -2396,6 +2549,8 @@ export class TabManager {
   }
 
   adopt(tab: DetachedTab): void {
+    // A moved tab is new to this window, so closing it in the window it left cannot close it here.
+    tab.link = randomUUID();
     tab.space = this.space;
     this.insertAfterActive(tab);
     this.dropForeignView(tab);

@@ -52,6 +52,7 @@ export interface SettingsValues {
   interfaceLanguage: InterfaceLanguage;
   pageTranslation: boolean;
   miniWindow: boolean;
+  sameTabsEveryWindow: boolean;
   pictureInPicture: boolean;
   autoUpdate: boolean;
   autoUpdateExtensions: boolean;
