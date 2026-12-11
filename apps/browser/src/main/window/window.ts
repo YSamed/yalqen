@@ -282,7 +282,8 @@ export interface AppContext {
   deviceId(): DeviceId;
   openWindow(options: WindowOptions): YalqenWindow;
   switchProfile(profile: ProfileKind, from: YalqenWindow): void;
-  onWindowChange(persist: PersistChange): void;
+  onWindowChange(persist: PersistChange, window: YalqenWindow): void;
+  sharedTabActivity(window: YalqenWindow, link: string): number | null;
   onPrivateTabsClosed(): void;
   onDeveloperTabsClosed(): void;
   onWindowFocus(window: YalqenWindow): void;
@@ -554,6 +555,7 @@ export class YalqenWindow {
       pictureInPicture: () => app.settings.get().pictureInPicture,
       spaceIds: () => this.spaces().map((space) => space.id),
       spaceSeed: (id) => app.workspaces.open(id),
+      sharedActivity: (link) => app.sharedTabActivity(this, link),
       spaceSession: (id) => app.spaceSession(id),
       onChange: (persist) => {
         this.syncAgentProjectWithTab();
@@ -577,7 +579,7 @@ export class YalqenWindow {
         app.sitePrompts.keepOnTop(this.window);
         app.autofillPicker.keepOnTop(this.window);
         this.pushState();
-        app.onWindowChange(persist);
+        app.onWindowChange(persist, this);
       },
       onPageSwipe: (direction) => this.navigateByGesture(direction, 'page'),
       onNewTabSearch: (query, engine) => {
