@@ -18,6 +18,10 @@ const MAX_SITE_ROWS = 4;
 let rows = [];
 let selected = -1;
 let requestId = 0;
+let typed = '';
+let inline = null;
+let allowInline = false;
+let composing = false;
 
 function clear() {
   rows = [];
@@ -145,6 +149,7 @@ function render(query, results) {
 }
 
 function setChatgpt(on) {
+  revertCompletion();
   form.classList.toggle('ai', on);
   engineField.disabled = !on;
   if (engineLabel) engineLabel.textContent = on ? 'ChatGPT' : engineName;
@@ -154,31 +159,85 @@ function setChatgpt(on) {
   field.focus();
 }
 
+function completionShown() {
+  return (
+    inline !== null &&
+    field.value === inline.text &&
+    field.selectionStart === typed.length &&
+    field.selectionEnd === inline.text.length
+  );
+}
+
+// Changes the completion only while the caret sits after the typed text or the completion is still selected.
+function showCompletion(next) {
+  if (composing) return;
+  const caretAtTyped =
+    field.value === typed && field.selectionStart === typed.length && field.selectionEnd === typed.length;
+  if (!caretAtTyped && !completionShown()) return;
+  inline = next;
+  field.value = next ? next.text : typed;
+  if (next) field.setSelectionRange(typed.length, next.text.length, 'backward');
+}
+
+function revertCompletion() {
+  if (completionShown()) field.value = typed;
+  inline = null;
+  allowInline = false;
+}
+
+function acceptCompletion() {
+  typed = field.value;
+  allowInline = false;
+  field.setSelectionRange(typed.length, typed.length);
+  update();
+}
+
+function onInput(event) {
+  const deleting = event.inputType?.startsWith('delete');
+  const completes = !deleting && !composing && !event.isComposing && !form.classList.contains('ai');
+  const previous = inline;
+  typed = field.value;
+  inline = null;
+  // Typing the next letter of the shown completion keeps it, instead of waiting for new suggestions.
+  if (completes && previous && previous.text.toLowerCase().startsWith(typed.toLowerCase()))
+    showCompletion(
+      typed.length < previous.text.length ? { ...previous, text: typed + previous.text.slice(typed.length) } : null,
+    );
+  allowInline = completes;
+  update();
+}
+
 function askChatgpt() {
-  const query = field.value.trim();
+  const query = (completionShown() ? typed : field.value).trim();
   if (query) location.assign(`yalqen://newtab/search?q=${encodeURIComponent(query)}&engine=chatgpt`);
 }
 
 async function update() {
-  const query = field.value.trim();
+  const query = typed.trim();
   const current = ++requestId;
   if (!query || form.classList.contains('ai')) {
     clear();
     return;
   }
-  let results = [];
+  let body = null;
   try {
     const response = await fetch(`yalqen://newtab/suggestions?q=${encodeURIComponent(query)}`);
-    if (response.ok) results = await response.json();
+    if (response.ok) body = await response.json();
   } catch {
-    results = [];
+    body = null;
   }
-  if (current !== requestId || field.value.trim() !== query) return;
-  render(query, results);
+  if (current !== requestId || typed.trim() !== query) return;
+  render(query, body?.suggestions ?? []);
+  if (allowInline && query === typed) showCompletion(body?.inline ?? null);
 }
 
-field.addEventListener('input', update);
-field.addEventListener('focus', update);
+field.addEventListener('input', onInput);
+field.addEventListener('focus', () => {
+  if (!completionShown()) typed = field.value;
+  update();
+});
+field.addEventListener('compositionstart', () => (composing = true));
+field.addEventListener('compositionend', () => (composing = false));
 if (!isMac) askPill.querySelector('kbd').textContent = 'Ctrl+↵';
 askPill.addEventListener('mousedown', (event) => event.preventDefault());
 askPill.addEventListener('click', () => setChatgpt(true));
@@ -191,6 +250,12 @@ field.addEventListener('keydown', (event) => {
   } else if (inChatgpt && (event.key === 'Escape' || (event.key === 'Backspace' && field.value === ''))) {
     event.preventDefault();
     setChatgpt(false);
+  } else if (event.key === 'Escape' && completionShown()) {
+    event.preventDefault();
+    revertCompletion();
+  } else if (completionShown() && (event.key === 'Tab' || event.key === 'ArrowRight' || event.key === 'End')) {
+    event.preventDefault();
+    acceptCompletion();
   } else if (event.key === 'Escape') {
     ++requestId;
     clear();
@@ -202,6 +267,12 @@ field.addEventListener('keydown', (event) => {
 });
 
 form.addEventListener('submit', (event) => {
+  const searchRow = selected < 0 || rows[selected]?.url.startsWith('yalqen://newtab/search?');
+  if (inline && field.value === inline.text && searchRow) {
+    event.preventDefault();
+    location.assign(`yalqen://newtab/search?q=${encodeURIComponent(inline.url)}`);
+    return;
+  }
   if (selected < 0 || !rows[selected]) return;
   event.preventDefault();
   if (rows[selected].copy !== undefined) copyAnswer(rows[selected], list.children[selected]);

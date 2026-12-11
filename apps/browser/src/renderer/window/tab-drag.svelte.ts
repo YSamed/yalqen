@@ -10,6 +10,7 @@ export interface TabDragHost {
   activeTabId(): TabId | null;
   groupOf(id: TabId): TabSnapshot['group'];
   canNestFolder(name: string, target: string): boolean;
+  canPlaceFolder(name: string, target: string): boolean;
   pageRect?(): DOMRect | undefined;
   onSplitDrop?(side: SplitSide | null): void;
   send(action: UiAction): void;
@@ -40,6 +41,7 @@ export class TabDrag {
   offset = $state({ x: 0, y: 0 });
   dropIndex: number | null = $state(null);
   dropFolder: string | null = $state(null);
+  folderSlot: { target: string; after: boolean } | null = $state(null);
   dropPinRoot = $state(false);
   dropTab: TabId | null = $state(null);
   dropRow: number | null = $state(null);
@@ -191,8 +193,27 @@ export class TabDrag {
     this.#pointer = { x: event.clientX, y: event.clientY };
     if (!press.dragging && Math.hypot(this.#pointer.x - press.x, this.#pointer.y - press.y) < DRAG_THRESHOLD) return;
     press.dragging = true;
-    const target = this.#folderDropAt()?.dataset.folder;
-    this.dropFolder = target && this.#host.canNestFolder(press.name, target) ? target : null;
+    const heading = this.#folderDropAt();
+    const target = heading?.dataset.folder;
+    const rect = heading?.getBoundingClientRect();
+    const middle = !!rect && inMiddle((this.#pointer.y - rect.top) / rect.height);
+    this.dropFolder = target && middle && this.#host.canNestFolder(press.name, target) ? target : null;
+    this.folderSlot = this.dropFolder ? null : this.#folderSlotAt(press.name);
+  }
+
+  // The top half of a folder card places the folder before it; the bottom half after it, or before its first subfolder.
+  #folderSlotAt(name: string): { target: string; after: boolean } | null {
+    const card = document
+      .elementsFromPoint(this.#pointer.x, this.#pointer.y)
+      .map((element) => (element as HTMLElement).closest<HTMLElement>('[data-folder-card]'))
+      .find((element) => element !== null);
+    if (!card) return null;
+    const rect = card.getBoundingClientRect();
+    const next = card.nextElementSibling as HTMLElement | null;
+    let target = card.dataset.folderCard!,
+      after = this.#pointer.y >= rect.top + rect.height / 2;
+    if (after && next?.dataset.folderParent === target) [target, after] = [next.dataset.folderCard!, false];
+    return this.#host.canPlaceFolder(name, target) ? { target, after } : null;
   }
 
   #finishFolder(): void {
@@ -200,6 +221,7 @@ export class TabDrag {
     if (press?.dragging) {
       suppressNextClick();
       if (this.dropFolder) this.#host.send({ type: 'move-tab-group', name: press.name, parent: this.dropFolder });
+      else if (this.folderSlot) this.#host.send({ type: 'reorder-tab-group', name: press.name, ...this.folderSlot });
     }
     this.#cancelFolder();
   }
@@ -207,6 +229,7 @@ export class TabDrag {
   #cancelFolder(): void {
     this.#folderPress = null;
     this.dropFolder = null;
+    this.folderSlot = null;
   }
 
   #folderDropAt(): HTMLElement | undefined {

@@ -69,6 +69,13 @@ finish(
     ]);
     console.log('PASS: dropping a folder on another nests it without toggling either');
 
+    const work = await ui.center('aside [data-folder-card="Work"]');
+    await ui.drag(later, [...nudge(later), { x: work.x, y: 2 * work.y - work.bottom + 5 }]);
+    assert.deepEqual(taken('reorder-tab-group', 'move-tab-group', 'toggle-tab-group'), [
+      { type: 'reorder-tab-group', name: 'Later', target: 'Work', after: false },
+    ]);
+    console.log('PASS: dropping a folder on the top edge of another places it before that folder');
+
     await ui.click('.footer-tools .tool-button:first-child');
     assert.deepEqual(taken('open-history'), [{ type: 'open-history' }]);
     await ui.click('.more-button');

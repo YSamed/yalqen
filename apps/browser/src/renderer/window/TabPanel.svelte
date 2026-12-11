@@ -178,6 +178,11 @@
     );
   }
 
+  function canPlaceFolder(name: string, target: string): boolean {
+    const destination = groupsByName.get(target);
+    return !!destination && name !== target && !groupAncestors(destination).some((ancestor) => ancestor.name === name);
+  }
+
   function startRename(name: string): void {
     renaming = name;
     renameValue = name;
@@ -208,6 +213,7 @@
     activeTabId: () => activeTabId,
     groupOf: (id) => tabsById.get(id)?.group,
     canNestFolder: canDropFolder,
+    canPlaceFolder,
     pageRect: () => pageRect?.(),
     onSplitDrop: (side) => onSplitDrop?.(side),
     send,
@@ -549,6 +555,10 @@
           <div
             class="folder"
             class:open={!section.group.collapsed}
+            class:slot-before={drag.folderSlot?.target === section.group.name && !drag.folderSlot.after}
+            class:slot-after={drag.folderSlot?.target === section.group.name && drag.folderSlot.after}
+            data-folder-card={section.group.name}
+            data-folder-parent={section.group.parent ?? undefined}
             style:margin-inline-start={section.depth ? `${section.depth * 12}px` : undefined}
           >
             {@render sectionBody(section)}
@@ -658,6 +668,10 @@
   .split-drop,
   .group-rename:focus {
     outline: 2px solid var(--accent);
+  }
+  /* Rows fill the scrolling list, which clips anything drawn past their sides. */
+  .split-drop {
+    outline-offset: -2px;
   }
   .group-rename {
     flex: none;
@@ -892,11 +906,31 @@
   }
 
   .folder {
+    position: relative;
     flex: none;
     margin: 4px 0;
     padding: 2px 4px 4px;
     border-radius: 12px;
     background: var(--card-tile);
+  }
+
+  .folder.slot-before::before,
+  .folder.slot-after::after {
+    content: '';
+    position: absolute;
+    right: 4px;
+    left: 4px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+
+  .folder.slot-before::before {
+    top: -4px;
+  }
+
+  .folder.slot-after::after {
+    bottom: -4px;
   }
 
   .folder:not(.open) {

@@ -2155,6 +2155,9 @@ export class YalqenWindow {
       case 'move-tab-group':
         tabs.moveGroup(action.name, action.parent);
         break;
+      case 'reorder-tab-group':
+        tabs.reorderGroup(action.name, action.target, action.after);
+        break;
       case 'open-folder-menu':
         this.openFolderMenu(action.name);
         break;

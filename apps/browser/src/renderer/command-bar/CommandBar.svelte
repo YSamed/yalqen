@@ -5,6 +5,7 @@
   import { isZoomCommand } from '../../shared/sidebar-menu';
   import { t } from '../../shared/i18n';
   import { displayHost } from '../../shared/hosts';
+  import { inlineCompletion, type InlineCompletion } from '../../shared/inline-completion';
   import Icon from '../ui/Icon.svelte';
   import SidebarMenu from './SidebarMenu.svelte';
   import ChatgptLogo from './ChatgptLogo.svelte';
@@ -21,6 +22,10 @@
   let input: HTMLInputElement | undefined = $state();
   let value = $state('');
   let placeholder = $state(t('commandBar.placeholder'));
+  let typed = '';
+  let inline: InlineCompletion | null = null;
+  let allowInline = false;
+  let composing = false;
   let suggestions: AddressSuggestion[] = $state([]);
   let selected = $state(-1);
   let engines: CommandBarOpen['engines'] = $state([]);
@@ -37,6 +42,8 @@
   function finish(action: CommandBarAction): void {
     if (action.type === 'sidebar-command' && isZoomCommand(action.command)) return window.yalqenCommand.send(action);
     value = '';
+    typed = '';
+    inline = null;
     suggestions = [];
     selected = -1;
     engine = null;
@@ -63,11 +70,13 @@
   }
 
   function askChatgpt(): void {
-    if (chatgpt && value.trim() !== '') finish({ type: 'submit', input: value, engine: chatgpt.id });
+    const text = completionShown() ? typed : value;
+    if (chatgpt && text.trim() !== '') finish({ type: 'submit', input: text, engine: chatgpt.id });
   }
 
   function enterChatgpt(): void {
     if (!chatgpt) return;
+    revertCompletion();
     engine = chatgpt;
     suggestions = [];
     selected = -1;
@@ -81,14 +90,61 @@
       return;
     }
     if (value.trim() === '') return;
-    finish({ type: 'submit', input: value, engine: engine?.id });
+    finish({ type: 'submit', input: inline && value === inline.text ? inline.url : value, engine: engine?.id });
+  }
+
+  function completionShown(): boolean {
+    return (
+      !!input &&
+      inline !== null &&
+      input.value === inline.text &&
+      input.selectionStart === typed.length &&
+      input.selectionEnd === inline.text.length
+    );
+  }
+
+  // Changes the completion only while the caret sits after the typed text or the completion is still selected.
+  function showCompletion(next: InlineCompletion | null): void {
+    if (!input || composing) return;
+    const caretAtTyped =
+      input.value === typed && input.selectionStart === typed.length && input.selectionEnd === typed.length;
+    if (!caretAtTyped && !completionShown()) return;
+    inline = next;
+    value = next?.text ?? typed;
+    input.value = value;
+    if (next) input.setSelectionRange(typed.length, next.text.length, 'backward');
+  }
+
+  function revertCompletion(): void {
+    if (completionShown()) value = typed;
+    inline = null;
+    allowInline = false;
+  }
+
+  function acceptCompletion(): void {
+    if (!inline) return;
+    typed = value;
+    allowInline = false;
+    input?.setSelectionRange(value.length, value.length);
+    window.yalqenCommand.send({ type: 'input', input: value });
   }
 
   function onInput(event: Event): void {
     const text = (event.currentTarget as HTMLInputElement).value;
+    const deleting = (event as InputEvent).inputType?.startsWith('delete');
+    const completes = !deleting && !composing && !(event as InputEvent).isComposing;
+    const previous = inline;
+    typed = text;
+    inline = null;
     selected = -1;
     if (text.trim() === '' || engine) suggestions = [];
     if (engine) return;
+    // Typing the next letter of the shown completion keeps it, instead of waiting for new suggestions.
+    if (completes && previous && previous.text.toLowerCase().startsWith(text.toLowerCase()))
+      showCompletion(
+        text.length < previous.text.length ? { ...previous, text: text + previous.text.slice(text.length) } : null,
+      );
+    allowInline = completes;
     window.yalqenCommand.send({ type: 'input', input: text });
   }
 
@@ -98,13 +154,24 @@
       askChatgpt();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      finish({ type: 'dismiss' });
+      if (completionShown()) revertCompletion();
+      else finish({ type: 'dismiss' });
+    } else if (
+      completionShown() &&
+      ((event.key === 'Tab' && !event.shiftKey && !matchSearchKeyword(typed, engines)) ||
+        event.key === 'ArrowRight' ||
+        event.key === 'End')
+    ) {
+      event.preventDefault();
+      acceptCompletion();
     } else if (event.key === 'Tab' && !event.shiftKey && !engine) {
-      const match = matchSearchKeyword(value, engines);
+      const match = matchSearchKeyword(typed, engines);
       if (!match) return;
       event.preventDefault();
+      inline = null;
       engine = match;
       value = '';
+      typed = '';
       suggestions = [];
       selected = -1;
     } else if (event.key === 'Backspace' && engine && value === '') {
@@ -132,6 +199,9 @@
       zoom = menu?.zoom ?? 1;
       shown = true;
       value = open.value ?? '';
+      typed = value;
+      inline = null;
+      allowInline = false;
       engines = open.engines;
       engine = null;
       suggestions = [];
@@ -142,9 +212,10 @@
       });
     });
     const offSuggestions = window.yalqenCommand.onSuggestions((next) => {
-      if (next.input !== value) return;
+      if (next.input !== typed) return;
       suggestions = next.suggestions;
       selected = -1;
+      if (allowInline && !engine) showCompletion(inlineCompletion(typed, next.suggestions));
     });
     const offArea = window.yalqenCommand.onArea((next) => {
       area = next;
@@ -186,6 +257,8 @@
           bind:this={input}
           bind:value
           oninput={onInput}
+          oncompositionstart={() => (composing = true)}
+          oncompositionend={() => (composing = false)}
           type="text"
           spellcheck="false"
           autocomplete="off"

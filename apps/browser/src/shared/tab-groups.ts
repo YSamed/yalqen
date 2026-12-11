@@ -43,7 +43,9 @@ export function parseGroupParents(value: unknown): Map<string, string> {
 }
 
 export function groupOrder(used: Iterable<string>, parents: GroupParents): string[] {
-  const names = new Set(used);
+  const names = new Set<string>();
+  // A folder sits where its first tab is, counting its subfolders' tabs, even when it holds no tab of its own.
+  for (const name of used) for (const group of [...groupAncestors(parents, name).reverse(), name]) names.add(group);
   for (const [name, parent] of parents) names.add(name).add(parent);
   const walk = (parent: string | null): string[] =>
     [...names].filter((name) => (parents.get(name) ?? null) === parent).flatMap((name) => [name, ...walk(name)]);
