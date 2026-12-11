@@ -89,12 +89,17 @@ function installExtensionApis(api: Bridge): void {
         getManifest(): {
           update_url?: string;
           permissions?: string[];
+          optional_permissions?: string[];
           commands?: Record<string, { description?: string; suggested_key?: unknown }>;
         };
       }
     | undefined;
   if (!chromeApi || !tabs || !runtime) return;
-  const permissions = runtime.getManifest().permissions ?? [];
+  const manifestPermissions = runtime.getManifest().permissions ?? [];
+  // Matches the bridge, which treats an optional privacy permission as granted.
+  const permissions = (runtime.getManifest().optional_permissions ?? []).includes('privacy')
+    ? [...new Set([...manifestPermissions, 'privacy'])]
+    : manifestPermissions;
 
   const settle = <T>(promise: Promise<T>, callback: Callback): Promise<T> | undefined => {
     if (typeof callback !== 'function') return promise;
@@ -581,6 +586,78 @@ function installExtensionApis(api: Bridge): void {
       ...methods('sessions', ['getRecentlyClosed', 'getDevices', 'restore']),
       onChanged: event('sessions.onChanged'),
     });
+  if (!chromeApi.privacy && permissions.includes('privacy')) {
+    const settingListeners = new Map<string, Set<Listener>>();
+    api.subscribe('privacy.onChange', (service, details) => {
+      for (const listener of [...(settingListeners.get(service as string) ?? [])]) {
+        try {
+          listener(details);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    });
+    const bridgedSetting = (service: string) => {
+      const listeners = new Set<Listener>();
+      settingListeners.set(service, listeners);
+      return {
+        get: (_details: unknown, callback: Callback) => settle(api.browserCall('privacy', 'get', [service]), callback),
+        set: (details: unknown, callback: Callback) =>
+          settle(api.browserCall('privacy', 'set', [service, details]), callback),
+        clear: (_details: unknown, callback: Callback) =>
+          settle(api.browserCall('privacy', 'clear', [service]), callback),
+        onChange: {
+          addListener: (listener: Listener) => void listeners.add(listener),
+          removeListener: (listener: Listener) => void listeners.delete(listener),
+          hasListener: (listener: Listener) => listeners.has(listener),
+          hasListeners: () => listeners.size > 0,
+        },
+      };
+    };
+    const fixedSetting = (value: unknown) => ({
+      get: (_details: unknown, callback: Callback) =>
+        settle(Promise.resolve({ value, levelOfControl: 'not_controllable' }), callback),
+      set: (_details: unknown, callback: Callback) =>
+        settle(Promise.reject(new Error("Can't modify regular settings from an extension.")), callback),
+      clear: (_details: unknown, callback: Callback) =>
+        settle(Promise.reject(new Error("Can't modify regular settings from an extension.")), callback),
+      onChange: event(),
+    });
+    define(chromeApi, 'privacy', {
+      services: {
+        passwordSavingEnabled: bridgedSetting('passwordSavingEnabled'),
+        autofillAddressEnabled: bridgedSetting('autofillAddressEnabled'),
+        autofillCreditCardEnabled: bridgedSetting('autofillCreditCardEnabled'),
+        autofillEnabled: fixedSetting(true),
+        alternateErrorPagesEnabled: fixedSetting(false),
+        safeBrowsingEnabled: fixedSetting(true),
+        safeBrowsingExtendedReportingEnabled: fixedSetting(false),
+        searchSuggestEnabled: fixedSetting(true),
+        spellingServiceEnabled: fixedSetting(false),
+        translationServiceEnabled: fixedSetting(true),
+      },
+      network: {
+        networkPredictionEnabled: fixedSetting(true),
+        webRTCIPHandlingPolicy: fixedSetting('default'),
+      },
+      websites: {
+        thirdPartyCookiesAllowed: fixedSetting(true),
+        hyperlinkAuditingEnabled: fixedSetting(true),
+        referrersEnabled: fixedSetting(true),
+        doNotTrackEnabled: fixedSetting(false),
+        protectedContentEnabled: fixedSetting(true),
+        topicsEnabled: fixedSetting(false),
+        fledgeEnabled: fixedSetting(false),
+        adMeasurementEnabled: fixedSetting(false),
+      },
+      IPHandlingPolicy: {
+        DEFAULT: 'default',
+        DEFAULT_PUBLIC_AND_PRIVATE_INTERFACES: 'default_public_and_private_interfaces',
+        DEFAULT_PUBLIC_INTERFACE_ONLY: 'default_public_interface_only',
+        DISABLE_NON_PROXIED_UDP: 'disable_non_proxied_udp',
+      },
+    });
+  }
   if (permissions.includes('topSites')) define(chromeApi, 'topSites', methods('topSites', ['get']));
   if (permissions.includes('search')) define(chromeApi, 'search', methods('search', ['query']));
   if (permissions.includes('readingList'))
@@ -1131,6 +1208,7 @@ function installExtensionApis(api: Bridge): void {
     'sidePanel',
     ...netRequestPermissions,
     'declarativeNetRequestFeedback',
+    'privacy',
   ].filter((name) => permissions.includes(name));
   const native = chromeApi.permissions as
     | {

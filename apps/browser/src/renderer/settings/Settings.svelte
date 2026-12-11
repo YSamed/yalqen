@@ -12,6 +12,7 @@
   import Extensions from './Extensions.svelte';
   import GeneralPane from './GeneralPane.svelte';
   import Passwords from './Passwords.svelte';
+  import PasswordManagerPane from './PasswordManagerPane.svelte';
   import Autofill from './Autofill.svelte';
   import DataScope from './DataScope.svelte';
   import PerformancePane from './PerformancePane.svelte';
@@ -209,6 +210,7 @@
   {:else if id === 'profiles'}
     <ProfilesPane {view} {update} profile={searching ? null : editedProfile} open={showPane} {showData} />
   {:else if id === 'passwords'}
+    <PasswordManagerPane values={view.values} controllers={view.privacyControllers} {update} />
     {#key dataSpace}
       <DataScope spaces={view.spaces} value={dataSpace} onchange={setDataSpace} />
       <Passwords />

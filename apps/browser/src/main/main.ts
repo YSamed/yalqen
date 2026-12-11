@@ -113,6 +113,13 @@ import { installPasswordHandlers, safeStorageCipher } from './privacy/password-h
 import { PasswordStore } from './privacy/passwords.js';
 import { AutofillStore } from './privacy/autofill.js';
 import { installAutofillHandlers } from './privacy/autofill-handlers.js';
+import {
+  PRIVACY_SERVICES,
+  levelOfControl,
+  privacyServiceValue,
+  type PrivacyOverrides,
+  type PrivacyService,
+} from '../shared/privacy-services.js';
 import { installOneTimeCodeHandlers } from './privacy/one-time-code-handlers.js';
 import { StorageOrigins, SiteStorageManager } from './privacy/site-storage.js';
 import { installSiteStorageHandlers, observeStorageOrigins } from './privacy/site-storage-handlers.js';
@@ -445,6 +452,7 @@ function startBrowser(): void {
     {
       automatic: () => settings.get().autoUpdateExtensions,
       removed: (id) => {
+        forgetPrivacyOverrides(id);
         netRequest.forget(id);
         installEvents.forget(id);
         extensionBridge.forgetUserScripts(id);
@@ -705,10 +713,18 @@ function startBrowser(): void {
         }
       : { x: 0, y: 0, width: 0, height: 0 };
   };
+  const extensionLoaded = (id: string) => !!daily.extensions.getExtension(id);
+  const privacyEnabled = (service: PrivacyService) => privacyServiceValue(settings.get(), service, extensionLoaded);
+  const forgetPrivacyOverrides = (id: string) => {
+    const overrides = settings.get().privacyOverrides;
+    const kept = Object.fromEntries(Object.entries(overrides).filter(([, override]) => override.extensionId !== id));
+    if (Object.keys(kept).length < Object.keys(overrides).length) updateSettings({ privacyOverrides: kept });
+  };
   installPasswordHandlers({
     askMessage: sitePrompts.askMessage,
     storeFor: (contents) => dataFor(contents)?.passwords ?? null,
     savesPasswords: (contents) =>
+      privacyEnabled('passwordSavingEnabled') &&
       isRegularSession(sessions, contents.session) &&
       !certificates.hasException(contents.mainFrame.url) &&
       windows.some((window) => window.tabs.hasContents(contents)),
@@ -738,6 +754,7 @@ function startBrowser(): void {
       isRegularSession(sessions, contents.session) &&
       !certificates.hasException(contents.getURL()) &&
       windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.activeContents() === contents),
+    enabled: (kind) => privacyEnabled(kind === 'card' ? 'autofillCreditCardEnabled' : 'autofillAddressEnabled'),
     parentOf: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.window,
     changed: () => broadcastAutofill((contents) => dataFor(contents)?.autofill.view() ?? null),
     choose: (parent, origin, choices, anchor, contents) =>
@@ -845,6 +862,17 @@ function startBrowser(): void {
           daily.clearStorageData({ storages: storages as Electron.ClearStorageDataOptions['storages'], origin }),
         ),
       )),
+  });
+  extensionBridge.attachPrivacy({
+    get: (id, service) => ({
+      value: privacyEnabled(service),
+      levelOfControl: levelOfControl(settings.get().privacyOverrides, service, id, extensionLoaded),
+    }),
+    set: (id, service, value) => {
+      const { [service]: current, ...rest } = settings.get().privacyOverrides;
+      if (value === null && current?.extensionId !== id) return;
+      updateSettings({ privacyOverrides: value === null ? rest : { ...rest, [service]: { extensionId: id, value } } });
+    },
   });
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
@@ -993,6 +1021,13 @@ function startBrowser(): void {
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
 
+  const privacyControllers = (overrides: PrivacyOverrides) =>
+    Object.fromEntries(
+      Object.entries(overrides).flatMap(([service, { extensionId }]) => {
+        const name = daily.extensions.getExtension(extensionId)?.name;
+        return name ? [[service, name]] : [];
+      }),
+    );
   const settingsView = (): SettingsView => {
     const { version: _version, ...values } = settings.get();
     return {
@@ -1006,6 +1041,7 @@ function startBrowser(): void {
       threatLists: threatLists.view(),
       spaces: [{ id: DEFAULT_SPACE_ID, name: t('spaces.default'), icon: null }, ...workspaces.spaces()],
       spaceShares: workspaces.profiles(),
+      privacyControllers: privacyControllers(values.privacyOverrides),
     };
   };
   const updater = new Updater({
@@ -1050,6 +1086,13 @@ function startBrowser(): void {
     if (next.agentTracing !== previous.agentTracing) eachWindow((window) => window.tabs.refreshRequestRules());
     adBlocker.setEnabled(next.adBlocking);
     applyCookieBlocking(sessions, next.blockThirdPartyCookies, cookiesAllowed);
+    for (const service of Object.keys(PRIVACY_SERVICES) as PrivacyService[])
+      if (
+        privacyServiceValue(next, service, extensionLoaded) !==
+          privacyServiceValue(previous, service, extensionLoaded) ||
+        next.privacyOverrides[service]?.extensionId !== previous.privacyOverrides[service]?.extensionId
+      )
+        extensionBridge.privacyChanged(service);
     pushState();
     broadcastSettings(settingsView());
     if (next.syncFolder !== previous.syncFolder) folderSync?.start();
