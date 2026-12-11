@@ -54,6 +54,7 @@ app
       customTemplateValid: true,
       spaces: [],
       spaceShares: [],
+      privacyControllers: {},
       update: { state: 'unavailable' },
     });
     controller = new controllers.ProfileController(

@@ -47,6 +47,7 @@ import { holdForExtension, releaseForExtension } from '../devtools/page-debugger
 import { findNativeHost, NativeMessaging, type NativePortOwner } from './native-messaging.js';
 import { ExtensionBrowserApis, pageMhtml, type BrowserApiHost } from './browser-apis.js';
 import { ExtensionSpeech } from './extension-speech.js';
+import { isPrivacyService, type LevelOfControl, type PrivacyService } from '../../shared/privacy-services.js';
 import {
   planScripts,
   registrationFor,
@@ -133,6 +134,11 @@ interface Receiver {
   send(name: ExtensionBridgeEvent, args: unknown[]): void;
 }
 
+export interface PrivacyServicesHost {
+  get(extensionId: string, service: PrivacyService): { value: boolean; levelOfControl: LevelOfControl };
+  set(extensionId: string, service: PrivacyService, value: boolean | null): void;
+}
+
 export class ExtensionBridge {
   private readonly workers = new Map<number, Receiver>();
   private readonly handled = new WeakSet<ServiceWorkerMain>();
@@ -181,6 +187,7 @@ export class ExtensionBridge {
   >();
   private readonly announcedTabs = new WeakSet<WebContents>();
   private browserApis: ExtensionBrowserApis | null = null;
+  private privacyHost: PrivacyServicesHost | null = null;
   private readonly speech = new ExtensionSpeech((extensionId, requestId, event) =>
     this.sendTo(extensionId, 'tts.onUtteranceEvent', [requestId, event]),
   );
@@ -331,6 +338,17 @@ export class ExtensionBridge {
         }
       },
     });
+  }
+
+  attachPrivacy(host: PrivacyServicesHost): void {
+    this.privacyHost = host;
+  }
+
+  privacyChanged(service: PrivacyService): void {
+    const host = this.privacyHost;
+    if (!host) return;
+    for (const { id } of this.session.extensions.getAllExtensions())
+      if (this.mayUsePrivacy(id)) this.deliver(id, 'privacy.onChange', [service, host.get(id, service)]);
   }
 
   attachBrowserApis(host: BrowserApiHost): void {
@@ -1278,6 +1296,7 @@ export class ExtensionBridge {
     caller?: WebContents,
   ): unknown {
     if (typeof namespace !== 'string' || typeof method !== 'string') throw new Error('Unsupported method');
+    if (namespace === 'privacy') return this.privacy(extensionId, method, Array.isArray(raw) ? raw : []);
     this.permitted(extensionId, namespace);
     const args = Array.isArray(raw) ? raw : [];
     if (namespace === 'tts') return this.speech.call(extensionId, method, args);
@@ -1290,6 +1309,27 @@ export class ExtensionBridge {
       seesUrls: this.seesUrls(extensionId),
       tab: (contents) => this.tab(contents, extensionId),
     });
+  }
+
+  // shortcut: an optional privacy permission counts as granted without a prompt; add a grant store when another optional permission needs one.
+  private mayUsePrivacy(extensionId: string): boolean {
+    const manifest = this.session.extensions.getExtension(extensionId)?.manifest as Record<string, unknown> | undefined;
+    return ['permissions', 'optional_permissions'].some((key) => {
+      const list = manifest?.[key];
+      return Array.isArray(list) && list.includes('privacy');
+    });
+  }
+
+  private privacy(extensionId: string, method: string, [service, details]: unknown[]): unknown {
+    if (!this.mayUsePrivacy(extensionId)) throw new Error('Missing privacy permission');
+    if (!this.privacyHost || !isPrivacyService(service)) throw new Error('Unsupported privacy setting');
+    if (method === 'get') return this.privacyHost.get(extensionId, service);
+    if (method === 'clear') return void this.privacyHost.set(extensionId, service, null);
+    if (method !== 'set') throw new Error('Unsupported privacy method');
+    const { value } = (typeof details === 'object' && details !== null ? details : {}) as { value?: unknown };
+    if (typeof value !== 'boolean') throw new Error('The value must be a boolean.');
+    this.privacyHost.set(extensionId, service, value);
+    return undefined;
   }
 
   private search(extensionId: string, query: unknown, caller?: WebContents): undefined {

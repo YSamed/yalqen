@@ -42,6 +42,7 @@ export type ExtensionBridgeEvent =
   | 'readingList.onEntryAdded'
   | 'readingList.onEntryRemoved'
   | 'readingList.onEntryUpdated'
+  | 'privacy.onChange'
   | 'tts.onUtteranceEvent'
   | 'debugger.onDetach'
   | 'cookies.onChanged'

@@ -1,7 +1,7 @@
 import { ipcMain, Menu, type BaseWindow, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { AutofillChannel, PageChannel } from '../../shared/types.js';
-import type { AutofillInfo } from '../../shared/autofill.js';
+import type { AutofillInfo, AutofillKind } from '../../shared/autofill.js';
 import { handleSettingsCall, isSettingsFrame } from '../app/settings-page.js';
 import { confirmOwner, pageRect, type PageAnchor } from './password-handlers.js';
 import { passwordOrigin } from './passwords.js';
@@ -9,6 +9,7 @@ import type { AutofillStore } from './autofill.js';
 interface Host {
   storeFor(contents: WebContents): AutofillStore | null;
   allowed(contents: WebContents): boolean;
+  enabled(kind: AutofillKind): boolean;
   parentOf(contents: WebContents): BaseWindow | undefined;
   changed(): void;
   authenticate?(reason: string): Promise<boolean>;
@@ -39,6 +40,7 @@ function chooseRecord(parent: BaseWindow, origin: string, choices: AutofillInfo[
 export function installAutofillHandlers({
   storeFor,
   allowed,
+  enabled,
   parentOf,
   changed,
   authenticate = confirmOwner,
@@ -59,8 +61,8 @@ export function installAutofillHandlers({
   ipcMain.handle(PageChannel.autofillAvailable, (event) => {
     const choices = permitted(event) ? (storeFor(event.sender)?.choices() ?? []) : [];
     return {
-      address: choices.some((record) => record.kind === 'address'),
-      card: choices.some((record) => record.kind === 'card'),
+      address: enabled('address') && choices.some((record) => record.kind === 'address'),
+      card: enabled('card') && choices.some((record) => record.kind === 'card'),
       addressLabel: t('autofill.fillAddress'),
       cardLabel: t('autofill.fillCard'),
     };
@@ -70,7 +72,8 @@ export function installAutofillHandlers({
       contents = event.sender,
       frame = event.senderFrame,
       parent = parentOf(contents);
-    if (!origin || !parent || (kind !== 'address' && kind !== 'card') || choosing.has(contents)) return null;
+    if (!origin || !parent || (kind !== 'address' && kind !== 'card') || !enabled(kind) || choosing.has(contents))
+      return null;
     const store = storeFor(contents);
     const choices = store?.choices(kind) ?? [];
     if (!store || !choices.length) return null;

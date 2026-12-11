@@ -74,6 +74,7 @@ app
         defaultBrowser: true,
         engines: [{ id: 'google', label: 'Google' }],
         customTemplateValid: true,
+        privacyControllers: {},
         spaces: [],
         update: { state: 'unavailable' },
       }),

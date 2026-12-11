@@ -110,6 +110,7 @@ app
     handlers.installAutofillHandlers({
       storeFor: () => store,
       allowed: (contents) => contents.session === browsing,
+      enabled: () => true,
       parentOf: (contents) => windows.find((w) => w.webContents === contents),
       changed() {},
       authenticate: async () => {

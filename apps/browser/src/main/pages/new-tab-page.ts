@@ -1,5 +1,6 @@
 import { t } from '../../shared/i18n.js';
 import { NEW_TAB_URL, type AddressSuggestion } from '../../shared/types.js';
+import { inlineCompletion } from '../../shared/inline-completion.js';
 import { FORGET_ICON, escapeHtml, fillSlot } from './html.js';
 import { htmlResponse, notFound, scriptResponse } from './responses.js';
 
@@ -67,10 +68,14 @@ export function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSourc
       return new Response(assets.mark, {
         headers: { 'content-type': 'image/png', 'cache-control': 'max-age=86400' },
       });
-    case '/suggestions':
-      return Response.json(sources.suggestions(url.searchParams.get('q') ?? ''), {
-        headers: { 'cache-control': 'no-store' },
-      });
+    case '/suggestions': {
+      const query = url.searchParams.get('q') ?? '';
+      const suggestions = sources.suggestions(query);
+      return Response.json(
+        { suggestions, inline: inlineCompletion(query, suggestions) },
+        { headers: { 'cache-control': 'no-store' } },
+      );
+    }
     case '/': {
       const readyUpdate = sources.readyUpdate();
       const defaultBar = !readyUpdate && sources.showDefaultBrowserPrompt?.() === true;
