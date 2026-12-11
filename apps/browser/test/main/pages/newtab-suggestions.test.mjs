@@ -56,13 +56,15 @@ test('the new tab serves matching local suggestions and its script', async () =>
   });
 
   const response = await handle(new Request('yalqen://newtab/suggestions?q=git'));
+  const { suggestions, inline } = await response.json();
   assert.deepEqual(
-    (await response.json()).map(({ kind, url }) => [kind, url]),
+    suggestions.map(({ kind, url }) => [kind, url]),
     [
       ['bookmark', 'https://github.com/'],
       ['history', 'https://gitlab.com/'],
     ],
   );
+  assert.deepEqual(inline, { text: 'github.com', url: 'https://github.com/' });
   assert.equal(response.headers.get('cache-control'), 'no-store');
 
   const script = await handle(new Request('yalqen://newtab/suggestions.js'));
