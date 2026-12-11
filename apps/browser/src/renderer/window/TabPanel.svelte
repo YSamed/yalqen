@@ -659,6 +659,10 @@
   .group-rename:focus {
     outline: 2px solid var(--accent);
   }
+  /* Rows fill the scrolling list, which clips anything drawn past their sides. */
+  .split-drop {
+    outline-offset: -2px;
+  }
   .group-rename {
     flex: none;
     border: 0;
