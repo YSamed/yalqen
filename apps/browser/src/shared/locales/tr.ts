@@ -1042,6 +1042,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.addressInSidebar': 'Adres çubuğu kenar çubuğunda',
   'settings.addressInSidebarHint':
     'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Bölünmüş görünüm ve gizli kenar çubuğu araç çubuğunu kullanmaya devam eder.',
+  'settings.sameTabsEveryWindow': 'Her pencerede aynı sekmeler',
+  'settings.sameTabsEveryWindowHint':
+    "Bir Space'te sekme açma, kapatma, taşıma ve sabitleme her normal pencerede görünür. Başka pencerede açık olan sayfa yerinde kalır, yeni gelen kopya tıklayınca yüklenir. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.",
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',

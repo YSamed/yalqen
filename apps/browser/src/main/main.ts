@@ -181,7 +181,8 @@ import { Updater, loadAutoUpdater } from './app/updater.js';
 import { QuitController } from './app/quit.js';
 import { ChatPreferenceStore } from './agent-bridge/chat-preferences.js';
 import { YalqenWindow, type AppContext, type WindowOptions } from './window/window.js';
-import { createPageView } from './tabs/tabs.js';
+import { SharedTabs } from './tabs/shared-tabs.js';
+import { createPageView, type TabManager } from './tabs/tabs.js';
 import { createOverlayView } from './window/overlay-view.js';
 import { openMiniWindow } from './window/mini-window.js';
 import { SettingsWindow } from './window/settings-window.js';
@@ -318,6 +319,10 @@ function startBrowser(): void {
   };
 
   const windows: YalqenWindow[] = [];
+  const sharedTabs = new SharedTabs<TabManager>(
+    () => windows.filter((window) => !window.isPrivate && !window.webApp).map((window) => window.tabs),
+    () => settings.get().sameTabsEveryWindow && !quit.isQuitting,
+  );
   let folderSync: FolderSync | null = null;
   const readingListChanged = () => {
     broadcastReadingList(webContents.getAllWebContents());
@@ -1078,6 +1083,8 @@ function startBrowser(): void {
     }
     if (next.discardAfterMinutes > 0 !== previous.discardAfterMinutes > 0)
       eachWindow((window) => window.tabs.applyFreezeSetting());
+    if (next.sameTabsEveryWindow && !previous.sameTabsEveryWindow) sharedTabs.join();
+    if (!next.sameTabsEveryWindow && previous.sameTabsEveryWindow) sharedTabs.leave();
     if (next.autoUpdate !== previous.autoUpdate) updater.schedule();
     if (next.autoUpdateExtensions !== previous.autoUpdateExtensions && !bench) extensions.scheduleUpdates();
     if (process.platform === 'darwin') screenshots.setEnabled(next.screenshotsInDownloads);
@@ -1249,12 +1256,14 @@ function startBrowser(): void {
       if (target) target.focus();
       else openWindow({ developer: profile === 'developer', isPrivate: profile === 'private', from });
     },
-    onWindowChange: (persist) => {
+    onWindowChange: (persist, window) => {
+      if (persist) sharedTabs.changed(window.tabs);
       if (persist && !quit.isQuitting) {
         store.scheduleSave(sessionSnapshot, persist === 'lazy' ? LAZY_SAVE_DELAY_MS : undefined);
         folderSync?.changed();
       }
     },
+    sharedTabActivity: (window, link) => sharedTabs.activityOf(window.tabs, link),
     onPrivateTabsClosed: () => {
       if (windows.some((window) => !window.isDeveloper && window.tabs.hasPrivateTabs)) return;
       siteProtections.clearPrivate();
@@ -1307,6 +1316,7 @@ function startBrowser(): void {
     const window = new YalqenWindow(context, options);
     windows.push(window);
     current = window;
+    if (!window.isPrivate && !window.webApp) sharedTabs.join(window.tabs);
     if (!window.isPrivate) watchExtensionWindow(window);
     return window;
   };

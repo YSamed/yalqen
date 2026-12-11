@@ -11,6 +11,8 @@ import { captureSavedHistory, trimHistory, type SavedHistory, type SavedTab } fr
 
 export interface Tab {
   id: TabId;
+  // Shared by the copies of one tab in every window when Same tabs in every window is on.
+  link: string;
   view: WebContentsView | null;
   url: string;
   title: string;
@@ -58,8 +60,10 @@ function restoredInactiveSince(saved: unknown): number {
 }
 
 export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate = false, developer = false): Tab {
+  const id = saved.id ?? randomUUID();
   return {
-    id: saved.id ?? randomUUID(),
+    id,
+    link: typeof saved.link === 'string' && saved.link ? saved.link : id,
     view: null,
     url: saved.url,
     title: saved.title ?? t('tabs.newTab'),

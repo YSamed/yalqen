@@ -1033,6 +1033,9 @@ export const en = {
   'settings.addressInSidebar': 'Address bar in the sidebar',
   'settings.addressInSidebarHint':
     'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar.',
+  'settings.sameTabsEveryWindow': 'Same tabs in every window',
+  'settings.sameTabsEveryWindowHint':
+    'Opening, closing, moving and pinning tabs in a Space shows in every regular window. A page already open in another window stays where it is, and a new copy loads when you click it. Private and developer windows keep their own tabs.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open outside the pinned tab.',

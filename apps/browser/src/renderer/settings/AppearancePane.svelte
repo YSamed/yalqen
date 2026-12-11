@@ -89,6 +89,13 @@
       />
     </SettingRow>
   {/if}
+  <SettingRow title={t('settings.sameTabsEveryWindow')} hint={t('settings.sameTabsEveryWindowHint')}>
+    <Switch
+      label={t('settings.sameTabsEveryWindow')}
+      checked={values.sameTabsEveryWindow}
+      onchange={(checked) => update({ sameTabsEveryWindow: checked })}
+    />
+  </SettingRow>
   <SettingRow title={t('settings.pinnedTabsStayHome')} hint={t('settings.pinnedTabsStayHomeHint')}>
     <Switch
       label={t('settings.pinnedTabsStayHome')}

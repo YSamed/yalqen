@@ -989,6 +989,9 @@ export const zh = {
   'settings.addressInSidebar': '地址栏置于侧边栏',
   'settings.addressInSidebarHint':
     '后退、前进、重新加载和地址移到侧边栏顶部，页面上方的工具栏不再显示。分割视图和隐藏侧边栏时仍使用工具栏。',
+  'settings.sameTabsEveryWindow': '所有窗口使用相同标签页',
+  'settings.sameTabsEveryWindowHint':
+    '在空间中打开、关闭、移动和固定标签页会显示在每个普通窗口中。其他窗口中已打开的页面保持不变，新的副本在点击时加载。隐私窗口和开发者窗口保留各自的标签页。',
   'settings.pinnedTabsStayHome': '将固定标签页保留在其站点上',
   'settings.pinnedTabsStayHomeHint':
     '固定标签页会在其固定的地址重新打开。其他站点的链接和输入的地址会在固定标签页之外打开。',
