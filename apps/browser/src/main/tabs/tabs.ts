@@ -844,6 +844,11 @@ export class TabManager {
     const name = value === null ? null : tabGroupName(value);
     if (value !== null && !name) return false;
     if (name && !this.hasGroup(name) && this.groupView().length >= 50) return false;
+    const parents = this.liveParents();
+    const folder = name
+      ? this.here.filter((tab) => tab.group && [tab.group, ...groupAncestors(parents, tab.group)].includes(name))
+      : [];
+    const joining = this.tabs.filter((tab) => ids.has(tab.id) && tab.group !== name);
     let changed = false;
     for (const tab of this.tabs)
       if (ids.has(tab.id)) {
@@ -851,6 +856,13 @@ export class TabManager {
         changed = true;
       }
     if (!changed) return false;
+    // A folder sits where its first tab is, so tabs filed into it join its end instead of moving it up the list.
+    const last = folder.filter((tab) => !joining.includes(tab)).at(-1);
+    if (last && joining.length) {
+      const kept = this.tabs.filter((tab) => !joining.includes(tab));
+      kept.splice(kept.indexOf(last) + 1, 0, ...joining);
+      this.tabs.splice(0, this.tabs.length, ...kept);
+    }
     if (name) this.expandGroup(name);
     this.changed(true);
     return true;
@@ -883,6 +895,33 @@ export class TabManager {
       this.groupParents.set(name, parent);
       this.expandGroup(parent);
     }
+    this.changed(true);
+    return true;
+  }
+
+  // Folder order follows tab order, so the parent's tab slots are refilled in the new sibling order.
+  reorderGroup(value: unknown, targetValue: unknown, after: unknown): boolean {
+    const name = tabGroupName(value),
+      target = tabGroupName(targetValue);
+    if (!name || !target || name === target || !this.hasGroup(name) || !this.hasGroup(target)) return false;
+    const parents = this.liveParents();
+    const parent = parents.get(target) ?? null;
+    if (!canNestGroup(parents, name, parent)) return false;
+    if (parent === null) parents.delete(name);
+    else parents.set(name, parent);
+    const siblings = groupOrder(this.usedGroups(), parents).filter(
+      (group) => group !== name && (parents.get(group) ?? null) === parent,
+    );
+    siblings.splice(siblings.indexOf(target) + (after === true ? 1 : 0), 0, name);
+    const within = (root: string, group: string) => group === root || groupAncestors(parents, group).includes(root);
+    const scope = this.here.filter((tab) => tab.group && (parent === null || within(parent, tab.group)));
+    const block = [
+      ...scope.filter((tab) => tab.group === parent),
+      ...siblings.flatMap((sibling) => scope.filter((tab) => within(sibling, tab.group!))),
+    ];
+    const slots = scope.map((tab) => this.tabs.indexOf(tab));
+    slots.forEach((slot, index) => (this.tabs[slot] = block[index]));
+    if (parent) this.expandGroup(parent);
     this.changed(true);
     return true;
   }
@@ -2030,7 +2069,10 @@ export class TabManager {
   }
 
   selectByIndex(index: number): void {
-    const tab = tabForShortcut(this.listOrder(), index);
+    const parents = this.liveParents();
+    const shown = (tab: Tab) =>
+      !tab.group || ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.collapsedGroups.has(name));
+    const tab = tabForShortcut(this.listOrder().filter(shown), index);
     if (tab) this.activate(tab.id);
   }
 
