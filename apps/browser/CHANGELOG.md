@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.24](https://github.com/YSamed/yalqen/compare/v0.5.23...v0.5.24) (2026-12-11)
+
+
+### Features
+
+* complete typed addresses inline in the address bar ([#641](https://github.com/YSamed/yalqen/issues/641)) ([43b8962](https://github.com/YSamed/yalqen/commit/43b896298147aa76ff9ed11fa8106b861562158b))
+* keep the same tabs in every window ([#643](https://github.com/YSamed/yalqen/issues/643)) ([5bc12e6](https://github.com/YSamed/yalqen/commit/5bc12e6d3462b617d774299951f8b165e5301826))
+* let users and extensions turn off the built-in password manager ([#640](https://github.com/YSamed/yalqen/issues/640)) ([0644c85](https://github.com/YSamed/yalqen/commit/0644c8595039808c57c06d683daeab604aa8fa52))
+* put the sidebar address bar on windows and linux and keep it in split view ([#642](https://github.com/YSamed/yalqen/issues/642)) ([0cd1c26](https://github.com/YSamed/yalqen/commit/0cd1c2611becc445d4904c0f45fa45a7aeaadaba))
+* reorder sidebar folders by dragging ([#639](https://github.com/YSamed/yalqen/issues/639)) ([9982809](https://github.com/YSamed/yalqen/commit/9982809f597adb00da9073a3713b9fb21e4cf7f4))
+
+
+### Bug Fixes
+
+* draw the split drop outline inside the row ([#638](https://github.com/YSamed/yalqen/issues/638)) ([e234ed2](https://github.com/YSamed/yalqen/commit/e234ed24113ed56dd7f6292dbeda62c14ce5fe49))
+* keep folder heading icons from shrinking when collapsed ([#636](https://github.com/YSamed/yalqen/issues/636)) ([5dd1bc9](https://github.com/YSamed/yalqen/commit/5dd1bc9be596aeabd88f0842fbc25f92fc1b0d51))
+
 ## [0.5.23](https://github.com/YSamed/yalqen/compare/v0.5.22...v0.5.23) (2026-12-10)
 
 
