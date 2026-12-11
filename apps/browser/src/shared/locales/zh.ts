@@ -352,6 +352,9 @@ export const zh = {
   'window.unsavedChangesDetail': '您所做的更改可能不会保存。',
   'window.stay': '保留',
   'window.exitFullScreen': '退出全屏',
+  'window.minimize': '最小化',
+  'window.maximize': '最大化',
+  'window.restore': '还原',
   'window.leave': '离开',
   'window.unresponsiveTitle': '有页面未响应',
   'window.unresponsiveMessage': '仍要关闭吗？此页面中未保存的内容将会丢失。',
@@ -988,7 +991,9 @@ export const zh = {
   'settings.pageZoomHint': '适用于未保存缩放级别的页面。',
   'settings.addressInSidebar': '地址栏置于侧边栏',
   'settings.addressInSidebarHint':
-    '后退、前进、重新加载和地址移到侧边栏顶部，页面上方的工具栏不再显示。分割视图和隐藏侧边栏时仍使用工具栏。',
+    '后退、前进、重新加载和地址移到侧边栏顶部，页面上方的工具栏不再显示。隐藏侧边栏时仍使用工具栏，分割视图中地址跟随当前窗格。',
+  'settings.addressInSidebarHintNewWindows':
+    '后退、前进、重新加载和地址移到侧边栏顶部，页面上方的工具栏不再显示。隐藏侧边栏时仍使用工具栏，分割视图中地址跟随当前窗格。窗口按钮也会移到那里，更改将应用于之后打开的窗口。',
   'settings.sameTabsEveryWindow': '所有窗口使用相同标签页',
   'settings.sameTabsEveryWindowHint':
     '在空间中打开、关闭、移动和固定标签页会显示在每个普通窗口中。其他窗口中已打开的页面保持不变，新的副本在点击时加载。隐私窗口和开发者窗口保留各自的标签页。',

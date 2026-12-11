@@ -369,6 +369,9 @@ export const en = {
   'window.unsavedChangesDetail': 'Changes you made may not be saved.',
   'window.stay': 'Stay',
   'window.exitFullScreen': 'Exit Full Screen',
+  'window.minimize': 'Minimize',
+  'window.maximize': 'Maximize',
+  'window.restore': 'Restore',
   'window.leave': 'Leave',
   'window.unresponsiveTitle': 'A page is not responding',
   'window.unresponsiveMessage': 'Close it anyway? Unsaved work on this page will be lost.',
@@ -1032,7 +1035,9 @@ export const en = {
   'settings.pageZoomHint': 'Applies to pages without a saved zoom level.',
   'settings.addressInSidebar': 'Address bar in the sidebar',
   'settings.addressInSidebarHint':
-    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar.',
+    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. A hidden sidebar still uses the toolbar, and in split view the address follows the focused pane.',
+  'settings.addressInSidebarHintNewWindows':
+    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. A hidden sidebar still uses the toolbar, and in split view the address follows the focused pane. The window buttons move there too, and the change applies to windows opened after it.',
   'settings.sameTabsEveryWindow': 'Same tabs in every window',
   'settings.sameTabsEveryWindowHint':
     'Opening, closing, moving and pinning tabs in a Space shows in every regular window. A page already open in another window stays where it is, and a new copy loads when you click it. Private and developer windows keep their own tabs.',

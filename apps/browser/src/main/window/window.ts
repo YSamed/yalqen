@@ -307,6 +307,8 @@ export interface WindowOptions {
 
 export class YalqenWindow {
   readonly webApp: WebAppInfo | null;
+  // The caption overlay cannot be removed later, so a window decides at creation to draw its own buttons.
+  private readonly drawnCaption: boolean;
   private readonly windowClose: WindowClose;
   private menuBarHeight = 0;
   private sidebarMenuAnchor: AnchorRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -373,6 +375,7 @@ export class YalqenWindow {
     this.isDeveloper = options.developer ?? false;
     this.isPrivate = this.isDeveloper || (options.isPrivate ?? false);
     this.webApp = this.isPrivate ? null : (options.webApp ?? null);
+    this.drawnCaption = !IS_MAC && !this.webApp && app.settings.get().addressInSidebar;
     this.ui = new WebContentsView({
       webPreferences: {
         preload: preloadPath('preload'),
@@ -401,7 +404,7 @@ export class YalqenWindow {
       title: `${this.isDeveloper ? t('window.titleDeveloper') : this.isPrivate ? t('window.titlePrivate') : 'Yalqen'} · ${app.persistentProfiles.currentName()}`,
       icon: app.icon,
       titleBarStyle: IS_MAC ? 'hiddenInset' : 'hidden',
-      ...(!IS_MAC ? { titleBarOverlay: titleBarOverlayOptions() } : {}),
+      ...(!IS_MAC && !this.drawnCaption ? { titleBarOverlay: titleBarOverlayOptions() } : {}),
       ...(this.glassApplied ? { vibrancy: 'hud' as const } : {}),
       visualEffectState: 'active',
       show: false,
@@ -888,8 +891,8 @@ export class YalqenWindow {
       windowMaximized: this.window.isMaximized(),
       windowMenu: !IS_MAC,
       panelCollapsed: this.app.settings.get().panelCollapsed,
-      // Windows and Linux draw their caption buttons over the toolbar row, so they keep it.
-      addressInSidebar: IS_MAC && this.app.settings.get().addressInSidebar,
+      addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
+      drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,
       modeSwitch: this.tabs.canSwitchMode,
@@ -2327,6 +2330,9 @@ export class YalqenWindow {
       case 'window-control':
         if (action.control === 'close') this.window.close();
         else if (action.control === 'exit-full-screen' && this.window.isFullScreen()) this.toggleFullScreen();
+        else if (action.control === 'minimize') this.window.minimize();
+        else if (action.control === 'toggle-maximize' && this.window.isMaximized()) this.window.unmaximize();
+        else if (action.control === 'toggle-maximize') this.window.maximize();
         break;
       case 'open-address':
         this.openAddress();
@@ -3124,7 +3130,7 @@ export class YalqenWindow {
   }
 
   private applyTitleBarTheme(): void {
-    if (IS_MAC || this.window.isDestroyed()) return;
+    if (IS_MAC || this.drawnCaption || this.window.isDestroyed()) return;
     this.window.setTitleBarOverlay(titleBarOverlayOptions(this.titleBarSurfaceTone));
   }
 

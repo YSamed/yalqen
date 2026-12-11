@@ -90,7 +90,7 @@ export type UiAction =
   | { type: 'toggle-agent-panel' }
   | { type: 'set-agent-floating'; floating: boolean }
   | { type: 'move-floating-chat'; dx: number; dy: number }
-  | { type: 'window-control'; control: 'close' | 'exit-full-screen' }
+  | { type: 'window-control'; control: 'close' | 'exit-full-screen' | 'minimize' | 'toggle-maximize' }
   | { type: 'open-address' }
   | { type: 'open-profile-menu' }
   | { type: 'open-sidebar-menu'; kind: SidebarMenuKind; anchor: AnchorRect; footer?: AnchorRect }

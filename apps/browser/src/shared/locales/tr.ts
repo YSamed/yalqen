@@ -376,6 +376,9 @@ export const tr: Record<MessageKey, string> = {
   'window.unsavedChangesDetail': 'Yaptığınız değişiklikler kaydedilmemiş olabilir.',
   'window.stay': 'Kal',
   'window.exitFullScreen': 'Tam ekrandan çık',
+  'window.minimize': 'Simge durumuna küçült',
+  'window.maximize': 'Ekranı kapla',
+  'window.restore': 'Önceki boyuta getir',
   'window.leave': 'Ayrıl',
   'window.unresponsiveTitle': 'Bir sayfa yanıt vermiyor',
   'window.unresponsiveMessage': 'Yine de kapatılsın mı? Bu sayfadaki kaydedilmemiş işler kaybolur.',
@@ -1041,7 +1044,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.pageZoomHint': 'Kendi yakınlaştırması kaydedilmemiş sayfalara uygulanır.',
   'settings.addressInSidebar': 'Adres çubuğu kenar çubuğunda',
   'settings.addressInSidebarHint':
-    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Bölünmüş görünüm ve gizli kenar çubuğu araç çubuğunu kullanmaya devam eder.',
+    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Bölünmüş görünümde adres, seçili bölmeyi gösterir.',
+  'settings.addressInSidebarHintNewWindows':
+    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Bölünmüş görünümde adres, seçili bölmeyi gösterir. Pencere düğmeleri de oraya taşınır ve değişiklik bundan sonra açılan pencerelerde geçerli olur.',
   'settings.sameTabsEveryWindow': 'Her pencerede aynı sekmeler',
   'settings.sameTabsEveryWindowHint':
     "Bir Space'te sekme açma, kapatma, taşıma ve sabitleme her normal pencerede görünür. Başka pencerede açık olan sayfa yerinde kalır, yeni gelen kopya tıklayınca yüklenir. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.",

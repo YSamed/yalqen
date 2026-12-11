@@ -18,6 +18,7 @@
   import TabPanel from './TabPanel.svelte';
   import Toolbar from './Toolbar.svelte';
   import MenuButton from './MenuButton.svelte';
+  import CaptionButtons from './CaptionButtons.svelte';
   import type AgentPanel from '../agent/AgentPanel.svelte';
   import {
     EMPTY_AGENT_SESSION,
@@ -38,6 +39,7 @@
   const PANEL_WIDTH = 190;
   const PAGE_RADIUS = 4;
   const CARD_PAGE_INSET = 7;
+  const CORNER_CAPTION_WIDTH = 96;
   const AGENT_SLOT_MARGIN = IS_WINDOWS ? 0 : 8;
   // Windows draws square caption buttons into the window's top right corner, so the cards there fill it.
   const CARD_TOP = IS_WINDOWS ? 0 : 6;
@@ -144,6 +146,8 @@
   const floatingAgent = $derived(browser.agentFloating ?? false);
   const agentVisible = $derived(agentPanelOpen && !pageFullScreen && !floatingAgent);
   const addressInSidebar = $derived((browser.addressInSidebar ?? false) && sidebarVisible);
+  const drawnCaption = $derived(browser.drawnCaption ?? false);
+  const windowMaximized = $derived(browser.windowMaximized ?? false);
   const collapsed = $derived(
     browser.panelCollapsed ||
       (agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
@@ -155,7 +159,7 @@
   const windowMenu = $derived(browser.windowMenu ?? false);
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
-  const edgeInset = $derived(!IS_MAC && browser.windowMaximized ? 0 : CARD_PAGE_INSET);
+  const edgeInset = $derived(!IS_MAC && windowMaximized ? 0 : CARD_PAGE_INSET);
   const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
@@ -195,8 +199,6 @@
 
   let wcoTbUsable = $derived(wcoVisible && wcoTbRect.width > 0);
   let wcoTbleftInset = $derived(wcoTbUsable ? wcoTbRect.x : IS_MAC ? MAC_TLIGHTS_WIDTH : 0);
-  let wcoTbrightInset = $derived(wcoTbUsable ? Math.max(0, windowWidth - wcoTbRect.x - wcoTbRect.width) : 0);
-  const titlebarControls = $derived(`${Math.max(0, wcoTbrightInset - AGENT_SLOT_MARGIN)}px`);
 
   $effect(() => {
     if (!agentVisible || AgentPanelComponent || agentPanelLoading || agentPanelLoadFailed) return;
@@ -270,9 +272,13 @@
       return { tab: tabs.find((tab) => tab.id === id) ?? null, x, width };
     });
   });
-  // Each split pane needs its own controls above it, so a split keeps the toolbar.
-  const activeSplit = $derived(splitGroups.some((group) => group.length > 1 && group.includes(activeTabId ?? '')));
-  const toolbarHidden = $derived(addressInSidebar && !collapsed && !activeSplit);
+  // Like Arc, a split keeps the sidebar address, which follows the focused pane.
+  const toolbarHidden = $derived(addressInSidebar && !collapsed);
+  const cornerCaption = $derived(drawnCaption && !toolbarHidden && !pageFullScreen);
+  let wcoTbrightInset = $derived(
+    wcoTbUsable ? Math.max(0, windowWidth - wcoTbRect.x - wcoTbRect.width) : cornerCaption ? CORNER_CAPTION_WIDTH : 0,
+  );
+  const titlebarControls = $derived(`${Math.max(0, wcoTbrightInset - AGENT_SLOT_MARGIN)}px`);
   const chromeHeight = $derived(toolbarHidden ? edgeInset : CHROME_HEIGHT);
   const menuVisible = $derived(windowMenu && !pageFullScreen && !(sidebarVisible && collapsed));
   const menuInset = $derived(menuVisible ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
@@ -313,7 +319,13 @@
 <svelte:window onresize={() => (windowWidth = window.innerWidth)} />
 
 {#snippet sidebarNavigation()}
-  <SidebarNavigation tab={activeTab} height={CHROME_HEIGHT} leadingInset={wcoTbleftInset - PAGE_INSET} />
+  <SidebarNavigation
+    tab={activeTab}
+    height={CHROME_HEIGHT}
+    leadingInset={Math.max(wcoTbleftInset, menuInset) - PAGE_INSET}
+    caption={drawnCaption}
+    maximized={windowMaximized}
+  />
 {/snippet}
 
 <div
@@ -412,13 +424,22 @@
       </button>
     </div>
   {/if}
+  {#if cornerCaption}
+    <div class="caption-corner" style:height="{CHROME_HEIGHT}px"><CaptionButtons maximized={windowMaximized} /></div>
+  {/if}
   {#if menuVisible}
     <div class="menu-button" style:height="{CHROME_HEIGHT}px"><MenuButton /></div>
   {/if}
   {#if devToolsDivider}<DevToolsDivider rect={devToolsDivider} />{/if}
   {#each splitPanes as pane, index (index)}
     {#if pane.tab?.id === activeTabId}
-      <div class="pane-ring" style:left="{pane.x}px" style:width="{pane.width}px" aria-hidden="true"></div>
+      <div
+        class="pane-ring"
+        style:left="{pane.x}px"
+        style:width="{pane.width}px"
+        style:top={toolbarHidden ? `${chromeHeight}px` : undefined}
+        aria-hidden="true"
+      ></div>
     {/if}
   {/each}
   {#if !splitDrop}
@@ -459,7 +480,7 @@
         class="pane-bg"
         style:left="{pane.x - pageLeft}px"
         style:width="{pane.width}px"
-        style:border-radius="0 0 {PAGE_RADIUS}px {PAGE_RADIUS}px"
+        style:border-radius={toolbarHidden ? `${PAGE_RADIUS}px` : `0 0 ${PAGE_RADIUS}px ${PAGE_RADIUS}px`}
       ></div>
     {/each}
     <div class="viewport" aria-hidden="true">
@@ -570,6 +591,15 @@
 
   :global(:root[data-material='glass']:not([data-mode='private'])) .shell {
     background-color: transparent;
+  }
+
+  .caption-corner {
+    position: absolute;
+    top: 0;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    z-index: 2;
   }
 
   .menu-button {
