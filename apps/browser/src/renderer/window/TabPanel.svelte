@@ -924,6 +924,12 @@
     margin-left: auto;
   }
 
+  .group-heading :global(svg),
+  .folder-peek,
+  .group-heading small {
+    flex: none;
+  }
+
   .folder .group-heading small {
     color: var(--text-muted);
     font-size: 13px;
