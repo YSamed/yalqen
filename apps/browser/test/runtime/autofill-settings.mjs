@@ -55,6 +55,7 @@ app
     handlers.installAutofillHandlers({
       storeFor: () => store,
       allowed: () => false,
+      enabled: () => true,
       parentOf: (contents) => windows.find((w) => w.webContents === contents),
       changed: () => settingsPage.broadcastAutofill(() => store.view()),
       authenticate: async () => {
@@ -79,6 +80,7 @@ app
         engines: [{ id: 'google', label: 'Google' }],
         customTemplateValid: true,
         spaces: [],
+        privacyControllers: {},
         update: { state: 'unavailable' },
       });
     ipc.registerSettingsIpc({

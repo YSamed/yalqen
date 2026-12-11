@@ -21,6 +21,7 @@ import { sanitizeAgentOrigins } from '../agent-bridge/tab-scope.js';
 import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES } from '../address-bar/search.js';
 import { sanitizeProtectionExceptions } from '../privacy/site-protections.js';
 import { sanitizeShortcuts } from '../../shared/shortcuts.js';
+import { sanitizePrivacyOverrides } from '../../shared/privacy-services.js';
 
 export interface Settings extends SettingsValues {
   version: 1;
@@ -57,6 +58,10 @@ const DEFAULTS: Settings = {
   httpsOnly: false,
   stripTrackingOnCopy: true,
   blockThirdPartyCookies: false,
+  savePasswords: true,
+  autofillAddresses: true,
+  autofillCards: true,
+  privacyOverrides: {},
   clearOnExit: false,
   blockedPermissionRequests: [],
   secureDns: 'automatic',
@@ -142,6 +147,10 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     httpsOnly,
     stripTrackingOnCopy,
     blockThirdPartyCookies,
+    savePasswords,
+    autofillAddresses,
+    autofillCards,
+    privacyOverrides,
     clearOnExit,
     blockedPermissionRequests,
     secureDns,
@@ -219,6 +228,10 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     stripTrackingOnCopy: typeof stripTrackingOnCopy === 'boolean' ? stripTrackingOnCopy : base.stripTrackingOnCopy,
     blockThirdPartyCookies:
       typeof blockThirdPartyCookies === 'boolean' ? blockThirdPartyCookies : base.blockThirdPartyCookies,
+    savePasswords: typeof savePasswords === 'boolean' ? savePasswords : base.savePasswords,
+    autofillAddresses: typeof autofillAddresses === 'boolean' ? autofillAddresses : base.autofillAddresses,
+    autofillCards: typeof autofillCards === 'boolean' ? autofillCards : base.autofillCards,
+    privacyOverrides: sanitizePrivacyOverrides(privacyOverrides, base.privacyOverrides),
     clearOnExit: typeof clearOnExit === 'boolean' ? clearOnExit : base.clearOnExit,
     blockedPermissionRequests: sanitizeBlockedPermissions(blockedPermissionRequests, base.blockedPermissionRequests),
     secureDns:
@@ -291,6 +304,7 @@ const LOCAL_ONLY_KEYS = [
   'touchIdPasskeys',
   'dismissedUpdate',
   'defaultBrowserPromptDismissed',
+  'privacyOverrides',
 ] as const satisfies readonly (keyof Settings)[];
 
 export const SETTINGS_FILE_FORMAT = 'yalqen-settings';

@@ -41,6 +41,10 @@ export interface SettingsValues {
   httpsOnly: boolean;
   stripTrackingOnCopy: boolean;
   blockThirdPartyCookies: boolean;
+  savePasswords: boolean;
+  autofillAddresses: boolean;
+  autofillCards: boolean;
+  privacyOverrides: import('./privacy-services').PrivacyOverrides;
   clearOnExit: boolean;
   blockedPermissionRequests: PromptPermission[];
   secureDns: SecureDnsSetting;
@@ -116,6 +120,7 @@ export interface SettingsView {
   threatLists?: ThreatListsView;
   spaces: import('./workspaces').SpaceView[];
   spaceShares: { id: string; spaceIds: string[] }[];
+  privacyControllers: Partial<Record<import('./privacy-services').PrivacyService, string>>;
 }
 
 export interface SettingsSaveResult {

@@ -488,6 +488,14 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
   positionPicker();
 }
 
+function hidePicker(): void {
+  pickerObserver?.disconnect();
+  pickerFields = null;
+  if (!pickerHost) return;
+  pickerHost.hidden = true;
+  pickerHost.style.setProperty('display', 'none', 'important');
+}
+
 async function openLoginChoice(fields: LoginFields, anchor: Element): Promise<void> {
   if (picking || pickerIsOpen()) return;
   picking = true;
@@ -568,6 +576,7 @@ async function fillLogin(target?: HTMLInputElement, byUser = false, openChoice =
     const current = generationFields(generation.password);
     if (generateLabel && current?.password === generation.password)
       showPicker({ username: null, password: generation.password }, generateLabel, 'generate');
+    else if (!generateLabel) hidePicker();
     return;
   }
   const before = loginFields(target);
@@ -584,7 +593,11 @@ async function fillLogin(target?: HTMLInputElement, byUser = false, openChoice =
   }));
   const { choices, chooseLabel } = await savedLogins;
   const fields = loginFields(before.password);
-  if (!fields || fields.password !== before.password || choices.length === 0) return;
+  if (!fields || fields.password !== before.password) return;
+  if (choices.length === 0) {
+    if (pickerMode === 'login') hidePicker();
+    return;
+  }
   showPicker(fields, chooseLabel);
   if (!byUser || fields.password.value || filledPasswords.has(fields.password)) return;
   if (target !== fields.password && target !== fields.username) return;
