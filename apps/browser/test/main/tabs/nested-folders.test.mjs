@@ -187,3 +187,85 @@ test('saved nesting with cycles, self references or invalid names is dropped', (
     ],
   );
 });
+
+const names = (m) => m.groupView().map(({ name, parent }) => (parent ? `${parent}/${name}` : name));
+
+test('a folder reorders among its siblings and keeps ungrouped tabs in place', () => {
+  const m = manager();
+  m.setTabGroup('a', 'B');
+  m.setTabGroup('b', 'C');
+  m.setTabGroup('d', 'A');
+  assert.deepEqual(names(m), ['B', 'C', 'A']);
+  assert.equal(m.reorderGroup('A', 'C', false), true);
+  assert.deepEqual(names(m), ['B', 'A', 'C']);
+  assert.equal(m.reorderGroup('B', 'C', true), true);
+  assert.deepEqual(names(m), ['A', 'C', 'B']);
+  assert.equal(m.tabs[2].id, 'c');
+  assert.deepEqual(
+    m.toSavedWindow().tabs.map((tab) => tab.group ?? null),
+    ['A', 'C', null, 'B'],
+  );
+});
+
+test('reordering children keeps their parent in its place among its own siblings', () => {
+  const m = manager();
+  m.setTabGroup('a', 'A');
+  m.setTabGroup('b', 'Q');
+  m.setTabGroup('c', 'B');
+  m.setTabGroup('d', 'P');
+  assert.equal(m.moveGroup('A', 'P'), true);
+  assert.equal(m.moveGroup('B', 'P'), true);
+  assert.deepEqual(names(m), ['P', 'P/A', 'P/B', 'Q']);
+  assert.equal(m.reorderGroup('A', 'B', true), true);
+  assert.deepEqual(names(m), ['P', 'P/B', 'P/A', 'Q']);
+});
+
+test('a folder dropped beside a folder of another level takes that level', () => {
+  const m = nested();
+  m.setTabGroup('d', 'Later');
+  assert.equal(m.reorderGroup('Later', 'Docs', false), true);
+  assert.deepEqual(names(m), ['Work', 'Work/Later', 'Work/Docs', 'Docs/Drafts']);
+  assert.equal(m.reorderGroup('Drafts', 'Work', true), true);
+  assert.equal(m.groupView().find((group) => group.name === 'Drafts').parent, null);
+});
+
+test('a folder cannot reorder beside itself, its own descendant or a missing folder', () => {
+  const m = nested();
+  assert.equal(m.reorderGroup('Work', 'Work', false), false);
+  assert.equal(m.reorderGroup('Work', 'Drafts', false), false);
+  assert.equal(m.reorderGroup('Work', 'Missing', false), false);
+  assert.equal(m.reorderGroup('', 'Work', false), false);
+  assert.deepEqual(names(m), ['Work', 'Work/Docs', 'Docs/Drafts']);
+});
+
+test('a tab filed into a folder joins its end, so a reordered folder keeps its place', () => {
+  const m = manager();
+  m.setTabGroup('b', 'B');
+  m.setTabGroup('c', 'A');
+  assert.equal(m.reorderGroup('A', 'B', false), true);
+  assert.equal(m.setTabGroup('a', 'B'), true);
+  assert.deepEqual(names(m), ['A', 'B']);
+  assert.deepEqual(
+    m.tabs.map((tab) => tab.id),
+    ['c', 'b', 'a', 'd'],
+  );
+});
+
+test('Cmd+number counts only the tabs the sidebar shows, skipping collapsed folders', () => {
+  const m = manager();
+  m.setTabGroup('c', 'Work');
+  m.setTabGroup('d', 'Work');
+  let picked = null;
+  m.activate = (id) => (picked = id);
+  const pick = (index) => (m.selectByIndex(index), picked);
+  assert.deepEqual([pick(2), pick(3)], ['c', 'd']);
+  m.toggleGroup('Work');
+  picked = null;
+  assert.equal(pick(2), null);
+  assert.equal(pick(-1), 'b');
+  m.setTabGroup('b', 'Docs');
+  assert.equal(m.moveGroup('Docs', 'Work'), true);
+  m.toggleGroup('Docs');
+  assert.equal(pick(-1), 'd');
+  assert.equal(pick(1), 'c');
+});
