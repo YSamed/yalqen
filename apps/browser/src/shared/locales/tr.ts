@@ -1036,9 +1036,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.pageZoomHint': 'Kendi yakınlaştırması kaydedilmemiş sayfalara uygulanır.',
   'settings.addressInSidebar': 'Adres çubuğu kenar çubuğunda',
   'settings.addressInSidebarHint':
-    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Bölünmüş görünüm ve gizli kenar çubuğu araç çubuğunu kullanmaya devam eder.',
+    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Bölünmüş görünümde adres, seçili bölmeyi gösterir.',
   'settings.addressInSidebarHintNewWindows':
-    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Bölünmüş görünüm ve gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Pencere düğmeleri de oraya taşınır ve değişiklik bundan sonra açılan pencerelerde geçerli olur.',
+    'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Bölünmüş görünümde adres, seçili bölmeyi gösterir. Pencere düğmeleri de oraya taşınır ve değişiklik bundan sonra açılan pencerelerde geçerli olur.',
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',

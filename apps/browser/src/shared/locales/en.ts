@@ -1027,9 +1027,9 @@ export const en = {
   'settings.pageZoomHint': 'Applies to pages without a saved zoom level.',
   'settings.addressInSidebar': 'Address bar in the sidebar',
   'settings.addressInSidebarHint':
-    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar.',
+    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. A hidden sidebar still uses the toolbar, and in split view the address follows the focused pane.',
   'settings.addressInSidebarHintNewWindows':
-    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. Split view and a hidden sidebar still use the toolbar. The window buttons move there too, and the change applies to windows opened after it.',
+    'Back, forward, reload and the address move to the top of the sidebar, and the toolbar above the page goes away. A hidden sidebar still uses the toolbar, and in split view the address follows the focused pane. The window buttons move there too, and the change applies to windows opened after it.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open outside the pinned tab.',

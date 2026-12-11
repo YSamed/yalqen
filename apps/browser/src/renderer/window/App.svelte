@@ -272,9 +272,8 @@
       return { tab: tabs.find((tab) => tab.id === id) ?? null, x, width };
     });
   });
-  // Each split pane needs its own controls above it, so a split keeps the toolbar.
-  const activeSplit = $derived(splitGroups.some((group) => group.length > 1 && group.includes(activeTabId ?? '')));
-  const toolbarHidden = $derived(addressInSidebar && !collapsed && !activeSplit);
+  // Like Arc, a split keeps the sidebar address, which follows the focused pane.
+  const toolbarHidden = $derived(addressInSidebar && !collapsed);
   const cornerCaption = $derived(drawnCaption && !toolbarHidden && !pageFullScreen);
   let wcoTbrightInset = $derived(
     wcoTbUsable ? Math.max(0, windowWidth - wcoTbRect.x - wcoTbRect.width) : cornerCaption ? CORNER_CAPTION_WIDTH : 0,
@@ -434,7 +433,13 @@
   {#if devToolsDivider}<DevToolsDivider rect={devToolsDivider} />{/if}
   {#each splitPanes as pane, index (index)}
     {#if pane.tab?.id === activeTabId}
-      <div class="pane-ring" style:left="{pane.x}px" style:width="{pane.width}px" aria-hidden="true"></div>
+      <div
+        class="pane-ring"
+        style:left="{pane.x}px"
+        style:width="{pane.width}px"
+        style:top={toolbarHidden ? `${chromeHeight}px` : undefined}
+        aria-hidden="true"
+      ></div>
     {/if}
   {/each}
   {#if !splitDrop}
@@ -475,7 +480,7 @@
         class="pane-bg"
         style:left="{pane.x - pageLeft}px"
         style:width="{pane.width}px"
-        style:border-radius="0 0 {PAGE_RADIUS}px {PAGE_RADIUS}px"
+        style:border-radius={toolbarHidden ? `${PAGE_RADIUS}px` : `0 0 ${PAGE_RADIUS}px ${PAGE_RADIUS}px`}
       ></div>
     {/each}
     <div class="viewport" aria-hidden="true">

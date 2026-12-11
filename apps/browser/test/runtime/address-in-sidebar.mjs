@@ -48,12 +48,7 @@ finish(
     assert.ok(!ui.actions.some((action) => action.type === 'open-sidebar-context-menu'));
     console.log('PASS: a right click on the address opens the site menu');
 
-    for (const change of [
-      { panelCollapsed: true },
-      { splitTabIds: ['a', 'b'], splitGroups: [['a', 'b']] },
-      { addressInSidebar: false },
-      { sidebarVisible: false },
-    ]) {
+    for (const change of [{ panelCollapsed: true }, { addressInSidebar: false }, { sidebarVisible: false }]) {
       ui.push({ ...state, ...change });
       await ui.center('.toolbar');
       await ui.eventually(`!document.querySelector('${address}')`);
@@ -61,7 +56,18 @@ finish(
       ui.push(state);
       await ui.center(address);
     }
-    console.log('PASS: a hidden sidebar, a split, a web app and the setting turned off use the toolbar');
+    console.log('PASS: a hidden sidebar, a web app and the setting turned off use the toolbar');
+
+    ui.push({ ...state, activeTabId: 'b', splitTabIds: ['a', 'b'], splitGroups: [['a', 'b']] });
+    await ui.eventually(`document.querySelectorAll('.pane-ring').length === 1`);
+    assert.equal(await ui.run(`document.querySelector('.toolbar') === null`), true);
+    assert.ok(layout.chromeHeight < 10);
+    await ui.eventually(`document.querySelector('${address} .label')?.textContent.includes('b.example')`);
+    const ring = await ui.center('.pane-ring');
+    assert.ok(ring.top < 10);
+    ui.push(state);
+    await ui.eventually(`!document.querySelector('.pane-ring')`);
+    console.log('PASS: a split keeps the sidebar address, which follows the focused pane');
 
     const drawn = { ...state, drawnCaption: true, windowMenu: true };
     ui.push(drawn);
