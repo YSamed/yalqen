@@ -29,6 +29,7 @@ export type UiAction =
   | { type: 'toggle-tab-group'; name: string }
   | { type: 'move-tab-to-group'; id: TabId; name: string | null }
   | { type: 'move-tab-group'; name: string; parent: string | null }
+  | { type: 'reorder-tab-group'; name: string; target: string; after: boolean }
   | { type: 'open-folder-menu'; name: string }
   | { type: 'add-live-folder'; kind: import('./live-folders').LiveFolderKind; input: string }
   | { type: 'toggle-live-folder'; id: string }
