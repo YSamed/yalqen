@@ -639,3 +639,47 @@ Sonuç: Uçtan uca fark ölçüm gürültüsünün içindedir. Yan yana çiftler
 - **Soğuk ilk açılış.** Yeni derlemenin her turdaki ilk açılışı uzadı (937, 1218 ve 368 ms). Olası neden: yeni derlenmiş yerel modülün (`dist/native/*.node`) ve dosyaların ilk yüklenmesi. 368 ms'lik tur bunu tam açıklamaz. Karşılaştırmadan önce her derlemeyi bir kez açın veya derlemeleri her çalıştırmada sırayla değiştirin.
 - **Gösterilmeyen pencere.** Bir turda pencere hiç gösterilmedi (`window-shown` yok). O turda CPU ve döngü değerleri düşük çıkar. Bu turlar karşılaştırmadan çıkarılmalıdır.
 - **`pages` kapanışta takılır.** Uygulama `done` yazar, sonra kapanmaz. Bench 5 dk sonra süreci öldürür. Veri geçerlidir, ama her çalıştırma ~4 dk boşa bekler. Olası neden: kapanışta her sekmenin `beforeunload` kontrolü beklenir. Bir sekme 15 sn içinde cevap vermezse kapanış sessizce iptal olur (`tabs/before-unload.ts:28`, `tabs.ts:1012-1021`). `confirmClose` sekmeyi çözen `unfreeze` Promise'ini beklemez (`tabs.ts:1026`, `tab-freezer.ts:58-63`). Bu yüzden donmuş bir sekme kontrol sırasında hâlâ donmuş olabilir. Gerçek kullanımda ⌘Q'nun hiçbir şey yapmaması olarak görünebilir. Doğrulanmadı.
+
+---
+
+## 10. Ek bulgular (2026-12-13)
+
+Ölçümler Linux üzerinde, Xvfb altında, `apps/browser` içindeki Electron ile alındı. Ölçüm betikleri depo dışındadır; yöntemler aşağıda.
+
+#### OPT-21 — Her sayfa yüklemesinde eşzamanlı koyu mod sorusu
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L3, L5 / Hepsi |
+| Kanıt | `preload/page-preload.ts` → `ipcRenderer.sendSync(BoostChannel.darkStart)`. `window.ts` her sekme görünümüne `darkStart: true` verir, koyu mod hiç kullanılmasa da. |
+| Sıklık | Her sekmenin her ana çerçeve yüklemesi |
+| Ölçüm | Preload içinde `sendSync` süresi, 40 yükleme: ana süreç boştayken medyan 1.3 ms (p90 3.4 ms). Ana süreç 30 ms'lik dilimlerle meşgulken medyan 11.2 ms (p90 29.1 ms). Sayfa bu süre boyunca ayrıştırmaya başlayamaz. |
+| Değişiklik | `darkStart` artık bir işlev: `darkMayApply(settings)` yanlışsa (genel koyu mod kapalı, "her zaman" listesi boş) yeni görünüm bayrağı almaz ve soru hiç sorulmaz. Bu durumda `darkApplies` her adres için zaten yanlıştır. |
+| Risk | Koyu mod açıldıktan sonra, açık sekmeler bir sonraki yeni görünüme kadar erken koyu temayı `dom-ready` ile alır (kısa beyaz parlama). |
+| Durum | Uygulandı |
+
+#### OPT-22 — Windows ve Linux'ta bellek baskısı okunmuyor (GAP-01)
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L2, L6 / Windows, Linux |
+| Kanıt | `tabs/memory-saver.ts` → `readMemoryPressure` macOS dışında her zaman `normal` döner. |
+| Değişiklik | `os.freemem()` (Linux'ta `MemAvailable`, Windows'ta kullanılabilir fiziksel bellek) ve `os.totalmem()`. Eşikler Chromium'un Windows değerlendiricisinden: toplam bellek ≥ 1.5 GB ise 1000 MB altı uyarı, 400 MB altı kritik; daha küçük makinelerde 500 / 200 MB. Alt süreç yok. |
+| Ölçüm | Bu makinede bellek baskısı oluşturulmadı. Eşikler birim testle doğrulandı. Linux'ta `os.freemem()` değerinin `MemAvailable` ile eşleştiği kontrol edildi. |
+| Durum | Uygulandı, gerçek Windows ve Linux cihazında izlenmeli |
+
+#### OPT-23 — Kapatma ve çıkışta her sekmeye sırayla sorulması
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L2 / Hepsi |
+| Kanıt | `tabs.ts` → `confirmClose`: her canlı sekmede `checkBeforeUnload` (iki sayfa gidiş dönüşü). `confirmCloseAll` sekmeleri sırayla bekler. `unfreeze` beklenmeden kontrol başlar. |
+| Ölçüm | 30 gerçek sekme, sırayla: 86-175 ms (sekme başına 2.9-5.8 ms). Donmuş sekmelerde bekletilmeyen `unfreeze` bu makinede askıda kalmadı; yarış yeniden üretilemedi. |
+| Değişiklik | Son gezintiden beri kullanıcı girdisi almamış sekme (`!tab.interacted`) kapanışı durduramaz (`will-prevent-unload` dinleyicisi), bu yüzden sorulmaz. Donmuş sekmede kontrol `unfreeze` tamamlandıktan sonra başlar. |
+| Risk | Dokunulmamış sayfaların `beforeunload` işleyicisi kapanış kontrolünde artık çalışmaz. |
+| Durum | Uygulandı |
+
+#### Ele alınmayanlar
+
+- **Sabitlenmiş sekmeler hiç dondurulmaz ve atılmaz** (`tab-freezer.ts`, `memory-saver.ts`). Arc'tan gelenler çok sekme sabitler; bellek bu sekmelerle büyür. Ürün kararı gerektirir.
+- **Komut çubuğu ön ısıtması** (~93 MB, OPT-12) ve OPT-20 değişmedi.
