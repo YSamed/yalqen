@@ -44,7 +44,7 @@
         if (!blank) send({ type: 'open-site-info', anchor: anchorRect(event.currentTarget) });
       }}
     >
-      {#key tab?.id}<LoadProgress loading={tab?.loading ?? false} />{/key}
+      {#key tab?.id}<LoadProgress loading={tab?.loading ?? false} since={tab?.loadingSince} />{/key}
       <span class="label">{tab && !blank ? siteLabel(tab) : t('commandBar.placeholder')}</span>
     </button>
     {#if tab?.prompt && !blank}<span class="prompt-slot"><PromptChip badge={tab.prompt} /></span>{/if}

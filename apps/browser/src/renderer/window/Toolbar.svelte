@@ -286,7 +286,7 @@
           {@const tab = activeTab}
           <li class="chip active">
             <div class="pill">
-              <LoadProgress loading={tab.loading} />
+              <LoadProgress loading={tab.loading} since={tab.loadingSince} />
               {#if modeSwitch}
                 {@const mode = modeOf(tab)}
                 <div
@@ -391,7 +391,7 @@
             onclick={() => paneAction(tab.id, { type: tab.loading ? 'stop' : 'reload' })}
           />
           <div class="pane-pill">
-            {#key tab.id}<LoadProgress loading={tab.loading} />{/key}
+            {#key tab.id}<LoadProgress loading={tab.loading} since={tab.loadingSince} />{/key}
             <button
               class="pane-address"
               title={t('toolbar.addressTitle')}
