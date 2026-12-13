@@ -14,6 +14,7 @@ const {
   darkApplies,
   darkChoice,
   darkChoicePatch,
+  darkMayApply,
   fetchDarkResource,
   migrateDarkOptOuts,
   sanitizeBoost,
@@ -94,6 +95,15 @@ test('styles hide each selector in its own rule and keep custom CSS last', () =>
   assert.ok(css.indexOf('.a{display:none!important}') < css.indexOf('#b{display:none!important}'));
   assert.ok(css.endsWith('a{x:y}'));
   assert.equal(boostStyles({ enabled: true, accent: null, background: null, font: null, hidden: [], css: '' }), '');
+});
+
+test('new pages skip the early dark check only when no site can turn dark', () => {
+  const off = { darkSites: false, darkSitesAlways: [], darkSitesNever: ['https://b.example'] };
+  assert.equal(darkMayApply(off), false);
+  assert.equal(darkMayApply({ ...off, darkSites: true }), true);
+  assert.equal(darkMayApply({ ...off, darkSitesAlways: ['https://a.example'] }), true);
+  for (const url of ['https://a.example/', 'https://b.example/', 'http://c.example/x'])
+    assert.equal(darkApplies(off, url), false, url);
 });
 
 test('a site choice overrides the general dark setting', () => {

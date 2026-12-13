@@ -129,7 +129,7 @@ import {
   siteInfoMenu,
   tabMenuTemplate,
 } from './window-menus.js';
-import { darkApplies, darkChoicePatch } from '../library/boosts.js';
+import { darkApplies, darkChoicePatch, darkMayApply } from '../library/boosts.js';
 import { SEARCH_ENGINES, buildSearchUrl, resolveSearchEngine, type SearchEngine } from '../address-bar/search.js';
 import type { SettingsStore } from '../app/settings.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
@@ -614,7 +614,7 @@ export class YalqenWindow {
         app.clearClosedTabs();
       },
       isBookmarked: (url) => app.bookmarks.has(url),
-      darkStart: true,
+      darkStart: () => darkMayApply(app.settings.get()),
       siteDark: this.isPrivate ? undefined : (url) => darkApplies(app.settings.get(), url),
       sitePrompt: (contents) => app.sitePrompts.badgeFor(contents),
       onPageCommand: (page, command, params, contents) => {
