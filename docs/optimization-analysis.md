@@ -798,6 +798,19 @@ Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya
 | Bedel | Bellek azken açılan yeni sayfa yedek süreç olmadan, biraz daha geç açılır. Linux'ta uyarı tüm süreçlere gider, onlar da önbelleklerini boşaltır (macOS ve Windows'ta Chromium zaten böyle yapıyor). |
 | Durum | Uygulandı (Samed'in seçimi) |
 
+#### OPT-32: Pencere ilk kare çizilince gösterilir
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Pencere gizli açılır ve `revealWhenPainted` arayüzün `paint` kaydını bekler. Gizli pencerede bu kayıt gösterilmeden gelmez, bu yüzden pencere çoğu zaman 200 ms'lik süre dolunca açılıyordu. İzleme: arayüz ilk kareyi kurulumdan ~10 ms sonra çiziyor, `firstPaint` ise ~110 ms sonra geliyor. |
+| Değişiklik | Bekleme, `paint` kaydı ve 200 ms'ye ek olarak ikinci `requestAnimationFrame` geri çağrısıyla da biter. İkinci geri çağrı geldiğinde ilk kare çizilmiş olur. Kare gelmeyen platformda davranış eskisi gibi kalır. |
+| Ölçüm | 50 sekme, 6 açılış: `ui-loaded → window-shown` 236 → 62 ms, `windows-opened → window-shown` 407 → 226 ms. 500 sekme (OPT-30 ile birlikte, eski main'e göre): 396 → 111 ms ve 604 → 300 ms. Gösterimden sonra ekran görüntüleri: iki sürümde de ilk görüntü boş, 30-60 ms içinde arayüz tam. Yeni pencere (Ctrl+N) de aynı yoldan açılır. |
+| Durum | Uygulandı |
+
+#### Sekme başına bellek (sayfa preload'u)
+
+Boş Electron sekmesi ~84 MB, boş bir preload ile ~86-87 MB, Yalqen'in sayfa preload'u ile ~89-90 MB (JS yığını 0,42 → 0,64 → 1,04 MB). Koyu mod dünyasının erken açılması yalnız ~0,17 MB yığın tutuyor. Preload'u tembel yüklemek sekme başına en çok ~2-3 MB kazandırır; ölçüm gürültüsü ±1 MB. Değiştirilmedi.
+
 #### Ele alınmayanlar
 
 - **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12) ve OPT-20 değişmedi; yedek oluşturucu için OPT-31.
