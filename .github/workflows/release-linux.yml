@@ -31,7 +31,18 @@ jobs:
   linux:
     needs: config
     if: needs.config.outputs.linux == 'true'
-    runs-on: ubuntu-24.04
+    name: linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            provenance: linux
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            provenance: linux-arm64
     permissions:
       contents: write
       id-token: write
@@ -42,6 +53,8 @@ jobs:
         shell: bash
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+      ARCH: ${{ matrix.arch }}
+      PROVENANCE: ${{ matrix.provenance }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,26 +83,27 @@ jobs:
           '
       - name: Package
         run: |
-          npm exec electron-builder -- --linux --x64 --publish never \
+          npm exec electron-builder -- --linux "--$ARCH" --publish never \
             -c.extraMetadata.version="${TAG#v}" \
-            -c.linux.artifactName="Yalqen-${TAG#v}-x64.AppImage"
+            -c.linux.artifactName="Yalqen-${TAG#v}-$ARCH.AppImage"
       - name: Verify the packaged Chromium sandbox
-        run: xvfb-run -a node scripts/test-linux-appimage.mjs "build/release/Yalqen-${TAG#v}-x64.AppImage"
+        run: xvfb-run -a node scripts/test-linux-appimage.mjs "build/release/Yalqen-${TAG#v}-$ARCH.AppImage"
       - id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             apps/browser/build/release/*.AppImage
-            apps/browser/build/release/latest-linux.yml
+            apps/browser/build/release/latest-linux*.yml
       - name: Attach provenance bundle
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
-        run: jq -c . "$BUNDLE" > "build/release/yalqen-${TAG#v}-linux.intoto.jsonl"
+        run: jq -c . "$BUNDLE" > "build/release/yalqen-${TAG#v}-$PROVENANCE.intoto.jsonl"
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=("build/release/Yalqen-${TAG#v}-x64.AppImage" build/release/latest-linux.yml "build/release/yalqen-${TAG#v}-linux.intoto.jsonl")
+          # x64 publishes latest-linux.yml and arm64 latest-linux-arm64.yml; electron-updater picks the file for its own architecture.
+          assets=("build/release/Yalqen-${TAG#v}-$ARCH.AppImage" build/release/latest-linux*.yml "build/release/yalqen-${TAG#v}-$PROVENANCE.intoto.jsonl")
           gh release view "$TAG" >/dev/null 2>&1 ||
             gh release create "$TAG" --title "Yalqen ${TAG#v}" --generate-notes ||
             true
