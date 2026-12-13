@@ -4,6 +4,7 @@ import memorySaver from '../../../dist/main/tabs/memory-saver.js';
 
 const {
   DEFAULT_DISCARD_AFTER_MINUTES,
+  availablePressureLevel,
   PRESSURE_MIN_IDLE_MS,
   isDiscardAfterMinutes,
   parsePressureLevel,
@@ -71,4 +72,16 @@ test('the kernel pressure level is read as normal, warning or critical', () => {
   assert.equal(parsePressureLevel('2\n'), 'warning');
   assert.equal(parsePressureLevel('4\n'), 'critical');
   assert.equal(parsePressureLevel(''), 'normal');
+});
+
+test('available memory sets the pressure level on Windows and Linux', () => {
+  const MB = 1024 * 1024;
+  const large = 16 * 1024 * MB;
+  const small = 1024 * MB;
+  assert.equal(availablePressureLevel(1001 * MB, large), 'normal');
+  assert.equal(availablePressureLevel(1000 * MB, large), 'warning');
+  assert.equal(availablePressureLevel(400 * MB, large), 'critical');
+  assert.equal(availablePressureLevel(501 * MB, small), 'normal');
+  assert.equal(availablePressureLevel(500 * MB, small), 'warning');
+  assert.equal(availablePressureLevel(200 * MB, small), 'critical');
 });

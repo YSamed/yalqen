@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { freemem, totalmem } from 'node:os';
 import { DISCARD_AFTER_MINUTES } from '../../shared/types.js';
 
 export const DEFAULT_DISCARD_AFTER_MINUTES = 30;
@@ -39,8 +40,21 @@ export function pressureVictim<T extends DiscardCandidate>(tabs: readonly T[], n
   return oldest;
 }
 
+const MB = 1024 * 1024;
+// Chromium's Windows evaluator: machines with at least 1.5 GB use 1000/400 MB of available memory, smaller ones 500/200 MB.
+const LARGE_MEMORY_BYTES = 1536 * MB;
+
+export function availablePressureLevel(availableBytes: number, totalBytes: number): MemoryPressure {
+  const large = totalBytes >= LARGE_MEMORY_BYTES;
+  const available = availableBytes / MB;
+  if (available <= (large ? 400 : 200)) return 'critical';
+  if (available <= (large ? 1000 : 500)) return 'warning';
+  return 'normal';
+}
+
 function readMemoryPressure(): Promise<MemoryPressure> {
-  if (process.platform !== 'darwin') return Promise.resolve('normal');
+  // Node reads available memory without a child process: MemAvailable on Linux, available physical memory on Windows.
+  if (process.platform !== 'darwin') return Promise.resolve(availablePressureLevel(freemem(), totalmem()));
   return new Promise((resolve) => {
     execFile('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level'], (error, stdout) => {
       resolve(error ? 'normal' : parsePressureLevel(stdout));
