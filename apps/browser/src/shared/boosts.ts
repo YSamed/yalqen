@@ -38,7 +38,7 @@ export interface BoostSite {
   origin: string;
   boost: Boost;
 }
-export interface BoostView {
+interface BoostView {
   sites: BoostSite[];
   writable: boolean;
 }

@@ -57,7 +57,7 @@ export function accountLabel(account: WebAuthnAccount, index: number): string {
   return name || display || t('passkeys.account', { number: index + 1 });
 }
 
-export interface AccountChoice {
+interface AccountChoice {
   site: string;
   accounts: string[];
   hasPrevious: boolean;

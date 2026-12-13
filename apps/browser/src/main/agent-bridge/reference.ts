@@ -6,7 +6,7 @@ import type { Box } from './selection.js';
 export const MAX_REFERENCES = 3;
 export const REFERENCE_HTML_LIMIT = 16 * 1024;
 
-export const REFERENCE_PROPERTIES = [
+const REFERENCE_PROPERTIES = [
   'display',
   'position',
   'width',

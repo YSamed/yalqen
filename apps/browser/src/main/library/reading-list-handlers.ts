@@ -2,7 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { READING_LIST_URL, ReadingListChannel } from '../../shared/reading-list.js';
 import type { ReadingListStore } from './reading-list.js';
 
-export function isReadingListFrame(event: IpcMainInvokeEvent): boolean {
+function isReadingListFrame(event: IpcMainInvokeEvent): boolean {
   return isLibraryFrame(event, 'reading-list');
 }
 export function isLibraryFrame(event: IpcMainInvokeEvent, host: string): boolean {

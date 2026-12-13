@@ -125,7 +125,7 @@ export async function withPicker<T>(
   }
 }
 
-export function setupPickerKeys(): void {
+function setupPickerKeys(): void {
   const close = () => ipcRenderer.send(PageChannel.pickerKey, 'Escape');
   window.addEventListener(
     'keydown',

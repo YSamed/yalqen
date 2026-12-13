@@ -11,8 +11,6 @@ import {
   type VisualComparisonViewport,
 } from '../../shared/visual-comparison.js';
 
-export { MAX_VISUAL_COMPARISON_EDGE, MAX_VISUAL_COMPARISON_IMAGE_BYTES } from '../../shared/visual-comparison.js';
-
 export interface VisualComparisonTab {
   tabId: TabId;
   url: string;

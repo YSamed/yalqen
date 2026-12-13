@@ -6,7 +6,7 @@ import { JsonFile } from '../storage/json-file.js';
 
 export type { Decision, SitePermission };
 
-export const SITE_PERMISSIONS: readonly SitePermission[] = [
+const SITE_PERMISSIONS: readonly SitePermission[] = [
   'camera',
   'microphone',
   'geolocation',

@@ -23,7 +23,7 @@ function contrastRatio(a: Rgb, b: Rgb): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-export type FrameTexture = 'none' | 'grain' | 'dots';
+type FrameTexture = 'none' | 'grain' | 'dots';
 
 export interface FrameTheme {
   colors: string[];
@@ -32,7 +32,7 @@ export interface FrameTheme {
   textureStrength: number;
 }
 
-export const MAX_FRAME_COLORS = 3;
+const MAX_FRAME_COLORS = 3;
 export const DEFAULT_FRAME_THEME: FrameTheme = {
   colors: ['#1d9a6c'],
   intensity: 50,

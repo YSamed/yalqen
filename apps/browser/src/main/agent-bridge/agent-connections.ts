@@ -15,7 +15,7 @@ interface ConnectionTarget {
 
 export type ConnectionTargets = Record<AgentClientId, ConnectionTarget>;
 
-export const AGENT_CLIENTS: readonly AgentClientId[] = ['claude', 'codex'];
+const AGENT_CLIENTS: readonly AgentClientId[] = ['claude', 'codex'];
 
 export const DEFAULT_TARGETS: ConnectionTargets = {
   claude: {

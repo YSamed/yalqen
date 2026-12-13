@@ -4,7 +4,7 @@ export const EXTENSION_FIRST_CHECK_MS = 60_000;
 export const EXTENSION_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const MAX_UPDATE_MANIFEST_BYTES = 256 * 1024;
 
-export function versionParts(version: unknown): number[] | null {
+function versionParts(version: unknown): number[] | null {
   if (typeof version !== 'string' || !/^\d+(?:\.\d+){0,3}$/.test(version)) return null;
   const parts = version.split('.').map(Number);
   return parts.every((part) => part <= 65535) ? parts : null;

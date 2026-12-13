@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import comparison from '../../../dist/main/agent-bridge/visual-comparison.js';
+import limits from '../../../dist/shared/visual-comparison.js';
 
-const { VisualComparisonManager, MAX_VISUAL_COMPARISON_IMAGE_BYTES } = comparison;
+const { VisualComparisonManager } = comparison;
+const { MAX_VISUAL_COMPARISON_IMAGE_BYTES } = limits;
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4n8AAAAASUVORK5CYII=';
 const image = () => ({ mediaType: 'image/png', data: png, thumbnail: `data:image/png;base64,${png}` });
 const viewport = () => ({ width: 1200, height: 800, deviceScaleFactor: 2 });

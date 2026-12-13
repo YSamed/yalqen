@@ -6,7 +6,7 @@ export interface PanelBookmark {
   icon: string | null;
 }
 
-export interface PanelFolder {
+interface PanelFolder {
   id: string;
   title: string;
   parentId: string | null;

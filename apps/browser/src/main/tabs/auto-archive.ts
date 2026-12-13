@@ -1,6 +1,6 @@
 import { AUTO_ARCHIVE_HOURS } from '../../shared/types.js';
 
-export const ARCHIVE_CHECK_MS = 5 * 60_000;
+const ARCHIVE_CHECK_MS = 5 * 60_000;
 const HOUR_MS = 3_600_000;
 
 export interface ArchiveCandidate {

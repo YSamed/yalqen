@@ -309,7 +309,7 @@ const better = (next: Compiled, current: Compiled | null) =>
   (next.priority === current.priority &&
     (ACTION_RANK[next.rule.action.type] ?? 9) < (ACTION_RANK[current.rule.action.type] ?? 9));
 
-export function parseRequest(request: NetRequest): ParsedUrl {
+function parseRequest(request: NetRequest): ParsedUrl {
   const host = hostOf(request.url) ?? '';
   const initiatorHost = hostOf(request.initiator);
   return {

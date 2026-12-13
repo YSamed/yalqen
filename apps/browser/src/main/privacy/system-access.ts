@@ -7,7 +7,7 @@ const PRIVACY_PANES: Record<SystemDevice, string> = {
   screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
 };
 
-export const SYSTEM_DEVICES: readonly SystemDevice[] = ['camera', 'microphone', 'screen'];
+const SYSTEM_DEVICES: readonly SystemDevice[] = ['camera', 'microphone', 'screen'];
 
 export function isSystemDevice(value: unknown): value is SystemDevice {
   return SYSTEM_DEVICES.includes(value as SystemDevice);

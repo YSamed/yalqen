@@ -3,7 +3,7 @@ import { access, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promise
 import { isAbsolute, join, normalize } from 'node:path';
 
 export const USER_SCRIPT_PREFIX = 'yalqen-us-';
-export const USER_SCRIPT_DIRECTORY = 'yalqen-user-scripts';
+const USER_SCRIPT_DIRECTORY = 'yalqen-user-scripts';
 // shortcut: files for userScripts.execute are never cleaned up (one per distinct code); prune them if that ever grows.
 export const EXECUTE_DIRECTORY = 'yalqen-user-scripts-execute';
 const MAX_SCRIPTS = 2000;
@@ -11,7 +11,7 @@ const MAX_CODE = 16 * 1024 * 1024;
 const RUN_AT = new Set(['document_start', 'document_end', 'document_idle']);
 const WORLDS = new Set(['MAIN', 'USER_SCRIPT']);
 
-export interface ScriptSource {
+interface ScriptSource {
   code?: string;
   file?: string;
 }
@@ -136,7 +136,7 @@ export function planScripts(state: UserScriptState, raw: unknown, mode: 'registe
   });
 }
 
-export function globPattern(glob: string): RegExp {
+function globPattern(glob: string): RegExp {
   const escaped = glob
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
     .replace(/\*/g, '.*')

@@ -39,7 +39,7 @@ interface OpenPicker {
   detach: () => void;
 }
 
-export function placeCard(
+function placeCard(
   anchor: Rectangle,
   card: { width: number; height: number },
   area: { width: number; height: number },

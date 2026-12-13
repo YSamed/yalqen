@@ -63,7 +63,7 @@ export interface SidebarMenu {
   footer: { rect: AnchorRect; items: SidebarFooterItem[] } | null;
 }
 
-export interface SidebarMenuLink {
+interface SidebarMenuLink {
   url: string;
   title: string;
   faviconUrl: string | null;

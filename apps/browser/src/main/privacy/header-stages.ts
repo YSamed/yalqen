@@ -27,10 +27,7 @@ const sorted = <T>(stages: Map<number, T>) => [...stages].sort(([a], [b]) => a -
 
 // Electron keeps one listener per webRequest event, so cookie rules, sign-in headers, the ad blocker
 // and extension rules each add a stage here instead of replacing each other's listener.
-export function runSendStages(
-  stages: readonly SendStage[],
-  details: OnBeforeSendHeadersListenerDetails,
-): BeforeSendResponse {
+function runSendStages(stages: readonly SendStage[], details: OnBeforeSendHeadersListenerDetails): BeforeSendResponse {
   let headers = details.requestHeaders;
   let changed = false;
   for (const stage of stages) {
@@ -43,7 +40,7 @@ export function runSendStages(
   return changed ? { requestHeaders: headers } : {};
 }
 
-export async function runReceiveStages(
+async function runReceiveStages(
   stages: readonly ReceiveStage[],
   details: OnHeadersReceivedListenerDetails,
 ): Promise<HeadersReceivedResponse> {
@@ -72,7 +69,7 @@ function stagesOf(session: Session): Stages {
 }
 
 // Every stage change attaches again, so the order is sorted once here instead of on every request.
-export function attachHeaderStages(session: Session): void {
+function attachHeaderStages(session: Session): void {
   const { send, receive } = stagesOf(session);
   const sendOrder = sorted(send);
   const receiveOrder = sorted(receive);

@@ -65,7 +65,7 @@ function pageOrigin(url: string): string {
 
 const ACTION_COMMANDS = new Set(['_execute_action', '_execute_browser_action', '_execute_page_action']);
 
-export interface ExtensionTabControl {
+interface ExtensionTabControl {
   index: number;
   pinned: boolean;
   muted: boolean;
@@ -79,7 +79,7 @@ export interface ExtensionTabControl {
   setGroup(name: string | null): boolean;
 }
 
-export interface ExtensionGroupControl {
+interface ExtensionGroupControl {
   list(): { name: string; collapsed: boolean }[];
   newName(base: string): string;
   rename(name: string, next: string): boolean;
