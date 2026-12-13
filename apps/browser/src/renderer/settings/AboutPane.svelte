@@ -14,6 +14,8 @@
     switch (status.state) {
       case 'unavailable':
         return t('settings.updateUnavailable');
+      case 'managed':
+        return t('settings.updateManaged');
       case 'idle':
         return t('settings.updateIdle');
       case 'checking':
@@ -45,7 +47,7 @@
   </span>
   {#if view.update.state === 'ready'}
     <Button variant="primary" onclick={() => api.installUpdate()}>{t('settings.restart')}</Button>
-  {:else if view.update.state !== 'unavailable'}
+  {:else if view.update.state !== 'unavailable' && view.update.state !== 'managed'}
     <Button
       variant="tonal"
       disabled={view.update.state === 'checking' || view.update.state === 'downloading'}
@@ -55,13 +57,15 @@
     </Button>
   {/if}
 </div>
-<SettingRow title={t('settings.autoUpdate')} hint={t('settings.autoUpdateHint')}>
-  <Switch
-    label={t('settings.autoUpdate')}
-    checked={values.autoUpdate}
-    onchange={(checked) => update({ autoUpdate: checked })}
-  />
-</SettingRow>
+{#if view.update.state !== 'managed'}
+  <SettingRow title={t('settings.autoUpdate')} hint={t('settings.autoUpdateHint')}>
+    <Switch
+      label={t('settings.autoUpdate')}
+      checked={values.autoUpdate}
+      onchange={(checked) => update({ autoUpdate: checked })}
+    />
+  </SettingRow>
+{/if}
 
 <style>
   .label .hint.ready {

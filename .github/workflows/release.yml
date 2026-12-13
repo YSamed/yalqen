@@ -35,6 +35,7 @@ jobs:
     uses: ./.github/workflows/release-linux.yml
     with:
       tag: ${{ inputs.tag }}
+    secrets: inherit
 
   win:
     permissions:

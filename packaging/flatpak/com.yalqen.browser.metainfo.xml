@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.yalqen.browser</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Yalqen</name>
+  <summary>A fast, privacy-minded web browser</summary>
+  <developer id="com.yalqen">
+    <name>Yaşar Samed Erol</name>
+  </developer>
+  <description>
+    <p>Just a browser. But yours. Yalqen brings spaces, vertical tabs and split view to a fast Chromium-based browser that blocks ads and trackers.</p>
+  </description>
+  <launchable type="desktop-id">com.yalqen.browser.desktop</launchable>
+  <url type="homepage">https://yalqen.com/</url>
+  <url type="bugtracker">https://github.com/YSamed/yalqen/issues</url>
+  <url type="vcs-browser">https://github.com/YSamed/yalqen</url>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <provides>
+    <binary>yalqen</binary>
+  </provides>
+  <screenshots>
+    <!-- Flathub needs a PNG or JPEG screenshot of the app window; replace this before submitting. -->
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/YSamed/yalqen/main/assets/screenshots/linux-window.png</image>
+      <caption>Vertical tabs and split view</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.5.24" date="2026-12-11"/>
+  </releases>
+</component>
