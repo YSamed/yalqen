@@ -780,6 +780,37 @@ Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya
 | Sonuç | Türkçe kullanıcı için kazanç yok, hafif kayıp var. Kod önbelleği (OPT-25) sıcakken iki fazla dilin derleme bedeli zaten düşük. |
 | Durum | Reddedildi (ölçüldü) |
 
+#### OPT-30: Uzun sekme listesi kademeli çizilir
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | 500 sekmeyle açılışta arayüzün ilk çizimi 250-430 ms; bunun ~220 ms'si 500 satırın Svelte ile kurulması (her satırda iki `IconButton`, favicon, seçim düğmesi). |
+| Değişiklik | `TabPanel`: pencere çok sekmeyle açılınca yalnız ekrana sığan satırlar (+10) ve etkin sekme ilk karede çizilir. Kalanlar her karede 50'şer eklenir (pencere kare çizmiyorsa 100 ms'lik zamanlayıcıyla). Çizilmeyen satırların `<li>` öğesi 36 px yüksekliğiyle yerinde durur, liste kaymaz; sürükleme ve kaydırma aynı kalır. Az sekmede (ekrana sığanlar) hiçbir şey değişmez. |
+| Ölçüm | Açılış, 500 sekme, 8'er çalıştırma: arayüzün yüklenmesinden pencerenin görünmesine 346 ms (252-432) → 259 ms (257-260); pencerelerin açılmasından görünmesine 554 → 444 ms medyan. Kararlı durumdaki güncelleme maliyeti değişmedi (`bench-interface` satırlar tamamlanınca ölçer). |
+| Durum | Uygulandı (Samed'in seçimi) |
+
+#### OPT-31: Yedek oluşturucu bellek azalınca kapanır
+
+| Alan | Değer |
+| --- | --- |
+| Değişiklik | Chromium'un `KillSpareRenderOnMemoryPressure` özelliği açıldı: bellek uyarısı gelince bekleyen yedek oluşturucu (~60 MB) kapanır; Chromium bellek düşükken zaten yenisini açmaz. macOS ve Windows'ta uyarıyı Chromium kendisi üretir. Linux'ta Chromium belleği izlemediği için Yalqen 15 sn'de bir kullanılabilir belleği okur ve her daralmada (`normal`→`uyarı`→`kritik`) arayüz sayfası üzerinden `Memory.simulatePressureNotification` gönderir (`app/memory-pressure-relay.ts`). Komut çubuğu ön ısıtması değişmedi. |
+| Doğrulama | Gerçek Chromium ile `test/runtime/spare-renderer.mjs`: sayfa + yedek = 2 oluşturucu, uyarıdan sonra 1. Özellik kapalıyken yedek kalıyor. Birim testi uyarının yalnız daralmada ve bir kez gittiğini sınar. |
+| Bedel | Bellek azken açılan yeni sayfa yedek süreç olmadan, biraz daha geç açılır. Linux'ta uyarı tüm süreçlere gider, onlar da önbelleklerini boşaltır (macOS ve Windows'ta Chromium zaten böyle yapıyor). |
+| Durum | Uygulandı (Samed'in seçimi) |
+
+#### OPT-32: Pencere ilk kare çizilince gösterilir
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Pencere gizli açılır ve `revealWhenPainted` arayüzün `paint` kaydını bekler. Gizli pencerede bu kayıt gösterilmeden gelmez, bu yüzden pencere çoğu zaman 200 ms'lik süre dolunca açılıyordu. İzleme: arayüz ilk kareyi kurulumdan ~10 ms sonra çiziyor, `firstPaint` ise ~110 ms sonra geliyor. |
+| Değişiklik | Bekleme, `paint` kaydı ve 200 ms'ye ek olarak ikinci `requestAnimationFrame` geri çağrısıyla da biter. İkinci geri çağrı geldiğinde ilk kare çizilmiş olur. Kare gelmeyen platformda davranış eskisi gibi kalır. |
+| Ölçüm | 50 sekme, 6 açılış: `ui-loaded → window-shown` 236 → 62 ms, `windows-opened → window-shown` 407 → 226 ms. 500 sekme (OPT-30 ile birlikte, eski main'e göre): 396 → 111 ms ve 604 → 300 ms. Gösterimden sonra ekran görüntüleri: iki sürümde de ilk görüntü boş, 30-60 ms içinde arayüz tam. Yeni pencere (Ctrl+N) de aynı yoldan açılır. |
+| Durum | Uygulandı |
+
+#### Sekme başına bellek (sayfa preload'u)
+
+Boş Electron sekmesi ~84 MB, boş bir preload ile ~86-87 MB, Yalqen'in sayfa preload'u ile ~89-90 MB (JS yığını 0,42 → 0,64 → 1,04 MB). Koyu mod dünyasının erken açılması yalnız ~0,17 MB yığın tutuyor. Preload'u tembel yüklemek sekme başına en çok ~2-3 MB kazandırır; ölçüm gürültüsü ±1 MB. Değiştirilmedi.
+
 #### Ele alınmayanlar
 
-- **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12), **yedek oluşturucu** (~61 MB) ve OPT-20 değişmedi.
+- **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12) ve OPT-20 değişmedi; yedek oluşturucu için OPT-31.

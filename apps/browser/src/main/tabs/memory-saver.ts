@@ -6,7 +6,7 @@ export const DEFAULT_DISCARD_AFTER_MINUTES = 30;
 const DISCARD_CHECK_MS = 15_000;
 export const PRESSURE_MIN_IDLE_MS = 60_000;
 
-type MemoryPressure = 'normal' | 'warning' | 'critical';
+export type MemoryPressure = 'normal' | 'warning' | 'critical';
 
 export interface DiscardCandidate {
   live: boolean;
