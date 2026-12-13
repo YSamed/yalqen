@@ -1,18 +1,35 @@
 <script lang="ts">
-  let { loading }: { loading: boolean } = $props();
+  let { loading, since = null }: { loading: boolean; since?: number | null } = $props();
 
-  let progress = $state(0);
+  const STEP_MS = 450;
+
+  // The page reports only loading or not, so the bar creeps toward 90% and completes when loading ends.
+  // Progress follows the load's start time, so every bar of a tab agrees and a remounted bar resumes.
+  function creep(elapsed: number): number {
+    return 0.9 - 0.78 * 0.84 ** Math.floor(Math.max(0, elapsed) / STEP_MS);
+  }
+
+  function initialProgress(): number {
+    return loading ? creep(Date.now() - (since ?? Date.now())) : 0;
+  }
+
+  let progress = $state(initialProgress());
   let finishing = $state(false);
   let started = false;
 
-  // The page reports only loading or not, so the bar creeps toward 90% and completes when loading ends.
   $effect(() => {
     if (loading) {
       started = true;
       finishing = false;
-      progress = 0.12;
-      const timer = setInterval(() => (progress += (0.9 - progress) * 0.16), 450);
-      return () => clearInterval(timer);
+      const origin = since ?? Date.now();
+      let timer: ReturnType<typeof setTimeout>;
+      const tick = () => {
+        const elapsed = Math.max(0, Date.now() - origin);
+        progress = creep(elapsed);
+        timer = setTimeout(tick, STEP_MS - (elapsed % STEP_MS));
+      };
+      tick();
+      return () => clearTimeout(timer);
     }
     if (!started) return;
     started = false;
@@ -39,7 +56,6 @@
 <style>
   .load-progress {
     --tint: var(--frame-primary, var(--accent));
-    --fade: 48px;
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -64,9 +80,8 @@
     top: 0;
     bottom: 0;
     left: -100cqw;
-    width: calc(100cqw + var(--fade));
+    width: 100cqw;
     background: linear-gradient(to top, rgb(from var(--tint) r g b / 0.2), rgb(from var(--tint) r g b / 0.06) 75%);
-    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
     transform: translateX(calc(var(--progress) * 100cqw));
   }
 
@@ -80,7 +95,7 @@
 
   .fill::after {
     position: absolute;
-    right: var(--fade);
+    right: 0;
     bottom: 0;
     left: 0;
     height: 1.5px;

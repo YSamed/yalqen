@@ -39,6 +39,7 @@ export interface Tab {
   translation: TranslationStatus;
   translationRun: number;
   loading: boolean;
+  loadingSince: number | null;
   frozen: boolean;
   playingMedia: number;
   pip: boolean;
@@ -90,6 +91,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     translation: 'idle',
     translationRun: 0,
     loading: false,
+    loadingSince: null,
     frozen: false,
     playingMedia: 0,
     pip: false,

@@ -2641,6 +2641,7 @@ export class TabManager {
     tab.openerId = opener?.id ?? null;
     tab.group = opener?.group ?? null;
     tab.loading = view.webContents.isLoading();
+    tab.loadingSince = tab.loading ? Date.now() : null;
     tab.interacted = page.interacted;
     tab.edited = page.edited;
     tab.visitId = page.isPrivate ? null : this.options.onVisit(page.url, page.title);
@@ -3028,11 +3029,13 @@ export class TabManager {
       this.changed('lazy');
     });
     listen('did-start-loading', () => {
+      if (!tab.loading) tab.loadingSince = Date.now();
       tab.loading = true;
       this.changed();
     });
     listen('did-stop-loading', () => {
       tab.loading = false;
+      tab.loadingSince = null;
       this.syncAgentFor(tab, tab.url);
       this.options.onVisitTitle(tab.visitId, contents.getTitle());
       this.freezer.maybeFreeze(tab);
@@ -3250,6 +3253,7 @@ export class TabManager {
     this.options.onHtmlFullScreenChange(tab.id, false);
     tab.view = null;
     tab.loading = false;
+    tab.loadingSince = null;
     tab.frozen = false;
     tab.playingMedia = 0;
     tab.soundAt = 0;
@@ -3281,6 +3285,7 @@ export class TabManager {
       live: tab.view !== null,
       frozen: tab.frozen,
       loading: tab.loading,
+      loadingSince: tab.loadingSince,
       pinned: tab.pinnedUrl !== null,
       group: tab.group,
       isPrivate: tab.isPrivate,

@@ -36,6 +36,7 @@ export interface TabSnapshot {
   live: boolean;
   frozen: boolean;
   loading: boolean;
+  loadingSince?: number | null;
   pinned: boolean;
   group?: string | null;
   security: SecurityState;
