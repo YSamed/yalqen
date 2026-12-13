@@ -108,3 +108,59 @@ jobs:
             gh release create "$TAG" --title "Yalqen ${TAG#v}" --generate-notes ||
             true
           gh release upload "$TAG" "${assets[@]}" --clobber
+
+  aur:
+    # Publishes yalqen-bin to the AUR once both AppImages are on the release.
+    # Skipped until the AUR_SSH_PRIVATE_KEY secret holds the key of the AUR account that maintains it.
+    needs: linux
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      HAS_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::AUR_SSH_PRIVATE_KEY is not set, so yalqen-bin was not published to the AUR."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - name: Trust the AUR host key
+        if: env.HAS_KEY == 'true'
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -t ed25519 aur.archlinux.org > ~/.ssh/known_hosts
+          # Published on https://aur.archlinux.org/ and in the Arch Linux news of 2020-07-29.
+          ssh-keygen -lf ~/.ssh/known_hosts | grep -q 'SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4' ||
+            { echo "::error::The AUR host key does not match its published fingerprint."; exit 1; }
+      - name: Publish yalqen-bin
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          version="${TAG#v}"
+          digest() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              --jq ".assets[] | select(.name == \"$1\") | .digest" | sed 's/^sha256://'
+          }
+          x64=$(digest "Yalqen-$version-x64.AppImage")
+          arm64=$(digest "Yalqen-$version-arm64.AppImage")
+          license=$(sha256sum LICENSE | cut -d' ' -f1)
+
+          install -m 600 /dev/null ~/.ssh/aur
+          printf '%s\n' "$AUR_KEY" > ~/.ssh/aur
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone ssh://aur@aur.archlinux.org/yalqen-bin.git "$RUNNER_TEMP/aur"
+          packaging/aur/render.sh "$version" "$x64" "$arm64" "$license" "$RUNNER_TEMP/aur"
+
+          cd "$RUNNER_TEMP/aur"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "yalqen-bin is already at $version."
+            exit 0
+          fi
+          git -c user.name="Yalqen release" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update to $version"
+          git push origin HEAD:master

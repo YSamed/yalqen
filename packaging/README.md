@@ -1,6 +1,6 @@
 # Linux packages
 
-Drafts for distribution packages that repackage the official AppImages from GitHub Releases. Neither is published yet. Both cover x86_64 and aarch64; the aarch64 checksum is filled in by the first release that ships `Yalqen-x.y.z-arm64.AppImage`.
+Distribution packages that repackage the official AppImages from GitHub Releases, for x86_64 and aarch64. The files here are templates for the latest release without an arm64 AppImage; the release workflow fills in the version and checksums.
 
 Outside an AppImage, Yalqen's own updater stays off and Settings › About says that the package manager updates it.
 
@@ -8,14 +8,13 @@ Outside an AppImage, Yalqen's own updater stays off and Settings › About says 
 
 `yalqen-bin` extracts the AppImage into `/opt/yalqen` and links `/usr/bin/yalqen`.
 
-To publish or update it, from a clone of `ssh://aur@aur.archlinux.org/yalqen-bin.git`:
+The Release (Linux) workflow publishes it after both AppImages are on the release: it reads their SHA-256 from the release, runs `aur/render.sh` to write `PKGBUILD` and `.SRCINFO` for that version, and pushes them to `ssh://aur@aur.archlinux.org/yalqen-bin.git`. It is skipped until the repository secret `AUR_SSH_PRIVATE_KEY` holds the private SSH key of the AUR account that maintains the package (add the public key under My Account on the AUR). The first push creates the package.
+
+To test the package locally on Arch Linux:
 
 ```bash
-cp /path/to/yalqen/packaging/aur/PKGBUILD .
-updpkgsums                      # after bumping pkgver
-makepkg --printsrcinfo > .SRCINFO
-makepkg -si                     # test locally
-git add PKGBUILD .SRCINFO && git commit -m "Update to x.y.z" && git push
+packaging/aur/render.sh X.Y.Z <x64 sha256> <arm64 sha256> <LICENSE sha256> /tmp/yalqen-bin
+cd /tmp/yalqen-bin && makepkg -si
 ```
 
 ## Flathub (`flatpak/`)
@@ -26,6 +25,8 @@ git add PKGBUILD .SRCINFO && git commit -m "Update to x.y.z" && git push
 flatpak-builder --user --install --force-clean build-dir com.yalqen.browser.yml
 flatpak run com.yalqen.browser
 ```
+
+Flathub hosts the manifest in its own repository (`flathub/com.yalqen.browser`), so the first submission is a pull request to Flathub. After that, Flathub's external data checker reads the `x-checker-data` entries and opens an update pull request for every new GitHub release. With `"automerge-flathubbot-prs": true` in the Flathub repository's `flathub.json`, those pull requests merge on their own once they build.
 
 Before submitting to Flathub:
 
