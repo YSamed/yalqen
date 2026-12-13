@@ -58,3 +58,17 @@ export function reuseBrowserState(previous: BrowserState, next: BrowserState): B
   const rest = reuse(previous, { ...next, tabs: previous.tabs });
   return tabs === previous.tabs ? rest : { ...rest, tabs };
 }
+
+// Gives back the array kept for `key` while `next` lists the same ids in the same order.
+// A keyed Svelte list with `animate:` measures every row each time its array changes, which forces layout
+// twice per push even when no row moved. A row of such a list reads its current snapshot by id instead.
+export function createOrderKeeper<T extends { id: string }>(): (key: string, next: T[]) => T[] {
+  const kept = new Map<string, T[]>();
+  return (key, next) => {
+    const previous = kept.get(key);
+    if (previous?.length === next.length && next.every((item, index) => item.id === previous[index].id))
+      return previous;
+    kept.set(key, next);
+    return next;
+  };
+}

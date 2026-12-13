@@ -25,7 +25,8 @@ const ASSET_TYPES: Record<string, string> = {
 
 export function registerInternalScheme(): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: INTERNAL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    // codeCache lets V8 keep the interface's compiled scripts between launches, as it does for web pages.
+    { scheme: INTERNAL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
     {
       scheme: LOCAL_SCHEME,
       privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },

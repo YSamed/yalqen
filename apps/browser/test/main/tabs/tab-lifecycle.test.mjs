@@ -20,6 +20,9 @@ function fixture() {
     closed: [],
     confirmUnload: () => false,
   });
+  // Only a page the user acted on can hold a close, so these pages count as used.
+  const create = manager.createRecord.bind(manager);
+  manager.createRecord = (...args) => Object.assign(create(...args), { interacted: true });
   const tab = manager.createRecord({ id: 'background', url: 'https://example.com/' });
   manager.tabs.push(tab);
   const view = createView();
@@ -171,6 +174,51 @@ test('a page that gives no answer during window consent closes only with consent
   assert.deepEqual(titles, [f.tab.title || f.tab.url, f.tab.title || f.tab.url]);
   assert.equal(f.view.webContents.isDestroyed(), false);
   assert.equal(f.manager.count, 1);
+  f.manager.destroyAll();
+});
+
+test('a page the user never acted on closes without a page check, even when it hangs', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  f.tab.interacted = false;
+  let checked = 0;
+  f.view.webContents.executeJavaScriptInIsolatedWorld = () => {
+    checked++;
+    return new Promise(() => {});
+  };
+  let asked = 0;
+  const approved = await f.manager.confirmCloseAll(async () => ++asked > 0);
+  assert.equal(approved(), true);
+  assert.equal(checked, 0);
+  assert.equal(asked, 0);
+  f.manager.close(f.tab.id);
+  await nextTurn();
+  assert.equal(f.manager.count, 0);
+});
+
+test('a frozen page is active again before its close check runs', async () => {
+  const f = fixture();
+  f.view.webContents.allowUnload = true;
+  const states = [];
+  let resume;
+  f.view.webContents.debugger.isAttached = () => true;
+  f.view.webContents.debugger.detach = () => {};
+  f.view.webContents.debugger.sendCommand = (_method, { state }) => {
+    states.push(state);
+    return state === 'active' ? new Promise((resolve) => (resume = resolve)) : Promise.resolve();
+  };
+  f.view.webContents.executeJavaScriptInIsolatedWorld = async () => {
+    states.push('check');
+    return true;
+  };
+  f.tab.frozen = true;
+  const pending = f.manager.confirmCloseAll();
+  await nextTurn();
+  assert.deepEqual(states, ['active']);
+  resume();
+  const approved = await pending;
+  assert.equal(approved(), true);
+  assert.deepEqual(states.slice(0, 2), ['active', 'check']);
   f.manager.destroyAll();
 });
 

@@ -166,6 +166,8 @@ export const tr: Record<MessageKey, string> = {
   'sites.allowCookies': 'Üçüncü taraf çerezlerine izin ver',
   'sites.adsChip': 'Reklamlara izin',
   'sites.cookiesChip': 'Çerezlere izin',
+  'sites.keepAwake': 'Arka planda çalışmaya devam etsin',
+  'sites.keepAwakeChip': 'Uyanık tutuluyor',
   'sites.allowedChip': '{permission} izinli',
   'sites.blockedChip': '{permission} engelli',
   'sites.data': 'Kayıtlı veriler',
@@ -1134,7 +1136,7 @@ export const tr: Record<MessageKey, string> = {
   'settings.autoArchiveTabsHint':
     'Bu süre boyunca görüntülemediğiniz sekmeler kendiliğinden kapanır. Kapanan sekmeleri Sekme menüsündeki Arşivlenen Sekmeler listesinden geri açın. Sabitlenmiş sekmeler, açık sekme, ses çalan sekmeler ve yazılmış metni olan sekmeler korunur. Hiçbir sekmeyi kapatmamak için Kapalı seçin.',
   'settings.discardUnusedTabsHint':
-    'Terk ettiğiniz sekmelerde kod ve animasyonlar durur. Bu süre boyunca görüntülemediğiniz sekmeler ayrıca bellekten çıkar ve tıkladığınızda yeniden yüklenir. Ses çalan, sabitlenmiş ve yazılmış metni olan sekmeler korunur. Hiçbir sekmeyi durdurmamak için Kapalı seçin.',
+    'Terk ettiğiniz sekmelerde kod ve animasyonlar durur. Bu süre boyunca görüntülemediğiniz sekmeler ayrıca bellekten çıkar ve tıkladığınızda yeniden yüklenir. Ses çalan ve yazılmış metni olan sekmeler korunur. Sabitlenmiş sekmeler çalışmaya devam eder ve yalnızca bilgisayarın belleği azalınca, diğer bütün sekmelerden sonra bellekten çıkar. Bir siteyi hep çalışır tutmak için adres çubuğundaki site menüsünü kullanın. Hiçbir sekmeyi durdurmamak için Kapalı seçin.',
 
   'menu.settings': 'Ayarlar…',
   'settings.recentTabCycling': 'Sekmeler arasında son kullanım sırasıyla geç',
@@ -1780,6 +1782,7 @@ export const tr: Record<MessageKey, string> = {
   'siteInfo.darkDefault': 'Genel ayarı kullan',
   'siteInfo.darkAlways': 'Her zaman',
   'siteInfo.darkNever': 'Hiçbir zaman',
+  'siteInfo.keepAwake': 'Bu site arka planda çalışmaya devam etsin',
   'extensions.updatePackageMismatch': 'Güncelleme paketi doğrulanamadı. Önceki sürüm korundu.',
   'extensions.updateNeedsPermission':
     'Bu güncelleme yeni izinler için onay istiyor. İncelemek için Güncellemeleri kontrol et düğmesine basın.',

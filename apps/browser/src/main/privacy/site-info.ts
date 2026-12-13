@@ -23,6 +23,7 @@ interface SiteInfo {
   permissions: { kind: SitePermission; decision: Decision }[];
   data?: SiteData;
   dark?: DarkChoice;
+  keepAwake?: boolean;
   protections?: {
     adBlocking: boolean;
     blockThirdPartyCookies: boolean;
@@ -36,6 +37,7 @@ interface SiteInfoActions extends SiteDataActions {
   showCertificateDetails?(): void;
   setProtection?(kind: SiteProtection, blocked: boolean): void;
   setDark?(choice: DarkChoice): void;
+  setKeepAwake?(awake: boolean): void;
   setPermission(kind: SitePermission, decision: Decision | null): void;
 }
 
@@ -94,6 +96,17 @@ export function siteInfoTemplate(info: SiteInfo, actions: SiteInfoActions): Menu
               checked: choice === info.dark,
               click: () => actions.setDark?.(choice),
             })),
+          },
+        ]
+      : []),
+    ...(info.keepAwake !== undefined
+      ? [
+          ...(info.dark ? [] : [{ type: 'separator' as const }]),
+          {
+            label: t('siteInfo.keepAwake'),
+            type: 'checkbox' as const,
+            checked: info.keepAwake,
+            click: (item: Electron.MenuItem) => actions.setKeepAwake?.(item.checked),
           },
         ]
       : []),

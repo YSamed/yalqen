@@ -639,3 +639,128 @@ Sonuç: Uçtan uca fark ölçüm gürültüsünün içindedir. Yan yana çiftler
 - **Soğuk ilk açılış.** Yeni derlemenin her turdaki ilk açılışı uzadı (937, 1218 ve 368 ms). Olası neden: yeni derlenmiş yerel modülün (`dist/native/*.node`) ve dosyaların ilk yüklenmesi. 368 ms'lik tur bunu tam açıklamaz. Karşılaştırmadan önce her derlemeyi bir kez açın veya derlemeleri her çalıştırmada sırayla değiştirin.
 - **Gösterilmeyen pencere.** Bir turda pencere hiç gösterilmedi (`window-shown` yok). O turda CPU ve döngü değerleri düşük çıkar. Bu turlar karşılaştırmadan çıkarılmalıdır.
 - **`pages` kapanışta takılır.** Uygulama `done` yazar, sonra kapanmaz. Bench 5 dk sonra süreci öldürür. Veri geçerlidir, ama her çalıştırma ~4 dk boşa bekler. Olası neden: kapanışta her sekmenin `beforeunload` kontrolü beklenir. Bir sekme 15 sn içinde cevap vermezse kapanış sessizce iptal olur (`tabs/before-unload.ts:28`, `tabs.ts:1012-1021`). `confirmClose` sekmeyi çözen `unfreeze` Promise'ini beklemez (`tabs.ts:1026`, `tab-freezer.ts:58-63`). Bu yüzden donmuş bir sekme kontrol sırasında hâlâ donmuş olabilir. Gerçek kullanımda ⌘Q'nun hiçbir şey yapmaması olarak görünebilir. Doğrulanmadı.
+
+---
+
+## 10. Ek bulgular (2026-12-13)
+
+Ölçümler Linux üzerinde, Xvfb altında, `apps/browser` içindeki Electron ile alındı. Ölçüm betikleri depo dışındadır; yöntemler aşağıda.
+
+#### OPT-21 — Her sayfa yüklemesinde eşzamanlı koyu mod sorusu
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L3, L5 / Hepsi |
+| Kanıt | `preload/page-preload.ts` → `ipcRenderer.sendSync(BoostChannel.darkStart)`. `window.ts` her sekme görünümüne `darkStart: true` verir, koyu mod hiç kullanılmasa da. |
+| Sıklık | Her sekmenin her ana çerçeve yüklemesi |
+| Ölçüm | Preload içinde `sendSync` süresi, 40 yükleme: ana süreç boştayken medyan 1.3 ms (p90 3.4 ms). Ana süreç 30 ms'lik dilimlerle meşgulken medyan 11.2 ms (p90 29.1 ms). Sayfa bu süre boyunca ayrıştırmaya başlayamaz. |
+| Değişiklik | `darkStart` artık bir işlev: `darkMayApply(settings)` yanlışsa (genel koyu mod kapalı, "her zaman" listesi boş) yeni görünüm bayrağı almaz ve soru hiç sorulmaz. Bu durumda `darkApplies` her adres için zaten yanlıştır. |
+| Risk | Koyu mod açıldıktan sonra, açık sekmeler bir sonraki yeni görünüme kadar erken koyu temayı `dom-ready` ile alır (kısa beyaz parlama). |
+| Durum | Uygulandı |
+
+#### OPT-22 — Windows ve Linux'ta bellek baskısı okunmuyor (GAP-01)
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L2, L6 / Windows, Linux |
+| Kanıt | `tabs/memory-saver.ts` → `readMemoryPressure` macOS dışında her zaman `normal` döner. |
+| Değişiklik | `os.freemem()` (Linux'ta `MemAvailable`, Windows'ta kullanılabilir fiziksel bellek) ve `os.totalmem()`. Eşikler Chromium'un Windows değerlendiricisinden: toplam bellek ≥ 1.5 GB ise 1000 MB altı uyarı, 400 MB altı kritik; daha küçük makinelerde 500 / 200 MB. Alt süreç yok. |
+| Ölçüm | Bu makinede bellek baskısı oluşturulmadı. Eşikler birim testle doğrulandı. Linux'ta `os.freemem()` değerinin `MemAvailable` ile eşleştiği kontrol edildi. |
+| Durum | Uygulandı, gerçek Windows ve Linux cihazında izlenmeli |
+
+#### OPT-23 — Kapatma ve çıkışta her sekmeye sırayla sorulması
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L2 / Hepsi |
+| Kanıt | `tabs.ts` → `confirmClose`: her canlı sekmede `checkBeforeUnload` (iki sayfa gidiş dönüşü). `confirmCloseAll` sekmeleri sırayla bekler. `unfreeze` beklenmeden kontrol başlar. |
+| Ölçüm | 30 gerçek sekme, sırayla: 86-175 ms (sekme başına 2.9-5.8 ms). Donmuş sekmelerde bekletilmeyen `unfreeze` bu makinede askıda kalmadı; yarış yeniden üretilemedi. |
+| Değişiklik | Son gezintiden beri kullanıcı girdisi almamış sekme (`!tab.interacted`) kapanışı durduramaz (`will-prevent-unload` dinleyicisi), bu yüzden sorulmaz. Donmuş sekmede kontrol `unfreeze` tamamlandıktan sonra başlar. |
+| Risk | Dokunulmamış sayfaların `beforeunload` işleyicisi kapanış kontrolünde artık çalışmaz. |
+| Durum | Uygulandı |
+
+#### OPT-24 — Sekme listesi her güncellemede tüm satırları ölçüyor
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L4 / Hepsi |
+| Kanıt | `TabPanel.svelte` → listeli ve sabitlenmiş satırlarda `animate:reorder`. Svelte, animasyonlu anahtarlı listenin dizisi her değiştiğinde, sıra aynı kalsa bile her satırda `getBoundingClientRect` çağırır (güncellemeden önce ve sonra). `section.entries.filter(...)` her durum gönderiminde yeni dizi üretir. |
+| Sıklık | Herhangi bir sekmenin başlığı, yükleme durumu veya simgesi değiştiğinde |
+| Ölçüm | `scripts/bench-interface.mjs`, `background-title`, medyan. Profilde 200 sekmede oluşturucu süresinin %39'u `getBoundingClientRect` idi. 200 sekme: 2.6 ms → 1.7-2.1 ms. 500 sekme: 6.3-6.5 ms → 4.9-5.2 ms. `download-progress` değişmedi (1.2-1.5 ms). |
+| Değişiklik | `createOrderKeeper` (shared/browser-state.ts) sıra aynıyken önceki diziyi geri verir; `{@const}` ve `$derived` aynı diziyi gördüğü için liste yeniden eşleştirilmez. Her satır güncel sekmeyi `tabsById` üzerinden okur. Sıra değişince animasyon eskisi gibi çalışır. |
+| Kalan | 500 sekmede kalan sürenin çoğu Svelte'nin her satırı kirli işaretlemesi (`tabsById` tek bir Map), `JSON.parse` ve `reuseBrowserState`. Satır başına ayrı reaktif kaynak daha büyük bir değişiklik ister. |
+| Durum | Uygulandı |
+
+#### Süreç başına bellek (açılış, 50 sekme, 1 canlı, reklam engelleyici açık)
+
+`bench-driver.ts` artık her süreci içindeki sayfalarla kaydeder. Toplam 786 MB:
+
+| Süreç | MB |
+| --- | --- |
+| Tarayıcı (ana) | 201 |
+| GPU | 145 |
+| Arayüz (`interface/index.html`) | 120 |
+| Etkin sekme | 90 |
+| Komut çubuğu ön ısıtması (`command.html`) | 88 |
+| Ağ hizmeti | 81 |
+| Yedek oluşturucu (sayfasız, `SpareRendererForSitePerProcess`) | 61 |
+
+Komut çubuğu ve yedek oluşturucu, kullanılmadan önce toplamın ~%19'unu (~150 MB) tutar. İkisi de bilinçli hız tercihleri (anında açılan komut çubuğu, daha hızlı yeni sayfa) olduğu için değiştirilmedi.
+
+Ana süreç boştayken 4 saniyelik CPU profili neredeyse tamamen boştu; boşta CPU bulgusu yok. Arayüzün ilk yüklediği JavaScript ~460 KB (app 358 KB, index 92 KB); ajan paneli ve terminal ayrı ve geç yükleniyor.
+
+#### OPT-02 (yeniden) — Ana süreç derleme önbelleği
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Açılış profilinde ana süreç ~630 ms meşgul; bunun ~217 ms'i modül yükleme, ~87 ms'i derleme (`wrapSafe`). |
+| Ölçüm | 6 çift dönüşümlü açılış, `modules-loaded` medyanı ~220 ms → ~192 ms (-%13), `app-ready` ~271 ms → ~252 ms. 4 Aralık'ta hızlı bir Mac'te kazanç ~7 ms ölçülmüştü; yavaş disk ve işlemcide kazanç büyüyor. |
+| Değişiklik | `app/compile-cache.ts`, `main.ts`'in ilk importu: `module.enableCompileCache(<userData>/Compile Cache)`, 10 sn sonra `flushCompileCache`. Paylaşılan geçici klasör kullanılmadı: Linux'ta başka kullanıcının oluşturduğu `/tmp/node-compile-cache` önbelleği sessizce kapatıyordu. |
+| Risk | Önbellek açılamazsa kendini kapatır. Paketlenmiş (asar) uygulamada ayrıca doğrulanmalı. |
+| Durum | Uygulandı |
+
+#### OPT-25 — Arayüz sayfaları V8 kod önbelleğini kullanmıyor
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `pages/internal-pages.ts`: `yalqen:` şeması `codeCache` ayrıcalığı olmadan kayıtlı. Arayüz ilk açılışta ~460 KB JavaScript derler (app 358 KB, index 92 KB). |
+| Ölçüm | Aynı profille ardışık açılışlar, arayüzün `domContentLoaded` değeri (yeni bench alanı `ui`): ısınmış medyan ~202 ms → ~172-175 ms (-%13). İlk boyama (Xvfb) belirgin değişmedi. Önbellekte 10 betik (~1.1 MB) oluştu, öncesinde 2. |
+| Değişiklik | `codeCache: true` (yalnız `standard` şemada çalışır, `yalqen:` standart). Arayüz, komut çubuğu, ayarlar ve yeni sekme sayfası yararlanır. |
+| Risk | Chromium betik içeriği değişince önbelleği geçersiz sayar; güncelleme sonrası ilk açılış eskisi kadar sürer. |
+| Durum | Uygulandı |
+
+#### OPT-26 — Durum gönderimi varsayılan değerleri de taşıyor
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | 200 gerçek sekmeli bir durum 161 KB; sekme başına 833 bayt, bunun ~%70'i varsayılan değerler (`overrides` 162 bayt, `translation` 53 bayt, `null`/`false` alanlar). Başlık değişen her sekmede tamamı gönderilir. |
+| Deneme | Varsayılanları göndermeyip arayüzde geri koymak: 161 KB → 39 KB (-%76). Node'da ayrıştırma 0.34 → 0.11 ms, ana süreçte dizgiye çevirme 0.39 → 0.33 ms. `bench-interface` 300 sekme, 5 dönüşümlü çalıştırma: oluşturucu medyanı aynı (~3.0 ms), gidiş dönüş ~3.8 → ~3.7 ms. |
+| Sonuç | Bayt azaldı ama ölçülebilir hız kazancı yok; yeni bir protokol katmanına değmez. |
+| Durum | Reddedildi (ölçüldü) |
+
+#### Boşta CPU
+
+Uygulama normal açılıp 30 sn beklendi, sonra 30 sn boyunca tüm süreçlerin CPU süresi okundu: toplam ~430 ms (tek çekirdeğin ~%1.4'ü; GPU 190 ms, tarayıcı 110 ms, oluşturucular 0-70 ms). Ana sürecin JS profili boş, açık sayfalarda (`newtab`, arayüz, komut çubuğu) çalışan animasyon yok. Kalan pay Chromium'un kendi işi (bu makinede yazılımla çizim). Yalqen kodundan gelen bir boşta CPU bulgusu yok.
+
+#### Çok sekmede bellek: ürün seçenekleri
+
+Arka plandaki sekme 10 sn boşta kalınca dondurulur (CPU durur, bellek kalır), 30 dk sonra bellekten atılır. Bu makinede basit bir sayfanın süreci ~90 MB; gerçek sitelerde genelde daha fazla. Karar gerektirenler:
+
+1. **Sabitlenmiş sekmeler** hiç dondurulmaz ve atılmaz. Seçenekler: (a) olduğu gibi kalsın; (b) yalnız bellek baskısında atılsın; (c) normal sekmeler gibi dondurulsun ve atılsın. (b) seçildi ve uygulandı (OPT-27).
+2. **Atma süresi** varsayılan 30 dk (ayarlardan değişir). 10-15 dk, çok sekme açanlarda belleği daha erken boşaltır; geri dönülen sekme yeniden yüklenir.
+3. **Komut çubuğu ön ısıtması** (~88 MB) ve **yedek oluşturucu** (~61 MB): kapatmak ~150 MB kazandırır, ama komut çubuğu ilk açılışta ve yeni sayfalar biraz daha yavaş açılır. Seçenek: yalnız toplam belleği 8 GB'ın altındaki makinelerde kapatmak.
+
+#### OPT-27: Sabitlenmiş sekmeler bellek azalınca en son boşaltılır; "arka planda çalışsın" siteleri
+
+- **Ne değişti:** Sabitlenmiş sekmeler yine dondurulmaz ve 30 dk zamanlayıcısıyla atılmaz. Bellek baskısında (`pressureVictim`) artık atılabilirler, ama yalnızca boşaltılacak başka sabitlenmemiş sekme kalmadığında; aralarında en uzun süredir bakılmayan önce gider. Firefox'un sekme boşaltıcısı da sabitlenmişleri en sona bırakır.
+- **Uyanık tutulan siteler:** Ayarlarda `keepAwakeSites` listesi. Listedeki bir sitenin (aynı kayıtlı alan adı, ör. `mail.example.com` ve `example.com`) sekmeleri hiç dondurulmaz, ne zamanlayıcıyla ne bellek baskısında atılır. Adres çubuğundaki site menüsünden "Bu site arka planda çalışmaya devam etsin" ile açılıp kapanır; Ayarlar > Siteler'de görünür ve kapatılabilir. Liste değişince açık pencerelerde hemen uygulanır. Gizli ve geliştirici pencerelerinde menüde yoktur.
+- **Bedel:** Bellek azaldığında sabitlenmiş bir sekme boşaltılırsa, tıklanınca yeniden yüklenir ve o sırada bildirim alamaz. Bunu istemeyen siteyi listeye ekler.
+- **Testler:** `memory-saver.test.mjs` (sıra ve liste), `keep-awake.test.mjs` (site eşleşmesi), `tab-freezer.test.mjs`, `site-info.test.mjs`, gerçek Chromium sekmeleriyle `test/runtime/keep-awake.mjs`.
+
+#### CI: `page-files.mjs` takılması
+
+Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya paralel çalıştırınca her turda 1-2'si takıldı. Takılan adım `await server.close()`: Node, Chromium'un açık tuttuğu boştaki bağlantı kapanana kadar bekliyordu. Test artık sunucuyu kapatırken bağlantıları da kapatıyor (`closeAllConnections`); aynı yükte 40 çalıştırmada hiç takılmadı.
+
+#### Ele alınmayanlar
+
+- **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12), **yedek oluşturucu** (~61 MB) ve OPT-20 değişmedi.

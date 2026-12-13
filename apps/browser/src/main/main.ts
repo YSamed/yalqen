@@ -1,3 +1,4 @@
+import './app/compile-cache.js';
 import { startupPages } from '../shared/startup-pages.js';
 import { bench } from './bench/bench.js';
 import fs from 'node:fs';
@@ -1081,7 +1082,10 @@ function startBrowser(): void {
       setPageAccent(accentHex(next.accentColor));
       eachWindow((window) => window.tabs.syncNewTabMarkColors());
     }
-    if (next.discardAfterMinutes > 0 !== previous.discardAfterMinutes > 0)
+    if (
+      next.discardAfterMinutes > 0 !== previous.discardAfterMinutes > 0 ||
+      JSON.stringify(next.keepAwakeSites) !== JSON.stringify(previous.keepAwakeSites)
+    )
       eachWindow((window) => window.tabs.applyFreezeSetting());
     if (next.sameTabsEveryWindow && !previous.sameTabsEveryWindow) sharedTabs.join();
     if (!next.sameTabsEveryWindow && previous.sameTabsEveryWindow) sharedTabs.leave();

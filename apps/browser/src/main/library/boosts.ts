@@ -106,6 +106,11 @@ export function darkApplies(settings: DarkSettings, url: string): boolean {
   return choice === 'default' ? settings.darkSites : choice === 'always';
 }
 
+// False when no site can turn dark, so a new page view can skip the synchronous dark check on every load.
+export function darkMayApply(settings: Pick<DarkSettings, 'darkSites' | 'darkSitesAlways'>): boolean {
+  return settings.darkSites || settings.darkSitesAlways.length > 0;
+}
+
 export function darkChoicePatch(
   settings: DarkSettings,
   url: string,

@@ -11,6 +11,7 @@ function fixture(t) {
   const commands = [];
   let attached = false;
   let active = false;
+  let awake = false;
   const tab = createTab({ url: 'https://example.com/' });
   tab.view = {
     webContents: {
@@ -34,6 +35,7 @@ function fixture(t) {
   const freezer = new TabFreezer({
     enabled: () => true,
     isActive: () => active,
+    keepsAwake: () => awake,
     hasLiveChild: () => false,
     needsDebugger: () => false,
     changed() {},
@@ -44,6 +46,9 @@ function fixture(t) {
     commands,
     activate: () => {
       active = true;
+    },
+    keepAwake: () => {
+      awake = true;
     },
   };
 }
@@ -104,4 +109,16 @@ test('a floating video keeps its muted tab awake', () => {
   assert.equal(keepsPlaying(tab), false);
   tab.pip = true;
   assert.equal(keepsPlaying(tab), true);
+});
+
+test('a site the user keeps awake is never frozen, even when the idle timer fires', (t) => {
+  const f = fixture(t);
+  f.freezer.maybeFreeze(f.tab);
+  f.keepAwake();
+  t.mock.timers.tick(FREEZE_IDLE_MS);
+  assert.equal(f.tab.frozen, false);
+  f.freezer.maybeFreeze(f.tab);
+  t.mock.timers.tick(FREEZE_IDLE_MS);
+  assert.equal(f.tab.frozen, false);
+  assert.deepEqual(f.commands, []);
 });

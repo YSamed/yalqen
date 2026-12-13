@@ -28,6 +28,7 @@
   import type { SpaceView } from '../../shared/workspaces';
   import type { LiveFolderKind } from '../../shared/live-folders';
   import { hostOf } from '../../shared/hosts';
+  import { createOrderKeeper } from '../../shared/browser-state';
 
   let {
     tabs,
@@ -108,6 +109,9 @@
 
   const pinned = $derived(tabs.filter((tab) => tab.pinned && !tab.group));
   const tabsById = $derived(new Map(tabs.map((tab) => [tab.id, tab])));
+  // The animated lists below run over these, so a push that changes no order measures no rows.
+  const keepOrder = createOrderKeeper<TabSnapshot>();
+  const pinnedRows = $derived(keepOrder('pinned', pinned));
   const listed = $derived(
     listOrder.map((id) => tabsById.get(id)).filter((tab): tab is TabSnapshot => !!tab && !tab.pinned),
   );
@@ -405,8 +409,13 @@
     {/if}
   {/if}
   {#if !section.group?.collapsed}
+    {@const rows = keepOrder(
+      section.key,
+      section.entries.filter((entry) => !mergedSplits.hidden.has(entry.id)),
+    )}
     <ol class="rows" class:shifting={draggingListed}>
-      {#each section.entries.filter((entry) => !mergedSplits.hidden.has(entry.id)) as tab (tab.id)}
+      {#each rows as row (row.id)}
+        {@const tab = tabsById.get(row.id) ?? row}
         {@const merged = mergedSplits.heads.get(tab.id)}
         <li
           class="row"
@@ -503,7 +512,8 @@
 
       {#if pinned.length > 0}
         <ul class="favorites" aria-label={t('tabPanel.pinned')}>
-          {#each pinned as tab, index (tab.id)}
+          {#each pinnedRows as row, index (row.id)}
+            {@const tab = tabsById.get(row.id) ?? row}
             <li
               class="favorite"
               class:active={tab.id === activeTabId}

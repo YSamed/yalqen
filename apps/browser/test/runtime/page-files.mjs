@@ -61,7 +61,11 @@ app
     assert.match(fs.readFileSync(mhtml, 'utf8'), /multipart\/related/);
     const htmlSource = fs.readFileSync(html, 'utf8');
     assert.match(htmlSource, /yalqen-resources-/);
-    await new Promise((resolve) => server.close(resolve));
+    // close() waits for every open connection, and Chromium can keep an idle one to the server for a long time.
+    await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
     for (const file of [mhtml, html]) {
       const offline = page();
       await offline.loadFile(file);

@@ -53,7 +53,7 @@ app
       session: session.fromPartition('popup-preload'),
       privateSession: session.fromPartition('private-popup-preload'),
       pagePreload,
-      darkStart: true,
+      darkStart: () => true,
       closed: [],
       isBookmarked: () => false,
       hasCertificateException: () => false,

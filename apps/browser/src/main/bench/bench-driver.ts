@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
-import { app, powerSaveBlocker, type WebContents } from 'electron';
+import { app, powerSaveBlocker, webContents, type WebContents } from 'electron';
 import { roundMs, type Bench } from './bench.js';
 import { ERR_ABORTED } from '../pages/error-page.js';
 import type { YalqenWindow } from '../window/window.js';
@@ -95,9 +95,39 @@ async function navigationTiming(contents: WebContents): Promise<Record<string, n
   );
 }
 
-function memorySnapshot(): { totalMB: number } {
-  const totalKB = app.getAppMetrics().reduce((sum, metric) => sum + metric.memory.workingSetSize, 0);
-  return { totalMB: Math.round(totalKB / 1024) };
+interface ProcessMemory {
+  type: string;
+  name: string | null;
+  pages: string[];
+  MB: number;
+}
+
+// Names each renderer by the pages it holds, so a run shows which views cost memory. A renderer with none is the spare one.
+function processPages(): Map<number, string[]> {
+  const pages = new Map<number, string[]>();
+  for (const contents of webContents.getAllWebContents()) {
+    if (contents.isDestroyed()) continue;
+    const url = contents.getURL();
+    const label = url.startsWith('data:') ? 'data:' : url.split(/[?#]/)[0].slice(0, 80) || 'blank';
+    const pid = contents.getOSProcessId();
+    pages.set(pid, [...(pages.get(pid) ?? []), label]);
+  }
+  return pages;
+}
+
+function memorySnapshot(): { totalMB: number; processes: ProcessMemory[] } {
+  const metrics = app.getAppMetrics();
+  const pages = processPages();
+  const totalKB = metrics.reduce((sum, metric) => sum + metric.memory.workingSetSize, 0);
+  return {
+    totalMB: Math.round(totalKB / 1024),
+    processes: metrics.map((metric) => ({
+      type: metric.type,
+      name: metric.serviceName ?? metric.name ?? null,
+      pages: pages.get(metric.pid) ?? [],
+      MB: Math.round(metric.memory.workingSetSize / 1024),
+    })),
+  };
 }
 
 function processMemoryMB(pid: number): number | null {
@@ -135,6 +165,7 @@ async function measureStartup(bench: Bench, window: YalqenWindow, host: BenchHos
     tabs: window.tabs.count,
     liveTabs: window.tabs.liveCount,
     memory: memorySnapshot(),
+    ui: await navigationTiming(window.uiContents),
   });
 }
 

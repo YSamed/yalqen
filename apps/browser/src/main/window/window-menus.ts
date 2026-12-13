@@ -8,6 +8,7 @@ import { permissionOrigin, type PermissionStore } from '../privacy/permissions.j
 import { sharedDomain, siteCookies } from '../privacy/site-data.js';
 import { siteInfoTemplate } from '../privacy/site-info.js';
 import { darkChoice, darkChoicePatch } from '../library/boosts.js';
+import { keepAwakePatch, keepsAwake } from '../tabs/keep-awake.js';
 import type { TabManager } from '../tabs/tabs.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
 import type { SettingsValues } from '../../shared/types.js';
@@ -213,6 +214,7 @@ interface SiteInfoHost {
   showCertificateDetails?(): void;
   protections?: { preferences: SiteProtections; settings(): SettingsValues };
   dark?: { settings(): SettingsValues; update(patch: Partial<SettingsValues>): void };
+  keepAwake?: { settings(): SettingsValues; update(patch: Partial<SettingsValues>): void };
 }
 
 export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstructorOptions[] | null> {
@@ -250,6 +252,7 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
             }
           : undefined,
       dark: origin && host.dark ? darkChoice(host.dark.settings(), tab.url) : undefined,
+      keepAwake: origin && host.keepAwake ? keepsAwake(host.keepAwake.settings().keepAwakeSites, tab.url) : undefined,
       permissions: origin ? (store?.list(origin) ?? []) : [],
       data: origin
         ? {
@@ -275,6 +278,10 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
       setDark: (choice) => {
         const patch = host.dark && darkChoicePatch(host.dark.settings(), tab.url, choice);
         if (patch) host.dark?.update(patch);
+      },
+      setKeepAwake: (awake) => {
+        const sites = host.keepAwake && keepAwakePatch(host.keepAwake.settings().keepAwakeSites, tab.url, awake);
+        if (sites) host.keepAwake?.update({ keepAwakeSites: sites });
       },
       setPermission: (kind, decision) => {
         if (origin) store?.set(origin, [kind], decision);
