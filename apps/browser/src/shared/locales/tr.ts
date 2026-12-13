@@ -898,6 +898,7 @@ export const tr: Record<MessageKey, string> = {
 
   'settings.themeLight': 'Açık',
   'settings.updateUnavailable': 'Geliştirme sürümü kendini güncellemez.',
+  'settings.updateManaged': 'Yalqen paket yöneticiniz tarafından güncellenir.',
   'settings.updateIdle': 'Yeni sürüm henüz denetlenmedi.',
   'settings.updateChecking': 'Yeni sürüm denetleniyor…',
   'settings.updateUpToDate': 'Yalqen güncel.',

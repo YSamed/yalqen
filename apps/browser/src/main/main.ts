@@ -179,7 +179,7 @@ import { isDefaultBrowser, makeDefaultBrowser, refreshDefaultBrowser } from './a
 import { EMPTY_HISTORY_INDEX, suggest } from './address-bar/suggestions.js';
 import { ExchangeRates, RATES_ENDPOINT, answerFor, conversionOf } from './address-bar/answers.js';
 import { appIconPath, preloadPath, rendererPath } from './app/paths.js';
-import { Updater, loadAutoUpdater } from './app/updater.js';
+import { Updater, loadAutoUpdater, updatedByPackageManager } from './app/updater.js';
 import { QuitController } from './app/quit.js';
 import { ChatPreferenceStore } from './agent-bridge/chat-preferences.js';
 import { YalqenWindow, type AppContext, type WindowOptions } from './window/window.js';
@@ -1054,7 +1054,8 @@ function startBrowser(): void {
     };
   };
   const updater = new Updater({
-    load: app.isPackaged && !bench ? loadAutoUpdater : null,
+    load: app.isPackaged && !bench && !updatedByPackageManager() ? loadAutoUpdater : null,
+    managed: app.isPackaged && !bench && updatedByPackageManager(),
     automatic: () => settings.get().autoUpdate,
     onChange: () => {
       broadcastSettings(settingsView());

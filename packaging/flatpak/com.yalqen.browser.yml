@@ -1,0 +1,68 @@
+# Flathub manifest draft: repackages the official Yalqen AppImage for x86_64 and aarch64.
+# Flatpak updates the app, so Yalqen's own updater stays off (it only runs inside an AppImage).
+app-id: com.yalqen.browser
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '24.08'
+command: yalqen
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=all
+  - --filesystem=xdg-download
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd5
+  - --talk-name=org.kde.kwalletd6
+  - --talk-name=org.freedesktop.ScreenSaver
+  - --own-name=org.mpris.MediaPlayer2.chromium.*
+  - --env=ELECTRON_TRASH=gio
+modules:
+  - name: yalqen
+    buildsystem: simple
+    sources:
+      - type: file
+        only-arches: [x86_64]
+        url: https://github.com/YSamed/yalqen/releases/download/v0.5.24/Yalqen-0.5.24-x64.AppImage
+        sha256: afeccdc4036ecac1a510d39b7bc533c1ee236ecdb3e2384c10ca6584f0ad6cad
+        dest-filename: yalqen.AppImage
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/YSamed/yalqen/releases/latest
+          version-query: .tag_name | sub("^v"; "")
+          url-query: .assets[] | select(.name == "Yalqen-" + $version + "-x64.AppImage") | .browser_download_url
+      - type: file
+        only-arches: [aarch64]
+        # The first release with an arm64 AppImage sets this URL and sum.
+        url: https://github.com/YSamed/yalqen/releases/download/v0.5.24/Yalqen-0.5.24-arm64.AppImage
+        sha256: 0000000000000000000000000000000000000000000000000000000000000000
+        dest-filename: yalqen.AppImage
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/YSamed/yalqen/releases/latest
+          version-query: .tag_name | sub("^v"; "")
+          url-query: .assets[] | select(.name == "Yalqen-" + $version + "-arm64.AppImage") | .browser_download_url
+      - type: file
+        path: com.yalqen.browser.desktop
+      - type: file
+        path: com.yalqen.browser.metainfo.xml
+      - type: script
+        dest-filename: yalqen.sh
+        commands:
+          # zypak runs Chromium's sandbox through Flatpak instead of chrome-sandbox or user namespaces.
+          - exec zypak-wrapper /app/yalqen/yalqen "$@"
+    build-commands:
+      - chmod +x yalqen.AppImage
+      - ./yalqen.AppImage --appimage-extract >/dev/null
+      - cd squashfs-root && rm -rf AppRun yalqen.desktop yalqen.png .DirIcon usr chrome-sandbox
+      - cp -a squashfs-root /app/yalqen
+      - install -Dm755 yalqen.sh /app/bin/yalqen
+      - install -Dm644 com.yalqen.browser.desktop /app/share/applications/com.yalqen.browser.desktop
+      - install -Dm644 com.yalqen.browser.metainfo.xml /app/share/metainfo/com.yalqen.browser.metainfo.xml
+      - install -Dm644 /app/yalqen/resources/brand/icon-512.png /app/share/icons/hicolor/512x512/apps/com.yalqen.browser.png

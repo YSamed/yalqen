@@ -889,6 +889,7 @@ export const en = {
 
   'settings.themeLight': 'Light',
   'settings.updateUnavailable': "Development builds don't update themselves.",
+  'settings.updateManaged': 'Your package manager updates Yalqen.',
   'settings.updateIdle': "Haven't checked for a new version yet.",
   'settings.updateChecking': 'Checking for a new version…',
   'settings.updateUpToDate': 'Yalqen is up to date.',
