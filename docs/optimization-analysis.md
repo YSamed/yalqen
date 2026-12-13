@@ -679,7 +679,37 @@ Sonuç: Uçtan uca fark ölçüm gürültüsünün içindedir. Yan yana çiftler
 | Risk | Dokunulmamış sayfaların `beforeunload` işleyicisi kapanış kontrolünde artık çalışmaz. |
 | Durum | Uygulandı |
 
+#### OPT-24 — Sekme listesi her güncellemede tüm satırları ölçüyor
+
+| Alan | Değer |
+| --- | --- |
+| Katman / Platform | L4 / Hepsi |
+| Kanıt | `TabPanel.svelte` → listeli ve sabitlenmiş satırlarda `animate:reorder`. Svelte, animasyonlu anahtarlı listenin dizisi her değiştiğinde, sıra aynı kalsa bile her satırda `getBoundingClientRect` çağırır (güncellemeden önce ve sonra). `section.entries.filter(...)` her durum gönderiminde yeni dizi üretir. |
+| Sıklık | Herhangi bir sekmenin başlığı, yükleme durumu veya simgesi değiştiğinde |
+| Ölçüm | `scripts/bench-interface.mjs`, `background-title`, medyan. Profilde 200 sekmede oluşturucu süresinin %39'u `getBoundingClientRect` idi. 200 sekme: 2.6 ms → 1.7-2.1 ms. 500 sekme: 6.3-6.5 ms → 4.9-5.2 ms. `download-progress` değişmedi (1.2-1.5 ms). |
+| Değişiklik | `createOrderKeeper` (shared/browser-state.ts) sıra aynıyken önceki diziyi geri verir; `{@const}` ve `$derived` aynı diziyi gördüğü için liste yeniden eşleştirilmez. Her satır güncel sekmeyi `tabsById` üzerinden okur. Sıra değişince animasyon eskisi gibi çalışır. |
+| Kalan | 500 sekmede kalan sürenin çoğu Svelte'nin her satırı kirli işaretlemesi (`tabsById` tek bir Map), `JSON.parse` ve `reuseBrowserState`. Satır başına ayrı reaktif kaynak daha büyük bir değişiklik ister. |
+| Durum | Uygulandı |
+
+#### Süreç başına bellek (açılış, 50 sekme, 1 canlı, reklam engelleyici açık)
+
+`bench-driver.ts` artık her süreci içindeki sayfalarla kaydeder. Toplam 786 MB:
+
+| Süreç | MB |
+| --- | --- |
+| Tarayıcı (ana) | 201 |
+| GPU | 145 |
+| Arayüz (`interface/index.html`) | 120 |
+| Etkin sekme | 90 |
+| Komut çubuğu ön ısıtması (`command.html`) | 88 |
+| Ağ hizmeti | 81 |
+| Yedek oluşturucu (sayfasız, `SpareRendererForSitePerProcess`) | 61 |
+
+Komut çubuğu ve yedek oluşturucu, kullanılmadan önce toplamın ~%19'unu (~150 MB) tutar. İkisi de bilinçli hız tercihleri (anında açılan komut çubuğu, daha hızlı yeni sayfa) olduğu için değiştirilmedi.
+
+Ana süreç boştayken 4 saniyelik CPU profili neredeyse tamamen boştu; boşta CPU bulgusu yok. Arayüzün ilk yüklediği JavaScript ~460 KB (app 358 KB, index 92 KB); ajan paneli ve terminal ayrı ve geç yükleniyor.
+
 #### Ele alınmayanlar
 
 - **Sabitlenmiş sekmeler hiç dondurulmaz ve atılmaz** (`tab-freezer.ts`, `memory-saver.ts`). Arc'tan gelenler çok sekme sabitler; bellek bu sekmelerle büyür. Ürün kararı gerektirir.
-- **Komut çubuğu ön ısıtması** (~93 MB, OPT-12) ve OPT-20 değişmedi.
+- **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12), **yedek oluşturucu** (~61 MB) ve OPT-20 değişmedi.
