@@ -811,6 +811,36 @@ Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya
 
 Boş Electron sekmesi ~84 MB, boş bir preload ile ~86-87 MB, Yalqen'in sayfa preload'u ile ~89-90 MB (JS yığını 0,42 → 0,64 → 1,04 MB). Koyu mod dünyasının erken açılması yalnız ~0,17 MB yığın tutuyor. Preload'u tembel yüklemek sekme başına en çok ~2-3 MB kazandırır; ölçüm gürültüsü ±1 MB. Değiştirilmedi.
 
+#### Gerçek bellek: paylaşılan sayfalar düşülünce
+
+Şimdiye kadarki tablolar çalışma kümesini (RSS) topluyordu; her süreç Chromium ve Electron kodunu ayrı ayrı saydığı için toplam şişiyor. Linux'ta `/proc/<pid>/smaps_rollup` ile paylaşılan sayfalar süreçlere bölününce (PSS), 10 sekmeyle açılışta (yalnız etkin sekme yüklü, reklam engelleyici kapalı):
+
+| Süreç | RSS (MB) | PSS (MB) | Yalnız kendine ait (MB) |
+|---|---|---|---|
+| Ana süreç | 189 | 120 | 102 |
+| GPU (Xvfb, yazılım çizimi) | 140 | 92 | 72 |
+| Arayüz | 111 | 43 | 23 |
+| Yerel sayfa | 87 | 26 | 11 |
+| Komut çubuğu ön ısıtması | 86 | 26 | 11 |
+| Ağ hizmeti | 79 | 27 | 15 |
+| Yedek oluşturucu | 61 | 15 | 6 |
+| Toplam | ~753 | ~349 | ~240 |
+
+Ana sürecin JS yığını yalnız 17-28 MB. Komut çubuğu ön ısıtması ile yedek oluşturucunun gerçek maliyeti ~150 MB değil, ~40 MB (PSS). Bir web sitesinin sekmesi ise sitenin kendi yığını, DOM'u ve resimleriyle büyür; çok sekmede belleği belirleyen sitelerdir. Bu ortamdan gerçek sitelere çıkılamadığı için onlar ölçülemedi.
+
+Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan sonraki kalıcı bellek):
+- `--js-flags=--optimize-for-size` ve `--enable-low-end-device-mode`: sayfa yüklenirken tepe bellek 258 → 105-135 MB, ama çöp toplandıktan sonra fark yok (~80 MB) ve yükleme ~%30 yavaş.
+- `--disable-site-isolation-trials`: her biri 5 farklı siteden iframe içeren 3 sekmede oluşturucu süreçleri 8 → 3, toplam PSS 421 → 362 MB. Siteler birbirinin belleğini okuyamasın diye konan korumayı kaldırdığı için ürün ve güvenlik kararı.
+
+#### OPT-33: Dondurulan sekmenin çöpü hemen toplanır
+
+| Alan | İçerik |
+|---|---|
+| Kanıt | Arka plandaki sekme 10 sn sonra `Page.setWebLifecycleState` ile dondurulur. Gizli bir sayfada V8 çöpü kendiliğinden ~20-30 sn sonra toplar; donmuş sayfada da sonunda topluyor, ama o zamana kadar çöp bellekte kalıyor. |
+| Değişiklik | Dondurma bittikten sonra aynı hata ayıklama oturumundan `HeapProfiler.collectGarbage` gönderilir, sonra oturum bırakılır. Sekme bu arada geri açıldıysa gönderilmez. |
+| Ölçüm | Çok çöp üreten 8 yerel sayfa, toplam PSS: 15. sn'de 1859 → 1021 MB, 20. sn'de 1726 → 1020 MB; 30. sn'den sonra ikisi de ~870 MB. Tek sayfada 261 → 79 MB, eskiden ~30. sn'de, şimdi dondurulduğu anda. Kalıcı bellek değişmez; değişen, çöpün ~15-20 sn erken bırakılması. |
+| Test | `test/runtime/freeze-garbage.mjs`: değişiklik olmadan düşer (27 MB → 27 MB), değişiklikle geçer (27 MB → 1 MB). |
+
 #### Ele alınmayanlar
 
 - **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12) ve OPT-20 değişmedi; yedek oluşturucu için OPT-31.
