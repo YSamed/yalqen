@@ -1,3 +1,4 @@
+import './app/compile-cache.js';
 import { startupPages } from '../shared/startup-pages.js';
 import { bench } from './bench/bench.js';
 import fs from 'node:fs';
