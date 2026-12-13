@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.25](https://github.com/YSamed/yalqen/compare/v0.5.24...v0.5.25) (2026-12-13)
+
+
+### Bug Fixes
+
+* keep the load bar in step across bars and tab switches ([#644](https://github.com/YSamed/yalqen/issues/644)) ([a8cc5c6](https://github.com/YSamed/yalqen/commit/a8cc5c618a77858b64ada8012e2756d270bc2e3a))
+
+
+### Performance
+
+* draw the tab row buttons without a component ([#649](https://github.com/YSamed/yalqen/issues/649)) ([d0c35f9](https://github.com/YSamed/yalqen/commit/d0c35f975f4c12bc28da0db62fbc953b9716a0f3))
+* faster launches, lighter page loads and tab lists; pinned tabs unload last ([#646](https://github.com/YSamed/yalqen/issues/646)) ([3463f3e](https://github.com/YSamed/yalqen/commit/3463f3ea1972c0eb396d4c6ff081322229dbc808))
+* show new windows sooner; draw long tab lists in steps; end the spare renderer when memory runs low ([#648](https://github.com/YSamed/yalqen/issues/648)) ([0208553](https://github.com/YSamed/yalqen/commit/02085532c9171942b31c57d85b873c11d885a026))
+* signal the window state per field and per tab ([#647](https://github.com/YSamed/yalqen/issues/647)) ([4709922](https://github.com/YSamed/yalqen/commit/47099229e7f994c780c43e323d3fa48f565458fe))
+
 ## [0.5.24](https://github.com/YSamed/yalqen/compare/v0.5.23...v0.5.24) (2026-12-11)
 
 
