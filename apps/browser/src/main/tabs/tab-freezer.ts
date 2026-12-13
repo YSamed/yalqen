@@ -82,7 +82,10 @@ export class TabFreezer {
     }
     return contents.debugger
       .sendCommand('Page.setWebLifecycleState', { state })
-      .then(() => {
+      .then(async () => {
+        // A frozen page runs no idle tasks, so V8 never frees the garbage that a hidden page frees by itself within about half a minute.
+        if (state === 'frozen' && tab.frozen)
+          await contents.debugger.sendCommand('HeapProfiler.collectGarbage').catch(() => {});
         const settled = tab.frozen === (state === 'frozen');
         if (settled && !this.host.needsDebugger(tab)) detachDebugger(contents);
       })

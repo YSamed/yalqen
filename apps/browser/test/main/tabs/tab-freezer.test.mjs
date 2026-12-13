@@ -71,10 +71,23 @@ test('an idle background tab still freezes and resumes', async (t) => {
   f.freezer.maybeFreeze(f.tab);
   t.mock.timers.tick(FREEZE_IDLE_MS);
   assert.equal(f.tab.frozen, true);
+  await new Promise((resolve) => setImmediate(resolve));
   await f.freezer.unfreeze(f.tab);
   assert.equal(f.tab.frozen, false);
   assert.deepEqual(
-    f.commands.map((command) => command.state),
+    f.commands.map((command) => command.state ?? command.method),
+    ['frozen', 'HeapProfiler.collectGarbage', 'active'],
+  );
+});
+
+test('a tab that resumes before its freeze settles is not swept for garbage', async (t) => {
+  const f = fixture(t);
+  f.freezer.maybeFreeze(f.tab);
+  t.mock.timers.tick(FREEZE_IDLE_MS);
+  await f.freezer.unfreeze(f.tab);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    f.commands.map((command) => command.state ?? command.method),
     ['frozen', 'active'],
   );
 });
