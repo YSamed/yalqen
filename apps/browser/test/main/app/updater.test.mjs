@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import updaterModule from '../../../dist/main/app/updater.js';
 
-const { Updater, installWithAppImageEnvironment } = updaterModule;
+const { Updater, installWithAppImageEnvironment, updatedByPackageManager } = updaterModule;
 
 test('an AppImage installer launches its child without the old desktop selector and restores the environment', () => {
   const env = { ...process.env, APPIMAGE: '/tmp/Yalqen.AppImage', CHROME_DESKTOP: 'yalqen.desktop' };
@@ -100,6 +100,28 @@ test('without a backend nothing is checked or installed', () => {
   updater.install();
   assert.deepEqual(updater.status(), { state: 'unavailable' });
   assert.deepEqual(changes, []);
+});
+
+test('a package-manager install reports that its package manager updates it and never loads the backend', () => {
+  const changes = [];
+  const updater = new Updater({
+    load: null,
+    managed: true,
+    automatic: () => true,
+    onChange: () => changes.push(updater.status()),
+    beforeInstall: () => changes.push('before-install'),
+  });
+  updater.check();
+  updater.install();
+  assert.deepEqual(updater.status(), { state: 'managed' });
+  assert.deepEqual(changes, []);
+});
+
+test('only Linux builds outside an AppImage are updated by a package manager', () => {
+  assert.equal(updatedByPackageManager({}, 'linux'), true);
+  assert.equal(updatedByPackageManager({ APPIMAGE: '/opt/Yalqen.AppImage' }, 'linux'), false);
+  assert.equal(updatedByPackageManager({}, 'darwin'), false);
+  assert.equal(updatedByPackageManager({}, 'win32'), false);
 });
 
 test('the backend loads on the first check and quietly downloads in the background', () => {
