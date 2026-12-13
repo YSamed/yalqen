@@ -161,6 +161,15 @@ ipcRenderer.on('bench:state', (_event, state) => {
       });
     };
     await applied(initial);
+    // A long list draws its rows a few at a time after the first frame; measure once they are all there.
+    const start = Date.now();
+    while (
+      (await window.webContents.executeJavaScript("document.querySelectorAll('.panel .select .title').length")) <
+      tabCount
+    ) {
+      if (Date.now() - start > 20000) throw new Error('The tab rows never all appeared');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     const results = [];
     for (const scenario of ['background-title', 'download-progress']) {
       const samples = [];
