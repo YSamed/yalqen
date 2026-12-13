@@ -192,7 +192,8 @@ interface TabManagerOptions {
   popupsAllowed: (url: string, isPrivate: boolean, browsing: Session) => boolean;
   onPageCommand: (page: CommandPage, command: string, params: URLSearchParams, contents: WebContents) => void;
   isBookmarked: (url: string) => boolean;
-  darkStart?: boolean;
+  // Whether new page views ask for the dark theme synchronously before their first paint.
+  darkStart?: () => boolean;
   siteDark?: (url: string) => boolean;
   sitePrompt?: (contents: WebContents | null) => SitePromptBadge | null;
   upgradeHttp: (url: string) => string | null;
@@ -1096,7 +1097,13 @@ export class TabManager {
   private async confirmClose(tab: Tab, unresponsive?: UnresponsivePage): Promise<boolean> {
     const contents = liveContents(tab);
     if (!contents) return true;
-    this.freezer.unfreeze(tab);
+    // Without a gesture since its last navigation a page cannot hold the close (see will-prevent-unload),
+    // so asking it only costs two page round trips, or 15 s when the page is busy.
+    if (!tab.interacted) return true;
+    // A frozen page runs no script, so the check waits until the page is active again.
+    const frozen = tab.frozen;
+    const resumed = this.freezer.unfreeze(tab);
+    if (frozen) await resumed;
     const answer = await checkBeforeUnload(contents);
     this.freezer.maybeFreeze(tab);
     const allowed = answer ?? (await unresponsive?.(tab.title || tab.url)) ?? false;
@@ -2612,7 +2619,7 @@ export class TabManager {
     return createPageView(
       this.options.pagePreload,
       this.sessionFor({ isPrivate, developer, space }),
-      this.options.darkStart,
+      this.options.darkStart?.() ?? false,
     );
   }
 
@@ -2984,7 +2991,7 @@ export class TabManager {
         }
         if (opensInPlace(url) && !this.options.upgradeHttp(url)) {
           // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
-          const webPreferences = pageWebPreferences(this.options.pagePreload, this.options.darkStart ?? false);
+          const webPreferences = pageWebPreferences(this.options.pagePreload, this.options.darkStart?.() ?? false);
           return {
             action: 'allow',
             outlivesOpener: true,
