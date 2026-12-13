@@ -11,6 +11,8 @@ type UpdaterBackend = Pick<
 
 interface UpdaterOptions {
   load: (() => UpdaterBackend) | null;
+  // Set when a package manager such as pacman or Flatpak installed Yalqen, so it updates the app instead.
+  managed?: boolean;
   automatic(): boolean;
   onChange(): void;
   beforeInstall(): void | boolean | Promise<void | boolean>;
@@ -19,6 +21,15 @@ interface UpdaterOptions {
 export function loadAutoUpdater(): UpdaterBackend {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred to keep it off the startup path
   return (require('electron-updater') as { autoUpdater: AppUpdater }).autoUpdater;
+}
+
+// electron-updater only replaces a Linux build that runs as an AppImage.
+// A distribution package, such as the AUR or Flatpak one, is updated by its package manager instead.
+export function updatedByPackageManager(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return platform === 'linux' && !env.APPIMAGE;
 }
 
 export function installWithAppImageEnvironment(
@@ -47,7 +58,7 @@ export class Updater {
   private installing = false;
 
   constructor(private readonly options: UpdaterOptions) {
-    this.current = options.load ? { state: 'idle' } : { state: 'unavailable' };
+    this.current = options.load ? { state: 'idle' } : { state: options.managed ? 'managed' : 'unavailable' };
     this.schedule();
   }
 
@@ -57,7 +68,7 @@ export class Updater {
 
   check(): void {
     const { state } = this.current;
-    if (state === 'unavailable' || state === 'checking' || state === 'downloading' || state === 'ready') return;
+    if (!this.options.load || state === 'checking' || state === 'downloading' || state === 'ready') return;
     const backend = this.connect();
     void backend
       .checkForUpdates()

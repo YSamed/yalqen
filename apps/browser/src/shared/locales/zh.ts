@@ -848,6 +848,7 @@ export const zh = {
   'tabPanel.collapseSidebarTitle': '折叠侧边栏(⇧⌘P)',
   'settings.themeLight': '浅色',
   'settings.updateUnavailable': '开发版本不会自行更新。',
+  'settings.updateManaged': 'Yalqen 由你的软件包管理器更新。',
   'settings.updateIdle': '尚未检查新版本。',
   'settings.updateChecking': '正在检查新版本…',
   'settings.updateUpToDate': 'Yalqen 已完成日期。',

@@ -79,6 +79,7 @@ export interface SettingsValues {
 
 export type UpdateStatus =
   | { state: 'unavailable' }
+  | { state: 'managed' }
   | { state: 'idle' }
   | { state: 'checking' }
   | { state: 'up-to-date' }

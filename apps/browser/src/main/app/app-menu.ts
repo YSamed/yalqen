@@ -111,7 +111,7 @@ export function installAppMenu(host: AppMenuHost): void {
         },
         openSettings: inWindow((window) => window.tabs.openSettings()),
         checkForUpdates:
-          updater.status().state === 'unavailable'
+          updater.status().state === 'unavailable' || updater.status().state === 'managed'
             ? null
             : inWindow((window) => {
                 updater.check();

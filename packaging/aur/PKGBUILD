@@ -1,0 +1,70 @@
+# Maintainer: Yaşar Samed Erol
+#
+# Repackages the official Yalqen AppImage from GitHub Releases for Arch Linux on x86_64 and aarch64.
+# Updates come from pacman (an AUR helper), not from Yalqen itself: outside an AppImage, Settings › About says so.
+
+pkgname=yalqen-bin
+pkgver=0.5.24
+pkgrel=1
+pkgdesc='A fast, privacy-minded web browser'
+arch=('x86_64' 'aarch64')
+url='https://yalqen.com/'
+license=('MIT')
+depends=('gtk3' 'nss' 'alsa-lib' 'libsecret' 'xdg-utils')
+optdepends=('gnome-keyring: store saved passwords in a keyring'
+            'kwallet: store saved passwords in a keyring')
+provides=('yalqen')
+conflicts=('yalqen')
+options=('!strip' '!debug')
+_release="https://github.com/YSamed/yalqen/releases/download/v${pkgver}"
+source=("LICENSE-${pkgver}::https://raw.githubusercontent.com/YSamed/yalqen/v${pkgver}/LICENSE")
+source_x86_64=("Yalqen-${pkgver}-x64.AppImage::${_release}/Yalqen-${pkgver}-x64.AppImage")
+source_aarch64=("Yalqen-${pkgver}-arm64.AppImage::${_release}/Yalqen-${pkgver}-arm64.AppImage")
+noextract=("Yalqen-${pkgver}-x64.AppImage" "Yalqen-${pkgver}-arm64.AppImage")
+sha256sums=('3cf831aaa0a76dadc32811e5465567d42cac03d22b43bd3756c42f07b111f88d')
+sha256sums_x86_64=('afeccdc4036ecac1a510d39b7bc533c1ee236ecdb3e2384c10ca6584f0ad6cad')
+# The first release with an arm64 AppImage sets this sum (run updpkgsums on that version).
+sha256sums_aarch64=('SKIP')
+
+_appimage() {
+  case "${CARCH}" in
+    x86_64) echo "Yalqen-${pkgver}-x64.AppImage" ;;
+    aarch64) echo "Yalqen-${pkgver}-arm64.AppImage" ;;
+  esac
+}
+
+prepare() {
+  rm -rf squashfs-root
+  chmod +x "$(_appimage)"
+  "./$(_appimage)" --appimage-extract >/dev/null
+}
+
+package() {
+  install -d "${pkgdir}/opt/yalqen"
+  cp -a squashfs-root/. "${pkgdir}/opt/yalqen/"
+  rm -rf "${pkgdir}/opt/yalqen/"{AppRun,yalqen.desktop,yalqen.png,.DirIcon,usr}
+  find "${pkgdir}/opt/yalqen" -type d -exec chmod 755 {} +
+  # Only used where unprivileged user namespaces are off; Arch kernels allow them, so Chromium normally sandboxes without it.
+  chmod 4755 "${pkgdir}/opt/yalqen/chrome-sandbox"
+
+  install -d "${pkgdir}/usr/bin"
+  ln -s /opt/yalqen/yalqen "${pkgdir}/usr/bin/yalqen"
+
+  install -Dm644 squashfs-root/usr/share/icons/hicolor/512x512/apps/yalqen.png \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/yalqen.png"
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/yalqen.desktop" <<DESKTOP
+[Desktop Entry]
+Name=Yalqen
+GenericName=Web Browser
+Comment=${pkgdesc}
+Exec=/usr/bin/yalqen %U
+Terminal=false
+Type=Application
+Icon=yalqen
+StartupWMClass=yalqen
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+DESKTOP
+
+  install -Dm644 "LICENSE-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

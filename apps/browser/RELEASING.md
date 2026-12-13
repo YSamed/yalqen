@@ -1,12 +1,12 @@
 # Releasing
 
-Yalqen release packages are distributed on GitHub Releases as a DMG/ZIP on macOS, an NSIS installer on Windows, and an experimental x64 AppImage on Linux.
+Yalqen release packages are distributed on GitHub Releases as a DMG/ZIP on macOS, an NSIS installer on Windows, and experimental x64 and arm64 AppImages on Linux.
 
 Releases are automated with [release-please](https://github.com/googleapis/release-please):
 
 1. Every push to `main` updates an open "chore(main): release x.y.z" pull request. It bumps the version in `package.json` and adds the Conventional Commits since the last release to `CHANGELOG.md`. Every release bumps the patch version (`0.2.0` → `0.2.1` → `0.2.2`), whatever the commit types are. To release a minor or major version instead, add a `Release-As: x.y.z` footer to a commit on `main` (for example `Release-As: 0.3.0`).
 2. Merging that pull request tags `vx.y.z` and creates the GitHub release with the changelog.
-3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, and adds the notes from `build/release-notes.md`. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs on Ubuntu 24.04, checks the packaged Chromium sandbox, and uploads the AppImage and `latest-linux.yml` when the tag includes Linux packaging. Each job attaches its own build provenance file.
+3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, and adds the notes from `build/release-notes.md`. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs once on an x64 and once on an arm64 Ubuntu 24.04 runner, checks each packaged Chromium sandbox, and uploads the AppImage with `latest-linux.yml` (x64) or `latest-linux-arm64.yml` (arm64) when the tag includes Linux packaging. The arm64 provenance file is `yalqen-x.y.z-linux-arm64.intoto.jsonl`. Once both AppImages are uploaded, the workflow publishes `yalqen-bin` to the AUR when the `AUR_SSH_PRIVATE_KEY` secret is set (see `packaging/README.md`). Each job attaches its own build provenance file.
 
 The release pull request is opened by GitHub Actions, so CI does not run on it; merge it with the admin bypass. To rebuild release assets for an existing tag, run Release, Release (macOS), Release (Windows), or Release (Linux) from the Actions tab with that tag.
 
@@ -23,11 +23,11 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away from the update button in the toolbar, which restores every tab after the restart.
 
-The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml` or `latest-linux.yml`). On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. While the release workflow is still building, that file is missing and the check fails quietly until the next one.
+The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml`, `latest-linux.yml` or `latest-linux-arm64.yml`). Linux builds that do not run as an AppImage, such as the AUR and Flatpak packages, leave updates to their package manager and say so in Settings › About. On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. While the release workflow is still building, that file is missing and the check fails quietly until the next one.
 
 ### Verifying Linux updates
 
-Run **Verify Linux updates** from the Actions tab with an older release tag and the latest release tag. Both releases must have an x64 AppImage and Linux build provenance. The workflow verifies the downloaded images' attestations and runs the unmodified older package against the real GitHub update feed on Ubuntu 24.04 under Xvfb, using both FUSE and extract-and-run.
+Run **Verify Linux updates** from the Actions tab with an older release tag and the latest release tag. Both releases must have an x64 AppImage and Linux build provenance. The arm64 AppImage update path is not covered by this workflow yet. The workflow verifies the downloaded images' attestations and runs the unmodified older package against the real GitHub update feed on Ubuntu 24.04 under Xvfb, using both FUSE and extract-and-run.
 
 To test an upcoming fix before releasing it, enable **candidate**. This builds the current source with the older tag's version so it can discover the latest published update. The older test image is then a locally built candidate, not that official release; the newer image still comes from the official release and its attestation is verified. No candidate is published.
 
