@@ -55,6 +55,7 @@
     updateReady = false,
     downloads = { active: 0, progress: null, started: 0 },
     footerItems = [],
+    tabOf,
   }: {
     tabs: TabSnapshot[];
     listOrder: TabId[];
@@ -80,6 +81,8 @@
     updateReady?: boolean;
     downloads?: DownloadsSummary;
     footerItems?: SidebarFooterItem[];
+    /** Looks a tab up through a signal of its own, so a change to one tab re-renders only its row. */
+    tabOf?: (id: TabId) => TabSnapshot | undefined;
   } = $props();
 
   let brokenIcons: Record<string, true> = $state({});
@@ -109,6 +112,8 @@
 
   const pinned = $derived(tabs.filter((tab) => tab.pinned && !tab.group));
   const tabsById = $derived(new Map(tabs.map((tab) => [tab.id, tab])));
+  // Rows read their tab through this, not through tabsById, which every change to any tab replaces.
+  const rowTab = (row: TabSnapshot): TabSnapshot => (tabOf ? tabOf(row.id) : tabsById.get(row.id)) ?? row;
   // The animated lists below run over these, so a push that changes no order measures no rows.
   const keepOrder = createOrderKeeper<TabSnapshot>();
   const pinnedRows = $derived(keepOrder('pinned', pinned));
@@ -415,7 +420,7 @@
     )}
     <ol class="rows" class:shifting={draggingListed}>
       {#each rows as row (row.id)}
-        {@const tab = tabsById.get(row.id) ?? row}
+        {@const tab = rowTab(row)}
         {@const merged = mergedSplits.heads.get(tab.id)}
         <li
           class="row"
@@ -513,7 +518,7 @@
       {#if pinned.length > 0}
         <ul class="favorites" aria-label={t('tabPanel.pinned')}>
           {#each pinnedRows as row, index (row.id)}
-            {@const tab = tabsById.get(row.id) ?? row}
+            {@const tab = rowTab(row)}
             <li
               class="favorite"
               class:active={tab.id === activeTabId}
