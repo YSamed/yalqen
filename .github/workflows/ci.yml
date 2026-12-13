@@ -72,7 +72,7 @@ jobs:
           '
       - run: npm exec electron-builder -- --linux --${{ matrix.arch }} --publish never
       - name: Verify the packaged Chromium sandbox
-        run: xvfb-run -a node scripts/test-linux-appimage.mjs build/release/Yalqen-*-${{ matrix.arch }}.AppImage
+        run: xvfb-run -a node scripts/test-linux-appimage.mjs build/release/Yalqen-*.AppImage
 
   windows:
     runs-on: windows-latest
