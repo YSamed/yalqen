@@ -24,7 +24,7 @@ export interface CommandBarArea {
 
 export type SidebarMenuKind = 'tabs' | 'chats' | 'spaces' | 'downloads';
 
-const SIDEBAR_MENU_COMMANDS = [
+export const SIDEBAR_MENU_COMMANDS = [
   'history',
   'bookmarks',
   'downloads',

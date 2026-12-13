@@ -11,7 +11,7 @@ import type { DeviceFrame, Favorite, TabId, TabSnapshot } from './tab-types.js';
 
 export type WindowMaterial = 'glass' | 'opaque';
 
-const TOOLBAR_BUTTON_IDS = [
+export const TOOLBAR_BUTTON_IDS = [
   'home',
   'bookmarks',
   'history',
