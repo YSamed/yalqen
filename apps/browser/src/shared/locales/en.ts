@@ -162,6 +162,8 @@ export const en = {
   'sites.allowCookies': 'Allow third-party cookies',
   'sites.adsChip': 'Ads allowed',
   'sites.cookiesChip': 'Cookies allowed',
+  'sites.keepAwake': 'Keep running in the background',
+  'sites.keepAwakeChip': 'Kept awake',
   'sites.allowedChip': '{permission} allowed',
   'sites.blockedChip': '{permission} blocked',
   'sites.data': 'Stored data',
@@ -1123,7 +1125,7 @@ export const en = {
   'settings.autoArchiveTabsHint':
     "Tabs you haven't viewed for this long close on their own. Reopen them from Archived Tabs in the Tab menu. Pinned tabs, the open tab, tabs playing audio and tabs with typed text are kept. Choose Off to keep every tab.",
   'settings.discardUnusedTabsHint':
-    "Code and animations stop in tabs you leave. Tabs you haven't viewed for this long also free their memory and reload when you click them. Tabs playing audio, pinned tabs and tabs with typed text are kept. Choose Off to keep every tab running.",
+    "Code and animations stop in tabs you leave. Tabs you haven't viewed for this long also free their memory and reload when you click them. Tabs playing audio and tabs with typed text are kept. Pinned tabs keep running and are emptied only when the computer runs low on memory, after every other tab. To keep a site always running, use the site menu in the address bar. Choose Off to keep every tab running.",
 
   'menu.settings': 'Settings…',
   'settings.recentTabCycling': 'Switch tabs in recently used order',
@@ -1769,6 +1771,7 @@ export const en = {
   'siteInfo.darkDefault': 'Follow the general setting',
   'siteInfo.darkAlways': 'Always',
   'siteInfo.darkNever': 'Never',
+  'siteInfo.keepAwake': 'Keep this site running in the background',
   'extensions.updatePackageMismatch': 'The update package could not be verified. The previous version was kept.',
   'extensions.updateNeedsPermission':
     'This update needs approval for new permissions. Click Check for updates to review.',

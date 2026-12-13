@@ -125,3 +125,22 @@ test('the dark appearance submenu shows the site choice and reports a new one', 
   );
   assert.ok(!labels.includes('Bu sitede koyu görünüm'));
 });
+
+test('a site can be kept running in the background from its menu', () => {
+  const choices = [];
+  const menu = (keepAwake) =>
+    siteInfoTemplate(
+      { url: 'https://mail.example.com/', security: 'secure', permissions: [], keepAwake },
+      { setKeepAwake: (awake) => choices.push(awake) },
+    );
+  const item = menu(false).find((entry) => entry.label === 'Bu site arka planda çalışmaya devam etsin');
+  assert.equal(item.type, 'checkbox');
+  assert.equal(item.checked, false);
+  item.click({ checked: true });
+  assert.deepEqual(choices, [true]);
+  assert.equal(menu(true).find((entry) => entry.type === 'checkbox').checked, true);
+  assert.equal(
+    menu(undefined).some((entry) => entry.type === 'checkbox'),
+    false,
+  );
+});

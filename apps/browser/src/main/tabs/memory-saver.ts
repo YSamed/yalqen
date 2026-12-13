@@ -16,6 +16,7 @@ export interface DiscardCandidate {
   audible: boolean;
   devToolsOpen: boolean;
   edited: boolean;
+  keepAwake: boolean;
   inactiveSince: number;
 }
 
@@ -24,18 +25,25 @@ export function isDiscardAfterMinutes(value: unknown): value is (typeof DISCARD_
 }
 
 function isDiscardable(tab: DiscardCandidate): boolean {
-  return tab.live && !tab.active && !tab.pinned && !tab.loading && !tab.audible && !tab.devToolsOpen && !tab.edited;
+  return tab.live && !tab.active && !tab.loading && !tab.audible && !tab.devToolsOpen && !tab.edited && !tab.keepAwake;
 }
 
+// The timer never empties pinned tabs: they are the mail and chat people leave open to hear from.
 export function shouldDiscard(tab: DiscardCandidate, now: number, afterMinutes: number): boolean {
-  return afterMinutes > 0 && isDiscardable(tab) && now - tab.inactiveSince >= afterMinutes * 60_000;
+  return afterMinutes > 0 && isDiscardable(tab) && !tab.pinned && now - tab.inactiveSince >= afterMinutes * 60_000;
 }
 
+// Under memory pressure pinned tabs can go too, but only once no other tab is left to empty, as Firefox does.
 export function pressureVictim<T extends DiscardCandidate>(tabs: readonly T[], now: number): T | null {
   let oldest: T | null = null;
   for (const tab of tabs) {
     if (!isDiscardable(tab) || now - tab.inactiveSince < PRESSURE_MIN_IDLE_MS) continue;
-    if (!oldest || tab.inactiveSince < oldest.inactiveSince) oldest = tab;
+    if (
+      !oldest ||
+      (oldest.pinned && !tab.pinned) ||
+      (oldest.pinned === tab.pinned && tab.inactiveSince < oldest.inactiveSince)
+    )
+      oldest = tab;
   }
   return oldest;
 }

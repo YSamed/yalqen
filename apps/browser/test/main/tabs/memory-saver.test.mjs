@@ -21,6 +21,7 @@ const idle = {
   audible: false,
   devToolsOpen: false,
   edited: false,
+  keepAwake: false,
   inactiveSince: 0,
 };
 
@@ -35,7 +36,7 @@ test('discarding can be turned off', () => {
 
 test('tabs the user still relies on are kept in memory', () => {
   const now = 1000 * MINUTE;
-  for (const keep of ['active', 'pinned', 'loading', 'audible', 'devToolsOpen', 'edited']) {
+  for (const keep of ['active', 'pinned', 'loading', 'audible', 'devToolsOpen', 'edited', 'keepAwake']) {
     assert.equal(shouldDiscard({ ...idle, [keep]: true }, now, 30), false, keep);
   }
   assert.equal(shouldDiscard({ ...idle, live: false }, now, 30), false);
@@ -65,6 +66,26 @@ test('under memory pressure the longest idle background tab goes first', () => {
     'recent',
   );
   assert.equal(pressureVictim([{ ...idle, active: true }], now), null);
+});
+
+test('under memory pressure pinned tabs go only after every other idle tab', () => {
+  const now = 1000 * MINUTE;
+  const tabs = [
+    { ...idle, id: 'old-pinned', pinned: true, inactiveSince: 0 },
+    { ...idle, id: 'older-pinned', pinned: true, inactiveSince: -MINUTE },
+    { ...idle, id: 'recent', inactiveSince: now - PRESSURE_MIN_IDLE_MS },
+  ];
+  assert.equal(pressureVictim(tabs, now).id, 'recent');
+  const pinnedOnly = tabs.filter((tab) => tab.pinned);
+  assert.equal(pressureVictim(pinnedOnly, now).id, 'older-pinned');
+  assert.equal(pressureVictim([...pinnedOnly, { ...idle, id: 'playing', audible: true }], now).id, 'older-pinned');
+});
+
+test('sites the user keeps awake are never discarded, even under pressure', () => {
+  const now = 1000 * MINUTE;
+  const awake = { ...idle, id: 'awake', keepAwake: true };
+  assert.equal(shouldDiscard(awake, now, 30), false);
+  assert.equal(pressureVictim([awake, { ...awake, id: 'pinned-awake', pinned: true }], now), null);
 });
 
 test('the kernel pressure level is read as normal, warning or critical', () => {

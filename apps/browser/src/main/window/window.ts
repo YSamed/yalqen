@@ -94,6 +94,7 @@ import {
 import { readPreview, CALENDAR_OPEN_SCRIPT, type PreviewTab } from '../tabs/previews.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
 import { isPeekable } from '../tabs/popups.js';
+import { keepsAwake } from '../tabs/keep-awake.js';
 import type { SitePrompts } from './site-prompts.js';
 import { createOverlayView } from './overlay-view.js';
 import { validTooltip } from '../../shared/tooltip.js';
@@ -552,6 +553,7 @@ export class YalqenWindow {
           this.tabs.activeContents() ?? undefined,
         ),
       freezeBackground: () => app.settings.get().discardAfterMinutes > 0,
+      keepAwake: (url) => keepsAwake(app.settings.get().keepAwakeSites, url),
       pinnedTabsStayHome: () => app.settings.get().pinnedTabsStayHome,
       linkPeek: () => app.settings.get().linkPeek,
       isFavorite: (url) => app.favorites.has(url),
@@ -2475,6 +2477,10 @@ export class YalqenWindow {
               settings: () => this.app.settings.get(),
             },
       dark:
+        this.isPrivate || this.isDeveloper
+          ? undefined
+          : { settings: () => this.app.settings.get(), update: (patch) => this.app.updateSettings(patch) },
+      keepAwake:
         this.isPrivate || this.isDeveloper
           ? undefined
           : { settings: () => this.app.settings.get(), update: (patch) => this.app.updateSettings(patch) },

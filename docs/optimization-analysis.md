@@ -746,11 +746,21 @@ Uygulama normal açılıp 30 sn beklendi, sonra 30 sn boyunca tüm süreçlerin 
 
 Arka plandaki sekme 10 sn boşta kalınca dondurulur (CPU durur, bellek kalır), 30 dk sonra bellekten atılır. Bu makinede basit bir sayfanın süreci ~90 MB; gerçek sitelerde genelde daha fazla. Karar gerektirenler:
 
-1. **Sabitlenmiş sekmeler** hiç dondurulmaz ve atılmaz. Seçenekler: (a) olduğu gibi kalsın; (b) yalnız bellek baskısında atılsın; (c) normal sekmeler gibi dondurulsun ve atılsın. (b) önerilir: bildirim alan uygulamalar (posta, sohbet) çalışmaya devam eder, bellek azalınca makine kurtulur.
+1. **Sabitlenmiş sekmeler** hiç dondurulmaz ve atılmaz. Seçenekler: (a) olduğu gibi kalsın; (b) yalnız bellek baskısında atılsın; (c) normal sekmeler gibi dondurulsun ve atılsın. (b) seçildi ve uygulandı (OPT-27).
 2. **Atma süresi** varsayılan 30 dk (ayarlardan değişir). 10-15 dk, çok sekme açanlarda belleği daha erken boşaltır; geri dönülen sekme yeniden yüklenir.
 3. **Komut çubuğu ön ısıtması** (~88 MB) ve **yedek oluşturucu** (~61 MB): kapatmak ~150 MB kazandırır, ama komut çubuğu ilk açılışta ve yeni sayfalar biraz daha yavaş açılır. Seçenek: yalnız toplam belleği 8 GB'ın altındaki makinelerde kapatmak.
 
+#### OPT-27: Sabitlenmiş sekmeler bellek azalınca en son boşaltılır; "arka planda çalışsın" siteleri
+
+- **Ne değişti:** Sabitlenmiş sekmeler yine dondurulmaz ve 30 dk zamanlayıcısıyla atılmaz. Bellek baskısında (`pressureVictim`) artık atılabilirler, ama yalnızca boşaltılacak başka sabitlenmemiş sekme kalmadığında; aralarında en uzun süredir bakılmayan önce gider. Firefox'un sekme boşaltıcısı da sabitlenmişleri en sona bırakır.
+- **Uyanık tutulan siteler:** Ayarlarda `keepAwakeSites` listesi. Listedeki bir sitenin (aynı kayıtlı alan adı, ör. `mail.example.com` ve `example.com`) sekmeleri hiç dondurulmaz, ne zamanlayıcıyla ne bellek baskısında atılır. Adres çubuğundaki site menüsünden "Bu site arka planda çalışmaya devam etsin" ile açılıp kapanır; Ayarlar > Siteler'de görünür ve kapatılabilir. Liste değişince açık pencerelerde hemen uygulanır. Gizli ve geliştirici pencerelerinde menüde yoktur.
+- **Bedel:** Bellek azaldığında sabitlenmiş bir sekme boşaltılırsa, tıklanınca yeniden yüklenir ve o sırada bildirim alamaz. Bunu istemeyen siteyi listeye ekler.
+- **Testler:** `memory-saver.test.mjs` (sıra ve liste), `keep-awake.test.mjs` (site eşleşmesi), `tab-freezer.test.mjs`, `site-info.test.mjs`, gerçek Chromium sekmeleriyle `test/runtime/keep-awake.mjs`.
+
+#### CI: `page-files.mjs` takılması
+
+Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya paralel çalıştırınca her turda 1-2'si takıldı. Takılan adım `await server.close()`: Node, Chromium'un açık tuttuğu boştaki bağlantı kapanana kadar bekliyordu. Test artık sunucuyu kapatırken bağlantıları da kapatıyor (`closeAllConnections`); aynı yükte 40 çalıştırmada hiç takılmadı.
+
 #### Ele alınmayanlar
 
-- **Sabitlenmiş sekmeler hiç dondurulmaz ve atılmaz** (`tab-freezer.ts`, `memory-saver.ts`). Arc'tan gelenler çok sekme sabitler; bellek bu sekmelerle büyür. Ürün kararı gerektirir.
 - **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12), **yedek oluşturucu** (~61 MB) ve OPT-20 değişmedi.

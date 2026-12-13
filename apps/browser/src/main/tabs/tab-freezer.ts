@@ -4,6 +4,7 @@ import type { Tab } from './tab.js';
 interface FreezeHost {
   enabled(): boolean;
   isActive(tab: Tab): boolean;
+  keepsAwake?(tab: Tab): boolean;
   hasLiveChild(tab: Tab): boolean;
   needsDebugger(tab: Tab): boolean;
   changed(): void;
@@ -25,6 +26,7 @@ export class TabFreezer {
     const contents = tab.view?.webContents;
     if (!contents || contents.isDestroyed() || tab.frozen || tab.loading) return;
     if (!this.host.enabled() || this.host.isActive(tab) || tab.pinnedUrl || tab.autoReload) return;
+    if (this.host.keepsAwake?.(tab)) return;
     if (contents.isCurrentlyAudible() || keepsPlaying(tab) || tab.devToolsShown) return;
     if (this.host.hasLiveChild(tab)) return;
     const remaining = FREEZE_IDLE_MS - (Date.now() - tab.inactiveSince);

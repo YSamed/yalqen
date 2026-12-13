@@ -38,6 +38,7 @@ export interface SettingsValues {
   thirdPartyCookieExceptions: string[];
   darkSitesAlways: string[];
   darkSitesNever: string[];
+  keepAwakeSites: string[];
   httpsOnly: boolean;
   stripTrackingOnCopy: boolean;
   blockThirdPartyCookies: boolean;

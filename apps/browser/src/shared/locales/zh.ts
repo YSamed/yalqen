@@ -155,6 +155,8 @@ export const zh = {
   'sites.allowCookies': '允许第三方cookie',
   'sites.adsChip': '允许广告',
   'sites.cookiesChip': '允许Cookie',
+  'sites.keepAwake': '在后台保持运行',
+  'sites.keepAwakeChip': '保持唤醒',
   'sites.allowedChip': '{permission} 允许',
   'sites.blockedChip': '{permission} 阻止',
   'sites.data': '存储的数据',
@@ -1077,7 +1079,7 @@ export const zh = {
   'settings.autoArchiveTabsHint':
     '您长时间未查看的标签会自行关闭。从标签页菜单中的存档标签页重新打开它们。保留固定标签页、打开的标签页、播放音频的标签页和带有键入文本的标签页。选择“关闭”以保留每个标签页。',
   'settings.discardUnusedTabsHint':
-    '代码和动画会在您离开的标签页中停止。您长时间未查看的标签页也会释放内存，并在您单击它们时重新加载。保留播放音频的标签页、固定标签页和带有键入文本的标签页。选择关闭以使每个标签页保持运行。',
+    '代码和动画会在您离开的标签页中停止。您长时间未查看的标签页也会释放内存，并在您单击它们时重新加载。保留播放音频的标签页和带有键入文本的标签页。固定标签页会保持运行，仅在电脑内存不足时、在其他所有标签页之后释放内存。要让某个网站始终运行，请使用地址栏中的网站菜单。选择关闭以使每个标签页保持运行。',
   'menu.settings': '设置…',
   'settings.recentTabCycling': '按最近使用的顺序切换标签页',
   'settings.recentTabCyclingHint':
@@ -1685,6 +1687,7 @@ export const zh = {
   'siteInfo.darkDefault': '遵循常规设置',
   'siteInfo.darkAlways': '始终',
   'siteInfo.darkNever': '从不',
+  'siteInfo.keepAwake': '让此网站在后台保持运行',
   'extensions.updatePackageMismatch': '无法验证更新包。保留以前的版本。',
   'extensions.updateNeedsPermission': '此更新需要批准新权限。单击“检查更新”以进行审查。',
   'extensions.updatePermissionsPrompt': '允许新权限更新 {name}？',

@@ -54,6 +54,7 @@ const DEFAULTS: Settings = {
   adBlockExceptions: [],
   darkSitesAlways: [],
   darkSitesNever: [],
+  keepAwakeSites: [],
   thirdPartyCookieExceptions: [],
   httpsOnly: false,
   stripTrackingOnCopy: true,
@@ -145,6 +146,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     thirdPartyCookieExceptions,
     darkSitesAlways,
     darkSitesNever,
+    keepAwakeSites,
     httpsOnly,
     stripTrackingOnCopy,
     blockThirdPartyCookies,
@@ -226,6 +228,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
       ? sanitizeProtectionExceptions(darkSitesAlways)
       : base.darkSitesAlways,
     darkSitesNever: Array.isArray(darkSitesNever) ? sanitizeProtectionExceptions(darkSitesNever) : base.darkSitesNever,
+    keepAwakeSites: Array.isArray(keepAwakeSites) ? sanitizeProtectionExceptions(keepAwakeSites) : base.keepAwakeSites,
     httpsOnly: typeof httpsOnly === 'boolean' ? httpsOnly : base.httpsOnly,
     stripTrackingOnCopy: typeof stripTrackingOnCopy === 'boolean' ? stripTrackingOnCopy : base.stripTrackingOnCopy,
     blockThirdPartyCookies:

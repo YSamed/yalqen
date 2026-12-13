@@ -22,7 +22,7 @@
     $props();
 
   type Choice = PermissionDecision | 'ask';
-  type ExceptionKey = 'adBlockExceptions' | 'thirdPartyCookieExceptions';
+  type ExceptionKey = 'adBlockExceptions' | 'thirdPartyCookieExceptions' | 'keepAwakeSites';
   interface Permission {
     origin: string;
     host: string;
@@ -59,6 +59,7 @@
   const exceptionLabels: Record<ExceptionKey, { title: string; chip: string }> = {
     adBlockExceptions: { title: t('sites.allowAds'), chip: t('sites.adsChip') },
     thirdPartyCookieExceptions: { title: t('sites.allowCookies'), chip: t('sites.cookiesChip') },
+    keepAwakeSites: { title: t('sites.keepAwake'), chip: t('sites.keepAwakeChip') },
   };
   const choices = (kind: SitePermission): { value: Choice; label: string }[] => [
     { value: 'ask', label: kind === 'popups' ? t('siteInfo.defaultBlock') : t('siteInfo.ask') },
@@ -102,7 +103,7 @@
       for (const { kind, decision } of list)
         site(origin).permissions.push({ origin, host: hostOf(origin), kind, decision });
     }
-    for (const key of ['adBlockExceptions', 'thirdPartyCookieExceptions'] as const) {
+    for (const key of ['adBlockExceptions', 'thirdPartyCookieExceptions', 'keepAwakeSites'] as const) {
       const origins = [
         ...values[key],
         ...switchedOff

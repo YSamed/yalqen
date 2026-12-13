@@ -161,6 +161,7 @@ interface TabManagerOptions {
   mayFocusPage?: () => boolean;
   onDeveloperEnded?: () => void;
   freezeBackground: () => boolean;
+  keepAwake?: (url: string) => boolean;
   pinnedTabsStayHome?: () => boolean;
   linkPeek?: () => boolean;
   isFavorite?: (url: string) => boolean;
@@ -291,6 +292,7 @@ export class TabManager {
     this.freezer = new TabFreezer({
       enabled: () => options.freezeBackground(),
       isActive: (tab) => this.isVisible(tab),
+      keepsAwake: (tab) => this.keepsAwake(tab),
       hasLiveChild: (tab) => this.tabs.some((item) => item.openerId === tab.id && item.view),
       needsDebugger,
       changed: () => this.changed(),
@@ -1309,6 +1311,7 @@ export class TabManager {
         audible: contents.isCurrentlyAudible() || keepsPlaying(tab),
         devToolsOpen: tab.devToolsShown,
         edited: tab.edited,
+        keepAwake: this.keepsAwake(tab),
         inactiveSince: tab.inactiveSince,
       });
     }
@@ -1983,10 +1986,14 @@ export class TabManager {
 
   applyFreezeSetting(): void {
     for (const tab of this.tabs) {
-      if (this.options.freezeBackground()) this.freezer.maybeFreeze(tab);
+      if (this.options.freezeBackground() && !this.keepsAwake(tab)) this.freezer.maybeFreeze(tab);
       else this.freezer.unfreeze(tab);
     }
     this.changed();
+  }
+
+  private keepsAwake(tab: Tab): boolean {
+    return this.options.keepAwake?.(tab.url) ?? false;
   }
 
   toggleDevTools(): void {
