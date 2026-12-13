@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import state from '../../dist/shared/browser-state.js';
 
-const { reuseBrowserState } = state;
+const { createOrderKeeper, reuseBrowserState } = state;
 const tab = (id) => ({
   id,
   title: 'Example',
@@ -302,4 +302,21 @@ test('removed and replaced fields do not survive from the previous state', () =>
   const result = reuseBrowserState(previous, freeze(next));
   assert.deepEqual(result, next);
   assert.equal(result.frameTheme.colors, previous.frameTheme.colors);
+});
+
+test('an animated tab list keeps its array until its order changes', () => {
+  const keep = createOrderKeeper();
+  const first = [tab('a'), tab('b')];
+  assert.equal(keep('listed', first), first);
+  const retitled = [{ ...first[0], title: 'Changed' }, first[1]];
+  assert.equal(keep('listed', retitled), first);
+  const moved = [first[1], first[0]];
+  assert.equal(keep('listed', moved), moved);
+  const added = [...moved, tab('c')];
+  assert.equal(keep('listed', added), added);
+  const closed = added.slice(0, 2);
+  assert.equal(keep('listed', closed), closed);
+  const pinned = [tab('a')];
+  assert.equal(keep('pinned', pinned), pinned);
+  assert.equal(keep('listed', [...closed]), closed);
 });
