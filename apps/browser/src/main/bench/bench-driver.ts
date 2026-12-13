@@ -165,6 +165,7 @@ async function measureStartup(bench: Bench, window: YalqenWindow, host: BenchHos
     tabs: window.tabs.count,
     liveTabs: window.tabs.liveCount,
     memory: memorySnapshot(),
+    ui: await navigationTiming(window.uiContents),
   });
 }
 
