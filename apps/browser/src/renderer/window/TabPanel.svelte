@@ -283,11 +283,13 @@
 {#snippet tabRow(tab: TabSnapshot)}
   {@const tabLabel = label(tab)}
   {@const audio = tab.audible || tab.muted}
-  <IconButton
-    size="lg"
-    variant={tab.id === activeTabId ? 'surface' : 'ghost'}
-    class={audio ? 'tab-icon audio' : 'tab-icon'}
-    label={audio ? (tab.muted ? t('tabPanel.unmute') : t('tabPanel.mute')) : tabLabel}
+  {@const iconLabel = audio ? (tab.muted ? t('tabPanel.unmute') : t('tabPanel.mute')) : tabLabel}
+  <!-- Every tab row draws these two buttons, so they are plain buttons with IconButton's classes: the component's prop spread cost more than the rest of the row. -->
+  <button
+    type="button"
+    class={['icon-btn lg', tab.id === activeTabId ? 'surface' : 'ghost', audio ? 'tab-icon audio' : 'tab-icon']}
+    aria-label={iconLabel}
+    title={iconLabel}
     tabindex={audio ? 0 : -1}
     aria-pressed={audio ? tab.muted : selected.has(tab.id)}
     onclick={(e) => (audio ? send({ type: 'toggle-mute', id: tab.id }) : selectTab(e, tab.id))}
@@ -298,19 +300,20 @@
       <span class="audio-glyph" aria-hidden="true"><Icon name={tab.muted ? 'muted' : 'sound'} size={15} /></span>
       <span class="audio-badge" class:muted={tab.muted} aria-hidden="true"></span>
     {/if}
-  </IconButton>
+  </button>
   <div class="pill">
     {@render selectButton(tab, tabLabel)}
     {#if tab.unread}<span class="unread-dot trailing" aria-hidden="true"></span>{/if}
     <span class="actions">
-      <IconButton
-        size="sm"
-        tone="muted"
-        icon="close"
-        label={t('tabPanel.close')}
+      <button
+        type="button"
+        class="icon-btn sm ghost tone-muted"
+        aria-label={t('tabPanel.close')}
         title={t('tabPanel.closeTitle')}
         onclick={() => send({ type: 'close-tab', id: tab.id })}
-      />
+      >
+        <Icon name="close" size={12} />
+      </button>
     </span>
   </div>
 {/snippet}
