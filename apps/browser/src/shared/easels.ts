@@ -22,7 +22,7 @@ export interface EaselClip {
   url: string;
   title: string;
 }
-export interface EaselNote {
+interface EaselNote {
   id: string;
   kind: 'note';
   x: number;
@@ -31,7 +31,7 @@ export interface EaselNote {
   h: number;
   text: string;
 }
-export interface EaselStroke {
+interface EaselStroke {
   id: string;
   kind: 'stroke';
   color: string;
@@ -50,7 +50,7 @@ export interface EaselSummary {
   name: string;
   count: number;
 }
-export interface EaselList {
+interface EaselList {
   easels: EaselSummary[];
   writable: boolean;
 }

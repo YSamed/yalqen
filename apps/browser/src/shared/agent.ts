@@ -71,7 +71,7 @@ export interface AgentChatSession {
   branch: string | null;
 }
 
-export interface AgentChatUsage {
+interface AgentChatUsage {
   cost: number;
   contextTokens: number | null;
   contextLimit: number | null;
@@ -123,7 +123,7 @@ export type AgentChatPart =
       steps: string[];
     };
 
-export interface AgentChatTask {
+interface AgentChatTask {
   description: string;
   status: 'running' | 'completed' | 'failed' | 'stopped';
   toolUses: number;

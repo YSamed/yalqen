@@ -20,7 +20,7 @@ import { loadRenderer } from '../app/dev-renderer.js';
 import { cardMenu } from './card-menu.js';
 import { createOverlayView, raiseToTop } from './overlay-view.js';
 
-export interface MessageLook {
+interface MessageLook {
   badge: SitePromptIcon[];
   icons: SitePromptIcon[];
   title?: string;

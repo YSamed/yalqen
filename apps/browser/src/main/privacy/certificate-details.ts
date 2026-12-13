@@ -87,7 +87,7 @@ export function certificateChainFor(session: Session, url: string): CertificateD
   return encoded.length ? parseCertificateChain(encoded) : null;
 }
 
-export function certificateText(chain: readonly CertificateDetails[]): string {
+function certificateText(chain: readonly CertificateDetails[]): string {
   return chain
     .map(
       (certificate, index) =>

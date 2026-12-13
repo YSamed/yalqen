@@ -6,7 +6,7 @@ import { dirname, join, posix, win32 } from 'node:path';
 export const NATIVE_HOST_NOT_FOUND = 'Specified native messaging host not found.';
 export const NATIVE_HOST_FORBIDDEN = 'Access to the specified native messaging host is forbidden.';
 export const NATIVE_HOST_EXITED = 'Native host has exited.';
-export const NATIVE_HOST_ERROR = 'Error when communicating with the native messaging host.';
+const NATIVE_HOST_ERROR = 'Error when communicating with the native messaging host.';
 
 // Chrome's limits: 1 MB from the host, 64 MiB to it.
 const MAX_FROM_HOST = 1024 * 1024;
@@ -133,7 +133,7 @@ export function nativeMessageReader(onMessage: (message: unknown) => void): (chu
   };
 }
 
-export function launchNativeHost({ path, origin }: NativeHost, platform: string = process.platform): ChildProcess {
+function launchNativeHost({ path, origin }: NativeHost, platform: string = process.platform): ChildProcess {
   const args = platform === 'win32' ? [origin, '--parent-window=0'] : [origin];
   const script = platform === 'win32' && /\.(bat|cmd)$/i.test(path);
   return script

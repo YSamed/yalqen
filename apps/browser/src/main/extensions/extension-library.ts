@@ -34,7 +34,7 @@ const details = (value: unknown): Details => (typeof value === 'object' && value
 const optionalString = (value: unknown) => (typeof value === 'string' ? value : undefined);
 const time = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
-export function historyItems(all: readonly HistoryEntry[], matches: readonly HistoryEntry[]) {
+function historyItems(all: readonly HistoryEntry[], matches: readonly HistoryEntry[]) {
   const counts = new Map<string, number>();
   for (const entry of all) counts.set(entry.url, (counts.get(entry.url) ?? 0) + 1);
   const items = new Map<string, Record<string, unknown>>();

@@ -27,7 +27,7 @@ export const FALLBACK_MODELS: AgentChatModel[] = [
 const isName = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= MAX_NAME;
 
-export function isEffort(value: unknown): value is AgentEffort {
+function isEffort(value: unknown): value is AgentEffort {
   return EFFORTS.includes(value as AgentEffort);
 }
 

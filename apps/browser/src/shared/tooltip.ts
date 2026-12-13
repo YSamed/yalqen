@@ -30,7 +30,7 @@ export interface OverlayShadow {
 export const TOOLTIP_PAD = 10;
 export const TOOLTIP_SHADOW: OverlayShadow = { y: 3, blur: 7 };
 export const TOOLTIP_EDGE = 8;
-export const TOOLTIP_MAX_TEXT = 200;
+const TOOLTIP_MAX_TEXT = 200;
 
 const SHORTCUT = /^(.*\S)\s*\(([⌃⌥⇧⌘]+)([^\s()]{1,6})\)$/u;
 

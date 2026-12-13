@@ -96,7 +96,7 @@ export interface ThreatListsView {
   failed: boolean;
 }
 
-export interface PersistentProfileInfo {
+interface PersistentProfileInfo {
   id: string;
   name: string;
   active: boolean;
@@ -131,7 +131,7 @@ export interface SettingsSaveResult {
   saved: boolean;
 }
 
-export type SpaceAction = 'create' | 'rename' | 'remove' | 'share';
+type SpaceAction = 'create' | 'rename' | 'remove' | 'share';
 
 export type ClearDataRange = 'hour' | 'day' | 'week' | 'month' | 'all';
 

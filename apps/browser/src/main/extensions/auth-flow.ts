@@ -6,7 +6,7 @@ const INTERACTION_REQUIRED = 'User interaction required.';
 const LOAD_FAILED = 'Authorization page could not be loaded.';
 const ERR_ABORTED = -3;
 
-export interface SilentAuthOptions {
+interface SilentAuthOptions {
   url: string;
   abortOnLoad: boolean;
   timeoutMs: number;

@@ -82,7 +82,7 @@ export function topSites(entries: readonly HistoryEntry[], max = MAX_TOP_SITES):
 }
 
 // shortcut: Yalqen keeps no edit time, so lastUpdateTime is the time the entry was added.
-export function chromeReadingEntry(entry: ReadingEntry) {
+function chromeReadingEntry(entry: ReadingEntry) {
   return {
     url: entry.url,
     title: entry.title,
@@ -110,7 +110,7 @@ export function readingListChanges(
   return changes;
 }
 
-export interface RemovalPlan {
+interface RemovalPlan {
   since: number;
   history: boolean;
   downloads: boolean;

@@ -11,7 +11,7 @@ import {
 export const PREVIEW_WORLD_ID = 1050;
 const READ_TIMEOUT_MS = 2500;
 
-export const CALENDAR_READ_SCRIPT = `(() => {
+const CALENDAR_READ_SCRIPT = `(() => {
   const chips = [];
   for (const chip of document.querySelectorAll('[data-eventid]')) {
     const column = chip.closest('[data-datekey]');

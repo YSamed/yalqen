@@ -33,8 +33,6 @@ export function parseThreatHashes(text: string): Set<string> {
   return hashes;
 }
 
-export { parseThreatDomains } from './threat-domains.js';
-
 export function threatDomain(url: string, domains: Pick<ReadonlySet<string>, 'has'>): string | null {
   try {
     const parsed = new URL(url);

@@ -31,7 +31,7 @@ export function isWebmail(value: string): boolean {
   }
 }
 
-export const MAX_MAIL_TEXT = 30_000;
+const MAX_MAIL_TEXT = 30_000;
 
 export const MAIL_TEXT_SCRIPT = `(() => {
   const root = document.querySelector('[role="main"], main') || document.body;

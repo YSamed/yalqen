@@ -1,7 +1,7 @@
 export const PEEK_INSET = 8;
 export const PEEK_HEADER = 40;
 export const PEEK_WIDTH_SHARE = 0.8;
-export const PEEK_MIN_WIDTH = 640;
+const PEEK_MIN_WIDTH = 640;
 export const PEEK_RESIZE_MIN_WIDTH = 360;
 export const PEEK_MIN_HEIGHT = 240;
 

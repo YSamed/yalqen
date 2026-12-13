@@ -8,10 +8,9 @@ import lists from '../../../dist/main/privacy/threat-lists.js';
 import guard from '../../../dist/main/privacy/threat-guard.js';
 import threatDomains from '../../../dist/main/privacy/threat-domains.js';
 
-const { LocalThreatLists, parseThreatDomains, parseThreatHashes, threatDomain, DOMAIN_FEED, HASH_FEED, HASH_SOURCE } =
-  lists;
+const { LocalThreatLists, parseThreatHashes, threatDomain, DOMAIN_FEED, HASH_FEED, HASH_SOURCE } = lists;
 const { ThreatGuard } = guard;
-const { DomainList, loadThreatDomains, normalizeThreatDomains } = threatDomains;
+const { DomainList, loadThreatDomains, normalizeThreatDomains, parseThreatDomains } = threatDomains;
 function fixture(t, fetcher, enabled = () => true) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-threats-'));
   const service = new LocalThreatLists(dir, enabled, () => {}, fetcher);

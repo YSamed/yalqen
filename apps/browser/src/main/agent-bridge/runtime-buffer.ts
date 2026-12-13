@@ -5,8 +5,6 @@ import { SELECTION_LIMIT, type ElementSelection } from './selection.js';
 import { Timeline, type PageAction } from './timeline.js';
 import { isNotable, type BackendSpan } from './tracing.js';
 
-export { CappedMap, RingBuffer };
-
 export const CONSOLE_LIMIT = 200;
 export const NETWORK_LIMIT = 300;
 

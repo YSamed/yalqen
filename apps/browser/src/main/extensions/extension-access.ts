@@ -64,7 +64,7 @@ export function restrictedManifest(
   return result;
 }
 
-export function resolvedExtensionPath(directory: string): string {
+function resolvedExtensionPath(directory: string): string {
   const resolved = path.resolve(directory);
   return process.platform === 'win32' ? resolved.replace(/^[a-z]:/, (drive) => drive.toUpperCase()) : resolved;
 }
