@@ -40,6 +40,8 @@ app
       '<input id="text" value="keep draft"><script>window.onbeforeunload = () => "draft"</script>',
       true,
     );
+    // Only a page the user acted on can hold a close, so the draft counts as typed into.
+    draft.interacted = true;
     const pinned = await add('pinned', '<p>Keep pinned</p>');
     pinned.pinnedUrl = pinned.url;
     manager.activeId = clean.id;
