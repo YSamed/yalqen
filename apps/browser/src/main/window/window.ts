@@ -208,6 +208,8 @@ const FIRST_PAINT_SCRIPT = `new Promise((resolve) => {
     observer.disconnect();
     resolve();
   }).observe({ type: 'paint', buffered: true });
+  // A hidden window records no paint until it is shown, but the second frame callback means the first frame is drawn.
+  requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   setTimeout(resolve, ${FIRST_PAINT_WAIT_MS});
 })`;
 const MAX_PICKED_ELEMENTS = 5;

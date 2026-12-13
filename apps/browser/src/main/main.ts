@@ -106,6 +106,7 @@ import { miniWindowUrl } from './app/launch.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
+import { relayMemoryPressure } from './app/memory-pressure-relay.js';
 import { LAZY_SAVE_DELAY_MS } from './storage/json-file.js';
 import { installAppMenu, type AppMenuHost } from './app/app-menu.js';
 import { getLocale, pickLocale, setLocale, t } from '../shared/i18n.js';
@@ -226,7 +227,9 @@ const externalUrls = new ExternalUrlInbox(primary);
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
 const chosenLanguage = launchSettings.interfaceLanguage;
 if (chosenLanguage !== 'system') app.commandLine.appendSwitch('lang', chosenLanguage);
-app.commandLine.appendSwitch('enable-features', 'SpareRendererForSitePerProcess');
+// The spare renderer (~60 MB) makes the next new page open sooner. Chromium skips making one while memory is low,
+// and this feature ends the one it holds when memory runs low; on Linux the notice comes from relayMemoryPressure.
+app.commandLine.appendSwitch('enable-features', 'SpareRendererForSitePerProcess,KillSpareRenderOnMemoryPressure');
 
 function startBrowser(): void {
   const userData = app.getPath('userData');
@@ -1671,6 +1674,10 @@ function startBrowser(): void {
     tabSets: () => windows.map((window) => window.tabs),
     afterMinutes: () => settings.get().discardAfterMinutes,
   });
+  const stopPressureRelay =
+    process.platform === 'linux'
+      ? relayMemoryPressure(() => windows.find((window) => !window.uiContents.isDestroyed())?.uiContents)
+      : () => {};
   const stopLiveFolders = liveFolderRefresher.start();
   const stopAutoArchive = startAutoArchive({
     tabSets: () => windows.map((window) => window.tabs),
@@ -1684,6 +1691,7 @@ function startBrowser(): void {
     folderSync?.stop();
     persistentProfiles.stop();
     stopMemorySaver();
+    stopPressureRelay();
     stopAutoArchive();
     stopLiveFolders();
     void agentBridge.stop();

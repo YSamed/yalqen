@@ -110,6 +110,38 @@
     else send({ type: 'activate-tab', id, animate: event.detail > 0 });
   }
 
+  // A window that opens with many tabs first draws only the rows that fit on screen, plus the active one; the rest
+  // fill in a few at a time after it has appeared. Rows keep their height meanwhile, so the list doesn't move.
+  const ROW_HEIGHT = 36;
+  const REVEAL_STEP = 50;
+  let rowLimit = $state(Infinity);
+  let revealStarted = false;
+  $effect.pre(() => {
+    const count = tabs.length;
+    if (revealStarted || count === 0) return;
+    revealStarted = true;
+    const first = Math.ceil(window.innerHeight / ROW_HEIGHT) + 10;
+    if (count <= first) return;
+    rowLimit = first;
+    const step = () => {
+      rowLimit += REVEAL_STEP;
+      if (rowLimit < tabs.length) next();
+      else rowLimit = Infinity;
+    };
+    // After the frame that shows the rows drawn so far; the timer covers a window that draws no frames, like a hidden one.
+    const next = () => {
+      let done = false;
+      const run = () => {
+        if (done) return;
+        done = true;
+        step();
+      };
+      requestAnimationFrame(() => setTimeout(run));
+      setTimeout(run, 100);
+    };
+    next();
+  });
+
   const pinned = $derived(tabs.filter((tab) => tab.pinned && !tab.group));
   const tabsById = $derived(new Map(tabs.map((tab) => [tab.id, tab])));
   // Rows read their tab through this, not through tabsById, which every change to any tab replaces.
@@ -283,11 +315,13 @@
 {#snippet tabRow(tab: TabSnapshot)}
   {@const tabLabel = label(tab)}
   {@const audio = tab.audible || tab.muted}
-  <IconButton
-    size="lg"
-    variant={tab.id === activeTabId ? 'surface' : 'ghost'}
-    class={audio ? 'tab-icon audio' : 'tab-icon'}
-    label={audio ? (tab.muted ? t('tabPanel.unmute') : t('tabPanel.mute')) : tabLabel}
+  {@const iconLabel = audio ? (tab.muted ? t('tabPanel.unmute') : t('tabPanel.mute')) : tabLabel}
+  <!-- Every tab row draws these two buttons, so they are plain buttons with IconButton's classes: the component's prop spread cost more than the rest of the row. -->
+  <button
+    type="button"
+    class={['icon-btn lg', tab.id === activeTabId ? 'surface' : 'ghost', audio ? 'tab-icon audio' : 'tab-icon']}
+    aria-label={iconLabel}
+    title={iconLabel}
     tabindex={audio ? 0 : -1}
     aria-pressed={audio ? tab.muted : selected.has(tab.id)}
     onclick={(e) => (audio ? send({ type: 'toggle-mute', id: tab.id }) : selectTab(e, tab.id))}
@@ -298,19 +332,20 @@
       <span class="audio-glyph" aria-hidden="true"><Icon name={tab.muted ? 'muted' : 'sound'} size={15} /></span>
       <span class="audio-badge" class:muted={tab.muted} aria-hidden="true"></span>
     {/if}
-  </IconButton>
+  </button>
   <div class="pill">
     {@render selectButton(tab, tabLabel)}
     {#if tab.unread}<span class="unread-dot trailing" aria-hidden="true"></span>{/if}
     <span class="actions">
-      <IconButton
-        size="sm"
-        tone="muted"
-        icon="close"
-        label={t('tabPanel.close')}
+      <button
+        type="button"
+        class="icon-btn sm ghost tone-muted"
+        aria-label={t('tabPanel.close')}
         title={t('tabPanel.closeTitle')}
         onclick={() => send({ type: 'close-tab', id: tab.id })}
-      />
+      >
+        <Icon name="close" size={12} />
+      </button>
     </span>
   </div>
 {/snippet}
@@ -419,7 +454,7 @@
       section.entries.filter((entry) => !mergedSplits.hidden.has(entry.id)),
     )}
     <ol class="rows" class:shifting={draggingListed}>
-      {#each rows as row (row.id)}
+      {#each rows as row, index (row.id)}
         {@const tab = rowTab(row)}
         {@const merged = mergedSplits.heads.get(tab.id)}
         <li
@@ -443,7 +478,11 @@
             send({ type: 'open-tab-menu', id: tab.id });
           }}
         >
-          {#if merged}{@render splitRow(merged)}{:else}{@render tabRow(tab)}{/if}
+          {#if merged}
+            {@render splitRow(merged)}
+          {:else if index < rowLimit || tab.id === activeTabId}
+            {@render tabRow(tab)}
+          {/if}
         </li>
       {/each}
     </ol>
