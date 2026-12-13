@@ -709,6 +709,47 @@ Komut çubuğu ve yedek oluşturucu, kullanılmadan önce toplamın ~%19'unu (~1
 
 Ana süreç boştayken 4 saniyelik CPU profili neredeyse tamamen boştu; boşta CPU bulgusu yok. Arayüzün ilk yüklediği JavaScript ~460 KB (app 358 KB, index 92 KB); ajan paneli ve terminal ayrı ve geç yükleniyor.
 
+#### OPT-02 (yeniden) — Ana süreç derleme önbelleği
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Açılış profilinde ana süreç ~630 ms meşgul; bunun ~217 ms'i modül yükleme, ~87 ms'i derleme (`wrapSafe`). |
+| Ölçüm | 6 çift dönüşümlü açılış, `modules-loaded` medyanı ~220 ms → ~192 ms (-%13), `app-ready` ~271 ms → ~252 ms. 4 Aralık'ta hızlı bir Mac'te kazanç ~7 ms ölçülmüştü; yavaş disk ve işlemcide kazanç büyüyor. |
+| Değişiklik | `app/compile-cache.ts`, `main.ts`'in ilk importu: `module.enableCompileCache(<userData>/Compile Cache)`, 10 sn sonra `flushCompileCache`. Paylaşılan geçici klasör kullanılmadı: Linux'ta başka kullanıcının oluşturduğu `/tmp/node-compile-cache` önbelleği sessizce kapatıyordu. |
+| Risk | Önbellek açılamazsa kendini kapatır. Paketlenmiş (asar) uygulamada ayrıca doğrulanmalı. |
+| Durum | Uygulandı |
+
+#### OPT-25 — Arayüz sayfaları V8 kod önbelleğini kullanmıyor
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `pages/internal-pages.ts`: `yalqen:` şeması `codeCache` ayrıcalığı olmadan kayıtlı. Arayüz ilk açılışta ~460 KB JavaScript derler (app 358 KB, index 92 KB). |
+| Ölçüm | Aynı profille ardışık açılışlar, arayüzün `domContentLoaded` değeri (yeni bench alanı `ui`): ısınmış medyan ~202 ms → ~172-175 ms (-%13). İlk boyama (Xvfb) belirgin değişmedi. Önbellekte 10 betik (~1.1 MB) oluştu, öncesinde 2. |
+| Değişiklik | `codeCache: true` (yalnız `standard` şemada çalışır, `yalqen:` standart). Arayüz, komut çubuğu, ayarlar ve yeni sekme sayfası yararlanır. |
+| Risk | Chromium betik içeriği değişince önbelleği geçersiz sayar; güncelleme sonrası ilk açılış eskisi kadar sürer. |
+| Durum | Uygulandı |
+
+#### OPT-26 — Durum gönderimi varsayılan değerleri de taşıyor
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | 200 gerçek sekmeli bir durum 161 KB; sekme başına 833 bayt, bunun ~%70'i varsayılan değerler (`overrides` 162 bayt, `translation` 53 bayt, `null`/`false` alanlar). Başlık değişen her sekmede tamamı gönderilir. |
+| Deneme | Varsayılanları göndermeyip arayüzde geri koymak: 161 KB → 39 KB (-%76). Node'da ayrıştırma 0.34 → 0.11 ms, ana süreçte dizgiye çevirme 0.39 → 0.33 ms. `bench-interface` 300 sekme, 5 dönüşümlü çalıştırma: oluşturucu medyanı aynı (~3.0 ms), gidiş dönüş ~3.8 → ~3.7 ms. |
+| Sonuç | Bayt azaldı ama ölçülebilir hız kazancı yok; yeni bir protokol katmanına değmez. |
+| Durum | Reddedildi (ölçüldü) |
+
+#### Boşta CPU
+
+Uygulama normal açılıp 30 sn beklendi, sonra 30 sn boyunca tüm süreçlerin CPU süresi okundu: toplam ~430 ms (tek çekirdeğin ~%1.4'ü; GPU 190 ms, tarayıcı 110 ms, oluşturucular 0-70 ms). Ana sürecin JS profili boş, açık sayfalarda (`newtab`, arayüz, komut çubuğu) çalışan animasyon yok. Kalan pay Chromium'un kendi işi (bu makinede yazılımla çizim). Yalqen kodundan gelen bir boşta CPU bulgusu yok.
+
+#### Çok sekmede bellek: ürün seçenekleri
+
+Arka plandaki sekme 10 sn boşta kalınca dondurulur (CPU durur, bellek kalır), 30 dk sonra bellekten atılır. Bu makinede basit bir sayfanın süreci ~90 MB; gerçek sitelerde genelde daha fazla. Karar gerektirenler:
+
+1. **Sabitlenmiş sekmeler** hiç dondurulmaz ve atılmaz. Seçenekler: (a) olduğu gibi kalsın; (b) yalnız bellek baskısında atılsın; (c) normal sekmeler gibi dondurulsun ve atılsın. (b) önerilir: bildirim alan uygulamalar (posta, sohbet) çalışmaya devam eder, bellek azalınca makine kurtulur.
+2. **Atma süresi** varsayılan 30 dk (ayarlardan değişir). 10-15 dk, çok sekme açanlarda belleği daha erken boşaltır; geri dönülen sekme yeniden yüklenir.
+3. **Komut çubuğu ön ısıtması** (~88 MB) ve **yedek oluşturucu** (~61 MB): kapatmak ~150 MB kazandırır, ama komut çubuğu ilk açılışta ve yeni sayfalar biraz daha yavaş açılır. Seçenek: yalnız toplam belleği 8 GB'ın altındaki makinelerde kapatmak.
+
 #### Ele alınmayanlar
 
 - **Sabitlenmiş sekmeler hiç dondurulmaz ve atılmaz** (`tab-freezer.ts`, `memory-saver.ts`). Arc'tan gelenler çok sekme sabitler; bellek bu sekmelerle büyür. Ürün kararı gerektirir.
