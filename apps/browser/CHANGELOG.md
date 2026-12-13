@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.26](https://github.com/YSamed/yalqen/compare/v0.5.25...v0.5.26) (2026-12-13)
+
+
+### Performance
+
+* collect a tab's garbage when it is frozen ([#651](https://github.com/YSamed/yalqen/issues/651)) ([69e34b3](https://github.com/YSamed/yalqen/commit/69e34b3c7702623c45dd93ac2db62cce0bf69037))
+
 ## [0.5.25](https://github.com/YSamed/yalqen/compare/v0.5.24...v0.5.25) (2026-12-13)
 
 
