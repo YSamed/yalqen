@@ -761,6 +761,25 @@ Arka plandaki sekme 10 sn boşta kalınca dondurulur (CPU durur, bellek kalır),
 
 Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya paralel çalıştırınca her turda 1-2'si takıldı. Takılan adım `await server.close()`: Node, Chromium'un açık tuttuğu boştaki bağlantı kapanana kadar bekliyordu. Test artık sunucuyu kapatırken bağlantıları da kapatıyor (`closeAllConnections`); aynı yükte 40 çalıştırmada hiç takılmadı.
 
+#### OPT-28: Arayüz durumu alan alan ve sekme sekme işaretlenir
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `bench-interface` 500 sekme: indirme ilerlemesi gibi sekmelerle ilgisiz bir değişiklik bile ~4.8 ms sürüyordu, bir sekmenin başlığı ~5.6 ms. Profilde zamanın çoğu Svelte'in `Batch.mark` adımı: tüm durum tek sinyaldi (`browser`) ve Svelte bir sinyal değişince altındaki her türevi ve etkiyi, sonucu aynı çıkacak olsalar bile, dolaşıyor (`batch.js`, `mark`; ~100 000 bağımlılığa kadar tekrar ziyaretleri ayıklamıyor). Her satır `tabsById` üzerinden okuduğu için her itme 500 satırın bağımlılıklarını yürüyordu. |
+| Değişiklik | `chrome/browser-fields.svelte.ts`: durumun her üst düzey alanı ayrı bir `$state.raw`; `reuseBrowserState` değişmeyen parçaları koruduğu için yalnızca değişen alanın sinyali tetiklenir. Sekmeler için de sekme başına bir sinyal; `TabPanel` satırları sekmesini `tabOf(id)` ile okur, `tabsById` haritasını değil. App'teki `$derived(browser.x)` satırları `fields.get('x')` okur. |
+| Ölçüm | 500 sekme: başlık 5.6 → 1.9 ms, indirme 4.8 → 1.1-1.5 ms. 50 sekme: başlık 0.8 → 0.4 ms, indirme 0.6 → 0.2-0.3 ms. Kalan pay neredeyse tümüyle `JSON.parse` ve `reuseBrowserState` (500 sekmede ~1.5 ms). Açılış (500 sekme, pencerenin görünmesi) değişmedi: ~425-430 ms. |
+| Doğrulama | Benchmark son sekmenin başlığının ekranda değiştiğini doğrular. 1319 birim testi ve sekme, sabitleme, seçim, bölme testleri dahil çalışma zamanı testleri geçti (yalnız anahtarlık isteyen 3 test bu makinede önceden de başarısız). |
+| Durum | Uygulandı |
+
+#### OPT-29: Arayüz sayfalarında yalnız gösterilen dili yüklemek
+
+| Alan | Değer |
+| --- | --- |
+| Deneme | `en` sabit kaldı, `tr`/`zh` sayfanın diline göre dinamik içe aktarıldı (`locale.ts` içinde üst düzey `await`). Sayfa başına yüklenen kod ~194 KB azaldı (ör. ana pencere 466 → 272 KB). |
+| Ölçüm | Açılış, 6'şar çalıştırma, 50 sekme. İngilizce: arayüzün yüklenmesi 169 → 153 ms, pencerenin görünmesi aynı (402 → 406 ms). Türkçe: arayüz 164 → 130 ms ama pencere 396 → 408 ms; dil dosyası ancak ana modül grafiği yüklenince istenebildiği için ilk çizimin önüne bir istek daha giriyor. Süreç belleğinde fark görülmedi (Node'da dil başına ~0.7 MB yığın). |
+| Sonuç | Türkçe kullanıcı için kazanç yok, hafif kayıp var. Kod önbelleği (OPT-25) sıcakken iki fazla dilin derleme bedeli zaten düşük. |
+| Durum | Reddedildi (ölçüldü) |
+
 #### Ele alınmayanlar
 
 - **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12), **yedek oluşturucu** (~61 MB) ve OPT-20 değişmedi.

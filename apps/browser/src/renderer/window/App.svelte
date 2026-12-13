@@ -10,6 +10,7 @@
   import { accentHex, DEFAULT_ACCENT } from '../../shared/accent';
   import { syncRootTheme } from '../chrome/root-theme.svelte';
   import { onBrowserState } from '../chrome/browser-state';
+  import { BrowserFields } from '../chrome/browser-fields.svelte';
   import { isNewTab } from './format';
   import DeviceControls from './DeviceControls.svelte';
   import BookmarksPanel from './BookmarksPanel.svelte';
@@ -88,6 +89,7 @@
     agentConversationId: '',
     agentBackgroundChats: [],
   });
+  const fields = new BrowserFields(untrack(() => browser));
   let stateReceived = $state(false);
   let windowWidth = $state(window.innerWidth);
   let requestedAgentWidth = $state(DEFAULT_AGENT_PANEL_WIDTH);
@@ -95,46 +97,46 @@
   let agentPanelLoading = $state(false);
   let agentPanelLoadFailed = $state(false);
 
-  const tabs = $derived(browser.tabs);
-  const listOrder = $derived(browser.listOrder);
-  const activeTabId = $derived(browser.activeTabId);
-  const selectedTabIds = $derived(browser.selectedTabIds);
+  const tabs = $derived(fields.get('tabs'));
+  const listOrder = $derived(fields.get('listOrder'));
+  const activeTabId = $derived(fields.get('activeTabId'));
+  const selectedTabIds = $derived(fields.get('selectedTabIds'));
   let pageElement: HTMLElement | undefined = $state();
   let splitDrop: 'left' | 'right' | null = $state(null);
-  const tabGroups = $derived(browser.tabGroups ?? NO_GROUPS);
+  const tabGroups = $derived(fields.get('tabGroups') ?? NO_GROUPS);
   const activeTab = $derived(tabs.find((tab) => tab.id === activeTabId) ?? null);
-  const developer = $derived(browser.developer);
-  const profile = $derived(browser.profile);
-  const media = $derived(browser.media);
-  const favorites = $derived(browser.favorites);
-  const spaces = $derived(browser.spaces);
-  const activeSpaceId = $derived(browser.activeSpaceId);
-  const sidebarVisible = $derived(browser.sidebarVisible);
-  const toolbarButtons = $derived(browser.toolbarButtons);
-  const downloads = $derived(browser.downloads);
-  const extensions = $derived(browser.extensions);
-  const device = $derived(browser.device);
-  const agentPanelOpen = $derived(browser.agentPanelOpen);
-  const agentSession = $derived(browser.agentSession);
-  const agentChat = $derived(browser.agentChat);
-  const agentProviders = $derived(browser.agentProviders);
-  const projectRun = $derived(browser.projectRun);
-  const agentElements = $derived(browser.agentElements);
-  const agentTerminal = $derived(browser.agentTerminal);
-  const agentProjectId = $derived(browser.agentProjectId);
-  const agentConversationId = $derived(browser.agentConversationId);
-  const agentBackgroundChats = $derived(browser.agentBackgroundChats);
-  const agentProjects = $derived(browser.agentProjects);
+  const developer = $derived(fields.get('developer'));
+  const profile = $derived(fields.get('profile'));
+  const media = $derived(fields.get('media'));
+  const favorites = $derived(fields.get('favorites'));
+  const spaces = $derived(fields.get('spaces'));
+  const activeSpaceId = $derived(fields.get('activeSpaceId'));
+  const sidebarVisible = $derived(fields.get('sidebarVisible'));
+  const toolbarButtons = $derived(fields.get('toolbarButtons'));
+  const downloads = $derived(fields.get('downloads'));
+  const extensions = $derived(fields.get('extensions'));
+  const device = $derived(fields.get('device'));
+  const agentPanelOpen = $derived(fields.get('agentPanelOpen'));
+  const agentSession = $derived(fields.get('agentSession'));
+  const agentChat = $derived(fields.get('agentChat'));
+  const agentProviders = $derived(fields.get('agentProviders'));
+  const projectRun = $derived(fields.get('projectRun'));
+  const agentElements = $derived(fields.get('agentElements'));
+  const agentTerminal = $derived(fields.get('agentTerminal'));
+  const agentProjectId = $derived(fields.get('agentProjectId'));
+  const agentConversationId = $derived(fields.get('agentConversationId'));
+  const agentBackgroundChats = $derived(fields.get('agentBackgroundChats'));
+  const agentProjects = $derived(fields.get('agentProjects'));
   const agents = $derived({
     waiting: agentProjects.filter((project) => project.waiting).length,
     working: agentProjects.filter((project) => project.busy && !project.waiting).length,
   });
-  const splitTabIds = $derived(browser.splitTabIds);
-  const splitGroups = $derived(browser.splitGroups ?? NO_SPLIT_GROUPS);
-  const splitWeights = $derived(browser.splitWeights);
-  const liveFolders = $derived(browser.liveFolders ?? NO_LIVE_FOLDERS);
-  const footerItems = $derived(browser.sidebarFooterItems);
-  const devToolsDivider = $derived(browser.devToolsDivider);
+  const splitTabIds = $derived(fields.get('splitTabIds'));
+  const splitGroups = $derived(fields.get('splitGroups') ?? NO_SPLIT_GROUPS);
+  const splitWeights = $derived(fields.get('splitWeights'));
+  const liveFolders = $derived(fields.get('liveFolders') ?? NO_LIVE_FOLDERS);
+  const footerItems = $derived(fields.get('sidebarFooterItems'));
+  const devToolsDivider = $derived(fields.get('devToolsDivider'));
   const agentStatus = $derived(
     agentChat.status === 'error'
       ? 'error'
@@ -142,21 +144,21 @@
         ? 'running'
         : agentSession.status,
   );
-  const pageFullScreen = $derived(browser.pageFullScreen);
-  const floatingAgent = $derived(browser.agentFloating ?? false);
+  const pageFullScreen = $derived(fields.get('pageFullScreen'));
+  const floatingAgent = $derived(fields.get('agentFloating') ?? false);
   const agentVisible = $derived(agentPanelOpen && !pageFullScreen && !floatingAgent);
-  const addressInSidebar = $derived((browser.addressInSidebar ?? false) && sidebarVisible);
-  const drawnCaption = $derived(browser.drawnCaption ?? false);
-  const windowMaximized = $derived(browser.windowMaximized ?? false);
+  const addressInSidebar = $derived((fields.get('addressInSidebar') ?? false) && sidebarVisible);
+  const drawnCaption = $derived(fields.get('drawnCaption') ?? false);
+  const windowMaximized = $derived(fields.get('windowMaximized') ?? false);
   const collapsed = $derived(
-    browser.panelCollapsed ||
+    fields.get('panelCollapsed') ||
       (agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
   );
-  const bookmarksPanel = $derived(browser.bookmarksPanel ?? null);
+  const bookmarksPanel = $derived(fields.get('bookmarksPanel') ?? null);
   const bookmarksVisible = $derived(bookmarksPanel !== null && !pageFullScreen && !agentVisible);
   const sideVisible = $derived(agentVisible || bookmarksVisible);
-  const windowFullScreen = $derived(browser.windowFullScreen);
-  const windowMenu = $derived(browser.windowMenu ?? false);
+  const windowFullScreen = $derived(fields.get('windowFullScreen'));
+  const windowMenu = $derived(fields.get('windowMenu') ?? false);
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
   const edgeInset = $derived(!IS_MAC && windowMaximized ? 0 : CARD_PAGE_INSET);
@@ -304,6 +306,7 @@
   onMount(() => {
     const offState = onBrowserState((next) => {
       browser = reuseBrowserState(browser, next);
+      fields.set(browser);
       if (stateReceived) return;
       stateReceived = true;
       requestAnimationFrame(() => (animateModeChanges = true));
@@ -368,6 +371,7 @@
         {spaces}
         {activeSpaceId}
         {media}
+        tabOf={(id) => fields.tab(id)}
       />
     {/if}
     {#if toolbarHidden}
