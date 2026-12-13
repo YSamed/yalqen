@@ -10,7 +10,7 @@ import { withDebugger } from '../devtools/page-debugger.js';
 
 const MAX_ORIGINS = 20_000;
 const PAGE_SIZE = 20;
-export function storageOrigin(value: unknown): string | null {
+function storageOrigin(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 2048) return null;
   try {
     const url = new URL(value);

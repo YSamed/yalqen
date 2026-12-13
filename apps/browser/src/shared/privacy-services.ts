@@ -7,7 +7,7 @@ export const PRIVACY_SERVICES = {
 export type PrivacyService = keyof typeof PRIVACY_SERVICES;
 export type PrivacySetting = (typeof PRIVACY_SERVICES)[PrivacyService];
 
-export interface PrivacyOverride {
+interface PrivacyOverride {
   extensionId: string;
   value: boolean;
 }

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import buffers from '../../../dist/main/agent-bridge/runtime-buffer.js';
+import ring from '../../../dist/main/agent-bridge/ring-buffer.js';
 
-const { CappedMap, RingBuffer, TabRuntime, CONSOLE_LIMIT, NETWORK_LIMIT } = buffers;
+const { TabRuntime, CONSOLE_LIMIT, NETWORK_LIMIT } = buffers;
+const { CappedMap, RingBuffer } = ring;
 
 test('RingBuffer drops the oldest entry at its limit', () => {
   const ring = new RingBuffer(3);

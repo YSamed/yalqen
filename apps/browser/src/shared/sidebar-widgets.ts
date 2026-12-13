@@ -1,4 +1,4 @@
-export const SIDEBAR_WIDGET_IDS = ['media'] as const;
+const SIDEBAR_WIDGET_IDS = ['media'] as const;
 export type SidebarWidgetId = (typeof SIDEBAR_WIDGET_IDS)[number];
 
 export interface MediaInfo {

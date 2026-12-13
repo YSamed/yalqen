@@ -7,7 +7,7 @@ export const PREVIEW_SHADOW: OverlayShadow = { y: 4, blur: 10 };
 
 export type PreviewKind = 'mail' | 'calendar';
 
-export interface MailMessage {
+interface MailMessage {
   from: string;
   subject: string;
   at: number | null;
@@ -35,8 +35,8 @@ export interface PreviewRequest {
   align?: 'center' | 'top';
 }
 
-export const PREVIEW_MESSAGES = 3;
-export const PREVIEW_EVENTS = 3;
+const PREVIEW_MESSAGES = 3;
+const PREVIEW_EVENTS = 3;
 
 export function previewKind(rawUrl: string): PreviewKind | null {
   let url: URL;
@@ -146,7 +146,7 @@ export interface PreviewSize {
   height: number;
 }
 
-export const PREVIEW_GAP = 8;
+const PREVIEW_GAP = 8;
 const EDGE = 8;
 
 // A tab card centers on its row like Dia; content previews line up with the row's top.
@@ -178,7 +178,7 @@ export function validPreviewRequest(value: unknown): PreviewRequest | null {
   return rect && colors ? { tabId, url, anchor: rect, theme: colors, align } : null;
 }
 
-export interface PreviewItem {
+interface PreviewItem {
   primary: string;
   secondary: string;
   meta: string;

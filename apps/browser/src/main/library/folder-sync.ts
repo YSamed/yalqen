@@ -16,7 +16,7 @@ const POLL_MS = 30_000;
 const MAX_PINS = 200;
 const MAX_TOMBSTONES = 200;
 
-export interface SyncedPin {
+interface SyncedPin {
   url: string;
   title: string;
   group: string | null;
@@ -25,7 +25,7 @@ export interface SyncedPins {
   tabs: SyncedPin[];
   groupParents: Record<string, string>;
 }
-export interface SyncState {
+interface SyncState {
   settings: Record<string, unknown>;
   spaces: SyncedSpace[];
   pins: Record<string, SyncedPins>;

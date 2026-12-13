@@ -13,7 +13,7 @@ import { readingUrl } from '../../shared/reading-list.js';
 import { JsonFile } from '../storage/json-file.js';
 
 export const MAX_LIVE_FOLDERS = 20;
-export const REFRESH_INTERVAL_MS = 30 * 60_000;
+const REFRESH_INTERVAL_MS = 30 * 60_000;
 const FIRST_REFRESH_DELAY_MS = 15_000;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
@@ -194,7 +194,7 @@ export class LiveFolderStore {
   }
 }
 
-export type FeedFetch = (url: string, init: RequestInit) => Promise<Response>;
+type FeedFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export async function fetchFeed(fetchUrl: FeedFetch, url: string): Promise<ParsedFeed | null> {
   try {

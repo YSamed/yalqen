@@ -165,7 +165,7 @@ export type SitePromptIcon =
   | 'sparkle'
   | 'extensions';
 
-export interface SitePromptAction {
+interface SitePromptAction {
   id: string;
   label: string;
   icon: SitePromptIcon;

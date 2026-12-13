@@ -6,7 +6,7 @@ const MAX_SELECTOR = 1024;
 const MAX_VALUE = 4096;
 const POLL_MS = 100;
 
-export type FlowStep =
+type FlowStep =
   | { action: 'click'; selector: string }
   | { action: 'fill'; selector: string; value: string }
   | { action: 'press'; selector: string; key: 'Enter' }
@@ -35,7 +35,7 @@ export interface FlowObservation {
   truncated?: boolean;
   error?: string;
 }
-export interface FlowAssertionResult {
+interface FlowAssertionResult {
   kind: FlowAssertion['kind'];
   selector?: string;
   expected?: string | number;

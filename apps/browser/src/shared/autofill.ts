@@ -1,5 +1,5 @@
 export type AutofillKind = 'address' | 'card';
-export interface AutofillAddress {
+interface AutofillAddress {
   kind: 'address';
   label: string;
   givenName: string;
@@ -14,7 +14,7 @@ export interface AutofillAddress {
   email: string;
   tel: string;
 }
-export interface AutofillCard {
+interface AutofillCard {
   kind: 'card';
   label: string;
   name: string;

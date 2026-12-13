@@ -23,7 +23,7 @@ export const TOOLBAR_BUTTON_IDS = [
 ] as const;
 export type ToolbarButtonId = (typeof TOOLBAR_BUTTON_IDS)[number];
 
-export const SIDEBAR_FOOTER_ITEMS = [
+const SIDEBAR_FOOTER_ITEMS = [
   'history',
   'bookmarks',
   'spaces',

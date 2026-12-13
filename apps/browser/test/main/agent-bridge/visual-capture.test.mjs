@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import capture from '../../../dist/main/agent-bridge/visual-capture.js';
 import comparison from '../../../dist/main/agent-bridge/visual-comparison.js';
+import limits from '../../../dist/shared/visual-comparison.js';
 
 const { captureVisualPage } = capture;
-const { VisualComparisonManager, MAX_VISUAL_COMPARISON_EDGE, MAX_VISUAL_COMPARISON_IMAGE_BYTES } = comparison;
+const { VisualComparisonManager } = comparison;
+const { MAX_VISUAL_COMPARISON_EDGE, MAX_VISUAL_COMPARISON_IMAGE_BYTES } = limits;
 
 function fixture() {
   const state = {

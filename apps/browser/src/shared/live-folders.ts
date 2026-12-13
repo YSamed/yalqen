@@ -8,7 +8,7 @@ const MAX_TITLE = 200;
 const MAX_ID = 512;
 const MAX_BLOCK = 20_000;
 
-export interface FeedItem {
+interface FeedItem {
   id: string;
   title: string;
   url: string;

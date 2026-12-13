@@ -4,7 +4,7 @@ import { extensionSite, parseExtensionAccess } from '../../shared/extension-site
 import type { ExtensionManager } from './extensions.js';
 import type { AskMessage } from '../window/site-prompts.js';
 
-export interface ApprovedExtensionReload {
+interface ApprovedExtensionReload {
   current(): boolean;
   reload(): Promise<boolean>;
 }

@@ -20,7 +20,7 @@ export interface WorkspaceSummary extends SpaceView {
   count: number;
   savedAt: number;
 }
-export interface WorkspaceView {
+interface WorkspaceView {
   entries: WorkspaceSummary[];
   writable: boolean;
 }

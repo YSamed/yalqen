@@ -24,7 +24,7 @@ interface ScriptTarget {
   executeJavaScriptInIsolatedWorld(worldId: number, scripts: { code: string }[]): Promise<unknown>;
 }
 
-export interface Collected {
+interface Collected {
   token: string;
   texts: string[];
 }

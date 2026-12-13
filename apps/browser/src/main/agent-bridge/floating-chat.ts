@@ -9,7 +9,7 @@ const INSET = 12;
 const MAX_HEIGHT = 760;
 const RADIUS = 16;
 
-export interface FloatingChatOffset {
+interface FloatingChatOffset {
   right: number;
   top: number;
 }

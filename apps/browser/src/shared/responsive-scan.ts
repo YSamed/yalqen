@@ -40,7 +40,7 @@ export type ResponsiveScanErrorCode =
   | 'restore'
   | 'stale';
 
-export interface ResponsiveScanFrame {
+interface ResponsiveScanFrame {
   viewport: ResponsiveScanViewport;
   capturedAt: number;
   dataUrl: string;

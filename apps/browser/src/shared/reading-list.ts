@@ -12,7 +12,7 @@ export interface ReadingEntry {
   addedAt: number;
   read: boolean;
 }
-export interface ReadingListView {
+interface ReadingListView {
   entries: ReadingEntry[];
   writable: boolean;
 }
