@@ -96,8 +96,10 @@
     left: -4px;
   }
 
+  /* Docked at the bottom, the gap meets DevTools' tab bar, which is lighter than its panels. */
   .divider[data-tools='bottom']::before {
     bottom: -4px;
+    background: light-dark(#edf2fa, #3c3c3c);
   }
 
   .divider::after {
