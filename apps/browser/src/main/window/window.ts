@@ -26,7 +26,6 @@ import {
   NEW_TAB_URL,
   IpcChannel,
   placeSidebarFooterItem,
-  sanitizeSidebarFooterItems,
   type AnchorRect,
   type BrowserState,
   type ChromeLayout,
@@ -41,8 +40,8 @@ import {
   type WindowMaterial,
 } from '../../shared/types.js';
 import { type AgentElementRef, type AgentProviderId } from '../../shared/agent.js';
-import { isTabMode, modeFlags } from '../../shared/tab-modes.js';
-import { canBookmark, type BookmarkStore } from '../library/bookmarks.js';
+import { modeFlags } from '../../shared/tab-modes.js';
+import { type BookmarkStore } from '../library/bookmarks.js';
 import { siteIcons } from '../library/site-icons.js';
 import { storageDomain } from '../privacy/site-storage.js';
 import type { BookmarksPanelView } from '../../shared/bookmarks-panel.js';
@@ -51,7 +50,7 @@ import type { LiveFolderRefresher, LiveFolderStore } from '../library/live-folde
 import { isLiveFolderKind, LIVE_FOLDER_KINDS, liveFolderSource } from '../../shared/live-folders.js';
 import { colorSwatch } from './menu-swatch.js';
 import { shortcutAccelerator, type ShortcutId } from '../../shared/shortcuts.js';
-import { parseSpaceFile, spaceFileText, type WorkspaceStore } from '../library/workspaces.js';
+import { spaceFileText, type WorkspaceStore } from '../library/workspaces.js';
 import { DEFAULT_SPACE_ID, SPACE_ICONS, type SpaceView } from '../../shared/workspaces.js';
 import type { BookmarkImportResult, HistoryImportResult } from '../library/browser-import.js';
 import type { CertificateExceptions } from '../privacy/certificates.js';
@@ -60,17 +59,10 @@ import type { ConfirmDialog } from './confirm-dialog.js';
 import type { AutofillPicker } from './autofill-picker.js';
 import type { ImportScreen } from './import-screen.js';
 import { contextMenuTemplate } from './context-menu.js';
-import {
-  autoReloadSeconds,
-  isDevCommandId,
-  isDevCommandInput,
-  matchDevCommands,
-  overridePatch,
-} from '../devtools/dev-commands.js';
-import { devMenuTemplate } from '../devtools/dev-menu.js';
+import { autoReloadSeconds, isDevCommandInput, matchDevCommands, overridePatch } from '../devtools/dev-commands.js';
 import { isZoomCommand } from '../../shared/sidebar-menu.js';
 import { downloadCommands, downloadStatus, type DownloadActions, type DownloadStore } from '../library/downloads.js';
-import { sanitizeAnchor, type ExtensionPopup } from '../extensions/extension-popup.js';
+import { type ExtensionPopup } from '../extensions/extension-popup.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
 import { extensionsMenuTemplate, runAction, type ExtensionManager } from '../extensions/extensions.js';
 import { withBadgeDot } from '../extensions/action-api.js';
@@ -93,12 +85,11 @@ import {
 } from '../../shared/previews.js';
 import { readPreview, CALENDAR_OPEN_SCRIPT, type PreviewTab } from '../tabs/previews.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
-import { isPeekable } from '../tabs/popups.js';
 import { keepsAwake } from '../tabs/keep-awake.js';
 import type { SitePrompts } from './site-prompts.js';
 import { createOverlayView } from './overlay-view.js';
-import { validTooltip } from '../../shared/tooltip.js';
 import { PageNotice } from './page-notice.js';
+import { runWindowAction, type WindowActionContext } from './window-actions.js';
 import { AgentControl } from '../agent-bridge/agent-control.js';
 import type { ActionWindow } from '../agent-bridge/action-runner.js';
 import type { Verification } from '../agent-bridge/verification.js';
@@ -106,31 +97,17 @@ import { formatLocation } from '../agent-bridge/component-source.js';
 import { pageFrame } from './page-layout.js';
 import { permissionOrigin, type PermissionStore } from '../privacy/permissions.js';
 import type { PersistChange, SavedTab, SavedWindow } from '../tabs/persistence.js';
-import { blockedPopupsTemplate } from '../tabs/popups.js';
 import { Preconnector } from '../address-bar/preconnect.js';
 import type { RepoPrompt } from '../app/repo-prompt.js';
 import type { DefaultBrowserCardAction } from '../pages/internal-navigation.js';
 import type { ChatPreferenceStore } from '../agent-bridge/chat-preferences.js';
-import {
-  exportBookmarksWithDialog,
-  exportSpaceWithDialog,
-  exportSpacesWithDialog,
-  importBookmarksWithDialog,
-  importHistoryWithDialog,
-  importSpaceWithDialog,
-} from './import-dialogs.js';
+import { exportBookmarksWithDialog, exportSpaceWithDialog, importBookmarksWithDialog } from './import-dialogs.js';
 import { printPage, savePdfFile, saveScreenshotFile } from './page-capture.js';
 import { CAPTURE_AREA_SCRIPT, CAPTURE_AREA_WORLD_ID, captureRect } from './capture-area.js';
 import { showCertificateDetails } from '../privacy/certificate-details.js';
 import { saveOfflinePage, openLocalFiles } from './page-files.js';
-import {
-  folderMenuTemplate,
-  libraryMenuTemplate,
-  profileMenuTemplate,
-  siteInfoMenu,
-  tabMenuTemplate,
-} from './window-menus.js';
-import { darkApplies, darkChoicePatch, darkMayApply } from '../library/boosts.js';
+import { folderMenuTemplate, siteInfoMenu, tabMenuTemplate } from './window-menus.js';
+import { darkApplies, darkMayApply } from '../library/boosts.js';
 import { SEARCH_ENGINES, buildSearchUrl, resolveSearchEngine, type SearchEngine } from '../address-bar/search.js';
 import type { SettingsStore } from '../app/settings.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
@@ -318,6 +295,7 @@ export class YalqenWindow {
   private menuBarSlide = RESTING_SLIDE;
   private menuBarInset = 0;
   private titleBarSurfaceTone: 'light' | 'dark' | null = null;
+  private actionContext: WindowActionContext | null = null;
   private menuBarTimer: NodeJS.Timeout | null = null;
   readonly window: BaseWindow;
   readonly tabs: TabManager;
@@ -2096,373 +2074,38 @@ export class YalqenWindow {
       this.app.openWindow({ from: this }).handleAction(action);
       return;
     }
-    const tabs = this.tabs;
-    const app = this.app;
-    switch (action.type) {
-      case 'new-tab':
-        tabs.openInActiveMode(action.url);
-        break;
-      case 'open-chat-link':
-        if (isPeekable(action.url)) tabs.openChatLink(action.url);
-        break;
-      case 'set-tab-mode':
-        if (isTabMode(action.mode) && tabs.activeTabId) void tabs.setMode(tabs.activeTabId, action.mode);
-        break;
-      case 'activate-tab':
-        tabs.activate(action.id, action.animate === true);
-        break;
-      case 'switch-space':
-        tabs.switchSpace(action.id);
-        break;
-      case 'create-space':
-        this.createSpace();
-        break;
-      case 'import-space':
-        if (this.isPrivate || this.webApp) break;
-        void importSpaceWithDialog(this.window, (text) => {
-          const file = parseSpaceFile(text);
-          if (file?.isDefault) {
-            this.tabs.importIntoSpace(file.window, DEFAULT_SPACE_ID);
-            return DEFAULT_SPACE_ID;
-          }
-          const id = app.workspaces.importText(text);
-          if (id) app.spacesChanged();
-          return id;
-        }).then((id) => id !== null && !this.window.isDestroyed() && this.tabs.switchSpace(id));
-        break;
-      case 'export-spaces':
-        if (this.isPrivate || this.webApp) break;
-        void exportSpacesWithDialog(this.window, this.spaceFiles());
-        break;
-      case 'open-space-menu':
-        this.openSpaceMenu(action.id);
-        break;
-      case 'open-sidebar-context-menu':
-        this.openSidebarContextMenu();
-        break;
-      case 'select-tab':
-        tabs.selectTab(action.id, action.mode);
-        break;
-      case 'clear-tab-selection':
-        tabs.clearSelection();
-        break;
-      case 'close-selected-tabs':
-        void tabs.closeSelected();
-        break;
-      case 'clean-tabs':
-        void tabs.cleanTabs();
-        break;
-      case 'rename-tab-group':
-        if (!tabs.renameGroup(action.name, action.next)) this.notice.show([t('tabGroups.failed')]);
-        break;
-      case 'toggle-tab-group':
-        tabs.toggleGroup(action.name);
-        break;
-      case 'move-tab-to-group':
-        tabs.setTabGroup(action.id, action.name);
-        break;
-      case 'move-tab-group':
-        tabs.moveGroup(action.name, action.parent);
-        break;
-      case 'reorder-tab-group':
-        tabs.reorderGroup(action.name, action.target, action.after);
-        break;
-      case 'open-folder-menu':
-        this.openFolderMenu(action.name);
-        break;
-      case 'add-live-folder':
-        this.addLiveFolder(action.kind, action.input);
-        break;
-      case 'toggle-live-folder':
-        if (!this.isPrivate && this.app.liveFolders.toggle(action.id)) this.app.liveFoldersChanged();
-        break;
-      case 'refresh-live-folder':
-        if (!this.isPrivate) void this.app.liveFolderRefresher.refresh([action.id]);
-        break;
-      case 'open-live-folder-menu':
-        this.openLiveFolderMenu(action.id);
-        break;
-      case 'open-live-item': {
-        const url = this.isPrivate ? null : this.app.liveFolders.open(action.id, action.itemId);
-        if (url) {
-          tabs.openOrActivate(url);
-          this.app.liveFoldersChanged();
-        }
-        break;
-      }
-      case 'close-tab':
-        tabs.close(action.id);
-        break;
-      case 'toggle-mute':
-        tabs.toggleMute(action.id);
-        break;
-      case 'toggle-media':
-        tabs.toggleMedia(action.id);
-        break;
-      case 'show-tooltip': {
-        const tooltip = validTooltip(action.tooltip);
-        if (tooltip) this.tooltip.show(tooltip);
-        break;
-      }
-      case 'show-preview':
-        this.showPreview(action.preview);
-        break;
-      case 'leave-preview':
-        this.preview.release();
-        break;
-      case 'hide-preview':
-        this.preview.hide();
-        break;
-      case 'hide-tooltip':
-        this.tooltip.hide();
-        break;
-      case 'seek-media':
-        tabs.seekMedia(action.id, action.seconds);
-        break;
-      case 'skip-media':
-        tabs.skipMedia(action.id, action.direction);
-        break;
-      case 'open-tab-menu':
-        this.openTabMenu(action.id);
-        break;
-      case 'open-favorite':
-        if (this.app.favorites.has(action.url)) tabs.openOrActivate(action.url);
-        break;
-      case 'open-favorite-menu':
-        if (!this.isPrivate && this.app.favorites.has(action.url))
-          this.popup([{ label: t('window.removeFavorite'), click: () => this.toggleFavorite(action.url) }]);
-        break;
-      case 'move-tab':
-        tabs.move(action.id, action.toIndex);
-        break;
-      case 'move-row':
-        tabs.moveRow(action.id, action.target, action.after === true);
-        break;
-      case 'preview-split':
-        tabs.previewSplit(action.id, action.side);
-        break;
-      case 'split-tab':
-        tabs.splitWithActive(action.id, action.side);
-        break;
-      case 'split-new-tab':
-        tabs.splitWithNewTab();
-        break;
-      case 'split-into':
-        tabs.splitInto(action.id, action.target);
-        break;
-      case 'navigate':
-        this.openInput(action.input);
-        break;
-      case 'go-home':
-        this.goHome();
-        break;
-      case 'go-back':
-        this.goInHistory('back');
-        break;
-      case 'go-forward':
-        this.goInHistory('forward');
-        break;
-      case 'reload':
-        tabs.reload();
-        break;
-      case 'resize-split':
-        tabs.resizeSplit(action.index, action.x);
-        break;
-      case 'resize-devtools':
-        tabs.resizeDevTools(action.position);
-        break;
-      case 'open-dev-menu': {
-        const tab = tabs.snapshotFor();
-        if (!tab) break;
-        this.popup(
-          devMenuTemplate(tab, {
-            run: (id) => this.runDevCommand(id),
-            copyEpisode: (id) => clipboard.writeText(t('devMenu.episodePrompt', { id })),
-            fixEpisode: () => void this.fixAgentEpisode(tab.id),
-            copyPlaywrightTest: (id) => {
-              const source = tabs.agentPlaywrightTest(id);
-              if (source) clipboard.writeText(source);
-            },
-          }),
-        );
-        break;
-      }
-      case 'dev-command':
-        if (isDevCommandId(action.id)) this.runDevCommand(action.id);
-        break;
-      case 'resize-device':
-        tabs.resizeDevice({ width: Number(action.width), height: Number(action.height) });
-        break;
-      case 'set-device-scale-factor':
-        tabs.setDeviceScaleFactor(Number(action.value));
-        break;
-      case 'stop':
-        tabs.stop();
-        break;
-      case 'reset-zoom':
-        tabs.zoom(0);
-        break;
-      case 'open-blocked-popups': {
-        const origin = permissionOrigin(tabs.activeUrl);
-        const blocked = tabs.blockedPopups();
-        if (!origin || blocked.length === 0) break;
-        const template = blockedPopupsTemplate(new URL(origin).host, blocked, {
-          open: (url) => tabs.openBlockedPopup(url),
-          allowSite: () => {
-            app.permissionsFor(tabs.activeSession(), tabs.activeIsPrivate)?.set(origin, ['popups'], 'allow');
-            tabs.clearBlockedPopups();
-          },
-        });
-        this.popup(template);
-        break;
-      }
-      case 'open-site-info':
-        void this.openSiteInfo(action.anchor ? sanitizeAnchor(action.anchor) : null);
-        break;
-      case 'toggle-panel':
-        app.updateSettings({ panelCollapsed: !app.settings.get().panelCollapsed });
-        break;
-      case 'toggle-agent-panel':
-        this.toggleAgentPanel();
-        break;
-      case 'set-agent-floating':
-        if (typeof action.floating === 'boolean') app.updateSettings({ agentFloating: action.floating });
-        break;
-      case 'move-floating-chat':
-        if (Number.isFinite(action.dx) && Number.isFinite(action.dy)) this.floatingChat.moveBy(action.dx, action.dy);
-        break;
-      case 'window-control':
-        if (action.control === 'close') this.window.close();
-        else if (action.control === 'exit-full-screen' && this.window.isFullScreen()) this.toggleFullScreen();
-        else if (action.control === 'minimize') this.window.minimize();
-        else if (action.control === 'toggle-maximize' && this.window.isMaximized()) this.window.unmaximize();
-        else if (action.control === 'toggle-maximize') this.window.maximize();
-        break;
-      case 'open-address':
-        this.openAddress();
-        break;
-      case 'open-sidebar-menu':
-        if (['tabs', 'chats', 'spaces', 'downloads'].includes(action.kind))
-          void this.openSidebarMenu(
-            action.kind,
-            sanitizeAnchor(action.anchor),
-            action.footer ? sanitizeAnchor(action.footer) : null,
-          );
-        break;
-      case 'set-sidebar-footer-items':
-        app.updateSettings({ sidebarFooterItems: sanitizeSidebarFooterItems(action.items, []) });
-        break;
-      case 'open-profile-menu':
-        this.popup(
-          profileMenuTemplate(
-            {
-              newWindow: () => app.openWindow({ from: this }),
-              newPrivateWindow: () => app.openWindow({ isPrivate: true, from: this }),
-              newPrivateTab: () => tabs.open(NEW_TAB_URL, { isPrivate: true }),
-              newDeveloperWindow: () => app.openWindow({ developer: true, from: this }),
-              openSettings: () => tabs.openSettings(),
-            },
-            {
-              currentId: app.persistentProfiles.id,
-              profiles: app.persistentProfiles.view().profiles,
-              open: (id) => {
-                void app.persistentProfiles.run('open', id, undefined).then(({ error }) => {
-                  if (error)
-                    void dialog.showMessageBox(this.window, { type: 'error', message: t(`profiles.${error}`) });
-                });
-              },
-              manage: () => tabs.openSettings('advanced#profiles'),
-            },
-            {
-              current: this.profile,
-              switch: (profile) => {
-                if (profile !== this.profile) app.switchProfile(profile, this);
-              },
-            },
-          ),
-        );
-        break;
-      case 'toggle-bookmark': {
-        const page = tabs.activePage();
-        if (page) app.toggleBookmark(page.url, page.title);
-        break;
-      }
-      case 'toggle-site-dark': {
-        const url = tabs.activeUrl;
-        if (this.isPrivate || !/^https?:/.test(url)) break;
-        const settings = app.settings.get(),
-          dark = !darkApplies(settings, url),
-          patch = darkChoicePatch(settings, url, dark === settings.darkSites ? 'default' : dark ? 'always' : 'never');
-        if (patch) app.updateSettings(patch);
-        break;
-      }
-      case 'toggle-bookmarks-panel':
-        this.toggleBookmarksPanel();
-        break;
-      case 'open-bookmark':
-        if (typeof action.url === 'string' && canBookmark(action.url)) tabs.openPage(action.url);
-        break;
-      case 'edit-bookmark':
-        if ([action.id, action.title, action.url].every((value) => typeof value === 'string'))
-          app.runBookmarksCommand(
-            'rename',
-            new URLSearchParams({ id: action.id, title: action.title, url: action.url.trim() }),
-          );
-        break;
-      case 'rename-bookmark-folder':
-        if (typeof action.id === 'string' && typeof action.title === 'string' && action.title.trim())
-          app.runBookmarksCommand('rename-folder', new URLSearchParams({ id: action.id, title: action.title }));
-        break;
-      case 'open-bookmarks-page':
-        tabs.openBookmarks();
-        break;
-      case 'open-bookmarks-menu':
-        if (app.settings.get().bookmarksPanel && !this.webApp) {
-          this.toggleBookmarksPanel();
-          break;
-        }
-        this.popup(
-          libraryMenuTemplate(app.bookmarks, {
-            open: (url) => tabs.navigate(url),
-            showAll: () => tabs.openBookmarks(),
-            importBookmarks: (file) => void importBookmarksWithDialog(this.window, app.importBookmarks, file),
-            importHistory: (file) => void importHistoryWithDialog(this.window, app.importHistory, file),
-            exportBookmarks: () => void exportBookmarksWithDialog(this.window, app.bookmarks),
-          }),
-        );
-        break;
-      case 'install-update':
-        app.installUpdate();
-        break;
-      case 'open-extensions-menu':
-        this.openExtensionsMenu(sanitizeAnchor(action.anchor));
-        break;
-      case 'open-site-prompt':
-        this.app.sitePrompts.open(this.tabs.activeContents(), sanitizeAnchor(action.anchor), action.auto === true);
-        break;
-      case 'close-site-prompt':
-        this.app.sitePrompts.close(this.window);
-        break;
-      case 'set-titlebar-tone':
-        this.titleBarSurfaceTone = action.tone === 'light' || action.tone === 'dark' ? action.tone : null;
+    this.actionContext ??= this.createActionContext();
+    runWindowAction(this.actionContext, action);
+  }
+
+  private createActionContext(): WindowActionContext {
+    return {
+      owner: this,
+      app: this.app,
+      tabs: this.tabs,
+      notice: this.notice,
+      tooltip: this.tooltip,
+      preview: this.preview,
+      popup: (template) => this.popup(template),
+      createSpace: () => this.createSpace(),
+      spaceFiles: () => this.spaceFiles(),
+      openSpaceMenu: (id) => this.openSpaceMenu(id),
+      openSidebarContextMenu: () => this.openSidebarContextMenu(),
+      openFolderMenu: (name) => this.openFolderMenu(name),
+      addLiveFolder: (kind, input) => this.addLiveFolder(kind, input),
+      openLiveFolderMenu: (id) => this.openLiveFolderMenu(id),
+      showPreview: (value) => this.showPreview(value),
+      openTabMenu: (id) => this.openTabMenu(id),
+      toggleFavorite: (url) => this.toggleFavorite(url),
+      openInput: (input) => this.openInput(input),
+      goInHistory: (direction) => this.goInHistory(direction),
+      openSiteInfo: (anchor) => this.openSiteInfo(anchor),
+      openExtensionsMenu: (anchor) => this.openExtensionsMenu(anchor),
+      setTitleBarTone: (tone) => {
+        this.titleBarSurfaceTone = tone;
         this.applyTitleBarTheme();
-        break;
-      case 'open-history':
-        tabs.openHistory();
-        break;
-      case 'toggle-translation':
-        tabs.toggleTranslation();
-        break;
-      case 'open-app-menu': {
-        if (IS_MAC) break;
-        const menu = Menu.getApplicationMenu();
-        if (menu && !this.window.isDestroyed()) menu.popup({ window: this.window });
-        break;
-      }
-      case 'open-settings':
-        tabs.openSettings();
-        break;
-    }
+      },
+    };
   }
 
   private async openSiteInfo(anchor: AnchorRect | null): Promise<void> {
