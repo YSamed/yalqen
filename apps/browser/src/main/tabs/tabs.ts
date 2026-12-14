@@ -28,7 +28,6 @@ import {
   type TabSnapshot,
 } from '../../shared/types.js';
 import { withoutHash } from '../address-bar/url.js';
-import { unreadCount } from '../../shared/unread.js';
 import { leavesFavoriteSite, leavesPinnedSite } from './pinned-home.js';
 import { previewKind } from '../../shared/previews.js';
 import { PREVIEW_WORLD_ID, type PreviewTab } from './previews.js';
@@ -45,19 +44,12 @@ import { canViewSource } from '../devtools/page-export.js';
 import { NO_OVERRIDES, hasOverrides } from '../devtools/page-overrides.js';
 import type { HeaderValue, PausedRequest } from '../devtools/request-rules.js';
 import { newTraceparent } from '../agent-bridge/tracing.js';
-import { isSameVisit } from '../library/history.js';
-import { ERR_ABORTED, errorPageScript, isCertificateError } from '../pages/error-page.js';
-import { PROCEED_THREAT_URL, type ThreatGuard } from '../privacy/threat-guard.js';
-import { t } from '../../shared/i18n.js';
+import { type ThreatGuard } from '../privacy/threat-guard.js';
 import {
-  internalNavigation,
-  isAllowedFrom,
   type UpdateCardAction,
   type DefaultBrowserCardAction,
   type InternalNavigation,
 } from '../pages/internal-navigation.js';
-import { PROCEED_URL } from '../privacy/certificates.js';
-import { PROCEED_HTTP_URL } from '../privacy/https-only.js';
 import { MEASURE_STORAGE_SCRIPT, parseStorageUsage, type StorageUsage } from '../privacy/site-data.js';
 import { securityState } from '../privacy/site-info.js';
 import { shouldArchive } from './auto-archive.js';
@@ -67,13 +59,14 @@ import { PagePlacement, devToolsSizeAt, type PaneSlot } from './page-placement.j
 import { DOCK_SIDE_HOOK, dockSideFromMessage } from './devtools-dock.js';
 import { resizeWeights } from '../../shared/split-layout.js';
 import type { PersistChange, SavedGroups, SavedTab, SavedWindow } from './persistence.js';
-import { isActivation, mayOpenWindow, opensInPlace, opensPeek, recordBlocked } from './popups.js';
 import { captureHistory, createTab, liveContents, savedTab, type Tab } from './tab.js';
+import { createPageView } from './page-view.js';
+import { attachTabListeners, tryFocusSearch, type Listen, type TabListenerContext } from './tab-listeners.js';
 import { mirrorOrder, type MirrorChange, type MirrorState, type MirrorTab } from './shared-tabs.js';
 import { edgeColor } from './page-color.js';
 import { checkBeforeUnload } from './before-unload.js';
 import { keepsPlaying, TabFreezer } from './tab-freezer.js';
-import { answerPausedRequest, needsDebugger, pushOverrides, releaseDebugger, rulesFor } from './tab-overrides.js';
+import { needsDebugger, pushOverrides, releaseDebugger } from './tab-overrides.js';
 import { observeTab, unobserveTab } from './tab-agent.js';
 import { captureReference, captureSelection, highlightSelector, startPicking, type PickSession } from './tab-picker.js';
 import type { ReferenceCapture } from '../agent-bridge/reference.js';
@@ -116,29 +109,13 @@ import { selectTabIds, moveTabSelection, type TabSelectionMode } from '../../sha
 import { TabTranslation } from './tab-translation.js';
 import { certificateChainFor, type CertificateDetails } from '../privacy/certificate-details.js';
 import { stepZoom } from './zoom.js';
-import { appLinkScheme } from '../privacy/app-links.js';
 import { MAX_CLOSED_TABS } from './closed-tabs.js';
 import { modeFlags, modeOf, type TabMode } from '../../shared/tab-modes.js';
 import { tabForBookmark } from '../../shared/bookmarks-panel.js';
 
 const STORAGE_WORLD_ID = 1001;
-const MAX_PINCH_ZOOM = 3;
-const NO_PAGE_DRAG_CSS = '* { -webkit-app-region: no-drag !important; }';
 // Lets the page paint its top edge before the toolbar samples it.
 const PAGE_COLOR_DELAYS_MS = [300, 1500];
-// Samples at most this often while the page scrolls, plus once after it stops.
-const SCROLL_COLOR_INTERVAL_MS = 120;
-const SCROLL_COLOR_SETTLE_MS = 200;
-const SCROLL_KEYS = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
-
-type Listen = WebContents['on'];
-
-export function focusNewTabSearch(contents: WebContents): void {
-  contents.focus();
-  contents
-    .executeJavaScript("{ const field = document.getElementById('q'); field?.focus(); field?.select(); }")
-    .catch(() => undefined);
-}
 
 interface TabManagerOptions {
   newTabOverride?: () => string | null;
@@ -217,21 +194,8 @@ interface TabManagerOptions {
 
 export type DetachedTab = Tab;
 
-export const DARK_START_ARG = '--yalqen-dark-start';
-
-function pageWebPreferences(preload: string, darkStart: boolean) {
-  return {
-    preload,
-    sandbox: true,
-    contextIsolation: true,
-    nodeIntegration: false,
-    additionalArguments: darkStart ? [DARK_START_ARG] : [],
-  };
-}
-
-export function createPageView(preload: string, session: Session, darkStart = false): WebContentsView {
-  return new WebContentsView({ webPreferences: { ...pageWebPreferences(preload, darkStart), session } });
-}
+export { DARK_START_ARG, createPageView } from './page-view.js';
+export { focusNewTabSearch } from './tab-listeners.js';
 
 interface GroupState {
   collapsed: Set<string>;
@@ -288,6 +252,7 @@ export class TabManager {
   private readonly navigations = new WeakMap<Tab, number>();
   private selected = new Set<TabId>();
   private selectionAnchor: TabId | null = null;
+  private listeners: TabListenerContext | null = null;
 
   constructor(private readonly options: TabManagerOptions) {
     this.freezer = new TabFreezer({
@@ -2804,35 +2769,6 @@ export class TabManager {
     this.changed('lazy');
   }
 
-  // Mid-scroll, a color must show in two reads in a row, so content sliding under the toolbar does not flicker it.
-  private scrollColorSampler(tab: Tab, view: WebContentsView): () => void {
-    let capturing = false;
-    let lastCapture = 0;
-    let candidate: string | null | undefined;
-    let trailing: ReturnType<typeof setTimeout> | undefined;
-    const capture = (settled: boolean) => {
-      if (tab.id !== this.activeId) return;
-      if (capturing) {
-        if (settled) trailing = setTimeout(() => capture(true), SCROLL_COLOR_INTERVAL_MS);
-        return;
-      }
-      capturing = true;
-      lastCapture = Date.now();
-      void this.readPageColor(tab, view)
-        .then((color) => {
-          if (color === undefined) return;
-          if (settled || color === candidate) this.setPageColor(tab, color);
-          candidate = color === tab.pageColor ? undefined : color;
-        })
-        .finally(() => (capturing = false));
-    };
-    return () => {
-      clearTimeout(trailing);
-      trailing = setTimeout(() => capture(true), SCROLL_COLOR_SETTLE_MS);
-      if (Date.now() - lastCapture >= SCROLL_COLOR_INTERVAL_MS) capture(false);
-    };
-  }
-
   private attachListeners(tab: Tab, view: WebContentsView): void {
     const contents = view.webContents;
     const disposers: (() => void)[] = [];
@@ -2844,374 +2780,91 @@ export class TabManager {
     tab.detachListeners = () => {
       for (const dispose of disposers) dispose();
     };
-    this.listenForInput(tab, view, listen);
-    this.listenForPageChrome(tab, view, listen);
-    this.listenForWindowRequests(tab, contents, listen);
-    this.listenForPageState(tab, view, listen);
-    this.listenForLoads(tab, view, listen, disposers);
-  }
-
-  private listenForInput(tab: Tab, view: WebContentsView, listen: Listen): void {
-    const contents = view.webContents;
-    const sampleAfterScroll = this.scrollColorSampler(tab, view);
-    listen('before-input-event', (_event, input) => {
-      const modifier = input.control || input.meta || input.alt || input.shift;
-      if (input.type === 'keyDown' && input.key === 'Escape' && !modifier && tab.loading) contents.stop();
-      if (input.type === 'keyDown' && SCROLL_KEYS.has(input.key)) sampleAfterScroll();
-    });
-    // A left-button drag covers the scrollbar thumb.
-    listen('input-event', (_event, input) => {
-      if (input.type === 'mouseWheel' || (input.type === 'mouseMove' && input.modifiers?.includes('leftbuttondown'))) {
-        sampleAfterScroll();
-      }
-    });
-
-    const allowPinch = () => void contents.setVisualZoomLevelLimits(1, MAX_PINCH_ZOOM).catch(() => {});
-    allowPinch();
-    listen('did-navigate', allowPinch);
-
-    const activatePane = () => {
-      if (tab.id === this.activeId || !this.shown.includes(tab)) return;
-      this.activeId = tab.id;
-      this.selectionAnchor = tab.id;
-      this.changed();
-    };
-    listen('focus', activatePane);
-
-    listen('ipc-message', (event, channel, direction) => {
-      // A pane that already holds focus fires no focus event, so a press must activate it too.
-      if (channel === PageChannel.pointerDown) return activatePane();
-      if (channel !== PageChannel.swipe || event.senderFrame !== contents.mainFrame || tab.id !== this.activeId) return;
-      if (direction === 'back' || direction === 'forward') this.options.onPageSwipe(direction);
-    });
-
-    listen('zoom-changed', (_event, direction) => this.zoomView(tab, view, direction === 'in' ? 1 : -1));
+    attachTabListeners(this.listenerContext(), tab, view, listen, disposers);
   }
 
   focusPendingSearch(): void {
     const tab = this.active();
-    if (tab && this.searchFocusPending.get(tab.id) === 'ready') this.tryFocusSearch(tab, false);
+    if (tab && this.searchFocusPending.get(tab.id) === 'ready') tryFocusSearch(this.listenerContext(), tab, false);
   }
 
-  private tryFocusSearch(tab: Tab, retryOnWindowFocus: boolean): void {
-    const contents = liveContents(tab);
-    const wanted = contents !== null && tab.id === this.activeId && tab.url === NEW_TAB_URL;
-    const windowFocused = this.options.window.isFocused();
-    const allowed = windowFocused && (this.options.mayFocusPage?.() ?? true);
-    if (wanted && !windowFocused && retryOnWindowFocus) {
-      this.searchFocusPending.set(tab.id, 'ready');
-      return;
-    }
-    this.searchFocusPending.delete(tab.id);
-    if (wanted && allowed) focusNewTabSearch(contents);
-  }
-
-  private listenForPageChrome(tab: Tab, view: WebContentsView, listen: Listen): void {
-    const contents = view.webContents;
-    listen('dom-ready', () => {
-      if (this.searchFocusPending.get(tab.id) === 'loading') this.tryFocusSearch(tab, true);
-      this.syncNewTabMarkColor(tab);
-      // Electron honors -webkit-app-region in pages (Chrome ignores it), so sites built for their own desktop apps turn into window drag areas.
-      void contents.insertCSS(NO_PAGE_DRAG_CSS, { cssOrigin: 'user' }).catch(() => {});
-    });
-    listen('did-navigate', (_event, url) => {
-      tab.edited = false;
-      tab.interacted = false;
-      view.setBackgroundColor(this.pageBackground(url));
-      const factor = this.options.zoomFor(url, tab.isPrivate);
-      if (Math.abs(contents.getZoomFactor() - factor) > 0.001) contents.setZoomFactor(factor);
-    });
-
-    listen('context-menu', (_event, params) => this.options.onContextMenu(contents, params));
-
-    listen('found-in-page', (_event, result) => {
-      if (tab.id !== this.activeId || result.matches === undefined) return;
-      this.options.onFindResult({ active: result.activeMatchOrdinal ?? 0, matches: result.matches });
-    });
-
-    listen('enter-html-full-screen', () => {
-      this.fullScreenId = tab.id;
-      this.showVisible();
-      this.options.onHtmlFullScreenChange(tab.id, true);
-    });
-    listen('leave-html-full-screen', () => {
-      if (this.fullScreenId === tab.id) {
-        this.fullScreenId = null;
-        this.showVisible();
-      }
-      this.options.onHtmlFullScreenChange(tab.id, false);
-    });
-  }
-
-  private listenForWindowRequests(tab: Tab, contents: WebContents, listen: Listen): void {
-    listen('will-prevent-unload', (event) => {
-      if (event.defaultPrevented) return;
-      if (!tab.interacted || this.options.confirmUnload(tab)) event.preventDefault();
-    });
-    listen('will-navigate', (event) => {
-      if (this.routeAppNavigation(tab, event.url)) {
-        event.preventDefault();
-        return;
-      }
-      if (this.keepsPinnedHome(tab, event.url)) {
-        event.preventDefault();
-        this.leavePinned(tab, event.url);
-        return;
-      }
-      // Only a click peeks: a favorite that sends itself to a login page must load it in place.
-      if (mayOpenWindow(tab.activatedAt, Date.now(), false) && this.peeksFromFavorite(tab, event.url)) {
-        event.preventDefault();
-        this.options.onPeek(event.url, tab.isPrivate, tab.developer);
-        return;
-      }
-      const navigation = internalNavigation(event.url);
-      if (navigation) {
-        event.preventDefault();
-        if (isAllowedFrom(navigation, contents.getURL())) this.runInternalNavigation(tab, contents, navigation);
-        return;
-      }
-      const upgraded = this.options.upgradeHttp(event.url);
-      if (!upgraded) return;
-      event.preventDefault();
-      tab.upgrade = { https: upgraded, http: event.url };
-      void contents.loadURL(upgraded);
-    });
-    listen('input-event', (_event, input) => {
-      if (input.type === 'mouseDown') this.options.onPagePress?.();
-      if (isActivation(input.type)) {
-        tab.activatedAt = Date.now();
-        tab.interacted = true;
-      }
-      if (input.type === 'char') tab.edited = true;
-    });
-    contents.setWindowOpenHandler(({ url, disposition, features }) => {
-      if (appLinkScheme(url)) {
-        this.options.onAppLink?.(contents, url, tab.isPrivate);
-        return { action: 'deny' };
-      }
-      if (
-        mayOpenWindow(
-          tab.activatedAt,
-          Date.now(),
-          this.options.popupsAllowed(contents.getURL(), tab.isPrivate, contents.session),
-        )
-      ) {
-        tab.activatedAt = 0;
-        const leavesHome =
-          disposition === 'foreground-tab' &&
-          features === '' &&
-          ((this.keepsPinnedHome(tab, url) && this.peeksLinks(tab)) || this.peeksFromFavorite(tab, url));
-        if (opensPeek(disposition, features, url) || leavesHome) {
-          this.options.onPeek(url, tab.isPrivate, tab.developer);
-          return { action: 'deny' };
-        }
-        if (opensInPlace(url) && !this.options.upgradeHttp(url)) {
-          // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
-          const webPreferences = pageWebPreferences(this.options.pagePreload, this.options.darkStart?.() ?? false);
-          return {
-            action: 'allow',
-            outlivesOpener: true,
-            overrideBrowserWindowOptions: { webPreferences },
-            createWindow: (options) =>
-              this.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences),
-          };
-        }
-        this.open(url, { isPrivate: tab.isPrivate, developer: tab.developer });
-        return { action: 'deny' };
-      }
-      tab.blockedPopups = recordBlocked(tab.blockedPopups, url);
-      this.changed();
-      return { action: 'deny' };
-    });
-  }
-
-  private listenForPageState(tab: Tab, view: WebContentsView, listen: Listen): void {
-    const contents = view.webContents;
-    listen('destroyed', () => {
-      setImmediate(() => {
-        if (tab.view !== view || this.find(tab.id) !== tab) return;
-        tab.detachListeners = null;
-        this.destroyView(tab);
-        this.close(tab.id);
-      });
-    });
-    listen('page-title-updated', (_event, title) => {
-      if (tab.url === contents.getURL()) this.options.onVisitTitle(tab.visitId, title);
-      if (this.media?.tabId === tab.id) void this.refreshMedia(tab.id);
-      const unread = unreadCount(contents.getURL(), title, tab.unread);
-      if (tab.title === title && tab.unread === unread) return;
-      tab.title = title;
-      tab.unread = unread;
-      this.changed('lazy');
-    });
-    listen('page-favicon-updated', (_event, favicons) => {
-      const faviconUrl = favicons[0] ?? null;
-      if (faviconUrl && tab.url === contents.getURL()) this.options.onVisitFavicon(tab.visitId, faviconUrl);
-      if (tab.faviconUrl === faviconUrl) return;
-      tab.faviconUrl = faviconUrl;
-      this.changed('lazy');
-    });
-    listen('did-start-loading', () => {
-      if (!tab.loading) tab.loadingSince = Date.now();
-      tab.loading = true;
-      this.changed();
-    });
-    listen('did-stop-loading', () => {
-      tab.loading = false;
-      tab.loadingSince = null;
-      this.syncAgentFor(tab, tab.url);
-      this.options.onVisitTitle(tab.visitId, contents.getTitle());
-      this.freezer.maybeFreeze(tab);
-      this.changed();
-    });
-    listen('audio-state-changed', ({ audible }) => {
-      if (audible || tab.soundAt) tab.soundAt = Date.now();
-      if (audible) this.media = { tabId: tab.id, info: null, updatedAt: Date.now() };
-      const read = this.media?.tabId === tab.id ? this.refreshMedia(tab.id) : Promise.resolve();
-      if (!audible) void read.then(() => this.freezer.freezeAfterGap(tab));
-      this.changed();
-    });
-    listen('media-started-playing', () => {
-      tab.playingMedia++;
-    });
-    listen('media-paused', () => {
-      tab.playingMedia = Math.max(0, tab.playingMedia - 1);
-      if (tab.soundAt) tab.soundAt = Date.now();
-      this.freezer.freezeAfterGap(tab);
-    });
-    listen('did-navigate', () => {
-      tab.playingMedia = 0;
-      tab.soundAt = 0;
-      tab.pip = false;
-    });
-    listen('devtools-closed', () => {
-      this.devToolsEnded(tab);
-      this.freezer.maybeFreeze(tab);
-    });
-    listen('did-start-navigation', ({ url, isMainFrame, isSameDocument }) => {
-      if (isMainFrame) this.options.threatGuard?.navigating(contents, url);
-      if (!isMainFrame || isSameDocument) return;
-      this.navigations.set(tab, (this.navigations.get(tab) ?? 0) + 1);
-      this.syncAgentFor(tab, url);
-      const hadTranslationState = tab.translation !== 'idle' || tab.pageLanguage !== null;
-      this.translation.reset(tab);
-      if (tab.blockedPopups.length === 0 && !hadTranslationState) return;
-      tab.blockedPopups = [];
-      this.changed();
-    });
-  }
-
-  private listenForLoads(tab: Tab, view: WebContentsView, listen: Listen, disposers: (() => void)[]): void {
-    const contents = view.webContents;
-    listen('will-redirect', (event) => {
-      if (!event.isMainFrame) return;
-      if (this.routeAppNavigation(tab, event.url)) {
-        event.preventDefault();
-        return;
-      }
-      if (this.keepsPinnedHome(tab, event.url)) {
-        event.preventDefault();
-        this.leavePinned(tab, event.url);
-        return;
-      }
-      if (!this.options.upgradeHttp(event.url)) return;
-      event.preventDefault();
-      const http = event.url;
-      void this.options.confirmHttpRedirect(http, contents).then((follow) => {
-        if (!follow || tab.view !== view || contents.isDestroyed()) return;
-        const load = () => {
-          if (tab.view !== view || contents.isDestroyed()) return;
-          tab.upgrade = null;
-          void contents.loadURL(http);
-        };
-        if (contents.isLoading()) contents.once('did-stop-loading', load);
-        else load();
-      });
-    });
-    const updateUrl = (newVisit: boolean) => {
-      tab.url = contents.getURL();
-      tab.failed = false;
-      tab.upgrade = null;
-      const title = contents.getTitle();
-      if (title && title !== tab.title) tab.title = title;
-      if (newVisit) tab.visitId = tab.isPrivate ? null : this.options.onVisit(tab.url, tab.url);
-      this.changed(true);
+  private listenerContext(): TabListenerContext {
+    if (this.listeners) return this.listeners;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const manager = this;
+    this.listeners = {
+      active: (...args) => manager.active(...args),
+      get activeId() {
+        return manager.activeId;
+      },
+      set activeId(value) {
+        manager.activeId = value;
+      },
+      changed: (...args) => manager.changed(...args),
+      close: (...args) => manager.close(...args),
+      destroyView: (...args) => manager.destroyView(...args),
+      devToolsEnded: (...args) => manager.devToolsEnded(...args),
+      find: (...args) => manager.find(...args),
+      get freezer() {
+        return manager.freezer;
+      },
+      get fullScreenId() {
+        return manager.fullScreenId;
+      },
+      set fullScreenId(value) {
+        manager.fullScreenId = value;
+      },
+      keepsPinnedHome: (...args) => manager.keepsPinnedHome(...args),
+      leavePinned: (...args) => manager.leavePinned(...args),
+      get media() {
+        return manager.media;
+      },
+      set media(value) {
+        manager.media = value;
+      },
+      get navigations() {
+        return manager.navigations;
+      },
+      open: (...args) => manager.open(...args),
+      openChild: (...args) => manager.openChild(...args),
+      get options() {
+        return manager.options;
+      },
+      pageBackground: (...args) => manager.pageBackground(...args),
+      peeksFromFavorite: (...args) => manager.peeksFromFavorite(...args),
+      peeksLinks: (...args) => manager.peeksLinks(...args),
+      get placement() {
+        return manager.placement;
+      },
+      readPageColor: (...args) => manager.readPageColor(...args),
+      refreshMedia: (...args) => manager.refreshMedia(...args),
+      routeAppNavigation: (...args) => manager.routeAppNavigation(...args),
+      runInternalNavigation: (...args) => manager.runInternalNavigation(...args),
+      samplePageColor: (...args) => manager.samplePageColor(...args),
+      get searchFocusPending() {
+        return manager.searchFocusPending;
+      },
+      get selectionAnchor() {
+        return manager.selectionAnchor;
+      },
+      set selectionAnchor(value) {
+        manager.selectionAnchor = value;
+      },
+      setPageColor: (...args) => manager.setPageColor(...args),
+      showVisible: (...args) => manager.showVisible(...args),
+      get shown() {
+        return manager.shown;
+      },
+      syncAgentFor: (...args) => manager.syncAgentFor(...args),
+      syncNewTabMarkColor: (...args) => manager.syncNewTabMarkColor(...args),
+      traceHeaders: (...args) => manager.traceHeaders(...args),
+      get translation() {
+        return manager.translation;
+      },
+      zoomView: (...args) => manager.zoomView(...args),
     };
-    const onDebuggerDetach = () => {
-      if (tab.view !== view || !needsDebugger(tab) || contents.isDestroyed()) return;
-      tab.emulation = null;
-      tab.overrides = NO_OVERRIDES;
-      tab.agent = null;
-      this.placement.place(tab, view);
-      this.changed();
-    };
-    contents.debugger.on('detach', onDebuggerDetach);
-    disposers.push(() => contents.debugger.off('detach', onDebuggerDetach));
-    const onDebuggerMessage = (_event: Electron.Event, method: string, params: unknown) => {
-      tab.agent?.handle(method, params);
-      if (method !== 'Fetch.requestPaused' || contents.isDestroyed()) return;
-      const paused = params as PausedRequest;
-      answerPausedRequest(contents, rulesFor(tab, this.options.requestRules()), paused, this.traceHeaders(tab, paused));
-    };
-    contents.debugger.on('message', onDebuggerMessage);
-    disposers.push(() => contents.debugger.off('message', onDebuggerMessage));
-    listen('did-redirect-navigation', ({ url, isMainFrame }) => {
-      if (isMainFrame) this.syncAgentFor(tab, url);
-    });
-    listen('did-navigate', () => {
-      updateUrl(true);
-      this.syncAgentFor(tab, tab.url);
-      tab.agent?.timeline.navigation(tab.url);
-    });
-    let failure: string | null = null;
-    listen('did-fail-load', (_event, code, name, url, isMainFrame) => {
-      if (!isMainFrame || code === ERR_ABORTED) return;
-      const upgrade = tab.upgrade;
-      const threat = code === -20 ? this.options.threatGuard?.warning(contents, url) : null;
-      if (threat) {
-        failure = errorPageScript(
-          this.options.pageTheme,
-          code,
-          'CERT Polska',
-          url,
-          `${PROCEED_THREAT_URL}${threat.token}`,
-          false,
-          { title: t('threats.pageTitle'), message: t('threats.pageMessage', { host: new URL(url).hostname }) },
-        );
-      } else if (upgrade && withoutHash(url) === withoutHash(upgrade.https)) {
-        const token = this.options.httpsOnlyWarning(upgrade.https, upgrade.http);
-        failure = errorPageScript(this.options.pageTheme, code, name, url, `${PROCEED_HTTP_URL}${token}`, true);
-      } else {
-        const token = isCertificateError(code) ? this.options.certificateToken(url) : null;
-        failure = errorPageScript(this.options.pageTheme, code, name, url, token ? `${PROCEED_URL}${token}` : null);
-      }
-      tab.url = url;
-      tab.failed = true;
-      tab.visitId = null;
-      this.changed(true);
-    });
-    listen('did-finish-load', () => {
-      this.samplePageColor(tab, view);
-      this.translation.detectLanguage(tab, contents);
-      if (!failure) return;
-      const script = failure;
-      failure = null;
-      void contents.executeJavaScript(script).catch(() => {});
-    });
-    listen('did-navigate-in-page', (_event, url, isMainFrame) => {
-      if (isMainFrame) updateUrl(!isSameVisit(tab.url, url));
-      if (isMainFrame) this.samplePageColor(tab, view);
-    });
-    listen('render-process-gone', () => {
-      tab.history = captureHistory(tab);
-      setImmediate(() => {
-        if (tab.view !== view || this.find(tab.id) !== tab) return;
-        this.destroyView(tab);
-        this.changed(true);
-      });
-    });
+    return this.listeners;
   }
-
   private runInternalNavigation(tab: Tab, contents: WebContents, navigation: InternalNavigation): void {
     switch (navigation.type) {
       case 'proceed-threat': {
