@@ -13,7 +13,11 @@ import {
 import type { ThreatListsView } from '../../shared/types.js';
 
 export const DOMAIN_FEED = 'https://hole.cert.pl/domains/v2/domains.txt';
-export const HASH_FEED = 'https://raw.githubusercontent.com/Neo23x0/signature-base/master/iocs/hash-iocs.txt';
+// Pinned to one reviewed signature-base commit so a change to the upstream branch cannot alter what ships.
+// To update: `git ls-remote https://github.com/Neo23x0/signature-base refs/heads/master`, review the
+// iocs/hash-iocs.txt diff since the commit below, then replace HASH_FEED_COMMIT with the new full SHA.
+export const HASH_FEED_COMMIT = 'a64d7083c60480dac8771b5b8ed3f156c193d93c'; // 2026-12-10
+export const HASH_FEED = `https://raw.githubusercontent.com/Neo23x0/signature-base/${HASH_FEED_COMMIT}/iocs/hash-iocs.txt`;
 export const HASH_SOURCE = 'Signature-Base · Florian Roth / Nextron Systems (DRL 1.1)';
 const MAX_BYTES = 32 * 1024 * 1024;
 const DOMAIN_REFRESH_MS = 5 * 60 * 1000;
