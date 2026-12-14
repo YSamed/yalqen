@@ -275,7 +275,7 @@ export function downloadRequest(options: unknown) {
 }
 
 export class ExtensionLibrary {
-  private historySeen: Map<string, string> | null = null;
+  private historySeen: readonly HistoryEntry[] | null = null;
   private bookmarksSeen: Map<string, BookmarkNode> | null = null;
   private downloadsSeen: Map<number, ChromeDownload> | null = null;
   private readonly downloadIds = new Map<string, number>();
@@ -315,19 +315,22 @@ export class ExtensionLibrary {
     return namespace === 'bookmarks' ? this.bookmarkDiff() : this.downloadDiff();
   }
 
+  // Every visit, title and favicon change lands here, so without a listening extension only the list is kept: comparing
+  // a full history takes milliseconds. An entry's id and url never change, so the kept list stays a valid baseline.
   private historyChanges(): Change[] {
     const entries = this.stores.history.list();
-    const now = new Map(entries.map((entry) => [entry.id, entry.url]));
     const before = this.historySeen;
-    this.historySeen = now;
-    if (!before) return [];
-    const added = entries.filter((entry) => !before.has(entry.id));
+    this.historySeen = entries;
+    if (!before || !this.events.wants('history')) return [];
+    const now = new Set(entries.map((entry) => entry.id));
+    const seen = new Set(before.map((entry) => entry.id));
+    const added = entries.filter((entry) => !seen.has(entry.id));
     const changes: Change[] = historyItems(entries, added).map((item) => ['history.onVisited', [item]]);
-    const urls = new Set([...now.values()]);
-    const removed = [...new Set([...before].filter(([id]) => !now.has(id)).map(([, url]) => url))].filter(
+    const urls = new Set(entries.map((entry) => entry.url));
+    const removed = [...new Set(before.filter((entry) => !now.has(entry.id)).map((entry) => entry.url))].filter(
       (url) => !urls.has(url),
     );
-    if (entries.length === 0 && before.size > 0)
+    if (entries.length === 0 && before.length > 0)
       changes.push(['history.onVisitRemoved', [{ allHistory: true, urls: [] }]]);
     else if (removed.length > 0) changes.push(['history.onVisitRemoved', [{ allHistory: false, urls: removed }]]);
     return changes;
