@@ -5,6 +5,7 @@ import type { AutofillInfo, AutofillKind } from '../../shared/autofill.js';
 import { handleSettingsCall, isSettingsFrame } from '../app/settings-page.js';
 import { confirmOwner, pageRect, type PageAnchor } from './password-handlers.js';
 import { passwordOrigin } from './passwords.js';
+import { choose as choosePage } from './page-choice.js';
 import type { AutofillStore } from './autofill.js';
 interface Host {
   storeFor(contents: WebContents): AutofillStore | null;
@@ -77,39 +78,23 @@ export function installAutofillHandlers({
     const store = storeFor(contents);
     const choices = store?.choices(kind) ?? [];
     if (!store || !choices.length) return null;
-    const url = contents.getURL();
-    let navigated = false;
-    const navigation = (event: Electron.Event & { isMainFrame: boolean }) => {
-      if (event.isMainFrame) navigated = true;
-    };
-    const current = () =>
-      !contents.isDestroyed() &&
-      !parent.isDestroyed() &&
-      !navigated &&
-      contents.getURL() === url &&
-      frame === contents.mainFrame &&
-      permitted(event) === origin;
-    contents.on('did-start-navigation', navigation);
-    choosing.add(contents);
-    try {
-      const id = await choose(parent, origin, choices, pageRect(anchor), contents);
-      if (!id || !choices.some((choice) => choice.id === id) || !current()) return null;
-      if (kind === 'card' && (!(await authenticate(t('autofill.cardReason'))) || !current())) return null;
-      const record = store.read(id);
-      if (!record || record.kind !== kind) return null;
-      if (
-        record.kind === 'card' &&
-        (+record.year < new Date().getFullYear() ||
-          (+record.year === new Date().getFullYear() && +record.month < new Date().getMonth() + 1))
-      )
-        return null;
-      return record;
-    } catch {
-      return null;
-    } finally {
-      contents.off('did-start-navigation', navigation);
-      choosing.delete(contents);
-    }
+    return choosePage(
+      { contents, frame, parent, choosing, stillPermitted: () => permitted(event) === origin },
+      async (current) => {
+        const id = await choose(parent, origin, choices, pageRect(anchor), contents);
+        if (!id || !choices.some((choice) => choice.id === id) || !current()) return null;
+        if (kind === 'card' && (!(await authenticate(t('autofill.cardReason'))) || !current())) return null;
+        const record = store.read(id);
+        if (!record || record.kind !== kind) return null;
+        if (
+          record.kind === 'card' &&
+          (+record.year < new Date().getFullYear() ||
+            (+record.year === new Date().getFullYear() && +record.month < new Date().getMonth() + 1))
+        )
+          return null;
+        return record;
+      },
+    );
   });
   handleSettingsCall(AutofillChannel.list, (event) => storeFor(event.sender)?.view() ?? null);
   handleSettingsCall(AutofillChannel.save, async (event, value) => {

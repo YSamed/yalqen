@@ -1811,27 +1811,11 @@ export class TabManager {
 
   private async pickReference(tab: Tab, contents: WebContents): Promise<PickOutcome> {
     if (tab.isPrivate || !/^https?:/.test(tab.url)) return { status: 'not-local' };
-    this.picking?.cancel();
-    try {
-      attachDebugger(contents);
-    } catch {
-      return { status: 'failed' };
-    }
-    const session = startPicking(contents);
-    this.picking = session;
-    contents.focus();
-    try {
-      const backendNodeId = await session.result;
-      if (backendNodeId === null || contents.isDestroyed()) return { status: 'cancelled' };
-      const reference = await captureReference(contents, backendNodeId, { url: tab.url, title: tab.title });
-      return { status: 'referenced', tabId: tab.id, reference };
-    } catch (error) {
-      console.warn(`[picker] could not read the reference: ${(error as Error).message}`);
-      return { status: 'failed' };
-    } finally {
-      if (this.picking === session) this.picking = null;
-      if (!contents.isDestroyed()) releaseDebugger(tab, contents);
-    }
+    return this.pickOnPage(tab, contents, 'reference', async (backendNodeId) => ({
+      status: 'referenced',
+      tabId: tab.id,
+      reference: await captureReference(contents, backendNodeId, { url: tab.url, title: tab.title }),
+    }));
   }
 
   async pickPage<T>(read: PageReader<T>): Promise<PagePick<T>> {
@@ -1839,6 +1823,20 @@ export class TabManager {
     const contents = liveContents(tab);
     if (!tab?.view || !contents) return { status: 'cancelled' };
     if (tab.isPrivate || !/^https?:/.test(tab.url)) return { status: 'unavailable' };
+    return this.pickOnPage(tab, contents, 'page', async (backendNodeId) => ({
+      status: 'picked',
+      url: tab.url,
+      value: await read(contents, backendNodeId, (tab.view as WebContentsView).getBounds()),
+    }));
+  }
+
+  // Lets the user pick an element with the page's debugger attached, then reads it while the debugger is still held.
+  private async pickOnPage<R>(
+    tab: Tab,
+    contents: WebContents,
+    what: string,
+    read: (backendNodeId: number) => Promise<R>,
+  ): Promise<R | { status: 'cancelled' | 'failed' }> {
     this.picking?.cancel();
     try {
       attachDebugger(contents);
@@ -1851,9 +1849,9 @@ export class TabManager {
     try {
       const backendNodeId = await session.result;
       if (backendNodeId === null || contents.isDestroyed()) return { status: 'cancelled' };
-      return { status: 'picked', url: tab.url, value: await read(contents, backendNodeId, tab.view.getBounds()) };
+      return await read(backendNodeId);
     } catch (error) {
-      console.warn(`[picker] could not read the page: ${(error as Error).message}`);
+      console.warn(`[picker] could not read the ${what}: ${(error as Error).message}`);
       return { status: 'failed' };
     } finally {
       if (this.picking === session) this.picking = null;
