@@ -26,3 +26,12 @@
     <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
   </sub>
 </p>
+
+<p align="center">
+  <a href="https://www.star-history.com/#ysamed/yalqen&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ysamed/yalqen&type=Date&theme=dark">
+      <img src="https://api.star-history.com/svg?repos=ysamed/yalqen&type=Date" alt="Star History Chart" width="600">
+    </picture>
+  </a>
+</p>
