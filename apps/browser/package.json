@@ -95,6 +95,19 @@
       "!**/*.map",
       "!node_modules/**/*.{ts,cts,mts}",
       "!node_modules/@agentclientprotocol/sdk/schema/**",
+      "!node_modules/@agentclientprotocol/sdk/dist/{mcp,nes,transports,v2}/**",
+      "!node_modules/@anthropic-ai/claude-agent-sdk/{bridge.mjs,browser-sdk.js,core.mjs,core-*.mjs,extractFromBunfs.js}",
+      "!node_modules/@ghostery/*/dist/{esm/**,*.umd.min.js}",
+      "!node_modules/@remusao/*/dist/esm/**",
+      "!node_modules/{tldts,tldts-core,tldts-experimental}/{bin/**,dist/es6/**,dist/*.min.js}",
+      "!node_modules/js-yaml/{bin,dist}/**",
+      "!node_modules/argparse/**",
+      "!node_modules/node-addon-api/**",
+      "!node_modules/node-pty/{deps,scripts,src,third_party,typings}/**",
+      "!node_modules/node-pty/lib/**/*.test.js",
+      "!node_modules/node-pty/prebuilds/*/*.pdb",
+      "!node_modules/zod/{mini,v3,v4-mini,v4/mini}/**",
+      "!node_modules/zod/**/*.cjs",
       "package.json",
       "THIRD_PARTY_NOTICES.md"
     ],
@@ -180,7 +193,8 @@
     "linux": {
       "files": [
         "package.json",
-        "!node_modules/node-pty/prebuilds/win32-*/**/*"
+        "!node_modules/node-pty/prebuilds/win32-*/**/*",
+        "!node_modules/node-pty/prebuilds/darwin-*/**/*"
       ],
       "target": "AppImage",
       "category": "Productivity",
