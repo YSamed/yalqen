@@ -1,5 +1,6 @@
 import type { Cookie, MenuItemConstructorOptions, Session } from 'electron';
-import { getLocale, t } from '../../shared/i18n.js';
+import { formatBytes } from '../../shared/format-bytes.js';
+import { t } from '../../shared/i18n.js';
 
 export interface StorageUsage {
   localStorage: number;
@@ -47,19 +48,6 @@ export function parseStorageUsage(raw: unknown): StorageUsage | null {
     cacheStorage: bytes(usage.caches),
     serviceWorkers: bytes(usage.serviceWorkerRegistrations),
   };
-}
-
-const UNITS = ['B', 'KB', 'MB', 'GB'];
-
-export function formatBytes(value: number): string {
-  let size = value;
-  let unit = 0;
-  while (size >= 1024 && unit < UNITS.length - 1) {
-    size /= 1024;
-    unit++;
-  }
-  const digits = unit === 0 || size >= 100 ? 0 : 1;
-  return `${size.toLocaleString(getLocale(), { maximumFractionDigits: digits })} ${UNITS[unit]}`;
 }
 
 export function cookieUrl(cookie: Pick<Cookie, 'domain' | 'path' | 'secure'>): string {

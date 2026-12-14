@@ -5,15 +5,7 @@ import i18n from '../../../dist/shared/i18n.js';
 
 i18n.setLocale('tr');
 
-const { cookieUrl, formatBytes, parseStorageUsage, sharedDomain, siteCookies, siteDataItems } = siteData;
-
-test('sizes read in Turkish units', () => {
-  assert.equal(formatBytes(0), '0 B');
-  assert.equal(formatBytes(900), '900 B');
-  assert.equal(formatBytes(4300), '4,2 KB');
-  assert.equal(formatBytes(1363149), '1,3 MB');
-  assert.equal(formatBytes(150 * 1024 * 1024), '150 MB');
-});
+const { cookieUrl, parseStorageUsage, sharedDomain, siteCookies, siteDataItems } = siteData;
 
 test('storage estimates are sanitized', () => {
   assert.deepEqual(
