@@ -5,6 +5,15 @@ export const MAX_FLOW_ASSERTIONS = 20;
 const MAX_SELECTOR = 1024;
 const MAX_VALUE = 4096;
 const POLL_MS = 100;
+const MAX_URL = 2048;
+const MAX_EXPECTED = 2048;
+const MAX_EXPECTED_COUNT = 10_000;
+const DEFAULT_ASSERTION_TIMEOUT_MS = 3000;
+const MAX_ASSERTION_TIMEOUT_MS = 10_000;
+const MAX_SCANNED_NODES = 1000;
+const MAX_STRUCTURE_ELEMENTS = 120;
+const MAX_MESSAGE = 512;
+const MAX_RUNTIME_ERRORS = 20;
 
 type FlowStep =
   | { action: 'click'; selector: string }
@@ -106,7 +115,7 @@ export function validateFlowPlan(value: unknown): FlowPlan {
     const step = record(value, 'step');
     if (step.action === 'navigate') {
       keys(step, ['action', 'url']);
-      const url = bounded(step.url, 'url', 2048);
+      const url = bounded(step.url, 'url', MAX_URL);
       if (!/^https?:\/\//.test(url)) throw new Error('navigate url must be an absolute http or https address.');
       return { action: 'navigate', url };
     }
@@ -132,7 +141,7 @@ export function validateFlowPlan(value: unknown): FlowPlan {
     if (kind === 'url') {
       keys(assertion, ['kind', 'expected', 'match']);
       if (match !== 'exact' && match !== 'contains') throw new Error('match must be exact or contains.');
-      return { kind, expected: bounded(assertion.expected, 'expected', 2048), match };
+      return { kind, expected: bounded(assertion.expected, 'expected', MAX_EXPECTED), match };
     }
     const selector = bounded(assertion.selector, 'selector', MAX_SELECTOR);
     if (kind === 'visible' || kind === 'hidden') {
@@ -142,7 +151,7 @@ export function validateFlowPlan(value: unknown): FlowPlan {
     if (kind === 'count') {
       keys(assertion, ['kind', 'selector', 'expected']);
       if (assertion.expected === undefined) throw new Error('count assertions need an expected count.');
-      return { kind, selector, expected: integer(assertion.expected, 0, 0, 10_000, 'expected count') };
+      return { kind, selector, expected: integer(assertion.expected, 0, 0, MAX_EXPECTED_COUNT, 'expected count') };
     }
     if (kind === 'text' || kind === 'value') {
       keys(assertion, ['kind', 'selector', 'expected', 'match']);
@@ -155,11 +164,17 @@ export function validateFlowPlan(value: unknown): FlowPlan {
     throw new Error('check_runtime_errors must be a boolean.');
   return {
     name: input.name === undefined ? 'User flow' : bounded(input.name, 'name', 120),
-    ...(input.start_url !== undefined && { start_url: bounded(input.start_url, 'start_url', 2048) }),
+    ...(input.start_url !== undefined && { start_url: bounded(input.start_url, 'start_url', MAX_URL) }),
     steps,
     assertions,
     timeout_ms: integer(input.timeout_ms, 15_000, 1000, 30_000, 'timeout_ms'),
-    assertion_timeout_ms: integer(input.assertion_timeout_ms, 3000, 0, 10_000, 'assertion_timeout_ms'),
+    assertion_timeout_ms: integer(
+      input.assertion_timeout_ms,
+      DEFAULT_ASSERTION_TIMEOUT_MS,
+      0,
+      MAX_ASSERTION_TIMEOUT_MS,
+      'assertion_timeout_ms',
+    ),
     check_runtime_errors: input.check_runtime_errors !== false,
   };
 }
@@ -201,11 +216,11 @@ export const PAGE_STRUCTURE_EXPRESSION = `(() => {
     return selector.length <= 1024 && document.querySelectorAll(selector).length === 1 ? selector : null;
   };
   const nodes = [...document.querySelectorAll('button,a[href],input,textarea,select,form,h1,h2,h3,[role=button],[role=tab],[role=dialog],[data-testid]')];
-  const shown = nodes.slice(0, 1000).filter(visible);
+  const shown = nodes.slice(0, ${MAX_SCANNED_NODES}).filter(visible);
   return {
     url: location.href,
     title: short(document.title, 200),
-    elements: shown.slice(0, 120).map((element) => {
+    elements: shown.slice(0, ${MAX_STRUCTURE_ELEMENTS}).map((element) => {
       const field = element.matches('input,textarea,select');
       const label = element.getAttribute('aria-label') || (field && element.labels && [...element.labels].map((node) => safeText(node, 200)).join(' ')) || element.getAttribute('placeholder') || '';
       return {
@@ -240,10 +255,10 @@ export function assertionExpression(assertion: FlowAssertion): string {
       if (!element.matches('input,textarea,select')) return { ...base, error: 'Value assertions require a form field.' };
       if (element.matches('input[type=password],input[type=hidden]')) return { ...base, redacted: true, error: 'Password and hidden field values are never read.' };
       const value = element.value;
-      return { ...base, value: value.slice(0, 4096), truncated: value.length > 4096 };
+      return { ...base, value: value.slice(0, ${MAX_VALUE}), truncated: value.length > ${MAX_VALUE} };
     }
-    const text = safeText(element, 4097);
-    return { ...base, text: text.slice(0, 4096), truncated: text.length > 4096 };
+    const text = safeText(element, ${MAX_VALUE + 1});
+    return { ...base, text: text.slice(0, ${MAX_VALUE}), truncated: text.length > ${MAX_VALUE} };
   })()`;
 }
 
@@ -277,7 +292,7 @@ export function assertionResult(assertion: FlowAssertion, observed: FlowObservat
   if (error || observed.redacted) passed = false;
   return {
     ...assertion,
-    actual: typeof actual === 'string' ? actual.slice(0, 512) : actual,
+    actual: typeof actual === 'string' ? actual.slice(0, MAX_MESSAGE) : actual,
     passed,
     missing: assertion.kind !== 'url' && observed.count === 0,
     summary: `${assertion.kind} ${'selector' in assertion ? assertion.selector : assertion.expected}: ${passed ? 'passed' : 'failed'}`,
@@ -388,7 +403,7 @@ export async function executeFlow(plan: FlowPlan, driver: FlowDriver, outerSigna
             passed: false,
             missing: false,
             summary: `${assertion.kind}: failed`,
-            error: error instanceof Error ? error.message.slice(0, 512) : 'The page could not be read.',
+            error: error instanceof Error ? error.message.slice(0, MAX_MESSAGE) : 'The page could not be read.',
           };
         }
         if (
@@ -409,8 +424,8 @@ export async function executeFlow(plan: FlowPlan, driver: FlowDriver, outerSigna
     if (plan.check_runtime_errors)
       output.errors = driver
         .runtimeErrors()
-        .slice(0, 20)
-        .map((error) => error.slice(0, 512));
+        .slice(0, MAX_RUNTIME_ERRORS)
+        .map((error) => error.slice(0, MAX_MESSAGE));
     output.result =
       output.assertions.length === plan.assertions.length &&
       output.assertions.every((assertion) => assertion.passed) &&
@@ -418,7 +433,7 @@ export async function executeFlow(plan: FlowPlan, driver: FlowDriver, outerSigna
         ? 'passed'
         : 'failed';
   } catch (error) {
-    const message = error instanceof Error ? error.message.slice(0, 512) : 'The flow failed.';
+    const message = error instanceof Error ? error.message.slice(0, MAX_MESSAGE) : 'The flow failed.';
     if (activeStep) activeStep.error = message;
     output.errors.push(message);
   } finally {

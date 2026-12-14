@@ -45,6 +45,23 @@ const MAX_QUEUE = 5;
 const MAX_ATTACHED_PAGE_TEXT = 50_000;
 const MAX_SESSIONS = 50;
 const MAX_COMMANDS = 200;
+const MAX_COMMAND_NAME = 100;
+const MAX_COMMAND_DESCRIPTION = 300;
+const MAX_COMMAND_HINT = 100;
+const MAX_MODEL_LABEL = 200;
+const MAX_TASK_DESCRIPTION = 500;
+const MAX_TASK_SUMMARY = 2000;
+const MAX_REWIND_ERROR = 500;
+const MAX_REWIND_FILES = 50;
+const MAX_PATH = 1024;
+const MAX_REVERT_QUOTE = 200;
+const MAX_QUESTIONS = 4;
+const MAX_QUESTION = 4096;
+const MAX_OPTIONS = 8;
+const MAX_OPTION_LABEL = 512;
+const MAX_OPTION_DESCRIPTION = 2048;
+const MAX_PERMISSION_TITLE = 4096;
+const MAX_STEP_LINE = 160;
 const PERMISSION_MODES: AgentPermissionMode[] = ['default', 'acceptEdits', 'auto', 'plan'];
 const WORK_MODES: AgentWorkMode[] = ['normal', 'verify', 'review', 'design'];
 const REPLY_LENGTHS: AgentReplyLength[] = ['short', 'detailed'];
@@ -67,6 +84,8 @@ const MAX_THUMBNAIL = 96 * 1024;
 const VERIFYING_TOOLS = new Set(['mcp__yalqen__replay_episode', 'mcp__yalqen__run_flow', 'run_flow', 'replay_episode']);
 const MAX_STEPS = 30;
 const STEP_FIELDS = ['file_path', 'notebook_path', 'path', 'pattern', 'command', 'url', 'query', 'description'];
+type SystemMessage = Extract<SDKMessage, { type: 'system' }>;
+type TaskMessage = Extract<SystemMessage, { subtype: 'task_started' | 'task_progress' | 'task_notification' }>;
 export type ChatQuery = AsyncIterable<SDKMessage> &
   Pick<
     Query,
@@ -196,7 +215,7 @@ function stepOf(name: string, input: unknown): string {
   const values = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const detail = STEP_FIELDS.map((field) => values[field]).find((value) => typeof value === 'string');
   const line = `${name.replace(/^mcp__yalqen__/, 'Yalqen · ')}${detail ? ` ${String(detail).split('\n')[0]}` : ''}`;
-  return line.length > 160 ? `${line.slice(0, 159)}…` : line;
+  return line.length > MAX_STEP_LINE ? `${line.slice(0, MAX_STEP_LINE - 1)}…` : line;
 }
 
 function escapePageData(text: string): string {
@@ -646,8 +665,8 @@ export class AgentChat {
       const result = await client.rewindFiles(messageId, { dryRun });
       preview = {
         canRewind: result.canRewind,
-        error: result.error?.slice(0, 500) ?? null,
-        files: (result.filesChanged ?? []).slice(0, 50).map((file) => file.slice(0, 1024)),
+        error: result.error?.slice(0, MAX_REWIND_ERROR) ?? null,
+        files: (result.filesChanged ?? []).slice(0, MAX_REWIND_FILES).map((file) => file.slice(0, MAX_PATH)),
         insertions: result.insertions ?? 0,
         deletions: result.deletions ?? 0,
       };
@@ -656,7 +675,7 @@ export class AgentChat {
     }
     if (!dryRun && preview.canRewind && client === this.client) {
       message.reverted = true;
-      this.revertNote = `[The user reverted the files you changed since their message "${(message.parts[0]?.type === 'text' ? message.parts[0].text : '').slice(0, 200)}". Files on disk are back to their state before it; read them again before editing.]\n\n`;
+      this.revertNote = `[The user reverted the files you changed since their message "${(message.parts[0]?.type === 'text' ? message.parts[0].text : '').slice(0, MAX_REVERT_QUOTE)}". Files on disk are back to their state before it; read them again before editing.]\n\n`;
       this.publish();
     }
     return preview;
@@ -807,17 +826,18 @@ export class AgentChat {
     const id = randomUUID();
     const questions: AgentChatPermission['questions'] = [];
     if (tool === 'AskUserQuestion' && Array.isArray(input.questions)) {
-      for (const question of input.questions.slice(0, 4)) {
+      for (const question of input.questions.slice(0, MAX_QUESTIONS)) {
         if (typeof question?.question !== 'string' || !Array.isArray(question.options)) continue;
         questions.push({
-          question: question.question.slice(0, 4096),
+          question: question.question.slice(0, MAX_QUESTION),
           multiSelect: question.multiSelect === true,
           options: question.options
             .filter((option: { label?: unknown }) => typeof option?.label === 'string')
-            .slice(0, 8)
+            .slice(0, MAX_OPTIONS)
             .map((option: { label: string; description?: string }) => ({
-              label: option.label.slice(0, 512),
-              description: typeof option.description === 'string' ? option.description.slice(0, 2048) : '',
+              label: option.label.slice(0, MAX_OPTION_LABEL),
+              description:
+                typeof option.description === 'string' ? option.description.slice(0, MAX_OPTION_DESCRIPTION) : '',
             })),
         });
       }
@@ -837,7 +857,7 @@ export class AgentChat {
         view: {
           id,
           tool,
-          title: (title ?? decisionReason ?? tool).slice(0, 4096),
+          title: (title ?? decisionReason ?? tool).slice(0, MAX_PERMISSION_TITLE),
           input: jsonOf(input),
           plan: tool === 'ExitPlanMode' && typeof input.plan === 'string' ? input.plan.slice(0, MAX_TEXT) : null,
           questions,
@@ -858,116 +878,7 @@ export class AgentChat {
     try {
       for await (const message of client) {
         if (this.disposed || generation !== this.generation) return;
-        if ('parent_tool_use_id' in message && message.parent_tool_use_id) {
-          if (message.type === 'assistant') this.addSteps(message.parent_tool_use_id, message.message.content);
-          continue;
-        }
-        if (
-          message.type === 'system' &&
-          (message.subtype === 'task_started' ||
-            message.subtype === 'task_progress' ||
-            message.subtype === 'task_notification')
-        ) {
-          const part = message.tool_use_id ? this.toolPart(message.tool_use_id) : undefined;
-          if (part) {
-            const task = part.task ?? { description: '', status: 'running', toolUses: 0, summary: null };
-            if (message.subtype === 'task_notification')
-              part.task = {
-                ...task,
-                status: message.status,
-                toolUses: message.usage?.tool_uses ?? task.toolUses,
-                summary: message.summary?.slice(0, 2000) || task.summary,
-              };
-            else
-              part.task = {
-                ...task,
-                description: message.description.slice(0, 500),
-                toolUses: message.subtype === 'task_progress' ? message.usage.tool_uses : task.toolUses,
-                summary:
-                  (message.subtype === 'task_progress' ? message.summary?.slice(0, 2000) : undefined) ?? task.summary,
-              };
-            this.changed();
-          }
-        } else if (message.type === 'system' && message.subtype === 'init') {
-          this.resumeId = message.session_id;
-          this.setState({
-            ...this.view,
-            model: message.model,
-            permissionMode: isPermissionMode(message.permissionMode)
-              ? message.permissionMode
-              : this.view.permissionMode,
-          });
-          if (!this.modelsLoaded) void this.loadModels(client, generation);
-          if (!this.view.commands.length) void this.loadCommands(client, generation);
-        } else if (message.type === 'system' && message.subtype === 'status') {
-          if (isPermissionMode(message.permissionMode) && message.permissionMode !== this.view.permissionMode)
-            this.setState({ ...this.view, permissionMode: message.permissionMode });
-        } else if (message.type === 'stream_event') this.stream(message);
-        else if (message.type === 'assistant') {
-          const entry = this.assistant(message.message.id);
-          for (const block of message.message.content) {
-            if (block.type === 'text') {
-              const existing = entry.parts.findLast((part) => part.type === 'text' && block.text.startsWith(part.text));
-              if (existing?.type === 'text') existing.text = block.text.slice(0, MAX_TEXT);
-              else entry.parts.push({ type: 'text', text: block.text.slice(0, MAX_TEXT) });
-            } else if (block.type === 'tool_use') {
-              const existing = entry.parts.find((part) => part.type === 'tool' && part.id === block.id);
-              if (existing?.type === 'tool') existing.input = jsonOf(block.input);
-              else
-                entry.parts.push({
-                  type: 'tool',
-                  id: block.id,
-                  name: block.name,
-                  input: jsonOf(block.input),
-                  output: '',
-                  status: 'running',
-                  verification: null,
-                  task: null,
-                  steps: [],
-                });
-            }
-          }
-          if (message.error)
-            this.fail(message.error === 'authentication_failed' ? 'authentication-required' : 'request-failed');
-          this.changed();
-        } else if (message.type === 'user' && Array.isArray(message.message.content)) {
-          for (const block of message.message.content) {
-            if (block.type !== 'tool_result') continue;
-            for (const entry of this.messages)
-              for (const part of entry.parts) {
-                if (part.type === 'tool' && part.id === block.tool_use_id) {
-                  part.output = textOf(block.content);
-                  part.status = block.is_error ? 'error' : 'done';
-                  if (VERIFYING_TOOLS.has(part.name) && !block.is_error)
-                    part.verification = verificationResult(part.output);
-                }
-              }
-          }
-          this.changed();
-        } else if (message.type === 'result') {
-          const lastUser = this.messages.findLastIndex((entry) => entry.role === 'user');
-          if (
-            message.subtype === 'success' &&
-            message.result &&
-            !this.messages
-              .slice(lastUser + 1)
-              .some((entry) => entry.parts.some((part) => part.type === 'text' && part.text))
-          ) {
-            this.assistant(randomUUID()).parts.push({ type: 'text', text: message.result.slice(0, MAX_TEXT) });
-          }
-          this.denyPermissions();
-          this.turnCost = message.total_cost_usd;
-          this.view = { ...this.view, usage: { ...this.usage(), cost: this.costBase + this.turnCost } };
-          void this.loadContextUsage(client, generation);
-          if (message.is_error) {
-            this.queue = [];
-            this.fail(this.view.error ?? 'request-failed');
-          } else {
-            const next = this.queue.shift();
-            if (next) this.deliver(next.message, next.images, next.pages, next.references);
-            else this.setState({ ...this.view, status: 'ready', error: null });
-          }
-        }
+        this.receive(message, client, generation);
       }
       if (!this.disposed && generation === this.generation) this.stop();
     } catch {
@@ -978,6 +889,138 @@ export class AgentChat {
     }
   }
 
+  private receive(message: SDKMessage, client: ChatQuery, generation: number): void {
+    if ('parent_tool_use_id' in message && message.parent_tool_use_id) {
+      if (message.type === 'assistant') this.addSteps(message.parent_tool_use_id, message.message.content);
+      return;
+    }
+    if (message.type === 'system') this.receiveSystem(message, client, generation);
+    else if (message.type === 'stream_event') this.stream(message);
+    else if (message.type === 'assistant') this.receiveAssistant(message);
+    else if (message.type === 'user') this.receiveToolResults(message);
+    else if (message.type === 'result') this.finishTurn(message, client, generation);
+  }
+
+  private receiveSystem(message: SystemMessage, client: ChatQuery, generation: number): void {
+    if (
+      message.subtype === 'task_started' ||
+      message.subtype === 'task_progress' ||
+      message.subtype === 'task_notification'
+    )
+      this.updateTask(message);
+    else if (message.subtype === 'init') {
+      this.resumeId = message.session_id;
+      this.setState({
+        ...this.view,
+        model: message.model,
+        permissionMode: isPermissionMode(message.permissionMode) ? message.permissionMode : this.view.permissionMode,
+      });
+      if (!this.modelsLoaded) void this.loadModels(client, generation);
+      if (!this.view.commands.length) void this.loadCommands(client, generation);
+    } else if (message.subtype === 'status') {
+      if (isPermissionMode(message.permissionMode) && message.permissionMode !== this.view.permissionMode)
+        this.setState({ ...this.view, permissionMode: message.permissionMode });
+    }
+  }
+
+  private updateTask(message: TaskMessage): void {
+    const part = message.tool_use_id ? this.toolPart(message.tool_use_id) : undefined;
+    if (!part) return;
+    const task = part.task ?? { description: '', status: 'running', toolUses: 0, summary: null };
+    if (message.subtype === 'task_notification')
+      part.task = {
+        ...task,
+        status: message.status,
+        toolUses: message.usage?.tool_uses ?? task.toolUses,
+        summary: message.summary?.slice(0, MAX_TASK_SUMMARY) || task.summary,
+      };
+    else
+      part.task = {
+        ...task,
+        description: message.description.slice(0, MAX_TASK_DESCRIPTION),
+        toolUses: message.subtype === 'task_progress' ? message.usage.tool_uses : task.toolUses,
+        summary:
+          (message.subtype === 'task_progress' ? message.summary?.slice(0, MAX_TASK_SUMMARY) : undefined) ??
+          task.summary,
+      };
+    this.changed();
+  }
+
+  private receiveAssistant(message: Extract<SDKMessage, { type: 'assistant' }>): void {
+    const entry = this.assistant(message.message.id);
+    for (const block of message.message.content) {
+      if (block.type === 'text') this.addText(entry, block.text);
+      else if (block.type === 'tool_use') this.addToolUse(entry, block.id, block.name, block.input);
+    }
+    if (message.error)
+      this.fail(message.error === 'authentication_failed' ? 'authentication-required' : 'request-failed');
+    this.changed();
+  }
+
+  private addText(entry: AgentChatMessage, text: string): void {
+    const existing = entry.parts.findLast((part) => part.type === 'text' && text.startsWith(part.text));
+    if (existing?.type === 'text') existing.text = text.slice(0, MAX_TEXT);
+    else entry.parts.push({ type: 'text', text: text.slice(0, MAX_TEXT) });
+  }
+
+  private addToolUse(entry: AgentChatMessage, id: string, name: string, input: unknown): void {
+    const existing = entry.parts.find((part) => part.type === 'tool' && part.id === id);
+    if (existing?.type === 'tool') existing.input = jsonOf(input);
+    else
+      entry.parts.push({
+        type: 'tool',
+        id,
+        name,
+        input: jsonOf(input),
+        output: '',
+        status: 'running',
+        verification: null,
+        task: null,
+        steps: [],
+      });
+  }
+
+  private receiveToolResults(message: Extract<SDKMessage, { type: 'user' }>): void {
+    if (!Array.isArray(message.message.content)) return;
+    for (const block of message.message.content)
+      if (block.type === 'tool_result')
+        this.settleTool(block.tool_use_id, textOf(block.content), block.is_error === true);
+    this.changed();
+  }
+
+  private settleTool(id: string, output: string, failed: boolean): void {
+    for (const entry of this.messages)
+      for (const part of entry.parts) {
+        if (part.type !== 'tool' || part.id !== id) continue;
+        part.output = output;
+        part.status = failed ? 'error' : 'done';
+        if (VERIFYING_TOOLS.has(part.name) && !failed) part.verification = verificationResult(part.output);
+      }
+  }
+
+  private finishTurn(message: Extract<SDKMessage, { type: 'result' }>, client: ChatQuery, generation: number): void {
+    const lastUser = this.messages.findLastIndex((entry) => entry.role === 'user');
+    if (
+      message.subtype === 'success' &&
+      message.result &&
+      !this.messages.slice(lastUser + 1).some((entry) => entry.parts.some((part) => part.type === 'text' && part.text))
+    ) {
+      this.assistant(randomUUID()).parts.push({ type: 'text', text: message.result.slice(0, MAX_TEXT) });
+    }
+    this.denyPermissions();
+    this.turnCost = message.total_cost_usd;
+    this.view = { ...this.view, usage: { ...this.usage(), cost: this.costBase + this.turnCost } };
+    void this.loadContextUsage(client, generation);
+    if (message.is_error) {
+      this.queue = [];
+      this.fail(this.view.error ?? 'request-failed');
+    } else {
+      const next = this.queue.shift();
+      if (next) this.deliver(next.message, next.images, next.pages, next.references);
+      else this.setState({ ...this.view, status: 'ready', error: null });
+    }
+  }
+
   private usage(): NonNullable<AgentChatState['usage']> {
     return this.view.usage ?? { cost: this.costBase, contextTokens: null, contextLimit: null };
   }
@@ -985,8 +1028,8 @@ export class AgentChat {
   private async loadModels(client: ChatQuery, generation: number): Promise<void> {
     try {
       const models = (await client.supportedModels()).slice(0, MAX_MODELS).map((model) => ({
-        value: model.value.slice(0, 200),
-        label: (model.displayName || model.value).slice(0, 200),
+        value: model.value.slice(0, MAX_MODEL_LABEL),
+        label: (model.displayName || model.value).slice(0, MAX_MODEL_LABEL),
         efforts: (model.supportedEffortLevels ?? []).filter((effort) => EFFORTS.includes(effort)),
       }));
       if (this.disposed || generation !== this.generation) return;
@@ -1003,9 +1046,9 @@ export class AgentChat {
   private async loadCommands(client: ChatQuery, generation: number): Promise<void> {
     try {
       const commands = (await client.supportedCommands()).slice(0, MAX_COMMANDS).map((command) => ({
-        name: command.name.replace(/^\//, '').slice(0, 100),
-        description: (command.description ?? '').slice(0, 300),
-        argumentHint: (command.argumentHint ?? '').slice(0, 100),
+        name: command.name.replace(/^\//, '').slice(0, MAX_COMMAND_NAME),
+        description: (command.description ?? '').slice(0, MAX_COMMAND_DESCRIPTION),
+        argumentHint: (command.argumentHint ?? '').slice(0, MAX_COMMAND_HINT),
       }));
       if (!this.disposed && generation === this.generation) this.setState({ ...this.view, commands });
     } catch {}
