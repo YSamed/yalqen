@@ -885,3 +885,35 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 
 - **Açılışta yüklenen eklenti ve ajan modülleri** (75 modül, ~600 KB): derleme önbelleğiyle toplam ~25 ms; IPC kayıtları açılışta gerektiği için tembel yüklemeye değmez.
 - **Üçüncü taraf çerez engeli** her istekte iki ek dinleyici çalıştırır (`onCompleted`, `onErrorOccurred`), ama varsayılan olarak kapalı.
+
+## 12. Reklam engelleyici (2026-12-14)
+
+Ölçümler gerçek filtre listeleriyle kurulan motorla alındı (122.964 kural, 4.8 MB önbellek). AdGuard ve Ghostery sunucularına bu ortamdan çıkılamadığı için listeler GitHub kopyalarından indirildi; Türkçe liste yerine AdGuard'ın aynı listesinin depo kopyası kullanıldı.
+
+#### Motorun kendi maliyeti
+
+| Ölçüm | Değer |
+| --- | --- |
+| Açılışta önbellekten yükleme | ~9.5 ms, JS yığınına +0.4 MB (motor ~5 MB arabellek) |
+| İstek başına eşleşme | ~7 µs |
+| Sayfa başına görünüm kuralları | ilk çağrı 0.1-4.4 ms, sonrakiler 0.05-0.35 ms; genel gizleme CSS'i ~10-11 KB |
+| YouTube | çerçeve başına 29 betik, toplam 240 KB |
+| 300 istekli sayfa, engelleyici açık ve kapalı | ana süreç işlemcisi ve yükleme süresi aynı (fark ölçüm gürültüsünün altında) |
+
+Engelleyicinin kendisi ucuz. Asıl maliyet, `webRequest` dinleyicilerinin her isteği ana süreçten geçirmesi: 300 istekli sayfada tüm dinleyiciler kaldırılınca ana süreç işlemcisi ~200 → ~80 ms, yükleme ~%28 kısalıyor. `onBeforeRequest` tehdit listesi, reklam engelleme ve eklenti kuralları için gerekli; başlık dinleyicileri ise çoğu zaman boş çalışıyordu.
+
+#### OPT-36: İstek başlığı dinleyicisi yalnız gerekince kurulur
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `privacy/header-stages.ts` her aşama değişikliğinde iki başlık dinleyicisini de kuruyordu. Varsayılan ayarlarda istek başlığı aşaması yalnız eklenti kuralları içindi ve kural yokken boş dönüyordu; yani her istek boşuna ana sürece uğruyordu. |
+| Değişiklik | Bir olayın aşaması yoksa dinleyicisi kaldırılır. Eklenti başlık aşamaları (`extensions/net-request.ts`) yalnız kuralı olan bir eklenti varken kurulur. Üçüncü taraf çerez engeli açılınca ya da kurallı eklenti yüklenince dinleyici geri gelir. |
+| Ölçüm | 900 istekli sayfa, aynı oturumda dönüşümlü 30 yükleme (iki tur): ana süreç işlemcisi 539 → 530 ms ve 600 → 576 ms (~%2-4), yükleme 728 → 703 ms ve 815 → 785 ms (~%3-4). |
+| Durum | Uygulandı |
+
+#### Denenip bırakılanlar
+
+- **Yanıt başlığı dinleyicisini yalnız belgelere daraltmak.** Ölçümde işlemciyi %13-15 azaltıyordu, ama DRM aşaması servis çalışanının getirdiği belgeleri `other` türünde de görmeli ve Electron'un süzgeci `other` türünü kabul etmiyor (`Invalid type other`). Süzgeç bu belgeleri kaçırırdı.
+- **Yanıt aşamalarını eşzamanlı çalıştırmak.** JS tarafı yanıt başına 0.5 → 0.1 µs; 900 istekte 0.4 ms. Karmaşıklığa değmez.
+- **YouTube betiklerini tek çağrıda birleştirmek.** Ghostery'nin kendi kodunu yeniden yazmayı gerektirir; kazanç sayfa başına birkaç ms ile sınırlı.
+- **Görünüm kuralı gözlemcisi.** Ghostery değişiklikleri zaten topluyor ve bilinen sınıf ve kimlikleri tekrar sormuyor.
