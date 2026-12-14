@@ -389,7 +389,10 @@ Bu bulgular statik okumayla başladı ve 2026-12-04 tarihinde ölçüldü. "Hipo
 | Sıklık | Haftada bir civarı, sistem boştayken |
 | Fikir | Liste ayrıştırmasını `worker_threads` içine almak. Ana süreç yalnız serileştirilmiş motoru yükler (~12 ms). |
 | Risk | Ghostery motoru ve istisna uygulaması (`applyAdBlockExceptions`) ana süreçte kalmalı |
-| Durum | Hipotez, düşük öncelik (boştayken çalıştığı için kullanıcı nadiren görür) |
+| Durum | Uygulandı |
+| Değişiklik | Listeler ana süreçte indirilir, `adblock-engine-worker.ts` içinde ayrıştırılıp serileştirilir; ana süreç yalnız `deserialize` eder. İş parçacığı açılamazsa eskisi gibi ana süreçte ayrıştırılır. |
+| Ölçüm | Paketli uygulamada (Electron 45, asar), 12 listenin 11'i (adtidy listesi ağda kapalıydı), 4 tur: ana iş parçacığındaki en uzun blok ilk kurulumda 527-590 → 30-31 ms, sonrakilerde 193-274 → 24-27 ms. Toplam süre arka planda ~520-600 ms; motor boyutu ve içeriği aynı (4.45 MB). |
+| Test | `test/main/privacy/adblock-engine.test.mjs`: ana süreçteki ayrıştırıcı hata atacak şekilde bozulduğunda motor yine kurulur; iş parçacığı kaldırılınca test düşer. |
 
 ### Ön yüz
 
@@ -613,7 +616,7 @@ Sıralama ölçütü: sıklık × tahmini etki ÷ risk. Tüm değerler ölçüle
 | OPT-16 | Reddedildi | Sürekli maliyet yok |
 | OPT-17 | Reddedildi | Geçmiş yazımı ~3 ms |
 | OPT-18 | Reddedildi | Toplam 0.18 sn |
-| OPT-20 | Yeni, düşük öncelik | Haftada bir ~210 ms |
+| OPT-20 | Uygulandı | İlk kurulumda ana iş parçacığı bloğu ~550 → ~30 ms |
 | OPT-06, OPT-11, OPT-19 | Kapsam dışı | Bakım ve altyapı |
 
 Açılış zaten kısadır: `window-shown` ≈ 435 ms. En büyük paylar modül yükleme (~58 ms), `YalqenWindow` kurucusu (~54 ms, çoğu yerel kod) ve `startBrowser` (~29 ms) içindedir.
@@ -843,4 +846,4 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 
 #### Ele alınmayanlar
 
-- **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12) ve OPT-20 değişmedi; yedek oluşturucu için OPT-31.
+- **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12) değişmedi; yedek oluşturucu için OPT-31. OPT-20 sonradan uygulandı.
