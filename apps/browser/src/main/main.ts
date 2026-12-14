@@ -25,12 +25,8 @@ import {
   BOOKMARKS_URL,
   HISTORY_URL,
   NEW_TAB_URL,
-  IpcChannel,
-  PageChannel,
-  type ChromeLayout,
   type ClearDataRequest,
   type ConfirmRequest,
-  type UiAction,
   type SettingsView,
 } from '../shared/types.js';
 import { type AgentBridgeView } from '../shared/agent.js';
@@ -72,6 +68,8 @@ import { importBookmarksWithDialog, importHistoryWithDialog } from './window/imp
 import { ConfirmDialog } from './window/confirm-dialog.js';
 import { AutofillPicker } from './window/autofill-picker.js';
 import { ImportScreen } from './window/import-screen.js';
+import { registerWindowIpc } from './window/window-ipc.js';
+import { registerAgentPanelIpc } from './window/agent-panel-ipc.js';
 import { setPageAccent } from './pages/responses.js';
 import { accentHex } from '../shared/accent.js';
 import { CertificateExceptions, handleCertificateErrors } from './privacy/certificates.js';
@@ -1013,7 +1011,6 @@ function startBrowser(): void {
     accent: () => accentHex(settings.get().accentColor),
     tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
   });
-  ipcMain.handle(PageChannel.pickerAccent, () => accentHex(settings.get().accentColor));
   const autofillPicker = new AutofillPicker({
     preload: preloadPath('autofill-picker-preload'),
     page: rendererPath('autofill-picker.html'),
@@ -1450,137 +1447,8 @@ function startBrowser(): void {
   refreshAppMenu = () => installAppMenu(appMenuHost);
   refreshAppMenu();
 
-  const uiSenderWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
-    windows.find((window) => window.uiContents === event.sender);
-  // The floating chat view hosts the agent panel too, but only the window UI may change the layout.
-  const senderWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
-    windows.find((window) => window.ownsAgentPanel(event.sender));
-  ipcMain.handle(IpcChannel.getState, (event) => senderWindow(event)?.state() ?? null);
-  ipcMain.on(IpcChannel.setLayout, (event, next: ChromeLayout) => uiSenderWindow(event)?.setLayout(next));
-  ipcMain.on(IpcChannel.action, (event, action: UiAction) => senderWindow(event)?.handleAction(action));
-  const agentSenderWindow = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
-    event.senderFrame === event.sender.mainFrame ? senderWindow(event) : undefined;
-  ipcMain.handle(
-    IpcChannel.agentDraft,
-    (event, projectId: string, id: string) => agentSenderWindow(event)?.projectById(projectId)?.draftFor(id) ?? null,
-  );
-  ipcMain.on(IpcChannel.agentDraftUpdate, (event, projectId: string, id: string, patch) => {
-    agentSenderWindow(event)?.projectById(projectId)?.updateDraft(id, patch);
-  });
-  ipcMain.handle(IpcChannel.agentSnapshot, (event) => agentSenderWindow(event)?.agentSession.snapshot() ?? null);
-  ipcMain.handle(IpcChannel.agentSelectDirectory, (event) => agentSenderWindow(event)?.selectAgentDirectory() ?? null);
-  ipcMain.handle(
-    IpcChannel.agentStart,
-    (event, size: unknown) => agentSenderWindow(event)?.startAgentSession(size) ?? null,
-  );
-  ipcMain.handle(IpcChannel.agentStop, (event, id: unknown) => agentSenderWindow(event)?.agentSession.stop(id));
-  ipcMain.on(IpcChannel.agentInput, (event, id: unknown, data: unknown) =>
-    agentSenderWindow(event)?.agentSession.write(id, data),
-  );
-  ipcMain.on(IpcChannel.agentResize, (event, id: unknown, size: unknown) =>
-    agentSenderWindow(event)?.agentSession.resize(id, size),
-  );
-  ipcMain.handle(IpcChannel.agentElementRemove, (event, id: unknown) =>
-    agentSenderWindow(event)?.removeAgentElement(id),
-  );
-  ipcMain.handle(
-    IpcChannel.agentElementHighlight,
-    (event, id: unknown) => agentSenderWindow(event)?.highlightAgentElement(id) ?? false,
-  );
-  ipcMain.handle(IpcChannel.projectRunStart, (event) => agentSenderWindow(event)?.startProjectRun() ?? false);
-  ipcMain.handle(IpcChannel.projectRunStop, (event) => agentSenderWindow(event)?.projectRunner.stop());
-  ipcMain.handle(IpcChannel.agentChatSnapshot, (event) => agentSenderWindow(event)?.agentChat.snapshot() ?? null);
-  ipcMain.handle(IpcChannel.visualComparisonGet, (event) => agentSenderWindow(event)?.getVisualComparison() ?? null);
-  ipcMain.handle(IpcChannel.visualComparisonCapture, (event, stage: unknown, tabId: unknown) => {
-    const window = agentSenderWindow(event);
-    if (!window) throw new Error('visual-comparison:unavailable');
-    return window.captureVisualComparison(stage, tabId);
-  });
-  ipcMain.handle(IpcChannel.visualComparisonClear, (event) => agentSenderWindow(event)?.clearVisualComparison());
-  ipcMain.handle(
-    IpcChannel.visualComparisonReview,
-    (event) => agentSenderWindow(event)?.getVisualComparisonReview() ?? null,
-  );
-  ipcMain.handle(IpcChannel.responsiveScanGet, (event) => agentSenderWindow(event)?.getResponsiveScan() ?? null);
-  ipcMain.handle(IpcChannel.responsiveScanRun, (event, tabId: unknown) => {
-    const window = agentSenderWindow(event);
-    if (!window) throw new Error('responsive-scan:unavailable');
-    return window.runResponsiveScan(tabId);
-  });
-  ipcMain.handle(IpcChannel.responsiveScanCancel, (event) => agentSenderWindow(event)?.cancelResponsiveScan());
-  ipcMain.handle(IpcChannel.responsiveScanClear, (event) => agentSenderWindow(event)?.clearResponsiveScan());
-  ipcMain.handle(
-    IpcChannel.responsiveScanReview,
-    (event) => agentSenderWindow(event)?.getResponsiveScanReview() ?? null,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatSend,
-    (event, id: unknown, text: unknown, tabIds: unknown, images: unknown) =>
-      agentSenderWindow(event)?.sendAgentChat(id, text, tabIds, images) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatFix,
-    (event, tabId: unknown) => agentSenderWindow(event)?.fixAgentEpisode(tabId) ?? false,
-  );
-  ipcMain.handle(IpcChannel.agentChatInterrupt, (event, id: unknown) =>
-    agentSenderWindow(event)?.agentChat.interrupt(id),
-  );
-  ipcMain.handle(IpcChannel.agentChatSignIn, (event) => agentSenderWindow(event)?.signInAgent() ?? false);
-  ipcMain.handle(IpcChannel.agentChatSignOut, (event) => agentSenderWindow(event)?.signOutAgent() ?? false);
-  ipcMain.handle(IpcChannel.agentChatNew, (event) => agentSenderWindow(event)?.newAgentChat());
-  ipcMain.handle(
-    IpcChannel.agentChatShowBackground,
-    (event, id: unknown) => agentSenderWindow(event)?.showBackgroundAgentChat(id) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatDismissBackground,
-    (event, id: unknown) => agentSenderWindow(event)?.dismissBackgroundAgentChat(id) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatOpenBackground,
-    (event, id: unknown) => agentSenderWindow(event)?.openBackgroundAgentChatInTab(id) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatContinueBackground,
-    (event, id: unknown) => agentSenderWindow(event)?.continueAgentChatInProject(id) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatPermission,
-    (event, id: unknown, requestId: unknown, allow: unknown, answers: unknown, always: unknown) =>
-      agentSenderWindow(event)?.agentChat.respond(id, requestId, allow, answers, always),
-  );
-  ipcMain.handle(IpcChannel.agentChatConfigure, (event, id: unknown, settings: unknown) =>
-    agentSenderWindow(event)?.agentChat.configure(id, settings),
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatRewind,
-    (event, id: unknown, messageId: unknown, dryRun: unknown) =>
-      agentSenderWindow(event)?.agentChat.rewind(id, messageId, dryRun) ?? null,
-  );
-  ipcMain.handle(IpcChannel.agentChatHistory, (event) => agentSenderWindow(event)?.agentChat.history() ?? []);
-  ipcMain.handle(
-    IpcChannel.agentChatOpen,
-    (event, sessionId: unknown, fork: unknown) => agentSenderWindow(event)?.agentChat.open(sessionId, fork) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatDelete,
-    (event, sessionId: unknown) => agentSenderWindow(event)?.agentChat.delete(sessionId) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatProvider,
-    (event, provider: unknown) => agentSenderWindow(event)?.selectAgentProvider(provider) ?? false,
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatFiles,
-    (event, query: unknown) => agentSenderWindow(event)?.searchAgentFiles(query) ?? [],
-  );
-  ipcMain.handle(
-    IpcChannel.agentChatOpenFile,
-    (event, path: unknown) => agentSenderWindow(event)?.openAgentFile(path) ?? false,
-  );
-  ipcMain.handle(IpcChannel.agentChatCancelQueued, (event, id: unknown, messageId: unknown) =>
-    agentSenderWindow(event)?.agentChat.cancelQueued(id, messageId),
-  );
+  registerWindowIpc(ipcMain, { windows, accent: () => accentHex(settings.get().accentColor) });
+  registerAgentPanelIpc(ipcMain, windows);
   registerWebStoreApi({
     daily,
     extensions,
