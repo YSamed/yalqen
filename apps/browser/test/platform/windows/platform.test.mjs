@@ -34,11 +34,11 @@ test('winBash skips the System32 stub and returns the first real bash', () => {
   assert.equal(module.winBash(), GIT_BASH);
 });
 
-test('winBash asks which for every match without throwing', () => {
+test('winBash asks for every bash on PATH', () => {
   const { module, calls } = load({ platform: 'win32', bashAll: [GIT_BASH] });
 
   assert.equal(module.winBash(), GIT_BASH);
-  assert.deepEqual(calls.which, [['bash', { all: true, nothrow: true }]]);
+  assert.deepEqual(calls.which, [['bash', { all: true }]]);
 });
 
 test('winBash matches System32 case-insensitively', () => {
@@ -65,7 +65,7 @@ test('winBash reports and returns undefined when every candidate is a System32 s
   );
 });
 
-test('winBash reports and returns undefined when which finds no bash', (t) => {
+test('winBash reports and returns undefined when PATH has no bash', (t) => {
   const debug = t.mock.method(console, 'debug');
   const { module } = load({ platform: 'win32', bashAll: null });
 
@@ -168,12 +168,12 @@ test('isExecutableScript rejects a Windows extension outside WIN_PATHEXT', async
   assert.equal(await module.isExecutableScript(String.raw`C:\tools\notes.txt`), false);
 });
 
-test('openAsText hands the exported Windows editor list to open', async () => {
+test('openAsText starts the first editor of the exported Windows list', async () => {
   const { module, calls } = load({ platform: 'win32', bashAll: [GIT_BASH] });
 
   await module.openAsText(String.raw`C:\tmp\notes.txt`);
 
-  assert.deepEqual(calls.open, [[String.raw`C:\tmp\notes.txt`, { app: { name: module.WIN_EDITORS } }]]);
+  assert.deepEqual(calls.open, [[module.WIN_EDITORS, String.raw`C:\tmp\notes.txt`]]);
 });
 
 test('WIN_EDITORS is a non-empty, duplicate-free list of editor names', () => {
@@ -184,13 +184,21 @@ test('WIN_EDITORS is a non-empty, duplicate-free list of editor names', () => {
   assert.ok(module.WIN_EDITORS.every((editor) => typeof editor === 'string' && editor !== ''));
 });
 
-test('openAsText resolves with the value open produced', async () => {
-  const { module } = load({ platform: 'win32', bashAll: [GIT_BASH], open: async () => 'opened' });
+test('openAsText resolves once an editor has started', async () => {
+  let started = false;
+  const { module } = load({
+    platform: 'win32',
+    bashAll: [GIT_BASH],
+    open: async () => {
+      started = true;
+    },
+  });
 
-  assert.equal(await module.openAsText('a.txt'), 'opened');
+  assert.equal(await module.openAsText('a.txt'), undefined);
+  assert.equal(started, true);
 });
 
-test('openAsText propagates failures from open', async () => {
+test('openAsText propagates failures from the editor launch', async () => {
   const failure = new Error('no suitable editor');
   const { module } = load({
     platform: 'win32',

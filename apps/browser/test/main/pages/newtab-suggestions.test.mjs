@@ -212,3 +212,21 @@ test('the settings page and only its own assets are served under yalqen://settin
     assert.equal((await handle(new Request(url))).status, 404);
   }
 });
+
+test('the tab archive reuses the history page under its own title', async () => {
+  const handle = serve({
+    archived: () => [
+      { id: 'a', url: 'https://example.com/', title: 'Örnek', faviconUrl: null, history: null, closedAt: 1 },
+    ],
+  });
+
+  const archive = await (await handle(new Request('yalqen://archive/'))).text();
+  const history = await (await handle(new Request('yalqen://history/'))).text();
+  const title = (html) => html.match(/<title>(.*)<\/title>/)[1];
+  assert.equal(title(archive), i18n.t('archivePage.title'));
+  assert.equal(title(history), i18n.t('historyPage.title'));
+  assert.match(archive, new RegExp(`<h1>${i18n.t('archivePage.title')}</h1>`));
+  assert.match(archive, /<time class="wide">/);
+  assert.match(archive, /yalqen:\/\/archive\/restore\?id=a/);
+  assert.doesNotMatch(archive, /__YALQEN_|\{\{/);
+});

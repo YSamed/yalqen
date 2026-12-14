@@ -7,7 +7,7 @@ import { FORGET_ICON, escapeHtml, fillSlot } from './html.js';
 import { PAGE_CSP, htmlResponse, notFound } from './responses.js';
 import { searchFieldMarkup } from './search-field-markup.js';
 
-const HISTORY_MARKER = '__YALQEN_HISTORY_SLOT__';
+export const HISTORY_MARKER = '__YALQEN_HISTORY_SLOT__';
 
 let dateFormats: { locale: string; day: Intl.DateTimeFormat; time: Intl.DateTimeFormat } | undefined;
 function getDateFormats() {
