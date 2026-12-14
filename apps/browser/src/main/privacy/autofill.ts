@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { AutofillData, AutofillInfo, AutofillKind, AutofillView } from '../../shared/autofill.js';
 import type { Cipher } from './passwords.js';
+import { writeFileAtomic } from '../storage/json-file.js';
 
 const MAX_RECORDS = 200;
 interface SavedRecord {
@@ -169,18 +170,9 @@ export class AutofillStore {
     return this.replace(this.records.filter((record) => record.id !== id));
   }
   private replace(records: SavedRecord[]): boolean {
-    const temp = `${this.file}.${randomUUID()}.tmp`;
-    try {
-      fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(temp, JSON.stringify({ version: 1, records }), { mode: 0o600 });
-      fs.renameSync(temp, this.file);
-      this.records = records;
-      this.summaries.clear();
-      return true;
-    } catch {
-      return false;
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
+    if (!writeFileAtomic(this.file, JSON.stringify({ version: 1, records }))) return false;
+    this.records = records;
+    this.summaries.clear();
+    return true;
   }
 }

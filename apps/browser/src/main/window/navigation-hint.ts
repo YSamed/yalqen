@@ -1,5 +1,5 @@
-import { type BaseWindow, type Rectangle, type WebContentsView } from 'electron';
-import { closeWhenIdle, createOverlayView } from './overlay-view.js';
+import { type BaseWindow, type Rectangle } from 'electron';
+import { TransientOverlay } from './transient-overlay.js';
 
 export type HistoryDirection = 'back' | 'forward';
 
@@ -58,60 +58,20 @@ interface NavigationHintHost {
 }
 
 export class NavigationHint {
-  private view: WebContentsView | null = null;
-  private loaded: Promise<void> = Promise.resolve();
-  private idle: NodeJS.Timeout | null = null;
-  private timer: NodeJS.Timeout | null = null;
-  private shown = false;
+  private readonly overlay: TransientOverlay;
 
-  constructor(private readonly host: NavigationHintHost) {}
+  constructor(private readonly host: NavigationHintHost) {
+    this.overlay = new TransientOverlay(host.window, PAGE, VISIBLE_MS, '[navigation-hint] could not load the hint:');
+  }
 
   show(direction: HistoryDirection): void {
-    const { window } = this.host;
-    if (window.isDestroyed()) return;
-    const view = this.ensureView();
+    if (this.host.window.isDestroyed()) return;
     const area = this.host.area();
     const x = direction === 'back' ? area.x + EDGE_INSET : area.x + area.width - SIZE - EDGE_INSET;
-    view.setBounds({ x, y: Math.round(area.y + (area.height - SIZE) / 2), width: SIZE, height: SIZE });
-    window.contentView.addChildView(view);
-    this.shown = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.hide(), VISIBLE_MS + 50);
-    void this.loaded.then(() => {
-      if (this.shown && this.view === view && !view.webContents.isDestroyed()) {
-        void view.webContents.executeJavaScript(`window.show(${JSON.stringify(direction)})`).catch(() => {});
-      }
-    });
+    this.overlay.show({ x, y: Math.round(area.y + (area.height - SIZE) / 2), width: SIZE, height: SIZE }, direction);
   }
 
   destroy(): void {
-    this.hide();
-    if (this.idle) clearTimeout(this.idle);
-    this.idle = null;
-    if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
-    this.view = null;
-  }
-
-  private hide(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    if (!this.shown || !this.view) return;
-    this.shown = false;
-    if (!this.host.window.isDestroyed()) this.host.window.contentView.removeChildView(this.view);
-    this.idle = closeWhenIdle(this.idle, () => this.destroy());
-  }
-
-  private ensureView(): WebContentsView {
-    if (this.idle) clearTimeout(this.idle);
-    this.idle = null;
-    if (this.view) return this.view;
-    const view = createOverlayView();
-    this.view = view;
-    this.loaded = view.webContents
-      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`)
-      .catch((error: unknown) => {
-        console.warn('[navigation-hint] could not load the hint:', error);
-      });
-    return view;
+    this.overlay.destroy();
   }
 }

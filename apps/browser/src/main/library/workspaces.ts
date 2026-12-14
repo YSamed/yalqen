@@ -6,6 +6,7 @@ import { groupOrder, parseGroupParents, pruneGroupParents, tabGroupName } from '
 import { MAX_SPACES, workspaceIcon, type SpaceView, type WorkspaceSummary } from '../../shared/workspaces.js';
 import { spaceFrameTheme, type FrameTheme } from '../../shared/frame-theme.js';
 import type { SavedWindow, SavedTab } from '../tabs/persistence.js';
+import { writeFileAtomic } from '../storage/json-file.js';
 
 interface Workspace {
   id: string;
@@ -367,18 +368,9 @@ export class WorkspaceStore {
     }
   }
   private saveProfiles(state: ProfileFile): boolean {
-    const temp = `${this.profileFile}.${randomUUID()}.tmp`;
-    try {
-      fs.mkdirSync(path.dirname(this.profileFile), { recursive: true });
-      fs.writeFileSync(temp, JSON.stringify(state), { mode: 0o600 });
-      fs.renameSync(temp, this.profileFile);
-      this.profileState = state;
-      return true;
-    } catch {
-      return false;
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
+    if (!writeFileAtomic(this.profileFile, JSON.stringify(state))) return false;
+    this.profileState = state;
+    return true;
   }
   private add(
     name: unknown,
@@ -393,17 +385,8 @@ export class WorkspaceStore {
   private replace(entries: Workspace[]): boolean {
     const data = JSON.stringify(entries);
     if (Buffer.byteLength(data) > 8 * 1024 * 1024) return false;
-    const temp = `${this.file}.${randomUUID()}.tmp`;
-    try {
-      fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(temp, data, { mode: 0o600 });
-      fs.renameSync(temp, this.file);
-      this.entries = entries;
-      return true;
-    } catch {
-      return false;
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
+    if (!writeFileAtomic(this.file, data)) return false;
+    this.entries = entries;
+    return true;
   }
 }

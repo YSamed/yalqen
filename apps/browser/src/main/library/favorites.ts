@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { readingUrl } from '../../shared/reading-list.js';
 import type { Favorite } from '../../shared/types.js';
+import { writeFileAtomic } from '../storage/json-file.js';
 
 const MAX_FAVORITES = 24;
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -55,17 +55,8 @@ export class FavoriteStore {
   }
 
   private replace(entries: Favorite[]): boolean {
-    const temp = `${this.file}.${randomUUID()}.tmp`;
-    try {
-      fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(temp, JSON.stringify(entries), { mode: 0o600 });
-      fs.renameSync(temp, this.file);
-      this.entries = entries;
-      return true;
-    } catch {
-      return false;
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
+    if (!writeFileAtomic(this.file, JSON.stringify(entries))) return false;
+    this.entries = entries;
+    return true;
   }
 }
