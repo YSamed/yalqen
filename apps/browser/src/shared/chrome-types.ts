@@ -71,7 +71,14 @@ export interface BrowserState {
   splitTabIds: TabId[];
   splitGroups?: TabId[][];
   splitWeights?: (number[] | null)[];
-  devToolsDivider?: { x: number; y: number; width: number; height: number; value: number } | null;
+  devToolsDivider?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    value: number;
+    side: 'right' | 'left' | 'bottom';
+  } | null;
   tabGroups?: import('./tab-groups').TabGroup[];
   liveFolders?: import('./live-folders').LiveFolderView[];
   spaces: import('./workspaces').SpaceView[];

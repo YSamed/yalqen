@@ -263,7 +263,7 @@ test('nested window fields and tab episodes keep their identity until they chang
   const nested = {
     splitGroups: [['a', 'b']],
     splitWeights: [[0.4, 0.6], null],
-    devToolsDivider: { x: 0, y: 0, width: 6, height: 400, value: 0.5 },
+    devToolsDivider: { x: 0, y: 0, width: 6, height: 400, value: 0.5, side: 'right' },
     bookmarksPanel: {
       folders: [{ id: 'f', title: 'Work', parentId: null }],
       bookmarks: [{ id: 'b', title: 'Docs', url: 'https://example.com/', folderId: 'f', icon: null }],

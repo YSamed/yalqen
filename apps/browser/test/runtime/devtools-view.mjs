@@ -75,7 +75,14 @@ app
     assert.ok(children().includes(tools));
     assert.deepEqual(tools.getBounds(), { x: 700, y: 50, width: 400, height: 700 });
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 594, height: 700 });
-    assert.deepEqual(tabManager.state().devToolsDivider, { x: 694, y: 50, width: 6, height: 700, value: 40 });
+    assert.deepEqual(tabManager.state().devToolsDivider, {
+      x: 694,
+      y: 50,
+      width: 6,
+      height: 700,
+      value: 40,
+      side: 'right',
+    });
     await eventually(() => tools.webContents.getURL().startsWith('devtools://'), 'the DevTools frontend in its view');
 
     tabManager.resizeDevTools(797);
@@ -90,16 +97,20 @@ app
 
     tabManager.toggleDevTools();
     assert.equal(tab.devToolsShown, false);
+    assert.equal(tab.devTools, null);
     assert.equal(children().includes(tools), false);
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
+    await eventually(() => !tools.webContents || tools.webContents.isDestroyed(), 'the closed DevTools page released');
     tabManager.inspect(tab.view.webContents, 10, 10);
     assert.equal(tab.devToolsShown, true);
-    assert.equal(tab.devTools, tools);
-    assert.equal(window.contentView.children.length, children().length);
+    const reopened = tab.devTools;
+    assert.notEqual(reopened, tools);
+    assert.ok(children().includes(reopened));
+    await eventually(() => reopened.webContents.getURL().startsWith('devtools://'), 'the reopened DevTools frontend');
 
-    tools.webContents.close();
+    reopened.webContents.close();
     await eventually(() => !tab.devToolsShown && tab.devTools === null, 'DevTools forgotten once its page closed');
-    assert.equal(children().includes(tools), false);
+    assert.equal(children().includes(reopened), false);
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
     assert.equal(tabManager.state().devToolsDivider, null);
     tabManager.toggleDevTools();
@@ -112,6 +123,41 @@ app
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
     tabManager.toggleDevTools();
     const last = tab.devTools;
+    const dockScripts = Object.fromEntries(
+      ['right', 'left', 'bottom'].map((side) => [
+        side,
+        `import('devtools://devtools/bundled/ui/legacy/legacy.js').then((m) => m.DockController.DockController.instance().setDockSide('${side}'))`,
+      ]),
+    );
+    const dockSide = (side) => last.webContents.executeJavaScript(dockScripts[side]);
+    const frontendFillsView = () =>
+      last.webContents.executeJavaScript(
+        "(() => { const pane = document.querySelector('.main-tabbed-pane'); if (!pane) return false; const b = pane.getBoundingClientRect(); return Math.round(b.x) === 0 && Math.round(b.y) === 0 && Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight; })()",
+      );
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right');
+    await dockSide('bottom');
+    await eventually(() => tabManager.state().devToolsDivider?.side === 'bottom', 'DevTools docked to the bottom');
+    assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 414 });
+    assert.deepEqual(last.getBounds(), { x: 100, y: 470, width: 1000, height: 280 });
+    assert.deepEqual(tabManager.state().devToolsDivider, {
+      x: 100,
+      y: 464,
+      width: 1000,
+      height: 6,
+      value: 40,
+      side: 'bottom',
+    });
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view at the bottom');
+    await dockSide('left');
+    await eventually(() => tabManager.state().devToolsDivider?.side === 'left', 'DevTools docked to the left');
+    assert.deepEqual(tab.view.getBounds(), { x: 506, y: 50, width: 594, height: 700 });
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the left');
+    await dockSide('right');
+    await eventually(
+      () => tabManager.state().devToolsDivider?.side === 'right' && tabManager.state().devToolsDivider.x === 794,
+      'DevTools back on the right',
+    );
+    assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 694, height: 700 });
 
     tabManager.close(inspected);
     await eventually(

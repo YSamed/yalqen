@@ -31,3 +31,15 @@ test('a narrow area shares the room between the page and DevTools', () => {
   assert.ok(split.page.width > 0 && split.tools.width > 0);
   assert.equal(split.page.width + SPLIT_GAP + split.tools.width, narrow.width);
 });
+
+test('a bottom dock splits the height and a left dock splits the width', () => {
+  const bottom = devToolsSplit(area, null, 'bottom');
+  assert.equal(bottom.tools.height, 280);
+  assert.equal(bottom.page.height + SPLIT_GAP + bottom.tools.height, area.height);
+  assert.equal(bottom.tools.y + bottom.tools.height, area.y + area.height);
+  assert.deepEqual([bottom.page.x, bottom.page.width, bottom.tools.x, bottom.tools.width], [100, 1000, 100, 1000]);
+  const left = devToolsSplit(area, 300, 'left');
+  assert.equal(left.tools.x, area.x);
+  assert.equal(left.page.x, area.x + 300 + SPLIT_GAP);
+  assert.equal(left.page.width + SPLIT_GAP + left.tools.width, area.width);
+});
