@@ -2030,12 +2030,9 @@ export class TabManager {
 
   closeDevTools(tab: Tab | undefined = this.active()): void {
     if (!tab?.devToolsShown) return;
-    tab.devToolsShown = false;
     liveContents(tab)?.closeDevTools();
-    if (tab.devTools) this.options.window.contentView.removeChildView(tab.devTools);
-    if (tab.view) void this.placement.place(tab, tab.view, true);
-    this.freezer.maybeFreeze(tab);
-    this.changed();
+    // A closed frontend stays detached: reopening it shows empty panels, so the next open needs a new view.
+    this.devToolsEnded(tab);
   }
 
   inspect(contents: WebContents, x: number, y: number): void {

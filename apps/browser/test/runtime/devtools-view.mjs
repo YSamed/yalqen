@@ -97,16 +97,20 @@ app
 
     tabManager.toggleDevTools();
     assert.equal(tab.devToolsShown, false);
+    assert.equal(tab.devTools, null);
     assert.equal(children().includes(tools), false);
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
+    await eventually(() => !tools.webContents || tools.webContents.isDestroyed(), 'the closed DevTools page released');
     tabManager.inspect(tab.view.webContents, 10, 10);
     assert.equal(tab.devToolsShown, true);
-    assert.equal(tab.devTools, tools);
-    assert.equal(window.contentView.children.length, children().length);
+    const reopened = tab.devTools;
+    assert.notEqual(reopened, tools);
+    assert.ok(children().includes(reopened));
+    await eventually(() => reopened.webContents.getURL().startsWith('devtools://'), 'the reopened DevTools frontend');
 
-    tools.webContents.close();
+    reopened.webContents.close();
     await eventually(() => !tab.devToolsShown && tab.devTools === null, 'DevTools forgotten once its page closed');
-    assert.equal(children().includes(tools), false);
+    assert.equal(children().includes(reopened), false);
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
     assert.equal(tabManager.state().devToolsDivider, null);
     tabManager.toggleDevTools();
