@@ -6,6 +6,11 @@ import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../helpers/cleanup-tasks.mjs';
 import extensionBridge from '../../dist/main/extensions/extension-bridge.js';
 
+// Skipped before Electron starts: quitting a few milliseconds after ready crashed Electron on Windows CI (0xC0000005).
+if (process.platform === 'win32') {
+  console.log('SKIP: native messaging runtime test uses a shebang host');
+  process.exit(0);
+}
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-native-messaging-')));
 const userData = path.join(profile, 'profile');
 app.setPath('userData', userData);
@@ -60,10 +65,6 @@ const PAGE_CHECK = `new Promise((resolve) => {
 app
   .whenReady()
   .then(async () => {
-    if (process.platform === 'win32') {
-      console.log('SKIP: native messaging runtime test uses a shebang host');
-      return;
-    }
     const source = path.join(profile, 'source');
     fs.mkdirSync(source);
     fs.writeFileSync(

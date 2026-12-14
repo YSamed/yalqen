@@ -156,6 +156,7 @@ function persistLocalPages(): void {
 export function clearLocalPages(): void {
   entries.clear();
   tokensByFile.clear();
+  navigatedDocuments.clear();
   if (!storeFile) return;
   try {
     unlinkSync(storeFile);
@@ -354,7 +355,37 @@ export function localPageRedirect(
 interface LocalRequestDetails {
   url: string;
   resourceType: string;
-  frame?: { origin: string } | null;
+  frame?: { origin: string; url?: string } | null;
+  webContentsId?: number;
+}
+
+const MAX_NAVIGATING_CONTENTS = 256;
+// Local document tokens each tab has navigated to, by webContents id: a main-frame
+// navigation starts the set again and a frame navigation adds to it.
+const navigatedDocuments = new Map<number, Set<string>>();
+
+function documentToken(url: string): string | null {
+  try {
+    const { host } = new URL(url);
+    return host.endsWith(DOC_SUFFIX) ? host.slice(0, -DOC_SUFFIX.length) : null;
+  } catch {
+    return null;
+  }
+}
+
+function noteNavigation(details: LocalRequestDetails): void {
+  const id = details.webContentsId;
+  if (id === undefined || (details.resourceType !== 'mainFrame' && details.resourceType !== 'subFrame')) return;
+  const token = details.url.startsWith(`${LOCAL_SCHEME}:`) ? documentToken(details.url) : null;
+  if (details.resourceType === 'mainFrame') navigatedDocuments.delete(id);
+  if (!token) return;
+  const tokens = navigatedDocuments.get(id) ?? new Set<string>();
+  tokens.add(token);
+  navigatedDocuments.set(id, tokens);
+  if (navigatedDocuments.size > MAX_NAVIGATING_CONTENTS) {
+    const oldest = navigatedDocuments.keys().next().value;
+    if (oldest !== undefined) navigatedDocuments.delete(oldest);
+  }
 }
 
 const SUBRESOURCE_TYPES = new Set(['image', 'stylesheet', 'script', 'font', 'media']);
@@ -364,6 +395,14 @@ function frameOrigin(details: LocalRequestDetails): string | null {
     return details.frame?.origin ?? null;
   } catch {
     return null;
+  }
+}
+
+function uncommitted(details: LocalRequestDetails): boolean {
+  try {
+    return !details.frame || (details.frame.url === '' && details.frame.origin === 'null');
+  } catch {
+    return false;
   }
 }
 
@@ -380,7 +419,14 @@ function localResourceAllowed(details: LocalRequestDetails): boolean {
     return false;
   }
   if (!host.endsWith(RES_SUFFIX) || !SUBRESOURCE_TYPES.has(details.resourceType)) return false;
-  return frameOrigin(details) === `${LOCAL_SCHEME}://${host.slice(0, -RES_SUFFIX.length)}${DOC_SUFFIX}`;
+  const token = host.slice(0, -RES_SUFFIX.length);
+  // Chromium can ask for a document's first subresources before the browser process
+  // has committed the document; the frame is then missing or still has no URL and an
+  // opaque origin. The tab that just navigated to that document is the only one that
+  // may load them in that gap.
+  if (uncommitted(details))
+    return details.webContentsId !== undefined && !!navigatedDocuments.get(details.webContentsId)?.has(token);
+  return frameOrigin(details) === `${LOCAL_SCHEME}://${token}${DOC_SUFFIX}`;
 }
 
 // The verdict for local requests in every browsing session's request gate: redirect
@@ -389,6 +435,7 @@ export function localPageVerdict(
   details: LocalRequestDetails,
   persist = true,
 ): { redirectURL: string } | { cancel: true } | null {
+  noteNavigation(details);
   if (details.url.startsWith(`${LOCAL_SCHEME}:`)) return localResourceAllowed(details) ? null : { cancel: true };
   return localPageRedirect(details, persist);
 }

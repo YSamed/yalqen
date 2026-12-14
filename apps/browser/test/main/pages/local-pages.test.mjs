@@ -307,3 +307,39 @@ test('only the own document origin loads subresources from its resource origin',
   assert.deepEqual(verdict(address, 'xhr', { origin: 'https://example.com' }), { cancel: true });
   assert.equal(verdict('https://example.com/', 'xhr', own), null);
 });
+
+test('before the document commits, only the tab that navigated to it loads its subresources', () => {
+  const address = localPages.openLocalPage(page);
+  const token = tokenOf(address);
+  const other = tokenOf(localPages.openLocalPage(path.join(path.dirname(page), 'other.html')));
+  const verdict = (url, resourceType, webContentsId) =>
+    localPages.localPageVerdict({ url, resourceType, frame: null, webContentsId });
+  assert.deepEqual(verdict(resUrl(token, 'style.css'), 'stylesheet', 41), { cancel: true });
+  assert.equal(verdict(address, 'mainFrame', 41), null);
+  const pending = { origin: 'null', url: '' };
+  assert.equal(
+    localPages.localPageVerdict({
+      url: resUrl(token, 'script.js'),
+      resourceType: 'script',
+      frame: pending,
+      webContentsId: 41,
+    }),
+    null,
+  );
+  assert.deepEqual(
+    localPages.localPageVerdict({
+      url: resUrl(token, 'script.js'),
+      resourceType: 'script',
+      frame: { origin: 'null', url: 'https://example.com/sandboxed' },
+      webContentsId: 41,
+    }),
+    { cancel: true },
+  );
+  assert.equal(verdict(resUrl(token, 'style.css'), 'stylesheet', 41), null);
+  assert.equal(verdict(resUrl(token, 'image.png'), 'image', 41), null);
+  assert.deepEqual(verdict(resUrl(token, 'image.png'), 'xhr', 41), { cancel: true });
+  assert.deepEqual(verdict(resUrl(token, 'style.css'), 'stylesheet', 42), { cancel: true });
+  assert.deepEqual(verdict(resUrl(other, 'style.css'), 'stylesheet', 41), { cancel: true });
+  assert.equal(verdict('https://example.com/', 'mainFrame', 41), null);
+  assert.deepEqual(verdict(resUrl(token, 'style.css'), 'stylesheet', 41), { cancel: true });
+});
