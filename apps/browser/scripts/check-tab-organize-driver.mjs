@@ -99,6 +99,11 @@ async function check() {
   const { port } = server.address();
   const ui = await until('the sidebar', () => find((contents) => contents.getURL().includes('/index.html')));
   const run = (script) => ui.executeJavaScript(script);
+  // CI machines ask for reduced motion, which skips the flight on purpose.
+  ui.debugger.attach('1.3');
+  await ui.debugger.sendCommand('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
   await until('the sidebar to draw', () => run(`!!document.querySelector('.new-tab-row')`));
 
   for (const [index, [host]] of PAGES.entries())

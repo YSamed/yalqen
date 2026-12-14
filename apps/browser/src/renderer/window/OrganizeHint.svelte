@@ -65,13 +65,17 @@
   /* The command bar's silver light, run a few turns so a long tab list gets noticed without a steady motion. */
   .organize-hint {
     --hint-silver: light-dark(rgb(16 18 24 / 0.75), #fff);
-    position: relative;
+    /* Sticks to the bottom of a long list, where it would otherwise scroll out of view; rows under it blur. */
+    position: sticky;
+    bottom: 4px;
+    z-index: 1;
     display: flex;
     align-items: center;
     height: 30px;
     margin: 6px 2px 2px;
     border-radius: 999px;
     background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.06));
+    backdrop-filter: blur(16px);
   }
 
   .organize-hint::before {

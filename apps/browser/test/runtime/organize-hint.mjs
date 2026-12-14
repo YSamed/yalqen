@@ -11,7 +11,8 @@ const organized = (ui) => ui.actions.filter(({ type }) => type === 'organize-tab
 
 finish(
   (async () => {
-    const ui = await openInterface('organize-hint', { state: state(7) });
+    // A short window, so a long list scrolls and the hint has to stay in view on its own.
+    const ui = await openInterface('organize-hint', { state: state(7), height: 420 });
     await ui.eventually(`!!document.querySelector('.row[data-tab-id="t6"]')`, 'the tab rows');
     assert.equal(await ui.run(`!!${hint}`), false);
 

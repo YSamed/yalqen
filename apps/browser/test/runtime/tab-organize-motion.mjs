@@ -10,6 +10,11 @@ const roma = { name: 'Roma', collapsed: false, count: 2, parent: null };
 finish(
   (async () => {
     const ui = await openInterface('tab-organize-motion', { state: browserState(loose) });
+    // CI machines ask for reduced motion, which skips the flight on purpose.
+    ui.window.webContents.debugger.attach('1.3');
+    await ui.window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+    });
     await ui.eventually(`!!document.querySelector('.row[data-tab-id="e"]')`, 'the tab rows');
     await ui.run(`{
       window.flown = [];
@@ -34,6 +39,11 @@ finish(
     await ui.eventually(`['b', 'd'].every((id) => window.flown.includes(id))`, 'both tabs to fly into the folder');
     console.log('PASS: organized tabs fly from their old rows into a highlighted folder that says why');
 
+    // Mid-flight rows still show their old place, so an undo started now would find nothing to move.
+    await ui.eventually(
+      `[...document.querySelectorAll('.row')].every((row) => row.getAnimations().length === 0)`,
+      'the flight to land',
+    );
     await ui.run('window.flown = []');
     ui.window.webContents.send(IpcChannel.tabsOrganized, {
       undo: true,
@@ -41,7 +51,7 @@ finish(
     });
     ui.push(browserState(loose));
     await ui.eventually(`!document.querySelector('[data-folder-card="Roma"]')`, 'the folder to go away');
-    await ui.eventually(`window.flown.includes('b')`, 'the moved tab to fly back');
+    await ui.eventually(`['b', 'd'].every((id) => window.flown.includes(id))`, 'both tabs to fly back');
     console.log('PASS: undo flies the tabs back out without highlighting anything');
   })(),
 );
