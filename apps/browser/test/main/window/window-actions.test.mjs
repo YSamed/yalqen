@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import actions from '../../../dist/main/window/window-actions.js';
+
+const { runWindowAction } = actions;
+
+function fakeContext({ isPrivate = false } = {}) {
+  const calls = [];
+  const record =
+    (name, result) =>
+    (...args) => {
+      calls.push([name, ...args]);
+      return result;
+    };
+  const tabs = new Proxy(
+    { activeTabId: 'tab-1' },
+    { get: (target, key) => (key in target ? target[key] : record(`tabs.${String(key)}`)) },
+  );
+  const context = {
+    owner: { isPrivate, webApp: null, window: { isDestroyed: () => false } },
+    app: { favorites: { has: (url) => url === 'https://saved.test/' } },
+    tabs,
+    notice: { show: record('notice') },
+    tooltip: { show: record('tooltip.show'), hide: record('tooltip.hide') },
+    preview: { hide: record('preview.hide'), release: record('preview.release') },
+    popup: record('popup'),
+    createSpace: record('createSpace'),
+    goInHistory: record('goInHistory'),
+    openInput: record('openInput'),
+    toggleFavorite: record('toggleFavorite'),
+    setTitleBarTone: record('setTitleBarTone'),
+  };
+  return { context, calls };
+}
+
+test('actions reach the same tab and window calls the switch made', () => {
+  const { context, calls } = fakeContext();
+  runWindowAction(context, { type: 'new-tab', url: 'https://a.test/' });
+  runWindowAction(context, { type: 'activate-tab', id: 'tab-2', animate: true });
+  runWindowAction(context, { type: 'activate-tab', id: 'tab-3' });
+  runWindowAction(context, { type: 'go-back' });
+  runWindowAction(context, { type: 'navigate', input: 'yalqen' });
+  runWindowAction(context, { type: 'reset-zoom' });
+  runWindowAction(context, { type: 'hide-tooltip' });
+  runWindowAction(context, { type: 'create-space' });
+  assert.deepEqual(calls, [
+    ['tabs.openInActiveMode', 'https://a.test/'],
+    ['tabs.activate', 'tab-2', true],
+    ['tabs.activate', 'tab-3', false],
+    ['goInHistory', 'back'],
+    ['openInput', 'yalqen'],
+    ['tabs.zoom', 0],
+    ['tooltip.hide'],
+    ['createSpace'],
+  ]);
+});
+
+test('actions keep their own checks on what the renderer sent', () => {
+  const { context, calls } = fakeContext();
+  runWindowAction(context, { type: 'set-titlebar-tone', tone: 'dark' });
+  runWindowAction(context, { type: 'set-titlebar-tone', tone: 'blue' });
+  runWindowAction(context, { type: 'open-favorite', url: 'https://saved.test/' });
+  runWindowAction(context, { type: 'open-favorite', url: 'https://other.test/' });
+  runWindowAction(context, { type: 'set-tab-mode', mode: 'not-a-mode' });
+  runWindowAction(context, { type: 'resize-device', width: '390', height: '844' });
+  assert.deepEqual(calls, [
+    ['setTitleBarTone', 'dark'],
+    ['setTitleBarTone', null],
+    ['tabs.openOrActivate', 'https://saved.test/'],
+    ['tabs.resizeDevice', { width: 390, height: 844 }],
+  ]);
+});
+
+test('a private window skips the actions it skipped before', () => {
+  const { context, calls } = fakeContext({ isPrivate: true });
+  runWindowAction(context, { type: 'open-favorite-menu', url: 'https://saved.test/' });
+  runWindowAction(context, { type: 'export-spaces' });
+  runWindowAction(context, { type: 'import-space' });
+  assert.deepEqual(calls, []);
+});
+
+test('a type that no handler names is ignored, including inherited object keys', () => {
+  const { context, calls } = fakeContext();
+  for (const type of ['unknown-action', 'constructor', 'toString', '__proto__', 'hasOwnProperty'])
+    assert.doesNotThrow(() => runWindowAction(context, { type }));
+  assert.deepEqual(calls, []);
+});
