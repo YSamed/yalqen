@@ -68,32 +68,41 @@ function stagesOf(session: Session): Stages {
   return stages;
 }
 
-// Every stage change attaches again, so the order is sorted once here instead of on every request.
-function attachHeaderStages(session: Session): void {
-  const { send, receive } = stagesOf(session);
-  const sendOrder = sorted(send);
-  const receiveOrder = sorted(receive);
-  session.webRequest.onBeforeSendHeaders((details, callback) => callback(runSendStages(sendOrder, details)));
-  session.webRequest.onHeadersReceived((details, callback) => {
-    runReceiveStages(receiveOrder, details).then(callback, (error: unknown) => {
-      console.warn('[headers] a response stage failed:', error);
-      callback({});
-    });
-  });
+// Every stage change attaches again, so the order is sorted once here instead of on every request. Any listener
+// sends every request of the session through the main process, so an event with no stage keeps no listener.
+function attachSendStages(session: Session): void {
+  const order = sorted(stagesOf(session).send);
+  session.webRequest.onBeforeSendHeaders(
+    order.length > 0 ? (details, callback) => callback(runSendStages(order, details)) : null,
+  );
+}
+
+function attachReceiveStages(session: Session): void {
+  const order = sorted(stagesOf(session).receive);
+  session.webRequest.onHeadersReceived(
+    order.length > 0
+      ? (details, callback) => {
+          runReceiveStages(order, details).then(callback, (error: unknown) => {
+            console.warn('[headers] a response stage failed:', error);
+            callback({});
+          });
+        }
+      : null,
+  );
 }
 
 export function setSendStage(session: Session, order: number, stage: SendStage | null): void {
   const { send } = stagesOf(session);
   if (stage) send.set(order, stage);
   else send.delete(order);
-  attachHeaderStages(session);
+  attachSendStages(session);
 }
 
 export function setReceiveStage(session: Session, order: number, stage: ReceiveStage | null): void {
   const { receive } = stagesOf(session);
   if (stage) receive.set(order, stage);
   else receive.delete(order);
-  attachHeaderStages(session);
+  attachReceiveStages(session);
 }
 
 export const HEADER_STAGE = { cookies: 20, adBlock: 30, extensions: 40, localFiles: 50, drm: 60 } as const;

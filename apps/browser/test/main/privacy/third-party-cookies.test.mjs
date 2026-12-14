@@ -46,18 +46,14 @@ test('cookie listeners are attached only while blocking is on', () => {
   assert.deepEqual(calls, [
     ['onBeforeSendHeaders', true],
     ['onHeadersReceived', true],
-    ['onBeforeSendHeaders', true],
-    ['onHeadersReceived', true],
     ['onCompleted', true],
     ['onErrorOccurred', true],
   ]);
   calls.length = 0;
   cookies.setThirdPartyCookieBlocking(session, false);
   assert.deepEqual(calls, [
-    ['onBeforeSendHeaders', true],
-    ['onHeadersReceived', true],
-    ['onBeforeSendHeaders', true],
-    ['onHeadersReceived', true],
+    ['onBeforeSendHeaders', false],
+    ['onHeadersReceived', false],
     ['onCompleted', false],
     ['onErrorOccurred', false],
   ]);

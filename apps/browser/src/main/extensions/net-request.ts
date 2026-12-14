@@ -145,6 +145,7 @@ export class NetRequestRules {
   private readonly dynamicIds = new Map<string, string>();
   private readonly matched = new Map<string, MatchedRule[]>();
   private readonly store: JsonFile;
+  private headerStages = false;
 
   constructor(
     private readonly session: Session,
@@ -153,18 +154,34 @@ export class NetRequestRules {
     this.store = new JsonFile(stateFile, 'net-request');
     this.saved = this.read(stateFile);
     session.extensions.on('extension-loaded', (_event, extension) => void this.attach(extension));
-    session.extensions.on('extension-unloaded', (_event, { id }) => this.rules.delete(id));
+    session.extensions.on('extension-unloaded', (_event, { id }) => {
+      this.rules.delete(id);
+      this.syncHeaderStages();
+    });
     for (const extension of session.extensions.getAllExtensions()) void this.attach(extension);
-    setSendStage(session, HEADER_STAGE.extensions, (details, headers) =>
-      this.rules.size === 0 ? null : this.requestHeaders(details, headers),
+  }
+
+  // A header stage keeps a listener that sends every request through the main process, so the stages exist only
+  // while an extension has rules.
+  private syncHeaderStages(): void {
+    const active = this.rules.size > 0;
+    if (active === this.headerStages) return;
+    this.headerStages = active;
+    setSendStage(
+      this.session,
+      HEADER_STAGE.extensions,
+      active ? (details, headers) => this.requestHeaders(details, headers) : null,
     );
-    setReceiveStage(session, HEADER_STAGE.extensions, (details, headers) =>
-      this.rules.size === 0 ? null : this.responseHeaders(details, headers),
+    setReceiveStage(
+      this.session,
+      HEADER_STAGE.extensions,
+      active ? (details, headers) => this.responseHeaders(details, headers) : null,
     );
   }
 
   forget(extensionId: string): void {
     this.rules.delete(extensionId);
+    this.syncHeaderStages();
     this.dynamicIds.delete(extensionId);
     this.matched.delete(extensionId);
     if (!(extensionId in this.saved)) return;
@@ -396,6 +413,7 @@ export class NetRequestRules {
       ready: Promise.resolve(),
     };
     this.rules.set(extension.id, rules);
+    this.syncHeaderStages();
     rules.ready = Promise.all([...rules.enabled].map((id) => this.loadRuleset(extension, rules, id))).then(() =>
       this.refreshFrameRules(rules),
     );
