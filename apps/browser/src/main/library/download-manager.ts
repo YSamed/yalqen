@@ -13,9 +13,10 @@ import {
   type Session,
   type WebContents,
 } from 'electron';
+import { formatBytes } from '../../shared/format-bytes.js';
 import { hostOf } from '../../shared/hosts.js';
 import { ChangeFeed } from './change-feed.js';
-import { formatBytes, uniquePath, type DownloadActions, type DownloadEntry, type DownloadStore } from './downloads.js';
+import { uniquePath, type DownloadActions, type DownloadEntry, type DownloadStore } from './downloads.js';
 import { t } from '../../shared/i18n.js';
 
 const STATE_PUSH_MS = 250;
