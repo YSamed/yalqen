@@ -38,7 +38,6 @@ interface InternalPageFiles {
   newTab: string;
   newTabScript: string;
   history: string;
-  archive?: string;
   downloads: string;
   bookmarks: string;
   readingList?: string;
@@ -59,7 +58,7 @@ interface InternalPageSources extends NewTabSources {
 interface InternalPages {
   newTab: NewTabAssets;
   history: string;
-  archive?: string;
+  archive: string;
   downloads: DownloadsPageAssets;
   bookmarks: BookmarksPageAssets;
   readingList?: { template: string; script: string };
@@ -80,7 +79,9 @@ export function loadInternalPages(files: InternalPageFiles): InternalPages {
   const sharedCss = ['tokens.css', 'controls.css']
     .map((name) => fs.readFileSync(path.join(publicDir, name), 'utf8'))
     .join('\n');
-  const readPage = (file: string) => localizePage(fillSlot(fs.readFileSync(file, 'utf8'), STYLES_MARKER, sharedCss));
+  const fillPage = (page: string) => localizePage(fillSlot(page, STYLES_MARKER, sharedCss));
+  const readPage = (file: string) => fillPage(fs.readFileSync(file, 'utf8'));
+  const historyPage = fs.readFileSync(files.history, 'utf8');
   const readScript = (page: string, name: string) => fs.readFileSync(path.join(path.dirname(page), name), 'utf8');
   const settingsAssets = path.join(path.dirname(files.settings), 'assets');
   const assetCache = new Map<string, Buffer<ArrayBuffer>>();
@@ -90,8 +91,9 @@ export function loadInternalPages(files: InternalPageFiles): InternalPages {
       script: fs.readFileSync(files.newTabScript, 'utf8'),
       mark: fs.readFileSync(path.join(publicDir, 'newtab-mark.png')),
     },
-    history: readPage(files.history),
-    archive: files.archive ? readPage(files.archive) : undefined,
+    history: fillPage(historyPage),
+    // The tab archive is the history page with its own title and rows.
+    archive: fillPage(historyPage.replaceAll('{{historyPage.title}}', '{{archivePage.title}}')),
     downloads: { template: readPage(files.downloads), script: readScript(files.downloads, 'downloads.js') },
     bookmarks: { template: readPage(files.bookmarks), script: readScript(files.bookmarks, 'bookmarks.js') },
     readingList: files.readingList
@@ -153,7 +155,7 @@ export function serveInternalPages(session: Session, pages: InternalPages, sourc
       case 'history':
         return serveHistory(url, pages.history, sources.visits, sources.phone());
       case 'archive':
-        return pages.archive ? serveArchive(url, pages.archive, sources.archived?.() ?? []) : notFound();
+        return serveArchive(url, pages.archive, sources.archived?.() ?? []);
       case 'bookmarks':
         return serveBookmarks(url, pages.bookmarks, sources.bookmarks);
       case 'reading-list':

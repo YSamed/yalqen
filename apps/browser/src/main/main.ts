@@ -1333,7 +1333,6 @@ function startBrowser(): void {
     newTab: rendererPath('newtab.html'),
     newTabScript: rendererPath('newtab-suggestions.js'),
     history: rendererPath('history.html'),
-    archive: rendererPath('archive.html'),
     downloads: rendererPath('downloads.html'),
     bookmarks: rendererPath('bookmarks.html'),
     readingList: rendererPath('reading-list.html'),
