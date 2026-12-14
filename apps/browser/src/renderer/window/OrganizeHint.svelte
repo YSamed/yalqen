@@ -70,6 +70,7 @@
     bottom: 4px;
     z-index: 1;
     display: flex;
+    flex: none;
     align-items: center;
     height: 30px;
     margin: 6px 2px 2px;
