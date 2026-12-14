@@ -8,7 +8,8 @@ import lists from '../../../dist/main/privacy/threat-lists.js';
 import guard from '../../../dist/main/privacy/threat-guard.js';
 import threatDomains from '../../../dist/main/privacy/threat-domains.js';
 
-const { LocalThreatLists, parseThreatHashes, threatDomain, DOMAIN_FEED, HASH_FEED, HASH_SOURCE } = lists;
+const { LocalThreatLists, parseThreatHashes, threatDomain, DOMAIN_FEED, HASH_FEED, HASH_FEED_COMMIT, HASH_SOURCE } =
+  lists;
 const { ThreatGuard } = guard;
 const { DomainList, loadThreatDomains, normalizeThreatDomains, parseThreatDomains } = threatDomains;
 function fixture(t, fetcher, enabled = () => true) {
@@ -53,6 +54,14 @@ test('hash list accepts only MD5/SHA1/SHA256 records and ignores comments', () =
   );
   for (const value of ['', 'no hashes', '<html>login</html>', `${hash};ok\nxyz;bad`])
     assert.throws(() => parseThreatHashes(value));
+});
+
+test('hash feed is pinned to a full signature-base commit, not a moving branch', () => {
+  assert.match(HASH_FEED_COMMIT, /^[0-9a-f]{40}$/);
+  const url = new URL(HASH_FEED);
+  assert.equal(url.protocol, 'https:');
+  assert.equal(url.host, 'raw.githubusercontent.com');
+  assert.equal(url.pathname, `/Neo23x0/signature-base/${HASH_FEED_COMMIT}/iocs/hash-iocs.txt`);
 });
 
 test('updates request only public feed URLs, cache atomically and keep prior lists on failures', async (t) => {
