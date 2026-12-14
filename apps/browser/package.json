@@ -31,6 +31,7 @@
     "check:static": "npm run lint && npm run format:check && npm run typecheck",
     "check": "npm run check:static && npm test",
     "bench": "npm run build && node scripts/bench.mjs",
+    "check:tab-organize": "npm run build && node scripts/check-tab-organize.mjs",
     "bench:backend": "npm run build:main && node scripts/bench-backend.mjs",
     "bench:interface": "npm run build:renderer && node scripts/bench-interface.mjs",
     "start": "npm run build && node scripts/launch-branded.mjs",

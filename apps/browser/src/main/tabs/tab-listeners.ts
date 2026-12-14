@@ -277,7 +277,7 @@ function listenForWindowRequests(c: TabListenerContext, tab: Tab, contents: WebC
             c.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences),
         };
       }
-      c.open(url, { isPrivate: tab.isPrivate, developer: tab.developer });
+      c.open(url, { isPrivate: tab.isPrivate, developer: tab.developer, openedBy: { id: tab.id, kind: 'child' } });
       return { action: 'deny' };
     }
     tab.blockedPopups = recordBlocked(tab.blockedPopups, url);

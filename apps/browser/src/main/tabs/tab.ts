@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { tabGroupName } from '../../shared/tab-groups.js';
+import { parseOpenedBy, type OpenedBy } from '../../shared/tab-organize.js';
 import { DEFAULT_SPACE_ID } from '../../shared/workspaces.js';
 import type { WebContentsView } from 'electron';
 import { t } from '../../shared/i18n.js';
@@ -48,6 +49,8 @@ export interface Tab {
   emulation: Emulation | null;
   visitId: string | null;
   openerId: TabId | null;
+  // Kept across restarts for tab organizing only; openerId also steers close and freeze behavior.
+  openedBy: OpenedBy | null;
   agent: TabRuntime | null;
   agentReadAt: number | null;
   devTools: WebContentsView | null;
@@ -100,6 +103,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     emulation: null,
     visitId: null,
     openerId: null,
+    openedBy: saved.id ? parseOpenedBy(saved.openedBy) : null,
     agent: null,
     agentReadAt: null,
     devTools: null,
@@ -119,6 +123,7 @@ export function savedTab(tab: Tab): SavedTab {
     pinnedUrl: tab.pinnedUrl,
     ...(tab.group && { group: tab.group }),
     ...(tab.space !== DEFAULT_SPACE_ID && { space: tab.space }),
+    ...(tab.openedBy && { openedBy: tab.openedBy }),
     history,
   };
 }

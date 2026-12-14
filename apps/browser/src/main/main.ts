@@ -1628,7 +1628,7 @@ function startBrowser(): void {
         upgradeHttp: (target) => httpsOnly.upgrade(target),
         onPromote: (page) => {
           const window = mainWindow() ?? openWindow({});
-          window.tabs.adoptView(page.view, page);
+          window.tabs.adoptView(page.view, page, 'active');
           window.focus();
         },
       });

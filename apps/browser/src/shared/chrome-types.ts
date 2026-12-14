@@ -65,6 +65,8 @@ export const AUTO_ARCHIVE_HOURS = [0, 12, 24, 168, 720] as const;
 export interface BrowserState {
   tabs: TabSnapshot[];
   listOrder: TabId[];
+  /** Loose tabs in this space that tab organizing may file into folders. */
+  organizableTabs?: number;
   developer: boolean;
   activeTabId: TabId | null;
   selectedTabIds: TabId[];
