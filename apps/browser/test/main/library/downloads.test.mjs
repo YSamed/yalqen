@@ -4,12 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import downloads from '../../../dist/main/library/downloads.js';
+import formatBytesModule from '../../../dist/shared/format-bytes.js';
 import downloadsPage from '../../../dist/main/pages/downloads-page.js';
 import i18n from '../../../dist/shared/i18n.js';
 
 i18n.setLocale('tr');
 
-const { DownloadStore, downloadCommands, downloadStatus, downloadsSummary, formatBytes, uniquePath } = downloads;
+const { DownloadStore, downloadCommands, downloadStatus, downloadsSummary, uniquePath } = downloads;
+const { formatBytes } = formatBytesModule;
 const { renderDownloads } = downloadsPage;
 
 const entry = (overrides = {}) => ({
