@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readingUrl, type ReadingEntry } from '../../shared/reading-list.js';
 import { searchKey } from '../address-bar/suggestions.js';
+import { writeFileAtomic } from '../storage/json-file.js';
 
 const MAX_ENTRIES = 1000;
 export class ReadingListStore {
@@ -84,18 +85,9 @@ export class ReadingListStore {
     return this.replace(this.entries.filter((entry) => entry.id !== id));
   }
   private replace(entries: ReadingEntry[]): boolean {
-    const temp = `${this.file}.${randomUUID()}.tmp`;
-    try {
-      fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(temp, JSON.stringify(entries), { mode: 0o600 });
-      fs.renameSync(temp, this.file);
-      this.entries = entries;
-      return true;
-    } catch {
-      return false;
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
+    if (!writeFileAtomic(this.file, JSON.stringify(entries))) return false;
+    this.entries = entries;
+    return true;
   }
 }
 export function saveReadingPage(

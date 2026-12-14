@@ -7,6 +7,7 @@ import { DEFAULT_SPACE_ID, MAX_SPACES, workspaceIcon } from '../../shared/worksp
 import { spaceFrameTheme } from '../../shared/frame-theme.js';
 import type { SavedWindow } from '../tabs/persistence.js';
 import { workspaceSnapshot, type SyncedSpace } from './workspaces.js';
+import { writeFileAtomic } from '../storage/json-file.js';
 
 export const SYNC_DIRECTORY = 'Yalqen Sync';
 const SYNC_FORMAT = 'yalqen-sync';
@@ -226,16 +227,7 @@ export class FolderSync {
 
   private saveMeta(meta: SyncMeta): void {
     this.meta = meta;
-    const temp = `${this.metaFile}.${randomUUID()}.tmp`;
-    try {
-      fs.mkdirSync(path.dirname(this.metaFile), { recursive: true });
-      fs.writeFileSync(temp, JSON.stringify(meta), { mode: 0o600 });
-      fs.renameSync(temp, this.metaFile);
-    } catch (error) {
-      console.warn('[sync] could not save sync state:', error);
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
+    if (!writeFileAtomic(this.metaFile, JSON.stringify(meta))) console.warn('[sync] could not save sync state');
   }
 
   private syncDirectory(): string | null {

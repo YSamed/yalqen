@@ -3,6 +3,7 @@ import { t } from '../../shared/i18n.js';
 import { PageChannel } from '../../shared/types.js';
 import { findOneTimeCodes, isWebmail, MAIL_TEXT_SCRIPT, type OneTimeCode } from '../../shared/one-time-code.js';
 import { passwordOrigin } from './passwords.js';
+import { choose as choosePage } from './page-choice.js';
 import { pageRect, type PageAnchor } from './password-handlers.js';
 
 const MAIL_WORLD_ID = 1040;
@@ -97,38 +98,22 @@ export function installOneTimeCodeHandlers({
       frame = event.senderFrame,
       parent = parentOf(contents);
     if (!origin || !parent || choosing.has(contents)) return null;
-    const url = contents.getURL();
-    let navigated = false;
-    const navigation = (event: Electron.Event & { isMainFrame: boolean }) => {
-      if (event.isMainFrame) navigated = true;
-    };
-    const current = () =>
-      !contents.isDestroyed() &&
-      !parent.isDestroyed() &&
-      !navigated &&
-      contents.getURL() === url &&
-      frame === contents.mainFrame &&
-      permitted(event) === origin;
-    contents.on('did-start-navigation', navigation);
-    choosing.add(contents);
-    try {
-      const codes: OneTimeCode[] = [];
-      for (const mail of sources(contents)) {
-        const text = await read(mail);
-        if (mail.isDestroyed() || !isMail(mail.getURL())) continue;
-        for (const item of findOneTimeCodes(text, new URL(mail.getURL()).host, 5 - codes.length))
-          if (!codes.some((known) => known.code === item.code)) codes.push(item);
-        if (codes.length >= 5) break;
-      }
-      if (!current()) return null;
-      const code = await choose(parent, origin, codes, pageRect(anchor), contents);
-      if (!code || !codes.some((item) => item.code === code) || !current()) return null;
-      return code;
-    } catch {
-      return null;
-    } finally {
-      contents.off('did-start-navigation', navigation);
-      choosing.delete(contents);
-    }
+    return choosePage(
+      { contents, frame, parent, choosing, stillPermitted: () => permitted(event) === origin },
+      async (current) => {
+        const codes: OneTimeCode[] = [];
+        for (const mail of sources(contents)) {
+          const text = await read(mail);
+          if (mail.isDestroyed() || !isMail(mail.getURL())) continue;
+          for (const item of findOneTimeCodes(text, new URL(mail.getURL()).host, 5 - codes.length))
+            if (!codes.some((known) => known.code === item.code)) codes.push(item);
+          if (codes.length >= 5) break;
+        }
+        if (!current()) return null;
+        const code = await choose(parent, origin, codes, pageRect(anchor), contents);
+        if (!code || !codes.some((item) => item.code === code) || !current()) return null;
+        return code;
+      },
+    );
   });
 }
