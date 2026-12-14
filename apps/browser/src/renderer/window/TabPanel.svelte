@@ -954,8 +954,18 @@
     background-color: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
+  /* The select button spans only the title, so the ring goes on the whole row. */
+  .select:focus-visible {
+    outline: none;
+  }
+
+  .row:has(.select:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
   /* Shift counts as keyboard input, so a shift-click would add a focus ring inside the selection ring. */
-  .panel.card .row.selected .select:focus-visible {
+  .panel.card .row.selected:has(.select:focus-visible) {
     outline: none;
   }
 
