@@ -875,7 +875,7 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 
 #### Doğrulananlar
 
-- **Paketli uygulamada açılış.** `electron-builder --linux dir`, aynı profille 6 sıcak açılış: pencerenin görünmesi 326-375 ms (geliştirme derlemesinde 366-414 ms). İlk açılış 598 ms. Modül yükleme asar içinden daha hızlı (125 → 158 ms).
+- **Paketli uygulamada açılış.** `electron-builder --linux dir`, aynı profille 6 sıcak açılış: pencerenin görünmesi 326-375 ms (geliştirme derlemesinde 366-414 ms). İlk açılış 598 ms. Modül yükleme asar içinden daha hızlı (paketli ~125 ms, geliştirme ~158 ms).
 - **Derleme önbelleği asar içinde çalışıyor (OPT-02).** Paketli uygulamanın ilk açılışında `modules-loaded` 280 ms, sonrakilerde ~125 ms; `Compile Cache` klasörü doluyor.
 - **Sekme aç-kapa sızıntısı yok.** 6 tur × 25 sekme açılıp kapatıldı: ana süreç JS yığını 10.1 → 11.2 MB (geçmiş büyümesi kadar), webContents sayısı her turda başa döndü.
 - **Başlık değiştiren sayfa.** Her saniye başlık değiştiren sayfada ana sürecin JS işi değişiklik başına ~2.5 ms; kalan işlemci Chromium'un kendi işi.
