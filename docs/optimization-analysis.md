@@ -530,7 +530,7 @@ Bu bulgular statik okumayla başladı ve 2026-12-04 tarihinde ölçüldü. "Hipo
 | Katman / Platform | L0 / Hepsi |
 | Kanıt | `.github/workflows/*.yml` içinde `test:runtime` yok. 61 runtime test dosyası yalnız yerelde çalışır. |
 | Etki | Ön yüz optimizasyonları için tek gerçek güvence yerel çalıştırmadır |
-| Durum | Bilgi. Bu çalışmanın kapsamı dışında. |
+| Durum | Geçersiz (2026-12-14). CI runtime testlerini her platformda `node scripts/test-runtime.mjs` ile çalıştırıyor (`.github/workflows/ci.yml`, macOS, Linux ve Windows işleri). |
 
 ---
 
@@ -617,7 +617,8 @@ Sıralama ölçütü: sıklık × tahmini etki ÷ risk. Tüm değerler ölçüle
 | OPT-17 | Reddedildi | Geçmiş yazımı ~3 ms |
 | OPT-18 | Reddedildi | Toplam 0.18 sn |
 | OPT-20 | Uygulandı | İlk kurulumda ana iş parçacığı bloğu ~550 → ~30 ms |
-| OPT-06, OPT-11, OPT-19 | Kapsam dışı | Bakım ve altyapı |
+| OPT-06, OPT-11 | Kapsam dışı | Bakım ve altyapı |
+| OPT-19 | Geçersiz | CI runtime testlerini zaten çalıştırıyor |
 
 Açılış zaten kısadır: `window-shown` ≈ 435 ms. En büyük paylar modül yükleme (~58 ms), `YalqenWindow` kurucusu (~54 ms, çoğu yerel kod) ve `startBrowser` (~29 ms) içindedir.
 
