@@ -13,22 +13,22 @@ test('defaultShell returns the bash path on Linux', () => {
   const { module, calls } = load({ platform: 'linux', bashOne: '/usr/bin/bash' });
 
   assert.equal(module.defaultShell(), '/usr/bin/bash');
-  assert.deepEqual(calls.which, [['bash', { nothrow: true }]]);
+  assert.deepEqual(calls.which, [['bash', undefined]]);
 });
 
-test('defaultShell falls back to /bin/sh when which finds nothing', () => {
+test('defaultShell falls back to /bin/sh when PATH has no bash', () => {
   const { module } = load({ platform: 'linux', bashOne: null });
 
   assert.equal(module.defaultShell(), '/bin/sh');
 });
 
-test('defaultShell resolves lazily and consults which only once', () => {
+test('defaultShell resolves lazily and looks up PATH only once', () => {
   const { module, calls } = load({ platform: 'linux', bashOne: '/usr/bin/bash' });
 
   assert.deepEqual(calls.which, []);
   assert.equal(module.defaultShell(), '/usr/bin/bash');
   assert.equal(module.defaultShell(), '/usr/bin/bash');
-  assert.deepEqual(calls.which, [['bash', { nothrow: true }]]);
+  assert.deepEqual(calls.which, [['bash', undefined]]);
 });
 
 test('defaultShell caches the first resolution', () => {

@@ -1,11 +1,9 @@
-import which from 'which';
-import open from 'open';
 import { t } from '../shared/i18n.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { access, constants, open as fs_open, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { toWindows } from 'cygpath';
+import { findOnPath, startFirstWindowsApp, toWindowsPath } from './system-commands.js';
 import { existsSync } from 'node:fs';
 
 export const IS_WIN = process.platform === 'win32';
@@ -16,8 +14,7 @@ export const WIN_PATHEXT = (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM').toLowe
 export const WIN_EDITORS = ['zed', 'code', 'subl', 'notepad++', 'notepad'];
 
 export const winBash = () => {
-  const all = which.sync('bash', { all: true, nothrow: true });
-  const found = all?.find((bash) => !/System32/i.test(bash));
+  const found = findOnPath('bash', { all: true }).find((bash) => !/System32/i.test(bash));
   if (!found) {
     console.debug(t('platform.bashNotFound'));
   }
@@ -34,8 +31,7 @@ const getDefaultShell = () => {
     return '/bin/zsh';
   }
   if (IS_POSIX) {
-    const bash = which.sync('bash', { nothrow: true });
-    return bash ?? '/bin/sh';
+    return findOnPath('bash')[0] ?? '/bin/sh';
   }
   throw new Error(t('platform.unsupported'));
 };
@@ -47,12 +43,10 @@ export const defaultShell = () => {
   return cacheDefaultShell;
 };
 
-export const openAsText = async (file: string) => {
+export const openAsText = async (file: string): Promise<void> => {
   switch (true) {
     case IS_WIN:
-      return open(file, {
-        app: { name: WIN_EDITORS },
-      });
+      return startFirstWindowsApp(WIN_EDITORS, file);
     case IS_MAC:
       await promisify(execFile)('/usr/bin/open', ['-t', file]);
       return;
@@ -85,7 +79,7 @@ export const quarantineFile = async (file: string): Promise<void> => {
 
 export const ensureExecutable = async (filePath: string): Promise<string> => {
   if (IS_WIN) {
-    const basePath = toWindows(filePath);
+    const basePath = toWindowsPath(filePath);
     filePath =
       WIN_PATHEXT.map((extension) => `${basePath}${extension}`).find((candidate) => existsSync(candidate)) || basePath;
   }

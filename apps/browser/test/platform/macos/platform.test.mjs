@@ -11,7 +11,7 @@ test('platform constants reflect the import-time platform', () => {
   assert.deepEqual([mac.IS_WIN, mac.IS_MAC, mac.IS_LINUX, mac.IS_POSIX], [false, true, false, true]);
 });
 
-test('defaultShell returns /bin/zsh on macOS without consulting which', () => {
+test('defaultShell returns /bin/zsh on macOS without looking up PATH', () => {
   const { module, calls } = load({ platform: 'darwin' });
 
   assert.equal(module.defaultShell(), '/bin/zsh');
