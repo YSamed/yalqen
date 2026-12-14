@@ -1701,6 +1701,8 @@ export class YalqenWindow {
           'extensions',
           ...(state.activeTabId ? (['screenshot', 'zoom-in', 'zoom-out', 'zoom-reset'] as const) : []),
           'clean-tabs',
+          'organize-tabs',
+          ...(this.tabs.canUndoOrganize ? (['undo-organize-tabs'] as const) : []),
           'settings',
           'profile',
           ...(state.spaces.length > 0 ? (['create-space', 'edit-space'] as const) : []),
@@ -1766,6 +1768,8 @@ export class YalqenWindow {
       extensions: { type: 'open-extensions-menu', anchor: this.sidebarMenuAnchor },
       screenshot: { type: 'dev-command', id: 'full-page-screenshot' },
       'clean-tabs': { type: 'clean-tabs' },
+      'organize-tabs': { type: 'organize-tabs' },
+      'undo-organize-tabs': { type: 'undo-organize-tabs' },
       settings: { type: 'open-settings' },
       profile: { type: 'open-profile-menu' },
       'create-space': { type: 'create-space' },
@@ -2101,6 +2105,9 @@ export class YalqenWindow {
       goInHistory: (direction) => this.goInHistory(direction),
       openSiteInfo: (anchor) => this.openSiteInfo(anchor),
       openExtensionsMenu: (anchor) => this.openExtensionsMenu(anchor),
+      announceOrganize: (motion) => {
+        if (!this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.tabsOrganized, motion);
+      },
       setTitleBarTone: (tone) => {
         this.titleBarSurfaceTone = tone;
         this.applyTitleBarTheme();

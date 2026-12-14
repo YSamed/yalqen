@@ -1,7 +1,7 @@
 import type { AnchorRect } from './chrome-types.js';
 import type { PeekFrame } from './link-peek.js';
 export interface ConfirmRequest {
-  icon: 'extensions' | 'trash' | 'close';
+  icon: 'extensions' | 'trash' | 'close' | 'folder';
   image?: string;
   title: string;
   message?: string;

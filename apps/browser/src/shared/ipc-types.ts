@@ -25,6 +25,8 @@ export type UiAction =
   | { type: 'clear-tab-selection' }
   | { type: 'close-selected-tabs' }
   | { type: 'clean-tabs' }
+  | { type: 'organize-tabs' }
+  | { type: 'undo-organize-tabs' }
   | { type: 'rename-tab-group'; name: string; next: string }
   | { type: 'toggle-tab-group'; name: string }
   | { type: 'move-tab-to-group'; id: TabId; name: string | null }
@@ -163,6 +165,7 @@ export const IpcChannel = {
   agentChatDismissBackground: 'yalqen:agent-chat-dismiss-background',
   pagePress: 'yalqen:page-press',
   addLiveFolder: 'yalqen:add-live-folder',
+  tabsOrganized: 'yalqen:tabs-organized',
   agentChatOpenBackground: 'yalqen:agent-chat-open-background',
   agentChatContinueBackground: 'yalqen:agent-chat-continue-background',
   agentChatPermission: 'yalqen:agent-chat-permission',
@@ -235,4 +238,5 @@ export interface YalqenApi extends VisualComparisonApi, ResponsiveScanApi {
   onAgentChat(listener: (serializedSnapshot: string) => void): () => void;
   onPagePress(listener: () => void): () => void;
   onAddLiveFolder(listener: (kind: import('./live-folders').LiveFolderKind | undefined) => void): () => void;
+  onTabsOrganized(listener: (motion: import('./tab-organize').OrganizeMotion) => void): () => void;
 }

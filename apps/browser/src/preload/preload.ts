@@ -82,6 +82,7 @@ const api: YalqenApi = {
   onPagePress: (listener) => subscribe<void>(channel.pagePress, listener),
   onAddLiveFolder: (listener) =>
     subscribe<unknown>(channel.addLiveFolder, (kind) => listener(isLiveFolderKind(kind) ? kind : undefined)),
+  onTabsOrganized: (listener) => subscribe(channel.tabsOrganized, listener),
 };
 
 contextBridge.exposeInMainWorld('yalqen', api);

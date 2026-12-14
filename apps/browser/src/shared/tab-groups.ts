@@ -5,6 +5,8 @@ export interface TabGroup {
   parent: string | null;
 }
 
+export const MAX_TAB_GROUPS = 50;
+
 export type GroupParents = ReadonlyMap<string, string>;
 
 export function tabGroupName(value: unknown): string | null {

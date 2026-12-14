@@ -16,9 +16,11 @@
   import { SpaceSwipe } from './space-swipe.svelte';
   import { TabDrag, type SplitSide } from './tab-drag.svelte';
   import { flip } from 'svelte/animate';
+  import { fade } from 'svelte/transition';
   import { devStates } from './format';
   import Icon from '../ui/Icon.svelte';
   import NewTabButton from './NewTabButton.svelte';
+  import OrganizeHint from './OrganizeHint.svelte';
   import MediaPlayer from './MediaPlayer.svelte';
   import LiveFolders from './LiveFolders.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -29,6 +31,7 @@
   import type { LiveFolderKind } from '../../shared/live-folders';
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
+  import { flyIntoFolders, organizeReasonKey } from './organize-motion';
 
   let {
     tabs,
@@ -38,6 +41,7 @@
     selectedTabIds,
     splitTabIds,
     splitGroups = [],
+    organizableTabs = 0,
     groups,
     slide = 0,
     topInset,
@@ -64,6 +68,7 @@
     selectedTabIds: TabId[];
     splitTabIds: TabId[];
     splitGroups?: TabId[][];
+    organizableTabs?: number;
     groups: TabGroup[];
     slide?: number;
     topInset: number;
@@ -235,6 +240,21 @@
     renaming = null;
     if (renameValue.trim() && renameValue !== name) send({ type: 'rename-tab-group', name, next: renameValue });
   }
+
+  let organized: Map<string, string> = $state(new Map());
+  let organizedTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() =>
+    window.yalqen.onTabsOrganized((motion) => {
+      if (!motion.undo)
+        organized = new Map(
+          motion.groups.map((group) => [group.name, group.reason ? t(organizeReasonKey(group.reason)) : '']),
+        );
+      clearTimeout(organizedTimer);
+      organizedTimer = setTimeout(() => (organized = new Map()), 4000);
+      flyIntoFolders(motion, prefersReducedMotion.current);
+    }),
+  );
+  onDestroy(() => clearTimeout(organizedTimer));
 
   const spaceSwipe = new SpaceSwipe((id) => send({ type: 'switch-space', id }));
   $effect(() => spaceSwipe.showSpace(activeSpaceId, spaces));
@@ -446,6 +466,11 @@
           <small>{group.count}</small>
         {/if}
       </button>
+      {#if organized.get(group.name)}
+        <p class="folder-reason" role="status" out:fade={{ duration: 400 }}>
+          {organized.get(group.name)}
+        </p>
+      {/if}
     {/if}
   {/if}
   {#if !section.group?.collapsed}
@@ -609,12 +634,14 @@
           <div
             class="folder"
             class:open={!section.group.collapsed}
+            class:organized={organized.has(section.group.name)}
             class:slot-before={drag.folderSlot?.target === section.group.name && !drag.folderSlot.after}
             class:slot-after={drag.folderSlot?.target === section.group.name && drag.folderSlot.after}
             data-folder-card={section.group.name}
             data-folder-parent={section.group.parent ?? undefined}
             style:margin-inline-start={section.depth ? `${section.depth * 12}px` : undefined}
           >
+            {#if organized.has(section.group.name)}<span class="organize-ring" aria-hidden="true"></span>{/if}
             {@render sectionBody(section)}
           </div>
         {:else}
@@ -625,6 +652,8 @@
       <div class="new-tab-row">
         <NewTabButton />
       </div>
+      <!-- Waits for the first real state, whose empty stand-in would read as a shrunken list. -->
+      {#if profile !== 'private' && tabs.length > 0}<OrganizeHint count={organizableTabs} space={activeSpaceId} />{/if}
     </div>
 
     {#if profile !== 'private'}
@@ -976,6 +1005,91 @@
     padding: 2px 4px 4px;
     border-radius: 12px;
     background: var(--card-tile);
+  }
+
+  /* The same silver light as the command bar's ChatGPT mode runs once around a folder the organizer just made. */
+  .organize-ring {
+    --organize-silver: light-dark(rgb(16 18 24 / 0.75), #fff);
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1.5px;
+    border-radius: inherit;
+    background:
+      conic-gradient(
+        from var(--organize-angle),
+        transparent 0deg,
+        var(--organize-silver) 50deg,
+        transparent 110deg,
+        transparent 360deg
+      ),
+      light-dark(rgb(16 18 24 / 0.1), rgb(255 255 255 / 0.12));
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    animation: organize-ring 3.6s ease-in-out forwards;
+  }
+
+  .folder-reason {
+    margin: -3px 8px 4px 0;
+    padding-inline-start: 29px;
+    overflow: hidden;
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .folder-reason::first-letter {
+    text-transform: uppercase;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .organize-ring {
+      animation:
+        organize-spin 1.4s linear 2,
+        organize-ring 3.6s ease-in-out forwards;
+    }
+    .folder.organized .folder-name {
+      animation: organize-write 520ms 180ms ease-out both;
+    }
+    .folder-reason {
+      animation: organize-write 420ms 520ms ease-out both;
+    }
+  }
+
+  @property --organize-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+  }
+
+  @keyframes organize-spin {
+    to {
+      --organize-angle: 360deg;
+    }
+  }
+
+  @keyframes organize-ring {
+    0% {
+      opacity: 0;
+    }
+    10%,
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes organize-write {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
   }
 
   .folder.slot-before::before,

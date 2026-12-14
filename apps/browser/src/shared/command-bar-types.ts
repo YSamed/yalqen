@@ -34,6 +34,8 @@ export const SIDEBAR_MENU_COMMANDS = [
   'zoom-out',
   'zoom-reset',
   'clean-tabs',
+  'organize-tabs',
+  'undo-organize-tabs',
   'settings',
   'profile',
   'create-space',
