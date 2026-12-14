@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import tabs from '../../../dist/main/tabs/tabs.js';
+import tabListeners from '../../../dist/main/tabs/tab-listeners.js';
 import tabTypes from '../../../dist/shared/tab-types.js';
 
 const { TabManager } = tabs;
+const { listenForPageChrome } = tabListeners;
 const { NEW_TAB_URL } = tabTypes;
 
 function fixture() {
@@ -34,7 +36,7 @@ function fixture() {
       },
     });
     tab.view = { webContents: contents };
-    this.listenForPageChrome(tab, tab.view, (event, listener) => contents.on(event, listener));
+    listenForPageChrome(this.listenerContext(), tab, tab.view, (event, listener) => contents.on(event, listener));
     return tab.view;
   };
   manager.showVisible = function () {
