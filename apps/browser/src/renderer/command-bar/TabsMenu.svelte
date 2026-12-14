@@ -184,6 +184,10 @@
         false,
         'clean-tabs',
       )}{/if}
+    {#if has('organize-tabs')}{@render row('folder', t('sidebarMenu.organizeTabs'), () => run('organize-tabs'))}{/if}
+    {#if has('undo-organize-tabs')}{@render row('nav-back', t('sidebarMenu.undoOrganizeTabs'), () =>
+        run('undo-organize-tabs'),
+      )}{/if}
     {#if has('zoom-in')}
       <div class="item zoom" role="group" aria-label={t('sidebarMenu.zoom')} onmouseenter={() => onflyout(null)}>
         <span class="icon"><Icon name="search" /></span>

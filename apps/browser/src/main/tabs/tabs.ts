@@ -58,6 +58,8 @@ import { shouldDiscard, type DiscardCandidate } from './memory-saver.js';
 import { PagePlacement, devToolsSizeAt, type PaneSlot } from './page-placement.js';
 import { DOCK_SIDE_HOOK, dockSideFromMessage } from './devtools-dock.js';
 import { resizeWeights } from '../../shared/split-layout.js';
+import { organizeTabs, type OpenedBy, type OrganizeGroup, type OrganizeMotion } from '../../shared/tab-organize.js';
+import { CoUse } from './co-use.js';
 import type { PersistChange, SavedGroups, SavedTab, SavedWindow } from './persistence.js';
 import { captureHistory, createTab, liveContents, savedTab, type Tab } from './tab.js';
 import { createPageView } from './page-view.js';
@@ -70,7 +72,7 @@ import { needsDebugger, pushOverrides, releaseDebugger } from './tab-overrides.j
 import { observeTab, unobserveTab } from './tab-agent.js';
 import { captureReference, captureSelection, highlightSelector, startPicking, type PickSession } from './tab-picker.js';
 import type { ReferenceCapture } from '../agent-bridge/reference.js';
-import { isDevelopmentHost } from '../../shared/hosts.js';
+import { hostOf, isDevelopmentHost } from '../../shared/hosts.js';
 import type { ElementSelection } from '../agent-bridge/selection.js';
 import { episodePreview } from '../agent-bridge/timeline.js';
 import { PAGE_TEXT_SCRIPT, PAGE_TEXT_WORLD_ID, parsePageText, type PageText } from '../agent-bridge/page-text.js';
@@ -94,6 +96,7 @@ import {
   canNestGroup,
   groupAncestors,
   groupOrder,
+  MAX_TAB_GROUPS,
   parseGroupParents,
   pruneGroupParents,
   tabGroupName,
@@ -253,6 +256,9 @@ export class TabManager {
   private selected = new Set<TabId>();
   private selectionAnchor: TabId | null = null;
   private listeners: TabListenerContext | null = null;
+  private readonly coUse = new CoUse();
+  private shownSince = 0;
+  private organizeUndo: Map<TabId, string> | null = null;
 
   constructor(private readonly options: TabManagerOptions) {
     this.freezer = new TabFreezer({
@@ -408,6 +414,7 @@ export class TabManager {
     BrowserState,
     | 'tabs'
     | 'listOrder'
+    | 'organizableTabs'
     | 'activeTabId'
     | 'selectedTabIds'
     | 'splitTabIds'
@@ -423,6 +430,7 @@ export class TabManager {
       activeSpaceId: this.space,
       tabs: this.here.map((tab) => this.snapshot(tab)),
       listOrder: this.listOrder().map((tab) => tab.id),
+      organizableTabs: this.organizeCandidates().length,
       activeTabId: this.activeId,
       selectedTabIds: this.selectedTabIds,
       splitTabIds: this.splits.flat(),
@@ -506,7 +514,14 @@ export class TabManager {
       isPrivate,
       developer,
       space = this.space,
-    }: { activate?: boolean; isPrivate?: boolean; developer?: boolean; space?: string } = {},
+      openedBy = null,
+    }: {
+      activate?: boolean;
+      isPrivate?: boolean;
+      developer?: boolean;
+      space?: string;
+      openedBy?: OpenedBy | null;
+    } = {},
   ): TabId {
     if (this.routeAppNavigation(null, url)) return this.activeId ?? '';
     // Chrome keeps an extension's new tab page out of private windows.
@@ -521,6 +536,7 @@ export class TabManager {
     );
     tab.space = this.spaceIds().includes(space) ? space : this.space;
     tab.group = tab.space === this.space ? (this.active()?.group ?? null) : null;
+    tab.openedBy = openedBy;
     if (upgraded) tab.upgrade = { https: upgraded, http: url };
     this.tabs.push(tab);
     if (activate) {
@@ -543,6 +559,10 @@ export class TabManager {
 
     const previous = this.active();
     if (previous && previous !== next) this.searchFocusPending.delete(previous.id);
+    if (previous && previous !== next && !previous.isPrivate && !next.isPrivate) {
+      this.coUse.switched(previous.id, next.id, Date.now() - this.shownSince);
+    }
+    if (previous !== next) this.shownSince = Date.now();
     if (next.view && next.pageColor === null) this.samplePageColor(next, next.view);
     if (previous === next && next.view) {
       if (next.url !== 'about:blank') next.view.webContents.focus();
@@ -815,7 +835,7 @@ export class TabManager {
     const ids = this.selected.has(id) ? this.selected : new Set([id]);
     const name = value === null ? null : tabGroupName(value);
     if (value !== null && !name) return false;
-    if (name && !this.hasGroup(name) && this.groupView().length >= 50) return false;
+    if (name && !this.hasGroup(name) && this.groupView().length >= MAX_TAB_GROUPS) return false;
     const parents = this.liveParents();
     const folder = name
       ? this.here.filter((tab) => tab.group && [tab.group, ...groupAncestors(parents, tab.group)].includes(name))
@@ -840,12 +860,88 @@ export class TabManager {
     return true;
   }
 
-  newGroupName(base: string): string {
-    const taken = new Set(this.groupView().map((group) => group.name));
+  newGroupName(base: string, taken = new Set(this.groupView().map((group) => group.name))): string {
     for (let n = 1; ; n++) {
       const name = n === 1 ? base : `${base} ${n}`;
       if (!taken.has(name)) return name;
     }
+  }
+
+  private organizeCandidates(): Tab[] {
+    const favorites = new Set(this.favoriteTabs.values());
+    return this.here.filter(
+      (tab) =>
+        !tab.group &&
+        !tab.pinnedUrl &&
+        !tab.isPrivate &&
+        !tab.developer &&
+        !favorites.has(tab.id) &&
+        /^https?:/i.test(tab.url),
+    );
+  }
+
+  organizeSuggestions(fallbackName: string): (OrganizeGroup & { name: string })[] {
+    const existing = this.groupView();
+    const taken = new Set(existing.map((group) => group.name));
+    const openers = new Map(this.tabs.map((tab) => [tab.id, { title: tab.title, url: tab.url }]));
+    const tabs = this.organizeCandidates().map(({ id, title, url, openedBy }) => ({ id, title, url, openedBy }));
+    return organizeTabs({ tabs, openers, together: (a, b) => this.coUse.weight(a, b) })
+      .slice(0, Math.max(0, MAX_TAB_GROUPS - existing.length))
+      .map((group) => {
+        const name = this.newGroupName(tabGroupName(group.name) ?? fallbackName, taken);
+        taken.add(name);
+        return { ...group, name };
+      });
+  }
+
+  applyOrganize(
+    groups: readonly Pick<OrganizeGroup, 'name' | 'tabIds' | 'reason'>[],
+    announce?: (motion: OrganizeMotion) => void,
+  ): number {
+    const candidates = new Set(this.organizeCandidates().map((tab) => tab.id));
+    const applied = new Map<TabId, string>();
+    const motion: OrganizeMotion = { undo: false, groups: [] };
+    for (const group of groups) {
+      if (this.groupView().length >= MAX_TAB_GROUPS) break;
+      const name = tabGroupName(group.name);
+      if (!name || this.hasGroup(name)) continue;
+      const tabIds = group.tabIds.filter((id) => candidates.has(id) && !applied.has(id) && this.find(id));
+      for (const id of tabIds) {
+        this.find(id)!.group = name;
+        applied.set(id, name);
+      }
+      if (tabIds.length) motion.groups.push({ name, reason: group.reason, tabIds });
+    }
+    if (applied.size === 0) return 0;
+    this.organizeUndo = applied;
+    announce?.(motion);
+    this.changed(true);
+    return new Set(applied.values()).size;
+  }
+
+  faviconsOf(ids: TabId[]): string[] {
+    return ids.flatMap((id) => this.find(id)?.faviconUrl ?? []);
+  }
+
+  get canUndoOrganize(): boolean {
+    return [...(this.organizeUndo ?? [])].some(([id, name]) => this.find(id)?.group === name);
+  }
+
+  // Only tabs still in the folder they were filed into go back; later moves and renames by the user stay.
+  undoOrganize(announce?: (motion: OrganizeMotion) => void): boolean {
+    const applied = this.organizeUndo;
+    this.organizeUndo = null;
+    const returned: TabId[] = [];
+    for (const [id, name] of applied ?? []) {
+      const tab = this.find(id);
+      if (tab?.group !== name) continue;
+      tab.group = null;
+      returned.push(id);
+    }
+    if (returned.length === 0) return false;
+    announce?.({ undo: true, groups: [{ name: '', reason: null, tabIds: returned }] });
+    this.changed(true);
+    return true;
   }
 
   groupTargets(name: string): string[] {
@@ -1093,6 +1189,7 @@ export class TabManager {
     }
     this.reanchorOpenedPinned(id);
     const [tab] = this.tabs.splice(index, 1);
+    this.coUse.forget(tab.id);
 
     if (!tab.isPrivate) {
       this.options.closed.push({ ...savedTab(tab), closedAt: Date.now() });
@@ -1359,7 +1456,9 @@ export class TabManager {
   }
 
   private openFromPinned(pinned: Tab, url: string): void {
-    const opened = this.find(this.open(url, { activate: true, isPrivate: false }));
+    const opened = this.find(
+      this.open(url, { activate: true, isPrivate: false, openedBy: { id: pinned.id, kind: 'pinned' } }),
+    );
     if (opened && opened !== pinned) opened.openerId = pinned.id;
   }
 
@@ -2097,6 +2196,7 @@ export class TabManager {
       if (!ids.includes(tab.space)) tab.space = DEFAULT_SPACE_ID;
       this.tabs.push(tab);
     }
+    for (const tab of this.tabs) if (tab.openedBy && !this.find(tab.openedBy.id)) tab.openedBy = null;
     const active = session.activeTabId ? this.find(session.activeTabId) : undefined;
     if (active) {
       this.activate(active.id);
@@ -2334,6 +2434,7 @@ export class TabManager {
     if (id === previous) return null;
     const tab = this.find(id);
     if (tab && activate && previous) tab.openerId = previous;
+    if (tab && previous) tab.openedBy = { id: previous, kind: 'active' };
     return liveContents(tab) ?? null;
   }
 
@@ -2372,7 +2473,7 @@ export class TabManager {
       setGroup: (value: string | null) => {
         const name = value === null ? null : tabGroupName(value);
         if (value !== null && !name) return false;
-        if (name && !this.hasGroup(name) && this.groupView().length >= 50) return false;
+        if (name && !this.hasGroup(name) && this.groupView().length >= MAX_TAB_GROUPS) return false;
         if (tab.group === name) return true;
         tab.group = name;
         if (name) this.expandGroup(name);
@@ -2622,11 +2723,13 @@ export class TabManager {
   adoptView(
     view: WebContentsView,
     page: { url: string; title: string; isPrivate: boolean; developer?: boolean; interacted: boolean; edited: boolean },
+    openKind: 'child' | 'active' = 'child',
   ): TabId {
     const opener = this.active();
     const tab = this.createRecord({ url: page.url, title: page.title }, page.isPrivate, page.developer ?? false);
     tab.space = this.space;
     tab.openerId = opener?.id ?? null;
+    tab.openedBy = opener ? { id: opener.id, kind: openKind } : null;
     tab.group = opener?.group ?? null;
     tab.loading = view.webContents.isLoading();
     tab.loadingSince = tab.loading ? Date.now() : null;
@@ -2665,6 +2768,8 @@ export class TabManager {
     const tab = this.createRecord({ url }, opener.isPrivate, opener.developer);
     tab.space = opener.space;
     tab.openerId = opener.id;
+    tab.openedBy = { id: opener.id, kind: 'child' };
+    if (opener.group && hostOf(opener.url) === hostOf(url)) tab.group = opener.group;
     this.tabs.push(tab);
     let view: WebContentsView;
     if (webContents) {

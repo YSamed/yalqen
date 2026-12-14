@@ -85,3 +85,32 @@ test('a type that no handler names is ignored, including inherited object keys',
     assert.doesNotThrow(() => runWindowAction(context, { type }));
   assert.deepEqual(calls, []);
 });
+
+test('organizing lists each new folder with its site icons in the notice', async () => {
+  const { context, calls } = fakeContext();
+  const groups = [
+    { name: 'Roma otel', reason: 'opener', tabIds: ['a', 'b'] },
+    { name: 'Svelte', reason: 'words', tabIds: ['c', 'd'] },
+  ];
+  const motions = [];
+  context.tabs = {
+    organizeSuggestions: () => groups,
+    applyOrganize: (applied, announce) => {
+      announce({ undo: false, groups: applied.slice(0, 1) });
+      return 1;
+    },
+    faviconsOf: (ids) => ids.map((id) => `https://${id}.test/favicon.ico`),
+    activeContents: () => null,
+  };
+  context.app.confirmDialog = { confirm: async () => true };
+  context.announceOrganize = (motion) => motions.push(motion);
+  runWindowAction(context, { type: 'organize-tabs' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(motions.length, 1);
+  const [[, lines]] = calls.filter(([name]) => name === 'notice');
+  assert.deepEqual(lines[1], {
+    text: 'Roma otel',
+    icons: ['https://a.test/favicon.ico', 'https://b.test/favicon.ico'],
+  });
+  assert.equal(lines.length, 3);
+});

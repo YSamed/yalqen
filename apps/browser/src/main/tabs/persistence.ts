@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NavigationEntry, NavigationHistory } from 'electron';
+import type { OpenedBy } from '../../shared/tab-organize.js';
 import type { TabId } from '../../shared/types.js';
 import { JsonFile } from '../storage/json-file.js';
 
@@ -51,6 +52,7 @@ export interface SavedTab {
   inactiveSince?: number;
   history: SavedHistory | null;
   link?: string;
+  openedBy?: OpenedBy;
 }
 
 export interface SavedGroups {

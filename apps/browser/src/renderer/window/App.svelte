@@ -133,6 +133,7 @@
   });
   const splitTabIds = $derived(fields.get('splitTabIds'));
   const splitGroups = $derived(fields.get('splitGroups') ?? NO_SPLIT_GROUPS);
+  const organizableTabs = $derived(fields.get('organizableTabs') ?? 0);
   const splitWeights = $derived(fields.get('splitWeights'));
   const liveFolders = $derived(fields.get('liveFolders') ?? NO_LIVE_FOLDERS);
   const footerItems = $derived(fields.get('sidebarFooterItems'));
@@ -349,6 +350,7 @@
       <TabPanel
         {tabs}
         {listOrder}
+        {organizableTabs}
         {developer}
         {activeTabId}
         {selectedTabIds}

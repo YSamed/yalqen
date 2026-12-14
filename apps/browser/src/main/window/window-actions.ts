@@ -1,5 +1,7 @@
 import { Menu, clipboard, dialog } from 'electron';
 import { t } from '../../shared/i18n.js';
+import type { MessageKey } from '../../shared/locales/en.js';
+import type { OrganizeMotion, OrganizeReason } from '../../shared/tab-organize.js';
 import { isTabMode } from '../../shared/tab-modes.js';
 import { validTooltip } from '../../shared/tooltip.js';
 import {
@@ -58,6 +60,7 @@ export interface WindowActionContext {
   openSiteInfo(anchor: AnchorRect | null): Promise<void>;
   openExtensionsMenu(anchor: AnchorRect): void;
   setTitleBarTone(tone: 'light' | 'dark' | null): void;
+  announceOrganize(motion: OrganizeMotion): void;
 }
 
 type ActionHandlers = {
@@ -117,6 +120,12 @@ const HANDLERS: ActionHandlers = {
   },
   'clean-tabs': (w) => {
     void w.tabs.cleanTabs();
+  },
+  'organize-tabs': (w) => {
+    void organizeTabs(w);
+  },
+  'undo-organize-tabs': (w) => {
+    if (w.tabs.undoOrganize((motion) => w.announceOrganize(motion))) w.notice.show([t('tabOrganize.undone')]);
   },
   'rename-tab-group': (w, action) => {
     if (!w.tabs.renameGroup(action.name, action.next)) w.notice.show([t('tabGroups.failed')]);
@@ -422,6 +431,48 @@ const HANDLERS: ActionHandlers = {
 };
 
 // The renderer can send any type, and one that no handler names is ignored.
+const ORGANIZE_REASONS: Record<OrganizeReason, MessageKey> = {
+  opener: 'tabOrganize.reason.opener',
+  words: 'tabOrganize.reason.words',
+  site: 'tabOrganize.reason.site',
+  together: 'tabOrganize.reason.together',
+};
+
+const MAX_NOTICE_FOLDERS = 3;
+
+async function organizeTabs(w: WindowActionContext): Promise<void> {
+  const groups = w.tabs.organizeSuggestions(t('window.newFolderName'));
+  if (groups.length === 0) {
+    w.notice.show([t('tabOrganize.nothing')]);
+    return;
+  }
+  const confirmed = await w.app.confirmDialog.confirm(
+    w.owner.window,
+    {
+      icon: 'folder',
+      title: t('tabOrganize.title'),
+      message: t('tabOrganize.message'),
+      items: groups.map(({ name, tabIds, reason }) =>
+        t('tabOrganize.item', { name, count: tabIds.length, reason: t(ORGANIZE_REASONS[reason]) }),
+      ),
+      confirmLabel: t('tabOrganize.apply'),
+      cancelLabel: t('window.cancel'),
+    },
+    w.tabs.activeContents() ?? undefined,
+  );
+  if (!confirmed || w.owner.window.isDestroyed()) return;
+  let applied: OrganizeMotion['groups'] = [];
+  const count = w.tabs.applyOrganize(groups, (motion) => {
+    applied = motion.groups;
+    w.announceOrganize(motion);
+  });
+  if (count === 0) return;
+  const folders = applied
+    .slice(0, MAX_NOTICE_FOLDERS)
+    .map(({ name, tabIds }) => ({ text: name, icons: w.tabs.faviconsOf(tabIds) }));
+  w.notice.show([t('tabOrganize.done', { count }), ...folders, t('tabOrganize.undoHint')]);
+}
+
 export function runWindowAction(context: WindowActionContext, action: UiAction): void {
   if (!Object.hasOwn(HANDLERS, action.type)) return;
   const handler = HANDLERS[action.type] as (w: WindowActionContext, action: UiAction) => void;
