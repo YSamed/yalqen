@@ -2,7 +2,14 @@ import { execFile } from 'node:child_process';
 import { freemem, totalmem } from 'node:os';
 import { DISCARD_AFTER_MINUTES } from '../../shared/types.js';
 
-export const DEFAULT_DISCARD_AFTER_MINUTES = 30;
+// An 8 GB machine reports a little under 8 GiB, so the line sits below that.
+const LOW_MEMORY_BYTES = 7.5 * 1024 ** 3;
+
+export function defaultDiscardAfterMinutes(totalBytes = totalmem()): 15 | 30 {
+  return totalBytes < LOW_MEMORY_BYTES ? 15 : 30;
+}
+
+export const DEFAULT_DISCARD_AFTER_MINUTES = defaultDiscardAfterMinutes();
 const DISCARD_CHECK_MS = 15_000;
 export const PRESSURE_MIN_IDLE_MS = 60_000;
 

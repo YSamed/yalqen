@@ -4,6 +4,7 @@ import memorySaver from '../../../dist/main/tabs/memory-saver.js';
 
 const {
   DEFAULT_DISCARD_AFTER_MINUTES,
+  defaultDiscardAfterMinutes,
   availablePressureLevel,
   PRESSURE_MIN_IDLE_MS,
   isDiscardAfterMinutes,
@@ -105,4 +106,13 @@ test('available memory sets the pressure level on Windows and Linux', () => {
   assert.equal(availablePressureLevel(501 * MB, small), 'normal');
   assert.equal(availablePressureLevel(500 * MB, small), 'warning');
   assert.equal(availablePressureLevel(200 * MB, small), 'critical');
+});
+
+test('machines with less than 8 GB of memory discard background tabs after 15 minutes', () => {
+  const GiB = 1024 ** 3;
+  assert.equal(defaultDiscardAfterMinutes(4 * GiB), 15);
+  assert.equal(defaultDiscardAfterMinutes(7 * GiB), 15);
+  assert.equal(defaultDiscardAfterMinutes(7.8 * GiB), 30, 'an 8 GB machine reports a little under 8 GiB');
+  assert.equal(defaultDiscardAfterMinutes(16 * GiB), 30);
+  assert.equal(isDiscardAfterMinutes(defaultDiscardAfterMinutes(4 * GiB)), true);
 });
