@@ -22,8 +22,14 @@ import { passwordOrigin, sanitizeCredential, type Cipher, type PasswordStore, ty
 const SUBMISSION_WAIT_MS = 10_000;
 const CLIPBOARD_CLEAR_MS = 30_000;
 
+// On Linux without a keyring Electron falls back to `basic_text`, whose key is hard-coded. The sync API
+// already reports that as unavailable, but isAsyncEncryptionAvailable() reports true and encrypts with it,
+// so the backend check keeps a future move to the async API from silently storing secrets under a known key.
+const plainTextBackend = (): boolean =>
+  process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text';
+
 export const safeStorageCipher: Cipher = {
-  available: () => safeStorage.isEncryptionAvailable(),
+  available: () => safeStorage.isEncryptionAvailable() && !plainTextBackend(),
   encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
   decrypt: (secret) => safeStorage.decryptString(Buffer.from(secret, 'base64')),
 };
