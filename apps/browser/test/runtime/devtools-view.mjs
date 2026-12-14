@@ -123,10 +123,13 @@ app
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
     tabManager.toggleDevTools();
     const last = tab.devTools;
-    const dockSide = (side) =>
-      last.webContents.executeJavaScript(
-        `import('devtools://devtools/bundled/ui/legacy/legacy.js').then((m) => m.DockController.DockController.instance().setDockSide(${JSON.stringify(side)}))`,
-      );
+    const dockScripts = Object.fromEntries(
+      ['right', 'left', 'bottom'].map((side) => [
+        side,
+        `import('devtools://devtools/bundled/ui/legacy/legacy.js').then((m) => m.DockController.DockController.instance().setDockSide('${side}'))`,
+      ]),
+    );
+    const dockSide = (side) => last.webContents.executeJavaScript(dockScripts[side]);
     const frontendFillsView = () =>
       last.webContents.executeJavaScript(
         "(() => { const pane = document.querySelector('.main-tabbed-pane'); if (!pane) return false; const b = pane.getBoundingClientRect(); return Math.round(b.x) === 0 && Math.round(b.y) === 0 && Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight; })()",
