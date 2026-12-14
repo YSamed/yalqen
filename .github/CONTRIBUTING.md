@@ -20,7 +20,7 @@ npm ci
 npm start
 ```
 
-Running `npm install` at the repository root sets up Git hooks: commit messages are checked with commitlint, staged files are linted and formatted with ESLint and Prettier, and typecheck and tests run before each push.
+Running `npm install` at the repository root sets up Git hooks: commit messages are checked against Conventional Commits by `scripts/check-commit-message.mjs`, staged files are linted and formatted with ESLint and Prettier, and typecheck and tests run before each push.
 
 ## Running tests
 
