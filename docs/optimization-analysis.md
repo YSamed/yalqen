@@ -847,3 +847,41 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 #### Ele alınmayanlar
 
 - **Komut çubuğu ön ısıtması** (~88-93 MB, OPT-12) değişmedi; yedek oluşturucu için OPT-31. OPT-20 sonradan uygulandı.
+
+---
+
+## 11. Ek bulgular (2026-12-14)
+
+Ölçümler Linux üzerinde, Xvfb altında alındı. Bu ortamda Google'ın güncelleme sunucularına çıkılamadığı için Widevine indirilemedi; açılış ölçümlerinde Widevine beklemesi yerel bir yamayla atlandı (depoya girmedi).
+
+#### OPT-34: Eklenti geçmiş karşılaştırması yalnız dinleyen eklenti varken çalışır
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `extensions/extension-library.ts` → `historyChanges`: her ziyaret, başlık ve simge değişikliğinde tüm geçmiş (en çok 5000 ziyaret) Chrome `history` olayları için karşılaştırılıyordu; geçmiş izni olan eklenti olmasa da. |
+| Sıklık | Sayfa yüklemesi başına 3 geçmiş değişikliği (ziyaret, başlık, simge) |
+| Değişiklik | Taban artık geçmiş listesinin kendisi; karşılaştırma yalnız `wants('history')` doğruyken yapılır. Kaydın kimliği ve adresi değişmediği için tutulan liste geçerli taban olarak kalır. |
+| Ölçüm | 5000 ziyaretli profil, 20 sayfa yüklemesi: sayfa başına ana süreç işi 3.3 → 0.1 ms. Açılışta ilk karşılaştırma (~10 ms) kalktı. Dinleyen eklentiyle maliyet aynı (~1.7 ms). |
+| Durum | Uygulandı |
+
+#### OPT-35: Widevine indirilemezse her açılış bekler
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `app/widevine.ts` → `widevineReady`: CDM kurulu değilse pencereler `components.whenReady()` sonucunu en çok 3 sn bekler. İndirme başarısız olursa (Google sunucularını engelleyen ağ, çevrimdışı) bu her açılışta tekrarlanır. |
+| Ölçüm | Bu makinede `app-ready → stores-loaded` 1.2 sn (CDM kuruluyken ~30 ms). |
+| Seçenek | Önceki açılışta indirme başarısız olduysa beklememek; indirme arka planda sürer, DRM'li sayfa CDM gelince yenilenir. |
+| Durum | Açık (ürün kararı) |
+
+#### Doğrulananlar
+
+- **Paketli uygulamada açılış.** `electron-builder --linux dir`, aynı profille 6 sıcak açılış: pencerenin görünmesi 326-375 ms (geliştirme derlemesinde 366-414 ms). İlk açılış 598 ms. Modül yükleme asar içinden daha hızlı (125 → 158 ms).
+- **Derleme önbelleği asar içinde çalışıyor (OPT-02).** Paketli uygulamanın ilk açılışında `modules-loaded` 280 ms, sonrakilerde ~125 ms; `Compile Cache` klasörü doluyor.
+- **Sekme aç-kapa sızıntısı yok.** 6 tur × 25 sekme açılıp kapatıldı: ana süreç JS yığını 10.1 → 11.2 MB (geçmiş büyümesi kadar), webContents sayısı her turda başa döndü.
+- **Başlık değiştiren sayfa.** Her saniye başlık değiştiren sayfada ana sürecin JS işi değişiklik başına ~2.5 ms; kalan işlemci Chromium'un kendi işi.
+- **Bench her çalıştırmada boş profil açar.** Derleme önbelleği ve kod önbelleği her turda soğuktur; bench sayıları ilk açılışa yakındır, sıcak açılış ~100 ms daha kısadır.
+
+#### Ele alınmayanlar
+
+- **Açılışta yüklenen eklenti ve ajan modülleri** (75 modül, ~600 KB): derleme önbelleğiyle toplam ~25 ms; IPC kayıtları açılışta gerektiği için tembel yüklemeye değmez.
+- **Üçüncü taraf çerez engeli** her istekte iki ek dinleyici çalıştırır (`onCompleted`, `onErrorOccurred`), ama varsayılan olarak kapalı.
