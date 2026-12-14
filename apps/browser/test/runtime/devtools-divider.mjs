@@ -27,7 +27,7 @@ async function eventually(predicate) {
   }
 }
 
-let divider = { x: 600, y: 60, width: 6, height: 400, value: 40 };
+let divider = { x: 600, y: 60, width: 6, height: 400, value: 40, side: 'right' };
 let collapsed = false;
 
 app
@@ -91,7 +91,7 @@ app
     const actions = [];
     ipcMain.handle(IpcChannel.getState, () => view());
     ipcMain.on(IpcChannel.action, (_event, action) => {
-      if (action.type === 'resize-devtools') actions.push(action.x);
+      if (action.type === 'resize-devtools') actions.push(action.position);
     });
     await window.loadFile(path.resolve('dist/renderer/index.html'));
     const js = (code) => window.webContents.executeJavaScript(code);
@@ -118,6 +118,17 @@ app
     await js(`document.querySelector('${handle}').focus()`);
     window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Left' });
     window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Right', modifiers: ['shift'] });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual(actions, [587, 667]);
+
+    divider = { x: 0, y: 600, width: 900, height: 6, value: 40, side: 'bottom' };
+    changed();
+    const rowHandle = '[role="separator"][aria-orientation="horizontal"]';
+    await eventually(`!!document.querySelector('${rowHandle}')`);
+    actions.length = 0;
+    await js(`document.querySelector('${rowHandle}').focus()`);
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Up' });
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Down', modifiers: ['shift'] });
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.deepEqual(actions, [587, 667]);
 

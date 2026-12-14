@@ -2269,7 +2269,7 @@ export class YalqenWindow {
         tabs.resizeSplit(action.index, action.x);
         break;
       case 'resize-devtools':
-        tabs.resizeDevTools(action.x);
+        tabs.resizeDevTools(action.position);
         break;
       case 'open-dev-menu': {
         const tab = tabs.snapshotFor();

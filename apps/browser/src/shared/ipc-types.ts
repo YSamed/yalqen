@@ -66,7 +66,7 @@ export type UiAction =
   | { type: 'go-back' }
   | { type: 'go-forward' }
   | { type: 'reload' }
-  | { type: 'resize-devtools'; x: number }
+  | { type: 'resize-devtools'; position: number }
   | { type: 'resize-split'; index: number; x: number }
   | { type: 'open-dev-menu' }
   | { type: 'dev-command'; id: DevCommandId }

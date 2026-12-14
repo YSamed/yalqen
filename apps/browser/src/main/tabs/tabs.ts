@@ -63,7 +63,8 @@ import { securityState } from '../privacy/site-info.js';
 import { shouldArchive } from './auto-archive.js';
 import { AutoReloader } from './auto-reload.js';
 import { shouldDiscard, type DiscardCandidate } from './memory-saver.js';
-import { PagePlacement, SPLIT_GAP, type PaneSlot } from './page-placement.js';
+import { PagePlacement, devToolsSizeAt, type PaneSlot } from './page-placement.js';
+import { DOCK_SIDE_HOOK, dockSideFromMessage } from './devtools-dock.js';
 import { resizeWeights } from '../../shared/split-layout.js';
 import type { PersistChange, SavedGroups, SavedTab, SavedWindow } from './persistence.js';
 import { isActivation, mayOpenWindow, opensInPlace, opensPeek, recordBlocked } from './popups.js';
@@ -2014,10 +2015,15 @@ export class TabManager {
       };
       tools.webContents.once('destroyed', gone);
       tools.webContents.on('render-process-gone', gone);
+      tools.webContents.on(
+        'did-finish-load',
+        () => void tools.webContents.executeJavaScript(DOCK_SIDE_HOOK).catch(() => undefined),
+      );
+      tools.webContents.on('console-message', (event) => this.devToolsDockChanged(event.message));
     }
     if (tab.devToolsShown) return;
     tab.devToolsShown = true;
-    contents.openDevTools({ mode: 'detach', activate: false });
+    contents.openDevTools({ mode: this.placement.devToolsSide, activate: false });
     this.showDevTools(tab);
     this.changed();
   }
@@ -2049,16 +2055,24 @@ export class TabManager {
     this.changed();
   }
 
-  resizeDevTools(x: number): void {
+  resizeDevTools(position: number): void {
     const tab = this.active();
-    if (!tab?.devToolsShown || !Number.isFinite(x)) return;
-    const area = this.placement.area(tab);
-    this.placement.devToolsWidth = Math.round(area.x + area.width - x - SPLIT_GAP / 2);
+    if (!tab?.devToolsShown || !Number.isFinite(position)) return;
+    const side = this.placement.devToolsSide;
+    this.placement.devToolsSizes[side] = devToolsSizeAt(this.placement.area(tab), side, position);
     for (const shown of this.shown) if (shown.view) void this.placement.place(shown, shown.view, true);
     this.changed();
   }
 
-  get devToolsDivider(): (Rectangle & { value: number }) | null {
+  private devToolsDockChanged(message: string): void {
+    const side = dockSideFromMessage(message);
+    if (!side || side === this.placement.devToolsSide) return;
+    this.placement.devToolsSide = side;
+    for (const shown of this.shown) if (shown.view) void this.placement.place(shown, shown.view, true);
+    this.changed();
+  }
+
+  get devToolsDivider(): ReturnType<PagePlacement['devToolsDivider']> {
     const tab = this.active();
     return tab && this.isVisible(tab) ? this.placement.devToolsDivider(tab) : null;
   }
