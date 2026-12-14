@@ -7,11 +7,9 @@ import { promisify } from 'node:util';
 const require = createRequire(import.meta.url);
 
 const PLATFORM_MODULE = require.resolve('../../dist/main/platform.js');
-const WHICH_MODULE = require.resolve('which');
-const OPEN_MODULE = require.resolve('open');
-const CYGPATH_MODULE = require.resolve('cygpath');
+const COMMANDS_MODULE = require.resolve('../../dist/main/system-commands.js');
 
-const realCygpath = require(CYGPATH_MODULE);
+const realCommands = require(COMMANDS_MODULE);
 
 function restore(key, saved) {
   if (saved) require.cache[key] = saved;
@@ -20,43 +18,27 @@ function restore(key, saved) {
 
 export function load({ platform, bashAll = [], bashOne, open: openImpl, env = {} }) {
   const originalPlatform = process.platform;
-  const savedWhich = require.cache[WHICH_MODULE];
-  const savedOpen = require.cache[OPEN_MODULE];
-  const savedCygpath = require.cache[CYGPATH_MODULE];
+  const savedCommands = require.cache[COMMANDS_MODULE];
   const calls = { which: [], open: [], toWindows: [] };
   const state = { bashAll, bashOne };
 
-  require.cache[WHICH_MODULE] = {
-    id: WHICH_MODULE,
-    filename: WHICH_MODULE,
+  require.cache[COMMANDS_MODULE] = {
+    id: COMMANDS_MODULE,
+    filename: COMMANDS_MODULE,
     loaded: true,
     exports: {
-      sync: (command, options) => {
+      findOnPath: (command, options) => {
         calls.which.push([command, options]);
-        return options?.all ? state.bashAll : state.bashOne;
+        if (options?.all) return state.bashAll ?? [];
+        return state.bashOne ? [state.bashOne] : [];
       },
-    },
-  };
-  require.cache[OPEN_MODULE] = {
-    id: OPEN_MODULE,
-    filename: OPEN_MODULE,
-    loaded: true,
-    exports: {
-      __esModule: true,
-      default: (target, options) => {
-        calls.open.push([target, options]);
-        return openImpl ? openImpl(target, options) : Promise.resolve();
+      startFirstWindowsApp: (apps, file) => {
+        calls.open.push([apps, file]);
+        return openImpl ? openImpl(apps, file) : Promise.resolve();
       },
-    },
-  };
-  require.cache[CYGPATH_MODULE] = {
-    id: CYGPATH_MODULE,
-    filename: CYGPATH_MODULE,
-    loaded: true,
-    exports: {
-      toWindows: (target) => {
+      toWindowsPath: (target) => {
         calls.toWindows.push(target);
-        return realCygpath.toWindows(target);
+        return realCommands.toWindowsPath(target);
       },
     },
   };
@@ -79,9 +61,7 @@ export function load({ platform, bashAll = [], bashOne, open: openImpl, env = {}
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    restore(WHICH_MODULE, savedWhich);
-    restore(OPEN_MODULE, savedOpen);
-    restore(CYGPATH_MODULE, savedCygpath);
+    restore(COMMANDS_MODULE, savedCommands);
     restore(PLATFORM_MODULE, savedPlatform);
   }
 }

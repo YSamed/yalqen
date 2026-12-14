@@ -24,7 +24,7 @@ test('an empty archive explains what appears there', () => {
 });
 
 test('only the archive root is served', async () => {
-  const page = archivePage.serveArchive(new URL('yalqen://archive/'), '<main>__YALQEN_ARCHIVE_SLOT__</main>', []);
+  const page = archivePage.serveArchive(new URL('yalqen://archive/'), '<main>__YALQEN_HISTORY_SLOT__</main>', []);
   assert.match(await page.text(), /<main><p class="empty">/);
   assert.equal(archivePage.serveArchive(new URL('yalqen://archive/other'), '', []).status, 404);
 });

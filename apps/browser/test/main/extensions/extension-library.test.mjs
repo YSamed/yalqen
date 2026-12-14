@@ -202,6 +202,55 @@ test('extension bookmark and history calls edit the stores and emit Chrome event
   }
 });
 
+test('history changes made while no extension listens stay unreported, and later ones still arrive', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  try {
+    const history = new historyModule.HistoryStore(directory);
+    history.visit('https://old.test/', 'Old');
+    let listening = false;
+    let asked = 0;
+    const events = [];
+    new ExtensionLibrary(
+      {
+        history,
+        bookmarks: new bookmarksModule.BookmarkStore(directory),
+        downloads: new downloadsModule.DownloadStore(directory),
+        downloadManager: { onChange: null, actions: () => ({}), changed() {} },
+        bookmarksChanged() {},
+      },
+      {
+        wants: (permission) => {
+          if (permission === 'history') asked++;
+          return listening;
+        },
+        emit: (_permission, name, args) => events.push([name, args]),
+      },
+    );
+    const settled = () => new Promise((resolve) => setImmediate(resolve));
+    history.visit('https://quiet.test/', 'Quiet');
+    history.removeUrl('https://old.test/');
+    await settled();
+    assert.deepEqual(events, []);
+    assert.ok(asked > 0);
+
+    listening = true;
+    history.visit('https://heard.test/', 'Heard');
+    await settled();
+    assert.deepEqual(
+      events.map(([name, [item]]) => `${name}:${item.url}`),
+      ['history.onVisited:https://heard.test/'],
+    );
+    history.removeUrl('https://quiet.test/');
+    await settled();
+    assert.deepEqual(events.at(-1), ['history.onVisitRemoved', [{ allHistory: false, urls: ['https://quiet.test/'] }]]);
+    history.clear();
+    await settled();
+    assert.deepEqual(events.at(-1), ['history.onVisitRemoved', [{ allHistory: true, urls: [] }]]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('extensions remove only completed download files and cannot accept dangerous downloads', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
   try {

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getLocale, t } from '../../shared/i18n.js';
+import { formatBytes } from '../../shared/format-bytes.js';
+import { t } from '../../shared/i18n.js';
 import type { DownloadsSummary } from '../../shared/types.js';
 import { JsonFile } from '../storage/json-file.js';
 
@@ -37,26 +38,6 @@ export function uniquePath(directory: string, filename: string, taken: (file: st
   let candidate = path.join(directory, name);
   for (let i = 1; taken(candidate); i++) candidate = path.join(directory, `${stem} (${i})${ext}`);
   return candidate;
-}
-
-let numberFormat: { locale: string; format: Intl.NumberFormat } | undefined;
-function formatNumber(value: number): string {
-  const locale = getLocale();
-  if (numberFormat?.locale !== locale) {
-    numberFormat = { locale, format: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }) };
-  }
-  return numberFormat.format.format(value);
-}
-
-export function formatBytes(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = Math.max(0, bytes);
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${formatNumber(unit === 0 ? value : Math.round(value * 10) / 10)} ${units[unit]}`;
 }
 
 export function downloadStatus(entry: DownloadEntry): string {

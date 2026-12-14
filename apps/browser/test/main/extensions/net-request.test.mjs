@@ -342,3 +342,17 @@ test('header stages and matched rules run through the session listeners', async 
     ],
   );
 });
+
+test('header listeners leave the session once no extension has rules', async () => {
+  const { session } = fakeSession({ permissions: ['declarativeNetRequest'] }, {});
+  const rules = new NetRequestRules(session, path.join(os.tmpdir(), `yalqen-dnr-${process.pid}-leave.json`));
+  assert.equal(typeof session.listeners.send, 'function');
+  assert.equal(typeof session.listeners.receive, 'function');
+  session.listeners['extension-unloaded']({}, { id: ID });
+  assert.equal(session.listeners.send, null);
+  assert.equal(session.listeners.receive, null);
+  session.listeners['extension-loaded']({}, session.extensions.getExtension(ID));
+  assert.equal(typeof session.listeners.send, 'function');
+  rules.forget(ID);
+  assert.equal(session.listeners.send, null);
+});
