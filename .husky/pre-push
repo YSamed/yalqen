@@ -1,2 +1,9 @@
 npm --prefix apps/browser run typecheck
-npm --prefix apps/browser test
+# Run the shared tests and this system's platform suite, as CI does. `npm test` adds the macOS quarantine
+# test, which calls the real /usr/bin/xattr and so fails on Linux and Windows.
+case "$(uname -s)" in
+  Darwin) suite=macos ;;
+  MINGW* | MSYS* | CYGWIN*) suite=windows ;;
+  *) suite=linux ;;
+esac
+npm --prefix apps/browser run "test:$suite"

@@ -33,25 +33,29 @@ The main process pushes a complete `BrowserState` to each window interface as a 
 | `agent-bridge/` | Agent connections, projects, conversations, terminal sessions, floating chat and page inspection tools   |
 | `devtools/`     | Developer commands, device emulation, page overrides through the DevTools protocol and request rules     |
 | `storage/`      | Debounced, atomic JSON files used by every store                                                         |
-| `bench/`        | Instrumentation enabled only by the benchmark harness                                                    |
+| `bench/`        | Instrumentation enabled only by the benchmark harness, and never in a packaged app                       |
 
 Modules depend on interfaces they are handed rather than on `main.ts`, for example `SettingsIpcHost` or `AppMenuHost`. Files that need the compiled preloads or renderer pages resolve them through `app/paths.ts`.
 
 ## Renderer
 
-| Folder           | Contents                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `ui/`            | Primitives shared by every page: buttons, fields, selects, switches and icons          |
-| `chrome/`        | State subscription and root theme shared by the window interface and the floating chat |
-| `window/`        | The window interface: `App`, `TabPanel`, `Toolbar` and device controls                 |
-| `agent/`         | Chat, terminal, project controls and the floating panel                                |
-| `settings/`      | The settings shell, one component per pane and `SettingRow`                            |
-| `command-bar/`   | Address bar overlay                                                                    |
-| `find-bar/`      | Find-in-page overlay                                                                   |
-| `import-screen/` | Overlay that imports another browser’s data                                            |
-| `public/`        | Templates and scripts for the internal pages served by the main process                |
+| Folder             | Contents                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `ui/`              | Primitives shared by every page: buttons, fields, selects, switches and icons          |
+| `chrome/`          | State subscription and root theme shared by the window interface and the floating chat |
+| `window/`          | The window interface: `App`, `TabPanel`, `Toolbar` and device controls                 |
+| `agent/`           | Chat, terminal, project controls and the floating panel                                |
+| `settings/`        | The settings shell, one component per pane and `SettingRow`                            |
+| `command-bar/`     | Address bar overlay                                                                    |
+| `find-bar/`        | Find-in-page overlay                                                                   |
+| `import-screen/`   | Overlay that imports another browser’s data                                            |
+| `autofill-picker/` | Autofill suggestions shown over a form field                                           |
+| `confirm/`         | In-app confirmation dialog                                                             |
+| `peek/`            | Peek Link preview of a link without leaving the page                                   |
+| `prompt/`          | Site permission prompts and card menus shown over a page                               |
+| `public/`          | Templates and scripts for the internal pages served by the main process                |
 
-Vite builds eight renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `import.html`, `confirm.html` and `peek.html`. The main process serves them, except the settings page, from `yalqen://interface` on the default session, which no web page uses. Docked and floating chat views share each conversation’s in-memory draft through the main process.
+Vite builds ten renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `confirm.html`, `prompt.html`, `autofill-picker.html`, `import.html` and `peek.html`. The main process serves them, except the settings page, from `yalqen://interface` on the default session, which no web page uses. Docked and floating chat views share each conversation’s in-memory draft through the main process.
 
 ## Tests and benchmarks
 
