@@ -24,6 +24,13 @@ test('benchmarking stays off unless an output file is given', () => {
   assert.equal(benchFromEnv({}), null);
 });
 
+test('a packaged app ignores the benchmark environment', () => {
+  const file = tempFile();
+  assert.equal(benchFromEnv({ YALQEN_BENCH: file, YALQEN_BENCH_PROFILE: '/tmp/profile' }, true), null);
+  assert.equal(fs.existsSync(path.dirname(file)), false);
+  assert.ok(benchFromEnv({ YALQEN_BENCH: file }, false));
+});
+
 test('the environment names the run and the profile', () => {
   const file = tempFile();
   const bench = benchFromEnv({
