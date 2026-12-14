@@ -97,9 +97,14 @@ export class Bench {
   }
 }
 
-export function benchFromEnv(env: NodeJS.ProcessEnv): Bench | null {
+// Electron sets process.defaultApp only when it runs an unpacked app folder, which is how the bench scripts launch
+// Yalqen. A packaged release leaves it unset, so a stray YALQEN_BENCH there cannot move the profile, stop updates or
+// turn off the threat lists.
+const packagedApp = (): boolean => Boolean(process.versions.electron) && !process.defaultApp;
+
+export function benchFromEnv(env: NodeJS.ProcessEnv, packaged = packagedApp()): Bench | null {
   const file = env.YALQEN_BENCH;
-  if (!file) return null;
+  if (!file || packaged) return null;
   const spawnedAt = Number(env.YALQEN_BENCH_SPAWNED_AT);
   return new Bench({
     file: path.resolve(file),
