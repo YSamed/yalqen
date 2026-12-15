@@ -1834,6 +1834,10 @@ export class TabManager {
     this.translation.translateSelection(contents);
   }
 
+  warmSelectionTranslation(): void {
+    this.translation.warmSelection();
+  }
+
   setAutoReload(seconds: number | null): void {
     const tab = this.active();
     if (!tab) return;

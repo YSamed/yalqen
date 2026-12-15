@@ -2,10 +2,17 @@ import type { PageLanguage } from '../../shared/types.js';
 
 const TRANSLATE_WORLD_ID = 1002;
 
-const ENDPOINT = 'https://translate.googleapis.com/translate_a/single';
+export const TRANSLATE_ORIGIN = 'https://translate.googleapis.com';
+const ENDPOINT = `${TRANSLATE_ORIGIN}/translate_a/single`;
+// Each request costs about the same round trip whatever its size, so a chunk is filled up to the
+// character limit instead of stopping at a handful of short texts.
 const MAX_CHUNK_CHARS = 4000;
-const MAX_CHUNK_ITEMS = 50;
+const MAX_CHUNK_ITEMS = 128;
 const MAX_PAGE_CHARS = 80_000;
+// Text beyond the first MAX_PAGE_CHARS is still looked at, so that a page scrolled far down gets
+// what is on screen translated rather than only its top.
+const MAX_SCAN_CHARS = MAX_PAGE_CHARS * 4;
+const CACHE_LIMIT = 10_000;
 const CONCURRENCY = 4;
 const SEPARATOR = '\n';
 
@@ -33,24 +40,62 @@ const DETECT_LANGUAGE_SCRIPT = `(() => (document.documentElement.lang || '').tri
 
 const COLLECT_SCRIPT = `(() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'TEXTAREA', 'INPUT', 'SELECT', 'SVG', 'MATH', 'IFRAME']);
-  const skipped = (element) =>
-    element.closest('[translate="no"], .notranslate, [contenteditable=""], [contenteditable="true"]') !== null;
+  const OPT_OUT = '[translate="no"], .notranslate, [contenteditable=""], [contenteditable="true"]';
+  const root = document.body ?? document.documentElement;
+  const found = [];
+  if (!root.closest(OPT_OUT)) {
+    // Opted-out elements are rejected with their whole subtree, so no text node has to look up its
+    // ancestors one by one.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          return node !== root && node.matches(OPT_OUT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+        }
+        const parent = node.parentElement;
+        if (!parent || SKIP.has(parent.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
+        return /\\p{L}/u.test(node.nodeValue ?? '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const shown = new Map();
+    const onScreen = (element) => {
+      let value = shown.get(element);
+      if (value === undefined) {
+        const rect = element.getBoundingClientRect();
+        value =
+          (rect.width > 0 || rect.height > 0) && rect.bottom > 0 && rect.right > 0 && rect.top < height && rect.left < width;
+        shown.set(element, value);
+      }
+      return value;
+    };
+    let scanned = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.nodeValue.replace(/\\s+/g, ' ').trim();
+      scanned += text.length;
+      if (scanned > ${MAX_SCAN_CHARS}) break;
+      found.push({ node, text, visible: onScreen(node.parentElement) });
+    }
+  }
+  // What is on screen goes first, then what follows it, then what is above it, so the part of the
+  // page being read is translated first.
+  const first = found.findIndex((entry) => entry.visible);
+  const ordered =
+    first < 0
+      ? found
+      : [
+          ...found.filter((entry) => entry.visible),
+          ...found.filter((entry, index) => !entry.visible && index > first),
+          ...found.filter((entry, index) => !entry.visible && index < first),
+        ];
   const nodes = [];
   const texts = [];
   let total = 0;
-  const walker = document.createTreeWalker(document.body ?? document.documentElement, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (!parent || SKIP.has(parent.tagName.toUpperCase()) || skipped(parent)) return NodeFilter.FILTER_REJECT;
-      return /\\p{L}/u.test(node.nodeValue ?? '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-    },
-  });
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node.nodeValue.replace(/\\s+/g, ' ').trim();
-    total += text.length;
+  for (const entry of ordered) {
+    total += entry.text.length;
     if (total > ${MAX_PAGE_CHARS}) break;
-    nodes.push(node);
-    texts.push(text);
+    nodes.push(entry.node);
+    texts.push(entry.text);
   }
   const token = Math.random().toString(36).slice(2);
   window.__yalqenTranslation = { token, nodes, originals: nodes.map((node) => node.nodeValue) };
@@ -94,23 +139,36 @@ const COLLECT_SELECTION_SCRIPT = `(() => {
   return { token, texts: nodes.map((node) => node.nodeValue.replace(/\\s+/g, ' ').trim()) };
 })()`;
 
+const WRITE_NODE = `(node, original, translation) => {
+  if (!node || !node.isConnected) return;
+  const lead = original.match(/^\\s*/)[0];
+  const trail = original.match(/\\s*$/)[0];
+  node.nodeValue = lead + translation + trail;
+}`;
+
 function applyStateScript(stateKey: string, token: string, translations: string[]): string {
   return `((token, translations) => {
     const state = window.${stateKey};
     if (!state || state.token !== token || state.nodes.length !== translations.length) return false;
-    state.nodes.forEach((node, index) => {
-      if (!node.isConnected) return;
-      const original = state.originals[index];
-      const lead = original.match(/^\\s*/)[0];
-      const trail = original.match(/\\s*$/)[0];
-      node.nodeValue = lead + translations[index] + trail;
-    });
+    const write = ${WRITE_NODE};
+    state.nodes.forEach((node, index) => write(node, state.originals[index], translations[index]));
     return true;
   })(${JSON.stringify(token)}, ${JSON.stringify(translations)})`;
 }
 
 export function applyScript(token: string, translations: string[]): string {
   return applyStateScript('__yalqenTranslation', token, translations);
+}
+
+/** Writes some of a page's translations, so the page fills in as each batch comes back. */
+export function applyPartScript(token: string, indices: number[], translations: string[]): string {
+  return `((token, indices, translations) => {
+    const state = window.__yalqenTranslation;
+    if (!state || state.token !== token) return false;
+    const write = ${WRITE_NODE};
+    indices.forEach((index, position) => write(state.nodes[index], state.originals[index], translations[position]));
+    return true;
+  })(${JSON.stringify(token)}, ${JSON.stringify(indices)}, ${JSON.stringify(translations)})`;
 }
 
 export function applySelectionScript(token: string, translations: string[]): string {
@@ -121,15 +179,18 @@ export function applySelectionScript(token: string, translations: string[]): str
   })()`;
 }
 
-const RESTORE_SCRIPT = `(() => {
-  const state = window.__yalqenTranslation;
-  if (!state) return false;
-  state.nodes.forEach((node, index) => {
-    if (node.isConnected) node.nodeValue = state.originals[index];
-  });
-  delete window.__yalqenTranslation;
-  return true;
-})()`;
+/** Puts the page back as it was; with a token, only if that run is still the page's latest. */
+export function restoreScript(token: string | null = null): string {
+  return `((token) => {
+    const state = window.__yalqenTranslation;
+    if (!state || (token !== null && state.token !== token)) return false;
+    state.nodes.forEach((node, index) => {
+      if (node.isConnected) node.nodeValue = state.originals[index];
+    });
+    delete window.__yalqenTranslation;
+    return true;
+  })(${JSON.stringify(token)})`;
+}
 
 export function parseCollected(raw: unknown): Collected | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -197,39 +258,113 @@ async function translateGroup(
 ): Promise<{ texts: string[]; source: string | null } | null> {
   const joined = await translateChunk(fetchLike, group.join(SEPARATOR), target);
   if (isCancelled()) return null;
+  if (group.length === 1) return { texts: [joined.text.replace(/\s+/g, ' ').trim()], source: joined.source };
   const lines = joined.text.split(SEPARATOR);
   if (lines.length === group.length) return { texts: lines.map((line) => line.trim()), source: joined.source };
-  const texts: string[] = [];
-  let source = joined.source;
-  for (const text of group) {
-    if (isCancelled()) return null;
-    const single = await translateChunk(fetchLike, text, target);
-    texts.push(single.text.replace(/\s+/g, ' ').trim());
-    source ??= single.source;
+  // The engine merged or split some lines. Halving the batch and trying both halves at once finds
+  // the lines that line up in a few rounds, where retrying each text in turn took one round each.
+  const middle = Math.ceil(group.length / 2);
+  const [head, tail] = await Promise.all([
+    translateGroup(fetchLike, group.slice(0, middle), target, isCancelled),
+    translateGroup(fetchLike, group.slice(middle), target, isCancelled),
+  ]);
+  if (!head || !tail || isCancelled()) return null;
+  return { texts: [...head.texts, ...tail.texts], source: joined.source ?? head.source ?? tail.source };
+}
+
+interface CachedTranslation {
+  text: string;
+  source: string | null;
+}
+
+/** Remembers recent translations, so a page translated again or a repeated text needs no request. */
+export class TranslationCache {
+  private readonly entries = new Map<string, CachedTranslation>();
+
+  constructor(private readonly limit = CACHE_LIMIT) {}
+
+  get size(): number {
+    return this.entries.size;
   }
-  return { texts, source };
+
+  get(target: PageLanguage, text: string): CachedTranslation | undefined {
+    const key = `${target}\u0000${text}`;
+    const entry = this.entries.get(key);
+    if (entry) {
+      this.entries.delete(key);
+      this.entries.set(key, entry);
+    }
+    return entry;
+  }
+
+  set(target: PageLanguage, text: string, entry: CachedTranslation): void {
+    const key = `${target}\u0000${text}`;
+    this.entries.delete(key);
+    this.entries.set(key, entry);
+    if (this.entries.size > this.limit) {
+      const oldest = this.entries.keys().next();
+      if (!oldest.done) this.entries.delete(oldest.value);
+    }
+  }
+}
+
+export interface TranslateOptions {
+  cancelled?: () => boolean;
+  cache?: TranslationCache;
+  /** Called with the positions of texts as soon as their translations are known. */
+  onTranslated?: (indices: number[], texts: string[]) => void;
 }
 
 export async function translateTexts(
   fetchLike: FetchLike,
   texts: readonly string[],
   target: PageLanguage,
-  isCancelled: () => boolean = () => false,
+  { cancelled: isCancelled = () => false, cache, onTranslated }: TranslateOptions = {},
 ): Promise<{ texts: string[]; source: string | null }> {
   const unique: string[] = [];
+  const occurrences: number[][] = [];
   const positions = new Map<string, number>();
-  const indices = texts.map((text) => {
+  const indices = texts.map((text, position) => {
     let index = positions.get(text);
     if (index === undefined) {
       index = unique.length;
       positions.set(text, index);
       unique.push(text);
+      occurrences.push([]);
     }
+    occurrences[index].push(position);
     return index;
   });
-  const chunks = chunkTexts(unique);
   const result = [...unique];
   let source: string | null = null;
+  const report = (done: readonly number[]) => {
+    if (!onTranslated || done.length === 0) return;
+    const at: number[] = [];
+    const values: string[] = [];
+    for (const index of done) {
+      for (const position of occurrences[index]) {
+        at.push(position);
+        values.push(result[index]);
+      }
+    }
+    onTranslated(at, values);
+  };
+  const missing: number[] = [];
+  const cached: number[] = [];
+  unique.forEach((text, index) => {
+    const entry = cache?.get(target, text);
+    if (!entry) {
+      missing.push(index);
+      return;
+    }
+    result[index] = entry.text;
+    source ??= entry.source;
+    cached.push(index);
+  });
+  report(cached);
+  const chunks = chunkTexts(missing.map((index) => unique[index])).map((chunk) =>
+    chunk.map((position) => missing[position]),
+  );
   let next = 0;
   let failed = false;
   const stopped = () => failed || isCancelled();
@@ -245,9 +380,13 @@ export async function translateTexts(
         );
         if (!group || stopped()) return;
         indices.forEach((index, position) => {
-          if (group.texts[position]) result[index] = group.texts[position];
+          const translated = group.texts[position];
+          if (!translated) return;
+          result[index] = translated;
+          cache?.set(target, unique[index], { text: translated, source: group.source });
         });
         source ??= group.source;
+        report(indices);
       }
     } catch (error) {
       failed = true;
@@ -273,36 +412,85 @@ export async function translatePage(
   fetchLike: FetchLike,
   language: PageLanguage,
   run: TranslationRun,
+  cache?: TranslationCache,
 ): Promise<{ source: string | null } | null> {
   const collected = parseCollected(
     await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [{ code: COLLECT_SCRIPT }]),
   );
   if (!collected || collected.texts.length === 0) throw new Error('nothing to translate');
-  const { texts, source } = await translateTexts(fetchLike, collected.texts, language, run.cancelled);
-  if (run.cancelled() || target.isDestroyed()) return null;
-  const applied = await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [
-    { code: applyScript(collected.token, texts) },
-  ]);
-  if (applied !== true) return null;
+  // Each batch is written to the page as soon as it comes back, on-screen text first, instead of
+  // the page waiting for every batch before anything changes.
+  const writes: Promise<void>[] = [];
+  let wrote = false;
+  let stale = false;
+  let writeError: unknown = null;
+  const over = () => stale || writeError !== null || run.cancelled() || target.isDestroyed();
+  const write = (indices: number[], texts: string[]) => {
+    if (over()) return;
+    wrote = true;
+    writes.push(
+      target
+        .executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [
+          { code: applyPartScript(collected.token, indices, texts) },
+        ])
+        .then(
+          (applied) => {
+            if (applied !== true) stale = true;
+          },
+          (error: unknown) => {
+            writeError ??= error;
+          },
+        ),
+    );
+  };
+  const undo = async () => {
+    if (!wrote || target.isDestroyed()) return;
+    await target
+      .executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [{ code: restoreScript(collected.token) }])
+      .catch(() => undefined);
+  };
+  let source: string | null;
+  try {
+    ({ source } = await translateTexts(fetchLike, collected.texts, language, {
+      cancelled: () => stale || run.cancelled(),
+      cache,
+      onTranslated: write,
+    }));
+  } catch (error) {
+    await Promise.all(writes);
+    await undo();
+    throw error;
+  }
+  await Promise.all(writes);
+  if (writeError !== null) {
+    await undo();
+    throw writeError instanceof Error ? writeError : new Error('translation could not be applied');
+  }
+  if (stale) return null;
+  if (run.cancelled() || target.isDestroyed()) {
+    await undo();
+    return null;
+  }
   return { source };
 }
 
 export async function restorePage(target: ScriptTarget): Promise<void> {
   if (target.isDestroyed()) return;
-  await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [{ code: RESTORE_SCRIPT }]);
+  await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [{ code: restoreScript() }]);
 }
 
 export async function translateSelection(
   target: ScriptTarget,
   fetchLike: FetchLike,
   language: PageLanguage,
+  cache?: TranslationCache,
 ): Promise<boolean> {
   if (target.isDestroyed()) return false;
   const collected = parseCollected(
     await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [{ code: COLLECT_SELECTION_SCRIPT }]),
   );
   if (!collected || collected.texts.length === 0) throw new Error('nothing selected to translate');
-  const { texts } = await translateTexts(fetchLike, collected.texts, language);
+  const { texts } = await translateTexts(fetchLike, collected.texts, language, { cache });
   if (target.isDestroyed()) return false;
   const applied = await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [
     { code: applySelectionScript(collected.token, texts) },
