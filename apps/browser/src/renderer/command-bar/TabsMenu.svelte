@@ -84,7 +84,13 @@
   more = false,
   footerItem: SidebarFooterItem | undefined = undefined,
 )}
-  <button type="button" class="item menu-item" {...footerDrag(footerItem)} {onclick} onmouseenter={() => onflyout(null)}>
+  <button
+    type="button"
+    class="item menu-item"
+    {...footerDrag(footerItem)}
+    {onclick}
+    onmouseenter={() => onflyout(null)}
+  >
     <span class="icon"><Icon name={icon} /></span>
     <span class="label">{label}</span>
     {#if trail || more}
@@ -189,7 +195,12 @@
         run('undo-organize-tabs'),
       )}{/if}
     {#if has('zoom-in')}
-      <div class="item menu-item zoom" role="group" aria-label={t('sidebarMenu.zoom')} onmouseenter={() => onflyout(null)}>
+      <div
+        class="item menu-item zoom"
+        role="group"
+        aria-label={t('sidebarMenu.zoom')}
+        onmouseenter={() => onflyout(null)}
+      >
         <span class="icon"><Icon name="search" /></span>
         <span class="label">{t('sidebarMenu.zoom')}</span>
         <span class="trail">

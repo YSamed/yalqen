@@ -34,11 +34,19 @@
 {/each}
 {#if !needle}
   <div class="divider"></div>
-  <button type="button" class="item menu-item" onclick={() => onaction({ type: 'sidebar-command', command: 'downloads-all' })}>
+  <button
+    type="button"
+    class="item menu-item"
+    onclick={() => onaction({ type: 'sidebar-command', command: 'downloads-all' })}
+  >
     <span class="icon"><Icon name="download" /></span>
     <span class="label">{t('downloads.menuAll')}</span>
   </button>
-  <button type="button" class="item menu-item" onclick={() => onaction({ type: 'sidebar-command', command: 'downloads-folder' })}>
+  <button
+    type="button"
+    class="item menu-item"
+    onclick={() => onaction({ type: 'sidebar-command', command: 'downloads-folder' })}
+  >
     <span class="icon"><Icon name="folder" /></span>
     <span class="label">{t('downloads.menuOpenFolder')}</span>
   </button>
