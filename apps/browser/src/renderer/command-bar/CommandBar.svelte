@@ -241,7 +241,7 @@
 {:else if shown}
   <div class="backdrop">
     <div
-      class="panel"
+      class="panel popover-surface"
       class:ai={aiMode}
       class:tinted={tint !== null && !aiMode}
       class:placed={area !== null}
@@ -334,20 +334,12 @@
 
   /* Same surface, edge and rows as the sidebar menus. */
   .panel {
-    --menu-surface: light-dark(#f7f7f8, #26282b);
-    --menu-hover: light-dark(rgb(16 18 24 / 0.06), rgb(255 255 255 / 0.08));
-    --menu-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
     display: flex;
     position: relative;
     flex-direction: column;
     width: min(640px, 100%);
     overflow: hidden;
     border-radius: var(--radius-2xl);
-    background: var(--menu-surface);
-    box-shadow:
-      0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
-      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06)),
-      0 18px 48px rgb(0 0 0 / 0.32);
     color: var(--text);
     font-family: var(--font);
     animation: menu-in 140ms var(--ease-out);
@@ -486,13 +478,6 @@
     to {
       background-position: 0 0;
     }
-  }
-
-  .panel.tinted {
-    --menu-surface: light-dark(
-      color-mix(in srgb, var(--menu-tint) 6%, #f7f7f8),
-      color-mix(in srgb, var(--menu-tint) 16%, #222427)
-    );
   }
 
   .search {

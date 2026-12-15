@@ -39,7 +39,7 @@
 {#if open}
   <div class="scrim">
     <div
-      class={['card', open.danger && 'danger', open.tint && 'tinted', open.alwaysLabel && 'roomy']}
+      class={['card', 'popover-surface', open.danger && 'danger', open.tint && 'tinted', open.alwaysLabel && 'roomy']}
       style:--menu-tint={open.tint}
       bind:this={card}
       role="alertdialog"
@@ -102,8 +102,6 @@
 
   /* Same surface, edge and rows as the sidebar menus. */
   .card {
-    --menu-surface: light-dark(#f7f7f8, #26282b);
-    --menu-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
     --tone: var(--accent);
     display: flex;
     flex-direction: column;
@@ -113,19 +111,7 @@
     box-sizing: border-box;
     padding: 6px;
     border-radius: var(--radius-2xl);
-    background: var(--menu-surface);
-    box-shadow:
-      0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
-      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06)),
-      0 18px 48px rgb(0 0 0 / 0.32);
     animation: menu-in 140ms var(--ease-out) both;
-  }
-
-  .card.tinted {
-    --menu-surface: light-dark(
-      color-mix(in srgb, var(--menu-tint) 6%, #f7f7f8),
-      color-mix(in srgb, var(--menu-tint) 16%, #222427)
-    );
   }
 
   .card.danger {
