@@ -10,11 +10,13 @@ const roma = { name: 'Roma', collapsed: false, count: 2, parent: null };
 finish(
   (async () => {
     const ui = await openInterface('tab-organize-motion', { state: browserState(loose) });
-    // CI machines ask for reduced motion, which skips the flight on purpose.
     ui.window.webContents.debugger.attach('1.3');
-    await ui.window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
-    });
+    const reducedMotion = (value) =>
+      ui.window.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value }],
+      });
+    // CI machines ask for reduced motion, which skips the flight on purpose.
+    await reducedMotion('no-preference');
     await ui.eventually(`!!document.querySelector('.row[data-tab-id="e"]')`, 'the tab rows');
     await ui.run(`{
       window.flown = [];
@@ -43,7 +45,10 @@ finish(
 
     // Mid-flight rows still show their old place, so an undo started now would find nothing to move.
     await ui.eventually(
-      `[...document.querySelectorAll('.row')].every((row) => row.getAnimations().length === 0)`,
+      `[...document.querySelectorAll('.row')].every((row) => {
+        row.getAnimations().forEach((animation) => animation.finish());
+        return row.getAnimations().length === 0;
+      })`,
       'the flight to land',
     );
     await ui.run('window.flown = []');
@@ -60,11 +65,14 @@ finish(
       { id: '', name: 'Default', icon: null },
       { id: 'work', name: 'Work', icon: null },
     ];
+    // A hidden window can draw too few frames for the hint's entrance to end in time, so it appears without one.
+    await reducedMotion('reduce');
     ui.push(browserState(loose, { organizableTabs: 8, spaces, activeSpaceId: '' }));
     await ui.eventually(
       `document.querySelector('.organize-hint')?.getAnimations().length === 0`,
-      'the organize hint to settle',
+      'the organize hint to appear in place',
     );
+    await reducedMotion('no-preference');
     const resumeTimers = await ui.holdTimers();
     await ui.run(
       `document.querySelector('.row').dispatchEvent(new WheelEvent('wheel', { deltaX: -30, bubbles: true }))`,
