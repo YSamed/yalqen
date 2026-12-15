@@ -1,0 +1,409 @@
+{
+  "agent/AgentChat.svelte": {
+    "font-size: 15px": 1,
+    "border-radius: 16px": 1,
+    "animation: pulse 1.2s ease-in-out infinite": 1,
+    "border-radius: 8px": 1
+  },
+  "agent/AgentHistory.svelte": {
+    "font-size: 15px": 1
+  },
+  "agent/AgentMarkdown.svelte": {
+    "font-size: 15px": 1,
+    "border-radius: 5px": 1,
+    "border-radius: 10px": 1
+  },
+  "agent/AgentPanel.svelte": {
+    "border-radius: 10px var(--card-right-radius, 10px) var(--card-right-radius, 10px) 10px": 1,
+    "z-index: 2": 1,
+    "border-radius: 13px": 1,
+    "font-size: 12.5px": 1
+  },
+  "agent/AgentTerminal.svelte": {
+    "font-size: 17px": 1
+  },
+  "agent/AgentToolCard.svelte": {
+    "border-radius: 10px": 1
+  },
+  "agent/BackgroundChats.svelte": {
+    "border-radius: 8px": 1
+  },
+  "agent/BrowserChecks.svelte": {
+    "border-radius: 12px": 1,
+    "border-radius: 8px": 1
+  },
+  "agent/ChatComposer.svelte": {
+    "border-radius: 16px": 1,
+    "border-radius: 8px": 1,
+    "border-radius: 10px": 2,
+    "border-radius: 7px": 1,
+    "border-radius: 3px": 1
+  },
+  "agent/PermissionRequest.svelte": {
+    "border-radius: 8px": 1
+  },
+  "agent/ProviderMark.svelte": {
+    "animation: spin 1s linear infinite": 1,
+    "animation: breathe 1.4s ease-in-out infinite": 1,
+    "animation: pulse 1.2s ease-in-out infinite": 1,
+    "animation: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1)": 1
+  },
+  "agent/ResponsiveScan.svelte": {
+    "border-radius: 8px": 1
+  },
+  "agent/TabAttachments.svelte": {
+    "border-radius: 12px": 1,
+    "font-size: 12px": 1,
+    "font-size: 11px": 2
+  },
+  "agent/VisualComparison.svelte": {
+    "border-radius: 6px": 2
+  },
+  "app.css": {
+    "z-index: 2147483000": 1,
+    "border-radius: var(--window-radius, 16px)": 1,
+    "animation: developer-glow 3.6s ease-in-out infinite alternate": 1
+  },
+  "autofill-picker/AutofillPicker.svelte": {
+    "border-radius: 12px": 1,
+    "animation: menu-in 110ms var(--ease-out) both": 1,
+    "font-size: 11px": 3,
+    "border-radius: 8px": 1,
+    "font-size: 13px": 1,
+    "font-size: 12px": 3,
+    "border-radius: 4px": 1
+  },
+  "command-bar/ChatsMenu.svelte": {
+    "border-radius: 10px": 1,
+    "border-radius: 6px": 1,
+    "font-size: 12px": 1
+  },
+  "command-bar/CommandBar.svelte": {
+    "border-radius: 16px": 1,
+    "animation: menu-in 140ms var(--ease-out)": 1,
+    "animation: ai-spin 4s linear infinite": 1,
+    "animation: ai-shimmer 3s linear infinite": 1,
+    "border-radius: 999px": 1,
+    "font-size: 13px": 2,
+    "animation: ai-spin 3s linear infinite": 1,
+    "border-radius: 5px": 1,
+    "font-size: 11px": 1,
+    "font-size: 17px": 1,
+    "border-radius: 8px": 2,
+    "font-size: 12px": 1,
+    "font-size: 14px": 1
+  },
+  "command-bar/DownloadsMenu.svelte": {
+    "font-size: 12px": 1
+  },
+  "command-bar/SidebarMenu.svelte": {
+    "border-radius: 16px": 1,
+    "animation: menu-in 140ms var(--ease-out)": 1,
+    "font-size: 17px": 1,
+    "font-size: 11px": 1,
+    "border-radius: 8px": 2,
+    "font-size: 14px": 1,
+    "font-size: 13px": 2,
+    "border-radius: 4px": 1,
+    "border-radius: 10px": 1
+  },
+  "command-bar/TabsMenu.svelte": {
+    "border-radius: 6px": 1
+  },
+  "confirm/ConfirmDialog.svelte": {
+    "animation: fade 140ms var(--ease-out) both": 1,
+    "border-radius: 16px": 1,
+    "animation: menu-in 140ms var(--ease-out) both": 1,
+    "border-radius: 8px": 3,
+    "font-size: 14px": 3,
+    "font-size: 13px": 3,
+    "font-size: 11px": 1,
+    "border-radius: 20px": 1,
+    "font-size: 18px": 1,
+    "border-radius: 10px": 1,
+    "border-radius: 5px": 1,
+    "font-size: 9px": 1
+  },
+  "find-bar/FindBar.svelte": {
+    "border-radius: 12px": 1,
+    "font-size: 14px": 1,
+    "font-size: 13px": 1
+  },
+  "import-screen/ImportScreen.svelte": {
+    "animation: fade 200ms var(--ease-out) both": 1,
+    "border-radius: 24px": 1,
+    "animation: card-in 420ms cubic-bezier(0.2, 1.1, 0.3, 1) both": 1,
+    "border-radius: 25px": 1,
+    "animation: fade 260ms ease-out both": 2,
+    "transition: translate 520ms 350ms cubic-bezier(0.34, 1.3, 0.64, 1), scale 520ms 350ms cubic-bezier(0.34, 1.3, 0.64, 1)": 1,
+    "border-radius: 3px": 1,
+    "transition: scale 300ms ease-out": 1,
+    "font-size: 32px": 1,
+    "font-size: 15px": 1,
+    "font-size: 13px": 2,
+    "border-radius: 16px": 1,
+    "border-radius: 9px": 1,
+    "transition: translate 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease-out": 1
+  },
+  "peek/LinkPeek.svelte": {
+    "border-radius: 12px 12px 0 0": 1,
+    "font-size: 12px": 1,
+    "font-size: 11px": 1
+  },
+  "prompt/CardMenu.svelte": {
+    "font-size: 12px": 1,
+    "font-size: 13px": 1
+  },
+  "prompt/SitePrompt.svelte": {
+    "border-radius: 9px": 1,
+    "font-size: 13px": 1,
+    "font-size: 11px": 1,
+    "border-radius: 5px": 1
+  },
+  "prompt/card.css": {
+    "border-radius: 16px": 1,
+    "animation: menu-in 140ms var(--ease-out)": 1,
+    "border-radius: 8px": 1,
+    "font-size: 13px": 1
+  },
+  "public/bookmarks.html": {
+    "font-size: 30px": 1,
+    "font-size: 13px": 4,
+    "font-size: 12px": 1
+  },
+  "public/boosts.html": {
+    "font-size: 30px": 1
+  },
+  "public/controls.css": {
+    "font-size: 12px": 4,
+    "font-size: 11px": 2,
+    "font-size: 13px": 2,
+    "border-radius: calc(var(--radius-control) + 2px)": 1,
+    "border-radius: 6px": 1,
+    "animation: select-in 120ms ease-out": 1,
+    "font-size: 14px": 1,
+    "font-size: 17px": 1
+  },
+  "public/downloads.html": {
+    "font-size: 30px": 1,
+    "font-size: 12px": 1
+  },
+  "public/easels.html": {
+    "font-size: 18px": 1,
+    "border-radius: 6px": 1,
+    "font-size: 11px": 1
+  },
+  "public/history.html": {
+    "font-size: 30px": 1,
+    "font-size: 13px": 1,
+    "font-size: 12px": 2,
+    "border-radius: 16px": 1,
+    "font-size: 21px": 1
+  },
+  "public/newtab.html": {
+    "z-index: 2": 3,
+    "border-radius: 22px": 1,
+    "font-size: 17px": 1,
+    "border-radius: 12px": 1,
+    "font-size: 15px": 3,
+    "border-radius: 4px": 1,
+    "border-radius: 16px": 3,
+    "transition: transform 120ms ease-out": 1,
+    "animation: ai-spin 3s linear infinite": 1,
+    "border-radius: 5px": 1,
+    "font-size: 12px": 2,
+    "animation: repo-prompt-in 240ms 600ms ease-out backwards": 2,
+    "font-size: 13px": 1,
+    "font-size: 14px": 2,
+    "border-radius: 6px": 2
+  },
+  "public/reading-list.html": {
+    "font-size: 30px": 1,
+    "font-size: 12px": 1
+  },
+  "public/workspaces.html": {
+    "font-size: 30px": 1
+  },
+  "settings/AboutPane.svelte": {
+    "border-radius: 2px": 1,
+    "transition: width 0.25s linear": 1
+  },
+  "settings/AgentBridge.svelte": {
+    "border-radius: 12px": 1,
+    "border-radius: 8px": 1
+  },
+  "settings/Autofill.svelte": {
+    "font-size: 12px": 1,
+    "border-radius: 12px": 1
+  },
+  "settings/ChoiceCards.svelte": {
+    "border-radius: 10px": 1,
+    "transition: border-color 0.15s, box-shadow 0.15s": 1,
+    "font-size: 13px": 1
+  },
+  "settings/EmptyState.svelte": {
+    "border-radius: 12px": 1
+  },
+  "settings/ExtensionAccessEditor.svelte": {
+    "font-size: 12px": 1
+  },
+  "settings/Extensions.svelte": {
+    "border-radius: 12px": 1
+  },
+  "settings/GeneralPane.svelte": {
+    "border-radius: 12px": 1
+  },
+  "settings/Passwords.svelte": {
+    "border-radius: 12px": 1
+  },
+  "settings/PhoneLink.svelte": {
+    "border-radius: 8px": 1
+  },
+  "settings/PrivacyPane.svelte": {
+    "border-radius: 14px": 1,
+    "font-size: 16px": 1
+  },
+  "settings/Profiles.svelte": {
+    "border-radius: 12px": 1,
+    "font-size: 12px": 1
+  },
+  "settings/RequestRules.svelte": {
+    "border-radius: 12px": 1
+  },
+  "settings/SettingRow.svelte": {
+    "z-index: 10": 1,
+    "border-radius: 8px": 1
+  },
+  "settings/Settings.svelte": {
+    "border-radius: 8px": 1,
+    "font-size: 14px": 1,
+    "border-radius: 999px": 2,
+    "font-size: 16px": 1,
+    "font-size: 15px": 1,
+    "font-size: 13px": 1
+  },
+  "settings/Sites.svelte": {
+    "border-radius: 12px": 1,
+    "border-radius: 8px": 1,
+    "font-size: 13px": 1,
+    "transition: transform 0.15s": 1,
+    "font-size: 11px": 1
+  },
+  "settings/SpaceProfiles.svelte": {
+    "border-radius: 6px": 1
+  },
+  "settings/SpaceRules.svelte": {
+    "border-radius: 12px": 1
+  },
+  "ui/AccentPicker.svelte": {
+    "transition: box-shadow var(--transition, 120ms ease-out)": 1
+  },
+  "window/App.svelte": {
+    "z-index: -1": 1,
+    "z-index: 2": 3,
+    "border-radius: 8px": 1,
+    "z-index: 3": 1,
+    "border-radius: 16px var(--card-right-radius, 16px) var(--card-right-radius, 16px) 16px": 1,
+    "border-radius: 10px": 1,
+    "z-index: 5": 1,
+    "border-radius: 1px": 1
+  },
+  "window/BookmarksPanel.svelte": {
+    "border-radius: 16px var(--card-right-radius, 16px) var(--card-right-radius, 16px) 16px": 1,
+    "border-radius: 999px": 1,
+    "border-radius: 3px": 1,
+    "border-radius: 12px": 1
+  },
+  "window/Capsule.svelte": {
+    "border-radius: 999px": 1
+  },
+  "window/CaptionButtons.svelte": {
+    "border-radius: 6px": 1
+  },
+  "window/DevToolsDivider.svelte": {
+    "z-index: 5": 1,
+    "border-radius: 1px": 1
+  },
+  "window/DeviceControls.svelte": {
+    "border-radius: 2px": 1
+  },
+  "window/LiveFolders.svelte": {
+    "border-radius: 6px": 1,
+    "font-size: 10px": 1,
+    "border-radius: 10px": 1
+  },
+  "window/LoadProgress.svelte": {
+    "border-radius: 8px": 1,
+    "transition: opacity 120ms ease-out": 1,
+    "transition: opacity 380ms ease-out 420ms": 1,
+    "transition: transform 450ms cubic-bezier(0.23, 1, 0.32, 1)": 1,
+    "transition-duration: 380ms": 1
+  },
+  "window/MediaPlayer.svelte": {
+    "border-radius: 10px": 1,
+    "border-radius: 0 2px 2px 0": 1,
+    "transition: width 1s linear": 1,
+    "border-radius: 8px": 1
+  },
+  "window/OrganizeHint.svelte": {
+    "border-radius: 10px": 1,
+    "animation: hint-light 9s linear": 1,
+    "font-size: 12px": 1
+  },
+  "window/PromptChip.svelte": {
+    "border-radius: 7px": 1
+  },
+  "window/SidebarFooter.svelte": {
+    "border-radius: 10px": 1,
+    "font-size: 13px": 1,
+    "transition: translate 160ms var(--ease-out), scale 160ms var(--ease-out), opacity 160ms var(--ease-out)": 1,
+    "font-size: 15px": 1,
+    "transition: opacity 120ms ease-out": 1
+  },
+  "window/SidebarNavigation.svelte": {
+    "border-radius: 6px": 1,
+    "border-radius: 10px": 2,
+    "font-size: 14px": 1
+  },
+  "window/TabPanel.svelte": {
+    "border-radius: 6px": 3,
+    "font-size: 12px": 3,
+    "font-size: 10px": 1,
+    "transition: transform 280ms var(--ease-out), opacity 280ms var(--ease-out)": 1,
+    "transition: opacity 120ms ease-out": 2,
+    "transition: gap 160ms var(--ease-out), padding 160ms var(--ease-out)": 1,
+    "border-radius: 5px": 1,
+    "border-radius: 1px": 2,
+    "border-radius: 10px": 3,
+    "border-radius: 8px": 3,
+    "border-radius: 12px": 1,
+    "z-index: 1": 2,
+    "animation: organize-ring 3.6s ease-in-out forwards": 1,
+    "font-size: 11px": 1,
+    "animation: organize-spin 1.4s linear infinite": 1,
+    "animation: organize-write 520ms 180ms ease-out both": 1,
+    "animation: organize-write 420ms 520ms ease-out both": 1,
+    "font-size: 14px": 4,
+    "font-size: 13px": 4,
+    "border-radius: 999px": 2,
+    "border-radius: 16px": 1,
+    "border-radius: 4px": 1,
+    "transition: transform 200ms var(--ease-out)": 1
+  },
+  "window/Toolbar.svelte": {
+    "z-index: 1": 1,
+    "border-radius: min(10px, calc(var(--bar-card-left) * 2)) 10px 0 0": 1,
+    "transition: background-color 180ms ease-out": 1,
+    "border-radius: 8px": 5,
+    "font-size: 13px": 3,
+    "border-radius: 10px 10px 0 0": 1,
+    "border-radius: 999px": 6,
+    "transition: transform 220ms var(--ease-out), box-shadow var(--transition)": 1,
+    "transition: stroke-dasharray 0.25s linear": 1,
+    "animation: spin 1s linear infinite": 1,
+    "animation: drop-x 0.55s cubic-bezier(0.45, 0, 0.55, 1) both": 1,
+    "animation: drop-y 0.55s ease-out both": 1,
+    "animation: landing 0.5s ease-out 0.5s both": 1,
+    "animation-duration: 0.01s": 1
+  }
+}

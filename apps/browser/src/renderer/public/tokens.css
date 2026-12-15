@@ -10,3 +10,111 @@
   --success: light-dark(#1d7542, #63c98f);
   --page: light-dark(#ffffff, #111113);
 }
+
+/*
+ * Design scale. Every size, radius, shadow, layer and duration in the interface comes from here,
+ * so a new part matches the rest without picking its own numbers. docs/design-system.md explains
+ * which step to use where. The layout grid is 2px: spacing steps are multiples of it.
+ */
+:root {
+  /* Type */
+  --font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Inter',
+    'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 15px;
+  --text-2xl: 17px;
+  --text-3xl: 18px;
+  --text-display: 30px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-tight: 1.25;
+  --leading-normal: 1.35;
+  --leading-relaxed: 1.5;
+
+  /* Corners. Nested corners: inner radius = outer radius - the space between them. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  /* Spacing on a 2px grid */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-10: 20px;
+  --space-12: 24px;
+  --space-16: 32px;
+  --space-20: 40px;
+  --space-24: 48px;
+  --space-32: 64px;
+  --space-40: 80px;
+
+  /* Control, row, field and icon heights */
+  --control-sm: 22px;
+  --control-md: 28px;
+  --control-lg: 34px;
+  --row-sm: 32px;
+  --row-md: 36px;
+  --row-lg: 48px;
+  --field-md: 40px;
+  --field-lg: 52px;
+  --icon-sm: 12px;
+  --icon-md: 16px;
+  --icon-lg: 20px;
+
+  /* Layout */
+  --page-width: 780px;
+  --page-width-wide: 880px;
+  --page-gutter: 24px;
+  --panel-gutter: 16px;
+  --popover-padding: 6px;
+  --popover-sm: 300px;
+  --popover-md: 334px;
+  --popover-lg: 640px;
+  /* Media queries can't read variables: the one compact breakpoint is 560px. */
+
+  /* Layers */
+  --z-raised: 2;
+  --z-sticky: 5;
+  --z-overlay: 10;
+  --z-top: 2147483000;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 160ms;
+  --duration-slow: 280ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Focus ring */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Colors that had no token */
+  --danger: #c94d4d;
+
+  /* Floating surfaces: menus, the command bar, prompts, dialogs, the find bar */
+  --popover-surface: light-dark(#f7f7f8, #26282b);
+  --popover-hover: light-dark(rgb(16 18 24 / 0.06), rgb(255 255 255 / 0.08));
+  --popover-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
+  --popover-edge: 0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16));
+  --popover-sheen: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06));
+  --shadow-popover: var(--popover-edge), var(--popover-sheen), 0 18px 48px rgb(0 0 0 / 0.32);
+}
+
