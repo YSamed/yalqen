@@ -3,7 +3,8 @@ import type { OrganizeMotion, OrganizeReason } from '../../shared/tab-organize';
 
 const FLY_MS = 440;
 const STAGGER_MS = 28;
-const SETTLE_LIMIT_MS = 600;
+// A busy machine can deliver the moved tabs late; past the folders' 4 s highlight a flight would come out of nowhere.
+const SETTLE_LIMIT_MS = 4000;
 
 export function organizeReasonKey(reason: OrganizeReason): MessageKey {
   return `tabOrganize.reason.${reason}`;
@@ -30,8 +31,8 @@ export function flyIntoFolders(motion: OrganizeMotion, reduced: boolean): void {
       const row = rowOf(id);
       return !row || folderOf(row) === folder;
     });
-    if (!moved && performance.now() - started < SETTLE_LIMIT_MS) {
-      requestAnimationFrame(settle);
+    if (!moved) {
+      if (performance.now() - started < SETTLE_LIMIT_MS) requestAnimationFrame(settle);
       return;
     }
     targets.forEach(({ id }, index) => {

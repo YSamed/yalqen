@@ -65,18 +65,14 @@
   /* The command bar's silver light, run a few turns so a long tab list gets noticed without a steady motion. */
   .organize-hint {
     --hint-silver: light-dark(rgb(16 18 24 / 0.75), #fff);
-    /* Sticks to the bottom of a long list, where it would otherwise scroll out of view; rows under it blur. */
-    position: sticky;
-    bottom: 4px;
-    z-index: 1;
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
-    height: 30px;
-    margin: 6px 2px 2px;
-    border-radius: 999px;
+    height: 36px;
+    margin: 4px 0 2px;
+    border-radius: 10px;
     background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.06));
-    backdrop-filter: blur(16px);
   }
 
   .organize-hint::before {
@@ -110,10 +106,10 @@
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
     height: 100%;
-    padding: 0 4px 0 12px;
+    padding: 0 0 0 10px;
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -140,7 +136,8 @@
     place-items: center;
     width: 22px;
     height: 22px;
-    margin-right: 4px;
+    /* Reaches over the text's end, so a three-digit count still fits the fixed sidebar width. */
+    margin: 0 2px 0 -4px;
     border: 0;
     border-radius: 50%;
     background: transparent;
