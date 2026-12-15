@@ -72,7 +72,7 @@
 <style>
   .divider {
     position: fixed;
-    z-index: 5;
+    z-index: var(--z-sticky);
     cursor: col-resize;
   }
 

@@ -25,7 +25,7 @@
     gap: 2px;
     height: var(--chrome-control-size);
     padding: 3px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--surface);
     box-shadow: var(--shadow);
     color: var(--text);

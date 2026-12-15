@@ -740,11 +740,11 @@
     gap: 4px;
     justify-content: space-between;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
     color: var(--text-muted);
     padding: 6px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     margin: 6px 0 3px;
   }
   .group-heading.drop-target,
@@ -760,11 +760,11 @@
   .group-rename {
     flex: none;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
     color: var(--text);
     padding: 6px;
-    font-size: 12px;
+    font-size: var(--text-sm);
     margin: 6px 0 3px;
   }
   .group-heading span {
@@ -773,7 +773,7 @@
     white-space: nowrap;
   }
   .group-heading small {
-    font-size: 10px;
+    font-size: var(--text-2xs);
   }
 
   .pin-root {
@@ -781,9 +781,9 @@
     margin: 2px 2px 8px;
     padding: 6px;
     border: 1px dashed var(--page-divider);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
     text-align: center;
   }
   .panel {
@@ -821,8 +821,8 @@
   .space-settling .lists > :not(.global),
   .space-settling > :global(.organize-hint) {
     transition:
-      transform 280ms var(--ease-out),
-      opacity 280ms var(--ease-out);
+      transform var(--duration-slow) var(--ease-out),
+      opacity var(--duration-slow) var(--ease-out);
   }
 
   .lists::-webkit-scrollbar {
@@ -834,12 +834,12 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--duration-fast) ease-out;
   }
 
   .body > :not(.lists, .spaces, .footer),
   .footer > :global(:not(.panel-toggle)) {
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--duration-fast) ease-out;
   }
 
   .rows {
@@ -850,8 +850,8 @@
     padding: 0;
     list-style: none;
     transition:
-      gap 160ms var(--ease-out),
-      padding 160ms var(--ease-out);
+      gap var(--duration-base) var(--ease-out),
+      padding var(--duration-base) var(--ease-out);
   }
 
   .favorites:not(.rows) {
@@ -899,7 +899,7 @@
     width: 4px;
     height: 4px;
     margin-left: -2px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
   }
 
@@ -928,7 +928,7 @@
     align-items: center;
     min-width: 0;
     height: 36px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     color: var(--text);
     transition: background var(--transition);
   }
@@ -939,13 +939,13 @@
     align-items: center;
     min-width: 0;
     height: 100%;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   .card .favorites:not(.rows) :global(.tile) {
     width: 100%;
     height: 41px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--card-tile);
     box-shadow: none;
   }
@@ -1006,7 +1006,7 @@
     flex: none;
     margin: 4px 0;
     padding: 2px 4px 4px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--card-tile);
   }
 
@@ -1043,7 +1043,7 @@
     padding-inline-start: 29px;
     overflow: hidden;
     color: color-mix(in srgb, var(--text) 85%, transparent);
-    font-size: 11px;
+    font-size: var(--text-xs);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -1122,7 +1122,7 @@
     padding: 8px 6px;
     background: transparent;
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--text-lg);
   }
 
   .folder .folder-name {
@@ -1143,7 +1143,7 @@
 
   .folder .group-heading small {
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .unread-dot.trailing {
@@ -1167,10 +1167,10 @@
     padding: 0 12px 0 8px;
     white-space: nowrap;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--card-tile);
     color: color-mix(in srgb, var(--agents-gold) 75%, transparent);
-    font-size: 14px;
+    font-size: var(--text-lg);
   }
 
   .agents.waiting {
@@ -1196,7 +1196,7 @@
     flex: none;
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: radial-gradient(circle at 35% 30%, var(--orb-light), var(--orb-dark) 75%);
     mask: radial-gradient(circle, #000 0.85px, transparent 1.1px) 0 0 / 2.4px 2.4px;
   }
@@ -1209,7 +1209,7 @@
     height: 32px;
     margin-top: 5px;
     padding: 0 4px 0 11px;
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: var(--card-tile);
     color: var(--text-muted);
   }
@@ -1219,7 +1219,7 @@
     min-width: 0;
     overflow: hidden;
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--text-lg);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1229,11 +1229,11 @@
     height: 24px;
     padding: 0 11px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: light-dark(#1d1d22, #f4f4f5);
     color: light-dark(#ffffff, #18181b);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
   }
 
   .update-restart:hover {
@@ -1266,10 +1266,10 @@
     min-width: 0;
     padding: 0 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: transparent;
     color: inherit;
-    font-size: 14px;
+    font-size: var(--text-lg);
     text-align: left;
   }
 
@@ -1325,12 +1325,12 @@
     height: 36px;
     gap: 9px;
     padding-left: 9px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: transparent;
     box-shadow: none;
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
   }
 
   .new-tab-row :global(.btn.new-tab-wide:hover) {
@@ -1347,11 +1347,11 @@
     height: 100%;
     padding: 0 6px 0 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: inherit;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
     text-align: left;
   }
 
@@ -1365,7 +1365,7 @@
   .favicon img {
     width: 100%;
     height: 100%;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
 
   .favicon {
@@ -1378,7 +1378,7 @@
     right: -2px;
     width: 7px;
     height: 7px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
     box-shadow: 0 0 0 1.5px var(--surface-strong);
     pointer-events: none;
@@ -1441,7 +1441,7 @@
     bottom: 5px;
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
   }
 

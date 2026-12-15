@@ -250,7 +250,7 @@
   }
   strong {
     overflow: hidden;
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -258,7 +258,7 @@
     flex: none;
     width: 12px;
     height: 12px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
   }
   .tile {
     display: inline-flex;
@@ -267,7 +267,7 @@
     justify-content: center;
     width: 22px;
     height: 22px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     color: #fff;
   }
   .trail {

@@ -65,7 +65,7 @@
 
   small {
     color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 400;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
   }
 </style>

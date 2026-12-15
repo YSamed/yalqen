@@ -147,7 +147,7 @@
   .extension {
     margin-top: 8px;
     padding: 12px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
 
@@ -186,7 +186,7 @@
 
   .name {
     overflow: hidden;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

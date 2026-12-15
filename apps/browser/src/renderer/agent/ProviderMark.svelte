@@ -110,7 +110,7 @@
     place-items: center;
     width: 14px;
     height: 14px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
     box-shadow: 0 0 0 2px var(--chrome-base);
     color: var(--on-accent, #fff);

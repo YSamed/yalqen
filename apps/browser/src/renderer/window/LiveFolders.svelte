@@ -125,7 +125,7 @@
     gap: 6px;
     min-width: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-muted);
     font: inherit;
@@ -148,7 +148,7 @@
   }
   small,
   .failed {
-    font-size: 10px;
+    font-size: var(--text-2xs);
   }
   .items {
     display: flex;
@@ -164,7 +164,7 @@
     flex: none;
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
   }
   .item.unread {
     color: var(--text);
@@ -178,7 +178,7 @@
     gap: 4px;
     margin-top: 4px;
     padding: 4px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow);
   }

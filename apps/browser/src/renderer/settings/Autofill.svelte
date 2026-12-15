@@ -194,13 +194,13 @@
     min-width: 0;
   }
   legend {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     margin-bottom: 8px;
   }
   label {
     display: block;
     margin: 8px 0 4px;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   form :global(input) {
     width: 100%;
@@ -227,7 +227,7 @@
     gap: 8px;
     margin-top: 8px;
     padding: 12px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
   li > div {

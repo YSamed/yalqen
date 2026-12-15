@@ -45,7 +45,7 @@
     gap: 14px;
     height: 62px;
     padding: 0 10px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
 
   .thumb {
@@ -54,7 +54,7 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--menu-hover);
     box-shadow: inset 0 0 0 0.5px var(--menu-line);
     color: var(--text-muted);
@@ -69,12 +69,12 @@
   }
 
   .text .label {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   small {
     color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 400;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
   }
 </style>

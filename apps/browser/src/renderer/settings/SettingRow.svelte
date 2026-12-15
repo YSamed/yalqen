@@ -54,7 +54,7 @@
     position: relative;
     display: inline-flex;
     color: var(--text-muted);
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     cursor: help;
   }
 
@@ -65,13 +65,13 @@
 
   .popover {
     position: absolute;
-    z-index: 10;
+    z-index: var(--z-overlay);
     top: calc(100% + 6px);
     left: -8px;
     width: max-content;
     max-width: 340px;
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface-menu, var(--surface-strong));
     box-shadow: var(--page-shadow);
     color: var(--text);

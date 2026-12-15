@@ -605,7 +605,7 @@
     right: 8px;
     display: flex;
     align-items: center;
-    z-index: 2;
+    z-index: var(--z-raised);
   }
 
   .menu-button {
@@ -614,11 +614,11 @@
     left: 8px;
     display: flex;
     align-items: center;
-    z-index: 2;
+    z-index: var(--z-raised);
   }
 
   .menu-button :global(.icon-btn) {
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   /* Like Dia, the side panel is a full-height card beside the page, with its header on the toolbar row. */
@@ -646,7 +646,7 @@
     height: 14px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
   }
 
@@ -750,8 +750,8 @@
     position: fixed;
     top: var(--card-top);
     bottom: 7px;
-    z-index: 2;
-    border-radius: 10px;
+    z-index: var(--z-raised);
+    border-radius: var(--radius-lg);
     box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent);
     pointer-events: none;
   }
@@ -760,7 +760,7 @@
     position: fixed;
     top: var(--card-top);
     bottom: 7px;
-    z-index: 5;
+    z-index: var(--z-sticky);
     width: 6px;
     cursor: col-resize;
     -webkit-app-region: no-drag;

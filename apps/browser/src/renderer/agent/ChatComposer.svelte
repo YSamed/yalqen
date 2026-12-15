@@ -601,7 +601,7 @@
     gap: 0 6px;
     padding: 8px 8px 8px 14px;
     border: 1px solid rgb(from var(--text) r g b / 0.12);
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: rgb(from var(--text) r g b / 0.04);
   }
   .composer-box > * {
@@ -674,7 +674,7 @@
     display: block;
     width: 56px;
     height: 56px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     object-fit: cover;
     box-shadow: inset 0 0 0 1px var(--border);
   }
@@ -729,7 +729,7 @@
     width: fit-content;
     max-width: 100%;
     padding: 6px 4px 6px 8px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: rgb(from var(--text) r g b / 0.06);
     color: var(--text);
     font-size: var(--ai-meta);
@@ -757,7 +757,7 @@
     white-space: nowrap;
   }
   .attachment-text > span {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
   .attachment-text small {
     color: var(--text-muted);
@@ -771,7 +771,7 @@
     max-width: 100%;
     margin: 2px 0 10px;
     padding: 8px 14px 8px 8px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: rgb(from var(--text) r g b / 0.08);
   }
   .page-icon {
@@ -804,7 +804,7 @@
   .page-text > span {
     max-width: 180px;
     font-size: var(--ai-small);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
   .page-text small {
     color: var(--text-muted);
@@ -819,7 +819,7 @@
   }
   .composer-box .composer-controls :global(.send-button),
   .composer-box .composer-controls :global(.send-button.accent:disabled) {
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background-color: var(--frame-primary, var(--accent));
     color: #fff;
   }

@@ -77,7 +77,7 @@
 
   svg {
     flex: none;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: #fff;
     fill: #000;
   }
@@ -111,7 +111,7 @@
     place-items: center;
     width: 20px;
     height: 20px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: color-mix(in srgb, var(--text) 10%, transparent);
     font-size: var(--font-size-small);
     font-variant-numeric: tabular-nums;

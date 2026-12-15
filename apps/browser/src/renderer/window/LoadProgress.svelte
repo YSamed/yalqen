@@ -59,7 +59,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     container-type: inline-size;
     opacity: 0;
     pointer-events: none;
@@ -67,7 +67,7 @@
 
   .load-progress.active {
     opacity: 1;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--duration-fast) ease-out;
   }
 
   .load-progress.finishing {

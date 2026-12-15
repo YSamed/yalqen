@@ -317,7 +317,7 @@
     object-fit: contain;
     background: var(--surface-strong);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     box-sizing: border-box;
   }
   summary {

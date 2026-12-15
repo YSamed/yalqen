@@ -113,7 +113,7 @@
     height: 44px;
     margin: 4px 8px;
     padding: 0 6px 0 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--menu-surface);
     box-shadow:
       0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
@@ -140,20 +140,20 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
     user-select: text;
   }
 
   input::placeholder {
     color: var(--text-muted);
-    font-weight: 400;
+    font-weight: var(--weight-regular);
   }
 
   .status {
     padding: 0 4px;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--text-md);
     font-variant-numeric: tabular-nums;
   }
 

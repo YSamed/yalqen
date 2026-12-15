@@ -142,7 +142,7 @@
     margin: 8px 0 0;
     padding: 12px 16px;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
 

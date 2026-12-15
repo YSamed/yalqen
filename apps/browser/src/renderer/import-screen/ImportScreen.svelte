@@ -321,8 +321,8 @@
 
   .percent {
     margin-top: 10px;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
     font-variant-numeric: tabular-nums;
   }
 
@@ -330,8 +330,8 @@
     max-width: 420px;
     margin: 10px 0 0;
     color: rgb(15 28 31 / 0.68);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
     line-height: 17px;
     white-space: pre-line;
     text-wrap: balance;
@@ -342,11 +342,11 @@
     margin-top: 18px;
     padding: 0 16px;
     border: 0;
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: var(--ink);
     color: #fff;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
     transition: background-color var(--transition);
   }
 
@@ -392,7 +392,7 @@
     box-shadow: 0 4px 10px rgb(15 28 31 / 0.12);
     transition:
       translate 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 160ms ease-out;
+      box-shadow var(--duration-base) ease-out;
   }
 
   .pick img {

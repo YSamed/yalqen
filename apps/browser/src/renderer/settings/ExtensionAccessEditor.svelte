@@ -121,7 +121,7 @@
   label {
     display: block;
     margin: 8px 0 4px;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   textarea {
     width: 100%;

@@ -36,7 +36,7 @@
       }
       h1 {
         margin: 0 0 24px;
-        font-size: 30px;
+        font-size: var(--text-display);
         letter-spacing: -0.03em;
       }
       form {
@@ -70,8 +70,8 @@
       .day h2 {
         margin: 30px 0 8px;
         color: var(--text-muted);
-        font-size: 13px;
-        font-weight: 600;
+        font-size: var(--text-md);
+        font-weight: var(--weight-semibold);
       }
       ol > li:not(.day) {
         display: flex;
@@ -83,7 +83,7 @@
       time {
         flex: 0 0 42px;
         color: var(--text-muted);
-        font-size: 12px;
+        font-size: var(--text-sm);
       }
       time.wide {
         flex-basis: 120px;
@@ -102,11 +102,11 @@
         white-space: nowrap;
       }
       .visit strong {
-        font-weight: 500;
+        font-weight: var(--weight-medium);
       }
       .visit span {
         color: var(--text-muted);
-        font-size: 12px;
+        font-size: var(--text-sm);
       }
       .visit:hover strong {
         color: var(--accent);
@@ -118,7 +118,7 @@
       }
       .confirm {
         padding: 35px;
-        border-radius: 16px;
+        border-radius: var(--radius-2xl);
         background: var(--surface);
       }
       .confirm h2 {

@@ -85,13 +85,13 @@
     gap: 8px;
     margin-top: 8px;
     padding: 10px 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
 
   .target {
     flex: none;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .rule > :global(.host) {

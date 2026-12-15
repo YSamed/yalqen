@@ -71,7 +71,7 @@
     aspect-ratio: 8 / 5;
     padding: 6px;
     border: 1.5px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--surface-hover);
     transition:
       border-color 0.15s,
@@ -106,7 +106,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .choice[aria-checked='true'] .caption::before {
@@ -114,7 +114,7 @@
     flex: none;
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
   }
 

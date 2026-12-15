@@ -110,11 +110,11 @@
     padding: 10px;
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface-menu);
     color: var(--text);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .picker-heading {
     display: flex;
@@ -188,11 +188,11 @@
   }
   .tab-url {
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
   .hint {
     margin: 8px 4px 2px;
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1.5;
   }
   .empty {

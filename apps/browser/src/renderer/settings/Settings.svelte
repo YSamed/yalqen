@@ -380,11 +380,11 @@
     height: 30px;
     padding: 0 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--text-lg);
     text-align: start;
     cursor: default;
   }
@@ -408,7 +408,7 @@
   .pane-tab[aria-selected='true'] {
     background: var(--accent);
     color: #fff;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .pane-tab[aria-selected='true'] :global(svg) {
@@ -440,7 +440,7 @@
   .history {
     display: flex;
     padding: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: rgb(from var(--text) r g b / 0.1);
   }
 
@@ -451,7 +451,7 @@
     height: 31px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--text);
   }
@@ -471,7 +471,7 @@
     margin: 0;
     overflow: hidden;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -517,16 +517,16 @@
     margin: 6px 0 0;
     padding-bottom: 6px;
     border-bottom: 1px solid var(--border);
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
   }
 
   .pane :global(h2) {
     margin: 26px 0 6px;
     padding-inline: 10px;
     color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
   }
 
   .pane :global(h2:first-child) {

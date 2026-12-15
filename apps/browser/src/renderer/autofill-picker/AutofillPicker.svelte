@@ -148,7 +148,7 @@
     overflow: auto;
     box-sizing: border-box;
     padding: 6px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--menu-surface);
     color: var(--text);
     font-family: var(--font);
@@ -172,8 +172,8 @@
     gap: 6px;
     padding: 6px 8px;
     color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 500;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
   }
 
   header span {
@@ -190,8 +190,8 @@
     min-height: 36px;
     box-sizing: border-box;
     padding: 5px 8px;
-    border-radius: 8px;
-    font-size: 13px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-md);
     cursor: default;
   }
 
@@ -205,10 +205,10 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: light-dark(rgb(16 18 24 / 0.07), rgb(255 255 255 / 0.08));
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
   }
 
   button.active .badge {
@@ -236,17 +236,17 @@
   }
 
   .detail {
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
 
   kbd {
     visibility: hidden;
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: light-dark(rgb(16 18 24 / 0.06), rgb(255 255 255 / 0.06));
     color: var(--text-muted);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
 
   button.active kbd {
@@ -257,7 +257,7 @@
     margin: 0;
     padding: 8px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .divider {
@@ -271,7 +271,7 @@
     gap: 8px;
     min-height: 32px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .manage:hover {

@@ -319,7 +319,7 @@
     flex-direction: column;
     gap: 8px;
     padding: 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
   .editor .hint {
@@ -351,7 +351,7 @@
     gap: 8px;
     margin: 0;
     font-size: var(--font-size);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .monogram {
@@ -403,7 +403,7 @@
   }
 
   .name {
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .secret {

@@ -53,20 +53,20 @@
   height: var(--control-md);
   border-radius: var(--radius-control);
   padding: 0 12px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .btn.sm {
   height: var(--control-sm);
   padding: 0 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .btn.lg {
   gap: 8px;
   height: var(--control-lg);
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .btn > span {
@@ -115,7 +115,7 @@
 .btn.primary {
   background-color: var(--accent);
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .icon-btn.accent:hover:not(:disabled),
@@ -127,7 +127,7 @@
 .btn.danger {
   background-color: var(--danger, #c94d4d);
   color: #fff;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .btn.danger:hover:not(:disabled) {
@@ -203,14 +203,14 @@ input[type='radio'] {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   user-select: text;
 }
 
 .field.lg {
   height: var(--control-lg);
   padding: 0 12px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .field:focus {
@@ -240,7 +240,7 @@ input[type='radio'] {
   display: block;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: #fff;
   box-shadow:
     0 0 0 0.5px rgb(0 0 0 / 0.08),
@@ -273,7 +273,7 @@ input[type='radio'] {
   background-color: var(--surface);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-align: start;
   transition: box-shadow var(--control-transition);
   -webkit-app-region: no-drag;
@@ -294,7 +294,7 @@ input[type='radio'] {
   background-color: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .select-trigger.ghost:hover,
@@ -338,7 +338,7 @@ input[type='radio'] {
     0 10px 38px -10px rgb(0 0 0 / 0.35),
     0 10px 20px -15px rgb(0 0 0 / 0.2);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-sm);
   position-try-fallbacks:
     flip-block,
     flip-inline,
@@ -361,7 +361,7 @@ input[type='radio'] {
   height: 26px;
   padding: 0 6px 0 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -384,7 +384,7 @@ input[type='radio'] {
 
 @media (prefers-reduced-motion: no-preference) {
   .select-content:popover-open {
-    animation: select-in 120ms ease-out;
+    animation: select-in var(--duration-fast) ease-out;
   }
 }
 
@@ -440,12 +440,12 @@ input[type='radio'] {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-lg);
   user-select: text;
 }
 
 .search-field.lg > input {
-  font-size: 17px;
+  font-size: var(--text-2xl);
 }
 
 .search-field > input::placeholder {

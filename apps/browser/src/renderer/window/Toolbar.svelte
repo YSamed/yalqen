@@ -490,7 +490,7 @@
     bottom: 6px;
     width: 5px;
     height: 5px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
     box-shadow: 0 0 0 1.5px var(--badge);
   }
@@ -582,12 +582,12 @@
     height: 28px;
     padding: 0 11px 0 9px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: rgb(from var(--text) r g b / 0.06);
     color: var(--text);
     font: inherit;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
   }
 
   .chat-pill :global(svg) {
@@ -631,7 +631,7 @@
     min-width: 0;
     height: 32px;
     padding-right: 5px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     transition: background-color var(--transition);
     -webkit-app-region: no-drag;
   }
@@ -653,11 +653,11 @@
     height: 100%;
     padding: 0 6px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--text-muted);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--text-md);
     text-align: left;
     cursor: default;
   }
@@ -694,7 +694,7 @@
   .toolbar.card.span :global(.icon-btn.lg) {
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   .toolbar.card.span .trailing {
@@ -714,7 +714,7 @@
   }
 
   .toolbar.card.span .pill {
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     transition: background-color var(--transition);
   }
 
@@ -728,7 +728,7 @@
 
   .crumb {
     color: var(--text);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .toolbar.card.span .leading {
@@ -821,7 +821,7 @@
     max-width: 150px;
     height: var(--chrome-control-size);
     padding-right: 5px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     transition: background var(--transition);
     -webkit-app-region: no-drag;
   }
@@ -842,7 +842,7 @@
     min-width: 0;
     height: 100%;
     padding-right: 5px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
   }
 
   .address {
@@ -856,11 +856,11 @@
     height: 100%;
     padding: 0 6px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 400;
+    font-size: var(--text-md);
+    font-weight: var(--weight-regular);
   }
 
   .private-badge {
@@ -870,7 +870,7 @@
     width: var(--control-sm);
     height: var(--control-sm);
     margin-left: 4px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--text);
     color: var(--surface);
   }
@@ -889,7 +889,7 @@
     gap: 2px;
     margin-left: 4px;
     padding: 2px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--well);
   }
 
@@ -907,7 +907,7 @@
     left: 2px;
     width: var(--mode-size);
     height: var(--mode-size);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--surface-strong);
     box-shadow:
       var(--shadow),
@@ -936,7 +936,7 @@
     height: var(--mode-size);
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--text-muted);
     cursor: default;
@@ -1018,7 +1018,7 @@
   .landing {
     position: absolute;
     inset: 2px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     pointer-events: none;
   }
 

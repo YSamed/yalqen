@@ -138,15 +138,15 @@
   .info {
     padding: 6px 10px;
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
     line-height: 16px;
     overflow-wrap: anywhere;
   }
 
   .info.head {
     color: var(--text);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
   }
 
   .item:disabled {
@@ -159,6 +159,6 @@
   }
 
   .back .label {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 </style>
