@@ -541,16 +541,16 @@
 >
   {#if !navigation}<div class="top" style:height="{topInset}px"></div>{/if}
 
-  <div class="body" style:transform={slide ? `translateX(${slide}px)` : undefined}>
+  <div
+    class="body"
+    class:space-shifting={spaceSwipe.shifting}
+    class:space-settling={spaceSwipe.shifting && !spaceSwipe.following}
+    style:transform={slide ? `translateX(${slide}px)` : undefined}
+    style:--space-shift="{spaceSwipe.shift}px"
+    style:--space-fade={1 - Math.min(Math.abs(spaceSwipe.shift) / 120, 0.6)}
+  >
     {@render navigation?.()}
-    <div
-      class="lists"
-      class:space-shifting={spaceSwipe.shifting}
-      class:space-settling={spaceSwipe.shifting && !spaceSwipe.following}
-      style:--space-shift="{spaceSwipe.shift}px"
-      style:--space-fade={1 - Math.min(Math.abs(spaceSwipe.shift) / 120, 0.6)}
-      bind:this={drag.lists}
-    >
+    <div class="lists" bind:this={drag.lists}>
       {#if favorites.length > 0}
         <ul class="favorites global" aria-label={t('tabPanel.favorites')}>
           {#each favorites as favorite (favorite.url)}
@@ -812,12 +812,14 @@
     scrollbar-width: none;
   }
 
-  .lists.space-shifting > :not(.global) {
+  .space-shifting .lists > :not(.global),
+  .space-shifting > :global(.organize-hint) {
     opacity: var(--space-fade);
     transform: translateX(var(--space-shift));
   }
 
-  .lists.space-settling > :not(.global) {
+  .space-settling .lists > :not(.global),
+  .space-settling > :global(.organize-hint) {
     transition:
       transform 280ms var(--ease-out),
       opacity 280ms var(--ease-out);

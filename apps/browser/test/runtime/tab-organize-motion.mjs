@@ -53,5 +53,24 @@ finish(
     await ui.eventually(`!document.querySelector('[data-folder-card="Roma"]')`, 'the folder to go away');
     await ui.eventually(`['b', 'd'].every((id) => window.flown.includes(id))`, 'both tabs to fly back');
     console.log('PASS: undo flies the tabs back out without highlighting anything');
+
+    const spaces = [
+      { id: '', name: 'Default', icon: null },
+      { id: 'work', name: 'Work', icon: null },
+    ];
+    ui.push(browserState(loose, { organizableTabs: 8, spaces, activeSpaceId: '' }));
+    await ui.eventually(
+      `document.querySelector('.organize-hint')?.getAnimations().length === 0`,
+      'the organize hint to settle',
+    );
+    const resumeTimers = await ui.holdTimers();
+    await ui.run(
+      `document.querySelector('.row').dispatchEvent(new WheelEvent('wheel', { deltaX: -30, bubbles: true }))`,
+    );
+    const shift = (selector) => ui.run(`getComputedStyle(document.querySelector('${selector}')).transform`);
+    await ui.eventually(async () => (await shift('.new-tab-row')) !== 'none', 'the tab list to follow the swipe');
+    assert.equal(await shift('.organize-hint'), await shift('.new-tab-row'));
+    await resumeTimers();
+    console.log('PASS: the organize hint slides with the tabs in a space swipe');
   })(),
 );

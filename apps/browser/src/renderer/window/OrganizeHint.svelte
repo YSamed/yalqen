@@ -109,7 +109,7 @@
     gap: 10px;
     min-width: 0;
     height: 100%;
-    padding: 0 4px 0 10px;
+    padding: 0 0 0 10px;
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -136,7 +136,8 @@
     place-items: center;
     width: 22px;
     height: 22px;
-    margin-right: 4px;
+    /* Reaches over the text's end, so a three-digit count still fits the fixed sidebar width. */
+    margin: 0 2px 0 -4px;
     border: 0;
     border-radius: 50%;
     background: transparent;
