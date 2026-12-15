@@ -139,7 +139,8 @@ async function check() {
       .then((list) => list.length && list),
   );
   assert.equal(items.length, 2);
-  await dialog.executeJavaScript(`document.querySelector('[data-confirm]').click(); 0`);
+  // The click closes the dialog, so it waits until this call has its answer.
+  await dialog.executeJavaScript(`setTimeout(() => document.querySelector('[data-confirm]').click()); 0`);
 
   const folders = await until('the new folders', () =>
     run(`(() => {
