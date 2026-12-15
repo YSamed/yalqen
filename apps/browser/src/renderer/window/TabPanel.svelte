@@ -652,9 +652,10 @@
       <div class="new-tab-row">
         <NewTabButton />
       </div>
-      <!-- Waits for the first real state, whose empty stand-in would read as a shrunken list. -->
-      {#if profile !== 'private' && tabs.length > 0}<OrganizeHint count={organizableTabs} space={activeSpaceId} />{/if}
     </div>
+
+    <!-- Waits for the first real state, whose empty stand-in would read as a shrunken list. -->
+    {#if profile !== 'private' && tabs.length > 0}<OrganizeHint count={organizableTabs} space={activeSpaceId} />{/if}
 
     {#if profile !== 'private'}
       <LiveFolders folders={liveFolders} bind:adding={addingLiveFolder} bind:kind={liveFolderKind} />

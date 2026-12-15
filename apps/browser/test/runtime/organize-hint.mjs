@@ -18,6 +18,22 @@ finish(
 
     ui.push(state(8));
     await ui.eventually(`!!${hint}`, 'the hint at eight loose tabs');
+    const layout = await ui.run(`(() => {
+      const list = document.querySelector('.lists');
+      const hint = ${hint}.getBoundingClientRect();
+      const row = document.querySelector('.row').getBoundingClientRect();
+      const box = ({ left, right, height }) => ({ left, right, height });
+      return {
+        scrolls: list.scrollHeight > list.clientHeight,
+        listBottom: list.getBoundingClientRect().bottom,
+        hintTop: hint.top,
+        hint: box(hint),
+        row: box(row),
+      };
+    })()`);
+    assert.equal(layout.scrolls, true, 'the list must overflow for this check to mean anything');
+    assert.ok(layout.listBottom <= layout.hintTop, 'the hint must not cover a tab row or the new tab button');
+    assert.deepEqual(layout.hint, layout.row, 'the hint lines up with the tab rows');
     await ui.click('.organize-hint .organize');
     await ui.eventually(() => organized(ui) === 1, 'the organize action');
     await ui.eventually(`!${hint}`, 'the hint to step aside after use');
