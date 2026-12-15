@@ -58,6 +58,7 @@
     >
       <Icon name="close" size={11} />
     </button>
+    <span class="light" aria-hidden="true"></span>
   </div>
 {/if}
 
@@ -75,30 +76,39 @@
     background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.06));
   }
 
-  .organize-hint::before {
+  .organize-hint:hover {
+    background-image: linear-gradient(var(--surface-hover) 0 0);
+  }
+
+  .light {
     position: absolute;
     inset: 0;
     padding: 1px;
     border-radius: inherit;
-    background:
-      conic-gradient(
-        from var(--hint-angle),
-        transparent 0deg,
-        var(--hint-silver) 60deg,
-        transparent 120deg,
-        transparent 360deg
-      ),
-      light-dark(rgb(16 18 24 / 0.12), rgb(255 255 255 / 0.14));
-    content: '';
+    background: light-dark(rgb(16 18 24 / 0.12), rgb(255 255 255 / 0.14));
+    container-type: size;
     mask:
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
     pointer-events: none;
   }
 
+  /* A turning square, not a turning gradient angle: the compositor keeps it moving while the interface is busy. */
+  .light::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100cqw + 100cqh);
+    aspect-ratio: 1;
+    background: conic-gradient(transparent 0deg, var(--hint-silver) 60deg, transparent 120deg);
+    content: '';
+    opacity: 0;
+    translate: -50% -50%;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
-    .organize-hint::before {
-      animation: hint-spin 3s linear 3;
+    .light::before {
+      animation: hint-light 9s linear;
     }
   }
 
@@ -126,10 +136,6 @@
     white-space: nowrap;
   }
 
-  .organize:hover {
-    background: var(--surface-hover);
-  }
-
   .dismiss {
     display: grid;
     flex: none;
@@ -150,15 +156,14 @@
     color: var(--text);
   }
 
-  @property --hint-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-  }
-
-  @keyframes hint-spin {
-    to {
-      --hint-angle: 360deg;
+  @keyframes hint-light {
+    4%,
+    88% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      rotate: 3turn;
     }
   }
 </style>

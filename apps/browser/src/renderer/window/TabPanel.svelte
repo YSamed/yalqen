@@ -1018,20 +1018,24 @@
     z-index: 1;
     padding: 1.5px;
     border-radius: inherit;
-    background:
-      conic-gradient(
-        from var(--organize-angle),
-        transparent 0deg,
-        var(--organize-silver) 50deg,
-        transparent 110deg,
-        transparent 360deg
-      ),
-      light-dark(rgb(16 18 24 / 0.1), rgb(255 255 255 / 0.12));
+    background: light-dark(rgb(16 18 24 / 0.1), rgb(255 255 255 / 0.12));
+    container-type: size;
     mask:
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
     pointer-events: none;
     animation: organize-ring 3.6s ease-in-out forwards;
+  }
+  /* Turns as a whole, like the organize hint's light, so a busy interface does not stop it. */
+  .organize-ring::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100cqw + 100cqh);
+    aspect-ratio: 1;
+    background: conic-gradient(transparent 0deg, var(--organize-silver) 50deg, transparent 110deg);
+    content: '';
+    translate: -50% -50%;
   }
 
   .folder-reason {
@@ -1048,10 +1052,8 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .organize-ring {
-      animation:
-        organize-spin 1.4s linear 2,
-        organize-ring 3.6s ease-in-out forwards;
+    .organize-ring::before {
+      animation: organize-spin 1.4s linear infinite;
     }
     .folder.organized .folder-name {
       animation: organize-write 520ms 180ms ease-out both;
@@ -1061,15 +1063,9 @@
     }
   }
 
-  @property --organize-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-  }
-
   @keyframes organize-spin {
     to {
-      --organize-angle: 360deg;
+      rotate: 1turn;
     }
   }
 

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -15,7 +15,11 @@ const child = spawn(require('electron'), [driver], {
   stdio: 'inherit',
   env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, YALQEN_CHECK_APPDATA: appData },
 });
-const timer = setTimeout(() => child.kill('SIGKILL'), 120_000);
+const timer = setTimeout(() => {
+  // CI once hung here after every check had passed; the stacks show where.
+  if (process.platform === 'darwin') spawnSync('sample', [String(child.pid), '2'], { stdio: 'inherit' });
+  child.kill('SIGKILL');
+}, 60_000);
 child.on('exit', (code, signal) => {
   clearTimeout(timer);
   try {

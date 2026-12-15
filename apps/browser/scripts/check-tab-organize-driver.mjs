@@ -196,7 +196,7 @@ await import(new URL('../dist/main/main.js', import.meta.url).href);
 
 app.whenReady().then(() =>
   check()
-    .then(() => app.exit(0))
+    .then(() => app.quit())
     .catch((error) => {
       console.error(`FAIL: ${error.message}`);
       app.exit(1);
