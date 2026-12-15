@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.27](https://github.com/YSamed/yalqen/compare/v0.5.26...v0.5.27) (2026-12-15)
+
+
+### Features
+
+* honor right, left and bottom DevTools dock sides ([#668](https://github.com/YSamed/yalqen/issues/668)) ([65af20d](https://github.com/YSamed/yalqen/commit/65af20df1fdd08fd433e578ff0d39f46e6870b39))
+* organize loose tabs into named folders on device ([#679](https://github.com/YSamed/yalqen/issues/679)) ([78c662b](https://github.com/YSamed/yalqen/commit/78c662b61857099d150ca23fe9667f5552220138))
+
+
+### Bug Fixes
+
+* **i18n:** polish Simplified Chinese copy ([#657](https://github.com/YSamed/yalqen/issues/657)) ([99c98b6](https://github.com/YSamed/yalqen/commit/99c98b697a56bcd1bbab91aecf13359680e251b5))
+* ignore bench variables in packaged builds and run this system's tests before push ([#669](https://github.com/YSamed/yalqen/issues/669)) ([9dec16d](https://github.com/YSamed/yalqen/commit/9dec16d465debd9e3da2961246c90698b9e29c62))
+* keep the organize hint off the tab rows and match their shape ([#683](https://github.com/YSamed/yalqen/issues/683)) ([f75cee3](https://github.com/YSamed/yalqen/commit/f75cee3b3ad3afc4e819e54437671cde937d3e9f))
+* **local-pages:** load a local page's own resources before the frame commits ([#666](https://github.com/YSamed/yalqen/issues/666)) ([d43f322](https://github.com/YSamed/yalqen/commit/d43f32276ba41645708bf4796fca55e18bf876b8))
+* **packaging:** ship zod so the ACP SDK loads in the packaged app ([#654](https://github.com/YSamed/yalqen/issues/654)) ([c92e38f](https://github.com/YSamed/yalqen/commit/c92e38f494bd01bb6fd6abc17904341544fb9d9c))
+* **privacy:** pin the hash feed and refuse plain-text storage on Linux ([#667](https://github.com/YSamed/yalqen/issues/667)) ([6fe24a9](https://github.com/YSamed/yalqen/commit/6fe24a9f8453fc714f2041d74ef171e73de28020))
+
+
+### Performance
+
+* **adblock:** parse filter lists off the main thread ([#656](https://github.com/YSamed/yalqen/issues/656)) ([ca226e1](https://github.com/YSamed/yalqen/commit/ca226e1974f878d6fd14925b51fde44c245938a6))
+* **extensions:** skip the history comparison when no extension listens ([#664](https://github.com/YSamed/yalqen/issues/664)) ([ff72fb6](https://github.com/YSamed/yalqen/commit/ff72fb6665d1bf36aa41adc6a4b48bf8b4a20eaa))
+* **privacy:** keep the request header listener only while a stage needs it ([#665](https://github.com/YSamed/yalqen/issues/665)) ([b4a11c7](https://github.com/YSamed/yalqen/commit/b4a11c71e125bb55d2e62a03f3a22e611ffcbed9))
+* **translate:** fill pages in as batches return and translate on-screen text first ([#682](https://github.com/YSamed/yalqen/issues/682)) ([eb48d74](https://github.com/YSamed/yalqen/commit/eb48d74fcf2e29a122b6695a4b84826feaa024e5))
+
 ## [0.5.26](https://github.com/YSamed/yalqen/compare/v0.5.25...v0.5.26) (2026-12-13)
 
 
