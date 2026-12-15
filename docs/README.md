@@ -59,7 +59,7 @@ The test used the default browser session. This run covered macOS. Windows and L
 
 ## DRM playback
 
-Yalqen uses castLabs Electron 45.2.1+wvcus, which downloads the Widevine CDM (software, L3) on first launch. Releases after 0.5.0 are VMP-signed for production through a castLabs EVS account; 0.5.0 and earlier carry only the castLabs development signature, which production streaming services reject.
+Yalqen uses castLabs Electron 45.5.0+wvcus, which downloads the Widevine CDM (software, L3) on first launch. Releases after 0.5.0 are VMP-signed for production through a castLabs EVS account; 0.5.0 and earlier carry only the castLabs development signature, which production streaming services reject.
 
 On November 26, 2026, a production VMP-signed copy of the 0.5.0 macOS Apple silicon app bundle passed these checks in an isolated profile:
 
