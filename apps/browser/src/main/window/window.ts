@@ -2706,6 +2706,7 @@ export class YalqenWindow {
     const history = contents.navigationHistory;
     const mode = modeFlags(tabs.modeOfContents(contents));
     const translation = tabs.snapshotFor()?.translation;
+    if (params.selectionText.trim() && !params.isEditable) tabs.warmSelectionTranslation();
     const template = contextMenuTemplate(params, {
       translation:
         translation?.available && translation.status !== 'translating'
