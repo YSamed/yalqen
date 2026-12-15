@@ -294,6 +294,7 @@
               role="option"
               tabindex="-1"
               aria-selected={index === selected}
+              class="menu-item"
               class:selected={index === selected}
               onmousedown={(event) => event.preventDefault()}
               onclick={() => pick(suggestion)}
@@ -530,16 +531,8 @@
   }
 
   .suggestions li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     height: 37px;
-    padding: 0 10px;
-    border-radius: var(--radius-md);
-    color: var(--text);
     font-size: var(--text-lg);
-    font-weight: var(--weight-medium);
-    cursor: default;
   }
 
   .suggestions li.selected {

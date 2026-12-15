@@ -62,7 +62,7 @@
 {#snippet flyoutRow(kind: SidebarFlyout, icon: IconName, label: string)}
   <button
     type="button"
-    class="item"
+    class="item menu-item"
     {...footerDrag(kind)}
     class:open={flyout === kind}
     aria-haspopup="menu"
@@ -84,7 +84,7 @@
   more = false,
   footerItem: SidebarFooterItem | undefined = undefined,
 )}
-  <button type="button" class="item" {...footerDrag(footerItem)} {onclick} onmouseenter={() => onflyout(null)}>
+  <button type="button" class="item menu-item" {...footerDrag(footerItem)} {onclick} onmouseenter={() => onflyout(null)}>
     <span class="icon"><Icon name={icon} /></span>
     <span class="label">{label}</span>
     {#if trail || more}
@@ -101,7 +101,7 @@
   {#each menu.spaces as space (space.id)}
     <button
       type="button"
-      class="item"
+      class="item menu-item"
       onclick={() => onaction({ type: 'switch-space', id: space.id })}
       oncontextmenu={(event) => {
         event.preventDefault();
@@ -126,7 +126,7 @@
   {#each shown as tab (tab.id)}
     <button
       type="button"
-      class="item"
+      class="item menu-item"
       onclick={() => onaction({ type: 'switch-tab', id: tab.id })}
       onmouseenter={() => onflyout(null)}
     >
@@ -189,7 +189,7 @@
         run('undo-organize-tabs'),
       )}{/if}
     {#if has('zoom-in')}
-      <div class="item zoom" role="group" aria-label={t('sidebarMenu.zoom')} onmouseenter={() => onflyout(null)}>
+      <div class="item menu-item zoom" role="group" aria-label={t('sidebarMenu.zoom')} onmouseenter={() => onflyout(null)}>
         <span class="icon"><Icon name="search" /></span>
         <span class="label">{t('sidebarMenu.zoom')}</span>
         <span class="trail">

@@ -100,7 +100,7 @@
       style:--menu-tint={open.tint}
     >
       {#if page}
-        <button type="button" class="item back" onclick={back}>
+        <button type="button" class="item menu-item back" onclick={back}>
           <span class="icon"><Icon name="back" /></span>
           <span class="label">{page.label}</span>
         </button>
@@ -114,7 +114,7 @@
         {:else}
           <button
             type="button"
-            class="item"
+            class="item menu-item"
             role={row.type === 'checkbox' ? 'menuitemcheckbox' : row.type === 'radio' ? 'menuitemradio' : 'menuitem'}
             aria-checked={row.type === 'checkbox' || row.type === 'radio' ? row.checked === true : undefined}
             disabled={!row.enabled}

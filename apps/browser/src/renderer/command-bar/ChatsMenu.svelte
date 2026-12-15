@@ -28,7 +28,7 @@
 {#each groups as { day, items } (day)}
   <h3 class="heading">{day}</h3>
   {#each items as chat (chat.id)}
-    <button type="button" class="item chat" onclick={() => onaction({ type: 'open-chat', id: chat.id })}>
+    <button type="button" class="item menu-item chat" onclick={() => onaction({ type: 'open-chat', id: chat.id })}>
       <span class="thumb"><Icon name="sparkle" size={16} /></span>
       <span class="text">
         <span class="label">{chat.title}</span>
