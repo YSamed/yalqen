@@ -52,7 +52,7 @@
     "bippy": "^0.7.3",
     "darkreader": "4.9.135",
     "dompurify": "^3.5.1",
-    "electron": "github:castlabs/electron-releases#v45.2.1+wvcus",
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
