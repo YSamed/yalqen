@@ -278,7 +278,6 @@
   }
 
   .body :global(.item) {
-    height: 37px;
     font-size: var(--text-lg);
   }
 

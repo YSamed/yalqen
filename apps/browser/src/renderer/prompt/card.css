@@ -37,7 +37,7 @@ body {
 }
 
 .item {
-  height: 32px;
+  height: var(--row-sm);
   font-size: var(--text-md);
 }
 
