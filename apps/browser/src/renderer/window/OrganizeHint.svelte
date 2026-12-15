@@ -75,6 +75,10 @@
     background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.06));
   }
 
+  .organize-hint:hover {
+    background-image: linear-gradient(var(--surface-hover) 0 0);
+  }
+
   .organize-hint::before {
     position: absolute;
     inset: 0;
@@ -124,10 +128,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .organize:hover {
-    background: var(--surface-hover);
   }
 
   .dismiss {
