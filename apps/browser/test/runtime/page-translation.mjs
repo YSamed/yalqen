@@ -95,6 +95,42 @@ async function run() {
     third.release();
     assert.equal(await cancelling, null);
     assert.equal(await text(`p:nth-of-type(${topIndex + 1})`), top);
+    // Text removed while its batch is out is skipped; hidden text is still translated.
+    await webContents.loadURL(
+      `data:text/html,${encodeURIComponent(page.replace('<nav>', '<nav><span hidden>Hidden note</span>'))}`,
+    );
+    const fourth = engine();
+    const removing = translatePage(webContents, fourth.fetchLike, 'tr', { cancelled: () => false });
+    while (fourth.requests.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+    await webContents.executeJavaScript('document.querySelector("p:nth-of-type(150)").remove()');
+    fourth.release();
+    assert.deepEqual(await removing, { source: 'en' });
+    assert.equal(await text('nav span'), 'TR Hidden note');
+    assert.equal(await text('p:nth-of-type(150)'), 'TR Paragraph 150');
+
+    // A batch that fails puts back what earlier batches wrote.
+    await webContents.loadURL(`data:text/html,${encodeURIComponent(page)}`);
+    let failing = 0;
+    const failingFetch = async (_url, init) => {
+      const lines = decodeURIComponent(init.body.slice(2)).split('\n');
+      if (++failing > 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return { ok: false, json: async () => null };
+      }
+      return reply(lines.map((line) => `TR ${line}`).join('\n'));
+    };
+    await assert.rejects(translatePage(webContents, failingFetch, 'tr', { cancelled: () => false }), /request failed/);
+    assert.equal(await webContents.executeJavaScript('document.body.textContent.includes("TR ")'), false);
+
+    // A page that opts out as a whole has nothing to translate.
+    await webContents.loadURL(
+      `data:text/html,${encodeURIComponent('<html translate="no"><body><p>Hello there</p></body></html>')}`,
+    );
+    await assert.rejects(
+      translatePage(webContents, engine().fetchLike, 'tr', { cancelled: () => false }),
+      /nothing to translate/,
+    );
+
     console.log('PASS: page translation fills in on-screen text first, reuses translations and undoes cancelled runs');
   } catch (error) {
     console.error(error);

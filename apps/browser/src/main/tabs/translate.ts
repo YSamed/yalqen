@@ -419,29 +419,43 @@ export async function translatePage(
   );
   if (!collected || collected.texts.length === 0) throw new Error('nothing to translate');
   // Each batch is written to the page as soon as it comes back, on-screen text first, instead of
-  // the page waiting for every batch before anything changes.
-  const writes: Promise<void>[] = [];
+  // the page waiting for every batch before anything changes. Batches that land while a write is
+  // still running are merged into the next one, so the page is not laid out again for each.
+  let queuedIndices: number[] = [];
+  let queuedTexts: string[] = [];
+  let writing: Promise<void> | null = null;
   let wrote = false;
   let stale = false;
   let writeError: unknown = null;
   const over = () => stale || writeError !== null || run.cancelled() || target.isDestroyed();
+  const drain = async () => {
+    while (queuedIndices.length > 0 && !over()) {
+      const indices = queuedIndices;
+      const texts = queuedTexts;
+      queuedIndices = [];
+      queuedTexts = [];
+      wrote = true;
+      try {
+        const applied = await target.executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [
+          { code: applyPartScript(collected.token, indices, texts) },
+        ]);
+        if (applied !== true) stale = true;
+      } catch (error) {
+        writeError ??= error;
+      }
+    }
+    writing = null;
+  };
   const write = (indices: number[], texts: string[]) => {
     if (over()) return;
-    wrote = true;
-    writes.push(
-      target
-        .executeJavaScriptInIsolatedWorld(TRANSLATE_WORLD_ID, [
-          { code: applyPartScript(collected.token, indices, texts) },
-        ])
-        .then(
-          (applied) => {
-            if (applied !== true) stale = true;
-          },
-          (error: unknown) => {
-            writeError ??= error;
-          },
-        ),
-    );
+    for (let index = 0; index < indices.length; index++) {
+      queuedIndices.push(indices[index]);
+      queuedTexts.push(texts[index]);
+    }
+    writing ??= Promise.resolve().then(drain);
+  };
+  const settle = async () => {
+    while (writing) await writing;
   };
   const undo = async () => {
     if (!wrote || target.isDestroyed()) return;
@@ -452,16 +466,16 @@ export async function translatePage(
   let source: string | null;
   try {
     ({ source } = await translateTexts(fetchLike, collected.texts, language, {
-      cancelled: () => stale || run.cancelled(),
+      cancelled: () => stale || writeError !== null || run.cancelled(),
       cache,
       onTranslated: write,
     }));
   } catch (error) {
-    await Promise.all(writes);
+    await settle();
     await undo();
     throw error;
   }
-  await Promise.all(writes);
+  await settle();
   if (writeError !== null) {
     await undo();
     throw writeError instanceof Error ? writeError : new Error('translation could not be applied');
