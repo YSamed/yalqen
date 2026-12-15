@@ -30,6 +30,8 @@ finish(
       undo: false,
       groups: [{ name: 'Roma', reason: 'opener', tabIds: ['b', 'd'] }],
     });
+    // A busy machine delivers the new state late; CI once skipped the flight because of it.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     ui.push(browserState(filed, { tabGroups: [roma] }));
     await ui.eventually(
       `document.querySelector('[data-folder-card="Roma"]')?.classList.contains('organized')`,
