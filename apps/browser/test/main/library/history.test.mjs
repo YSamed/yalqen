@@ -482,3 +482,62 @@ test(
     assert.equal(store.importVisits(visits), 0);
   }),
 );
+
+test(
+  'removing visits leaves the address bar index the same as a fresh one',
+  withHistory(({ open }) => {
+    const store = open();
+    const visit = (url, visitedAt) => store.importVisits([{ url, title: url, visitedAt }]);
+    visit('https://a.example/', 1);
+    visit('https://a.example/', 4);
+    visit('https://b.example/', 2);
+    visit('https://c.example/', 3);
+    const indexed = () => [...store.index().pages].toSorted((a, b) => b.lastVisit - a.lastVisit);
+    assert.equal(indexed().length, 3);
+    store.remove(store.visitsTo('https://a.example/')[0].id);
+    store.removeUrl('https://b.example/');
+    const kept = indexed();
+    assert.deepEqual(
+      kept.map(({ url, visits, lastVisit }) => [url, visits, lastVisit]),
+      [
+        ['https://c.example/', 1, 3],
+        ['https://a.example/', 1, 1],
+      ],
+    );
+    assert.deepEqual(kept, [...open().index().pages]);
+  }),
+);
+
+test(
+  'a page is found by its newest visit in the range, also when it was visited again later',
+  withHistory(({ open }) => {
+    const store = open();
+    for (const [name, visitedAt] of [
+      ['a', 1],
+      ['b', 2],
+      ['a', 3],
+      ['c', 5],
+    ])
+      store.importVisits([{ url: `https://${name}.example/`, title: name, visitedAt }]);
+    const found = (...range) => store.pages(...range).map(({ url, visitedAt }) => [url[8], visitedAt]);
+    assert.deepEqual(found('', 0, Infinity, 10), [
+      ['c', 5],
+      ['a', 3],
+      ['b', 2],
+    ]);
+    assert.deepEqual(found('', 3, Infinity, 1), [['c', 5]]);
+    assert.deepEqual(found('a.example', 0, Infinity, 10), [['a', 3]]);
+    assert.deepEqual(found('', 0, 3, 10), [
+      ['b', 2],
+      ['a', 1],
+    ]);
+    assert.deepEqual(found('', 0, 5, 10), [
+      ['a', 3],
+      ['b', 2],
+    ]);
+    assert.deepEqual(
+      store.list('a.example', 1, 1).map(({ visitedAt }) => visitedAt),
+      [1],
+    );
+  }),
+);
