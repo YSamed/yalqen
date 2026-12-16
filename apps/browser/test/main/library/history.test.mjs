@@ -442,7 +442,7 @@ test(
     const store = open();
     store.visit('https://b.example/', 'B');
     assert.ok(store.visit('https://c.example/', 'C'));
-    assert.ok(urls(store.list()).includes('https://c.example/'));
+    assert.equal(store.list()[0].url, 'https://c.example/');
     assert.deepEqual(jsonFile.takeDamagedFiles().lost, ['history.db']);
     assert.deepEqual(urls(open().list())[0], 'https://c.example/');
   }),
