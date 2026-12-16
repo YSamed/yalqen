@@ -159,7 +159,7 @@
         {#each flyoutLinks as link (link.url)}
           <button
             type="button"
-            class="item"
+            class="item menu-item"
             role="menuitem"
             onclick={() => onaction({ type: 'open-link', url: link.url })}
           >
@@ -176,7 +176,7 @@
         {#if flyoutLinks.length > 0}<div class="divider"></div>{/if}
         <button
           type="button"
-          class="item"
+          class="item menu-item"
           role="menuitem"
           onclick={() => onaction({ type: 'sidebar-command', command: flyout!.kind })}
         >
@@ -278,21 +278,8 @@
   }
 
   .body :global(.item) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
     height: 37px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text);
-    font: inherit;
     font-size: var(--text-lg);
-    font-weight: var(--weight-medium);
-    text-align: left;
-    cursor: default;
   }
 
   .body :global(.item:is(:hover, :focus-visible, .open)) {

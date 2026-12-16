@@ -31,6 +31,15 @@ Yalqen's interface takes every size, corner, shadow, layer and duration from one
 
 **Focus** — a `--focus-ring-width` 2px outline in `--focus`, `--focus-ring-offset` 2px outside free-standing controls and inside rows.
 
+## Shared parts
+
+| Part | Class / component | Use for |
+| --- | --- | --- |
+| Popover surface | `.popover-surface` (+ `.tinted` with `--menu-tint`) in `controls.css` | Any floating menu, card, prompt or bar. Sets surface, edge, shadow, 16px corner; set your own width, padding and corner if smaller. |
+| Menu row | `.menu-item` in `controls.css` | A row inside a popover: icon, label, trailing hint. Highlight with `var(--menu-hover)`. |
+| Buttons | `Button`, `IconButton` (`.btn`, `.icon-btn`) | Every clickable control; sizes `sm`/`md`/`lg` match `--control-*`. |
+| Fields | `TextField`, `SearchField`, `Select`, `Switch`, `SegmentedControl` | Form controls. |
+
 ## Rules
 
 - Use a token for font sizes, corners, shadows, z-index and durations. `test/renderer/design-scale.test.mjs` fails when a file gains raw values; `node apps/browser/scripts/design-scale.mjs --write` updates its baseline when a raw value is truly needed (say why in the PR).
