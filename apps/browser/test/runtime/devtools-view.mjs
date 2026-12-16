@@ -130,9 +130,10 @@ app
       ]),
     );
     const dockSide = (side) => last.webContents.executeJavaScript(dockScripts[side]);
+    // DevTools may put an infobar (such as its language offer) above the panels, so the top edge is not checked.
     const frontendFillsView = () =>
       last.webContents.executeJavaScript(
-        "(() => { const pane = document.querySelector('.main-tabbed-pane'); if (!pane) return false; const b = pane.getBoundingClientRect(); return Math.round(b.x) === 0 && Math.round(b.y) === 0 && Math.round(b.width) === innerWidth && Math.round(b.height) === innerHeight; })()",
+        "(() => { const pane = document.querySelector('.main-tabbed-pane'); if (!pane) return false; const b = pane.getBoundingClientRect(); return Emulation.AdvancedApp.instance().rootSplitWidget.showMode() === 'OnlySidebar' && Math.round(b.x) === 0 && Math.round(b.width) === innerWidth && Math.round(b.bottom) === innerHeight; })()",
       );
     await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right');
     await dockSide('bottom');
