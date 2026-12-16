@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.28](https://github.com/YSamed/yalqen/compare/v0.5.27...v0.5.28) (2026-12-16)
+
+
+### Features
+
+* hide mini window title bar and add unload for selected tabs ([#705](https://github.com/YSamed/yalqen/issues/705)) ([48e61ca](https://github.com/YSamed/yalqen/commit/48e61ca419b49dfb3e53cd2682641e05120cd0e2))
+* **i18n:** add Brazilian Portuguese (pt-BR) ([#710](https://github.com/YSamed/yalqen/issues/710)) ([ed6cf87](https://github.com/YSamed/yalqen/commit/ed6cf87e50ff26601c56ded67b521f0332654040))
+* keep history in sqlite without the 5000 visit limit ([#703](https://github.com/YSamed/yalqen/issues/703)) ([790bcff](https://github.com/YSamed/yalqen/commit/790bcff937843e6b88317cecc65decb74577191b))
+* open the hidden sidebar on hover ([#707](https://github.com/YSamed/yalqen/issues/707)) ([e5f7a95](https://github.com/YSamed/yalqen/commit/e5f7a95cee2fdff92f7bdb29a4f3c687d88264c3))
+* recover damaged data and crashed interface, import on windows and linux ([#701](https://github.com/YSamed/yalqen/issues/701)) ([b76fae3](https://github.com/YSamed/yalqen/commit/b76fae30d7dca1f7b6ccc5873aa21715e57e6010))
+* **ui:** add one design scale for sizes, corners, spacing, layers and motion ([#696](https://github.com/YSamed/yalqen/issues/696)) ([4210d1b](https://github.com/YSamed/yalqen/commit/4210d1b87123140f4decadc0252eb641ba268237))
+* **ui:** make menu rows 36px like tab rows ([#700](https://github.com/YSamed/yalqen/issues/700)) ([a18350d](https://github.com/YSamed/yalqen/commit/a18350dca277d6d8e8f4b9f8accc4caf07255620))
+
+
+### Bug Fixes
+
+* focus mini window right after creation ([#706](https://github.com/YSamed/yalqen/issues/706)) ([b445c23](https://github.com/YSamed/yalqen/commit/b445c2328af1d3c06b996c60791f37c19306c49d))
+* keep sign-in popups attached to their opener and skip repeated widevine waits ([#702](https://github.com/YSamed/yalqen/issues/702)) ([dab64c1](https://github.com/YSamed/yalqen/commit/dab64c13ec33cd9616dbf11329568b2f5ad57538))
+* keep the organize lights moving and cover the whole hint on hover ([#685](https://github.com/YSamed/yalqen/issues/685)) ([3c051e0](https://github.com/YSamed/yalqen/commit/3c051e023fe0cc68e71d30e2eb2043e2f15b23a2))
+* **windows:** keep default browser registration during update ([#709](https://github.com/YSamed/yalqen/issues/709)) ([27e7714](https://github.com/YSamed/yalqen/commit/27e7714b2a38ea3e2dc840cedc8254f95e99e0d3))
+
+
+### Performance
+
+* read only needed rows in history queries ([#708](https://github.com/YSamed/yalqen/issues/708)) ([cd31237](https://github.com/YSamed/yalqen/commit/cd31237f0bd2f8bad0ec08ba6f86dcda81ae85d0))
+
 ## [0.5.27](https://github.com/YSamed/yalqen/compare/v0.5.26...v0.5.27) (2026-12-15)
 
 
