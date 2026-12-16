@@ -42,6 +42,7 @@ function prepareSession(browsing: Session): void {
     filePath: preloadPath('google-sign-in'),
     matches: ['https://accounts.google.com/*'],
   });
+  browsing.registerPreloadScript({ type: 'frame', filePath: preloadPath('media-permissions') });
 }
 
 export function eachSession({ daily, privateBrowsing, developer, spaces }: BrowsingSessions): Session[] {

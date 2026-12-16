@@ -15,7 +15,8 @@ export function preloadPath(
     | 'import-preload'
     | 'peek-preload'
     | 'extension-apis'
-    | 'google-sign-in',
+    | 'google-sign-in'
+    | 'media-permissions',
 ): string {
   return path.join(DIST, 'preload', `${name}.js`);
 }
