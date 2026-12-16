@@ -12,6 +12,7 @@
   import { onBrowserState } from '../chrome/browser-state';
   import { BrowserFields } from '../chrome/browser-fields.svelte';
   import { isNewTab } from './format';
+  import { SidebarPeek } from './sidebar-peek.svelte';
   import DeviceControls from './DeviceControls.svelte';
   import BookmarksPanel from './BookmarksPanel.svelte';
   import DevToolsDivider from './DevToolsDivider.svelte';
@@ -48,6 +49,7 @@
   const DEVICE_BEZEL = 10;
   // Measured from Dia: the full-width sidebar slides out and back in, with no squeeze or fade.
   const TUCK_ANIMATION_MS = 160;
+  const PEEK_ANIMATION_MS = 280;
   const NO_GROUPS: TabGroup[] = [];
   const NO_LIVE_FOLDERS: LiveFolderView[] = [];
   const NO_SPLIT_GROUPS: NonNullable<BrowserState['splitGroups']> = [];
@@ -151,10 +153,10 @@
   const addressInSidebar = $derived((fields.get('addressInSidebar') ?? false) && sidebarVisible);
   const drawnCaption = $derived(fields.get('drawnCaption') ?? false);
   const windowMaximized = $derived(fields.get('windowMaximized') ?? false);
-  const collapsed = $derived(
-    fields.get('panelCollapsed') ||
-      (agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2),
+  const tooNarrowForPanel = $derived(
+    agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2,
   );
+  const collapsed = $derived(fields.get('panelCollapsed') || tooNarrowForPanel);
   const bookmarksPanel = $derived(fields.get('bookmarksPanel') ?? null);
   const bookmarksVisible = $derived(bookmarksPanel !== null && !pageFullScreen && !agentVisible);
   const sideVisible = $derived(agentVisible || bookmarksVisible);
@@ -163,7 +165,12 @@
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
   const edgeInset = $derived(!IS_MAC && windowMaximized ? 0 : CARD_PAGE_INSET);
-  const panelWidth = $derived(sidebarVisible && !collapsed ? PANEL_WIDTH : edgeInset);
+  const sidebarPeek = new SidebarPeek(() => window.yalqen.sidebarPeekHeld());
+  const canPeek = $derived(
+    (fields.get('sidebarHoverOpen') ?? true) && sidebarVisible && collapsed && !tooNarrowForPanel && !pageFullScreen,
+  );
+  const tucked = $derived(collapsed && !(canPeek && sidebarPeek.open));
+  const panelWidth = $derived(sidebarVisible && !tucked ? PANEL_WIDTH : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
   const agentReservedWidth = $derived(
@@ -172,7 +179,10 @@
   const pageRightInset = $derived(IS_WINDOWS ? (sideVisible ? CARD_PAGE_INSET : 0) : edgeInset);
   let shownWidth = $state(PANEL_WIDTH);
   let panelSlide = $state(0);
+  // A hover peek resizes the page every frame so its right edge stays put while the sidebar slides in.
+  let panelReflow = $state(false);
   let panelMode = '';
+  let modeCollapsed = false;
   let animateModeChanges = false;
   let panelAnimation = 0;
   let contentCollapsed = $state(untrack(() => browser.panelCollapsed));
@@ -227,31 +237,39 @@
 
   $effect.pre(() => {
     const target = panelWidth;
-    const mode = `${collapsed}|${sidebarVisible}`;
+    const mode = `${tucked}|${sidebarVisible}`;
     const modeChanged = mode !== panelMode;
+    const byPeek = modeChanged && collapsed === modeCollapsed;
     panelMode = mode;
+    modeCollapsed = collapsed;
     cancelAnimationFrame(panelAnimation);
     const from = untrack(() => shownWidth);
     if (!modeChanged || !animateModeChanges || untrack(() => prefersReducedMotion.current) || from === target) {
       shownWidth = target;
       panelSlide = 0;
-      contentCollapsed = collapsed;
+      panelReflow = false;
+      contentCollapsed = tucked;
       return;
     }
     const slides = untrack(() => device === null);
-    const duration = TUCK_ANIMATION_MS;
+    const duration = byPeek ? PEEK_ANIMATION_MS : TUCK_ANIMATION_MS;
+    const ease = byPeek
+      ? (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+      : (t: number) => 1 - (1 - t) ** 3;
     const start = performance.now();
     const step = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
-      shownWidth = Math.round(from + (target - from) * (1 - (1 - progress) ** 3));
+      shownWidth = Math.round(from + (target - from) * ease(progress));
       panelSlide = slides ? shownWidth - target : 0;
       if (progress < 1) panelAnimation = requestAnimationFrame(step);
       else {
-        contentCollapsed = collapsed;
+        panelReflow = false;
+        contentCollapsed = tucked;
       }
     };
     panelSlide = slides ? from - target : 0;
-    if (!collapsed) contentCollapsed = false;
+    panelReflow = byPeek;
+    if (!tucked) contentCollapsed = false;
     panelAnimation = requestAnimationFrame(step);
   });
   const spanToolbar = $derived(sidebarVisible);
@@ -267,7 +285,7 @@
     const bounds = {
       x: pageLeft,
       y: 0,
-      width: Math.max(0, windowWidth - panelWidth - pageRightInset - agentReservedWidth),
+      width: Math.max(0, windowWidth - pageLeft + (panelReflow ? 0 : panelSlide) - pageRightInset - agentReservedWidth),
       height: 0,
     };
     return ids.map((id, index) => {
@@ -301,7 +319,12 @@
       pageRightInset,
       pageRadius: PAGE_RADIUS,
       agentPanelWidth: agentReservedWidth,
+      reflow: panelReflow,
     });
+  });
+
+  $effect(() => {
+    if (!canPeek) sidebarPeek.close();
   });
 
   onMount(() => {
@@ -320,7 +343,12 @@
   });
 </script>
 
-<svelte:window onresize={() => (windowWidth = window.innerWidth)} />
+<svelte:window
+  onresize={() => (windowWidth = window.innerWidth)}
+  onpointermove={(event) => sidebarPeek.pointerAt(event.clientX < shownWidth || event.buttons !== 0)}
+  onpointerup={(event) => sidebarPeek.pointerAt(event.clientX < shownWidth)}
+/>
+<svelte:document onmouseleave={() => sidebarPeek.pointerAt(false)} />
 
 {#snippet sidebarNavigation()}
   <SidebarNavigation
@@ -346,7 +374,7 @@
   style:grid-template-rows={pageFullScreen ? 'minmax(0, 1fr)' : `${chromeHeight}px minmax(0, 1fr)`}
 >
   {#if !pageFullScreen}
-    {#if sidebarVisible && !(collapsed && contentCollapsed)}
+    {#if sidebarVisible && !(tucked && contentCollapsed)}
       <TabPanel
         {tabs}
         {listOrder}
@@ -380,7 +408,7 @@
       <div class="drag-strip"></div>
     {:else}
       <Toolbar
-        sidebarMenu={sidebarVisible && !collapsed}
+        sidebarMenu={sidebarVisible && !tucked}
         panelCollapsed={collapsed}
         panes={splitPanes}
         {developer}
@@ -435,6 +463,18 @@
   {/if}
   {#if menuVisible}
     <div class="menu-button" style:height="{CHROME_HEIGHT}px"><MenuButton /></div>
+  {/if}
+  {#if canPeek && !sidebarPeek.open && edgeInset > 0}
+    <div
+      class="peek-edge"
+      style:top="{chromeHeight}px"
+      style:width="{edgeInset}px"
+      aria-hidden="true"
+      onpointerenter={(event) => {
+        if (event.buttons === 0) sidebarPeek.approach();
+      }}
+      onpointerleave={() => sidebarPeek.retreat()}
+    ></div>
   {/if}
   {#if devToolsDivider}<DevToolsDivider rect={devToolsDivider} />{/if}
   {#each splitPanes as pane, index (index)}
@@ -606,6 +646,14 @@
     display: flex;
     align-items: center;
     z-index: var(--z-raised);
+  }
+
+  .peek-edge {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: var(--z-raised);
+    -webkit-app-region: no-drag;
   }
 
   .menu-button {

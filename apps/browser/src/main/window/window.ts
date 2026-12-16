@@ -333,6 +333,7 @@ export class YalqenWindow {
   };
   private glassApplied: boolean;
   private revealed = false;
+  private openPopups = 0;
   private revealPending = false;
   private htmlFullScreenTabId: string | null = null;
   private pushQueued = false;
@@ -875,6 +876,7 @@ export class YalqenWindow {
       windowMenu: !IS_MAC,
       panelCollapsed: this.app.settings.get().panelCollapsed,
       addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
+      sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,
@@ -2699,7 +2701,13 @@ export class YalqenWindow {
   }
 
   private popup(template: Electron.MenuItemConstructorOptions[]): void {
-    Menu.buildFromTemplate(template).popup({ window: this.window });
+    this.openPopups++;
+    Menu.buildFromTemplate(template).popup({ window: this.window, callback: () => this.openPopups-- });
+  }
+
+  // A sidebar opened by hover stays out while one of its menus is open, even with the pointer over the page.
+  holdsSidebarPeek(): boolean {
+    return this.openPopups > 0 || this.commandBar.isOpenIn(this.window);
   }
 
   private showContextMenu(contents: Electron.WebContents, params: Electron.ContextMenuParams): void {
@@ -2811,7 +2819,13 @@ export class YalqenWindow {
     const layout = reserved
       ? { ...this.layout, agentPanelWidth: (this.layout.agentPanelWidth ?? 0) + reserved }
       : this.layout;
-    const { radius, ...frame } = pageFrame(width, height, layout, fullScreen, this.tabs.showsOnlyNewTab);
+    const { radius, ...frame } = pageFrame(
+      width,
+      height,
+      layout,
+      fullScreen,
+      (layout.reflow ?? false) || this.tabs.showsOnlyNewTab,
+    );
     const bounds = { ...frame, y: frame.y + this.menuBarInset };
     this.tabs.setPageLayout(bounds);
     this.sidePanel?.place(reserved ? bounds : null);
