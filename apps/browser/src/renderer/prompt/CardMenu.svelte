@@ -91,7 +91,7 @@
     <div
       bind:this={panel}
       bind:clientHeight={panelHeight}
-      class="panel"
+      class="panel popover-surface"
       class:tinted={open.tint !== null}
       role="menu"
       style:width="{PANEL_WIDTH}px"

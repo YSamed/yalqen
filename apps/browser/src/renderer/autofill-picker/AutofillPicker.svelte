@@ -90,7 +90,7 @@
 
 {#if open && !empty}
   <div
-    class={['card', open.tint && 'tinted']}
+    class={['card', 'popover-surface', open.tint && 'tinted']}
     style:--menu-tint={open.tint}
     bind:this={card}
     role="listbox"
@@ -137,8 +137,6 @@
 
   /* Same surface, edge and rows as the sidebar menus and the confirm dialog. */
   .card {
-    --menu-surface: light-dark(#f7f7f8, #26282b);
-    --menu-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
     display: flex;
     flex-direction: column;
     width: max-content;
@@ -149,21 +147,13 @@
     box-sizing: border-box;
     padding: 6px;
     border-radius: var(--radius-xl);
-    background: var(--menu-surface);
     color: var(--text);
     font-family: var(--font);
     box-shadow:
-      0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
-      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06)),
+      var(--popover-edge),
+      var(--popover-sheen),
       0 6px 14px rgb(0 0 0 / 0.22);
     animation: menu-in 110ms var(--ease-out) both;
-  }
-
-  .card.tinted {
-    --menu-surface: light-dark(
-      color-mix(in srgb, var(--menu-tint) 6%, #f7f7f8),
-      color-mix(in srgb, var(--menu-tint) 16%, #222427)
-    );
   }
 
   header {

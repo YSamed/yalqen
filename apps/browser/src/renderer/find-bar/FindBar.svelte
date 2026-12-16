@@ -59,7 +59,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="find" class:tinted={tint !== null} style:--menu-tint={tint} role="search">
+<div class="find popover-surface" class:tinted={tint !== null} style:--menu-tint={tint} role="search">
   <Icon name="search" size={16} />
   <input
     bind:this={input}
@@ -105,8 +105,6 @@
 
   /* Same surface and edge as the sidebar menus, as one compact row. */
   .find {
-    --menu-surface: light-dark(#f7f7f8, #26282b);
-    --menu-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
     display: flex;
     align-items: center;
     gap: 6px;
@@ -114,20 +112,12 @@
     margin: 4px 8px;
     padding: 0 6px 0 14px;
     border-radius: var(--radius-xl);
-    background: var(--menu-surface);
     box-shadow:
-      0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
-      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06)),
+      var(--popover-edge),
+      var(--popover-sheen),
       0 6px 16px rgb(0 0 0 / 0.22);
     color: var(--text-muted);
     font-family: var(--font);
-  }
-
-  .find.tinted {
-    --menu-surface: light-dark(
-      color-mix(in srgb, var(--menu-tint) 6%, #f7f7f8),
-      color-mix(in srgb, var(--menu-tint) 16%, #222427)
-    );
   }
 
   input {
