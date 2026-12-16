@@ -1,6 +1,6 @@
 import { BaseWindow, type WebContentsView } from 'electron';
 import type { PeekColors } from '../../shared/types.js';
-import { LinkPeek, type PeekedPage } from './link-peek.js';
+import { LinkPeek, type PeekedPage, type WindowOpener } from './link-peek.js';
 import { themeNativeTitleBar } from './native-title-bar.js';
 
 const WIDTH = 480;
@@ -13,7 +13,7 @@ export interface MiniWindowHost {
   createPageView: () => WebContentsView;
   createOverlay: () => WebContentsView;
   upgradeHttp: (url: string) => string | null;
-  onPromote: (page: PeekedPage) => void;
+  onPromote: (page: PeekedPage) => WindowOpener;
 }
 
 export function openMiniWindow(url: string, host: MiniWindowHost): void {
@@ -48,8 +48,9 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
     },
     upgradeHttp: host.upgradeHttp,
     onPromote: (page) => {
-      host.onPromote(page);
+      const openWindow = host.onPromote(page);
       window.close();
+      return openWindow;
     },
     onClosed: () => {
       if (!window.isDestroyed()) window.close();

@@ -25,6 +25,11 @@ export function opensPeek(disposition: string, features: string, url: string): b
   return disposition === 'new-window' && features === '' && isPeekable(url);
 }
 
+// A window with its own size is a script's popup, such as a sign-in page, and needs its opener to answer to.
+export function opensPopup(disposition: string, features: string, url: string): boolean {
+  return disposition === 'new-window' && features !== '' && opensInPlace(url);
+}
+
 export function recordBlocked(blocked: readonly string[], url: string): string[] {
   if (!/^https?:/i.test(url)) return [...blocked];
   return [...blocked.filter((item) => item !== url), url].slice(-MAX_BLOCKED);

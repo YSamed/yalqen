@@ -872,7 +872,7 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 | Kanıt | `app/widevine.ts` → `widevineReady`: CDM kurulu değilse pencereler `components.whenReady()` sonucunu en çok 3 sn bekler. İndirme başarısız olursa (Google sunucularını engelleyen ağ, çevrimdışı) bu her açılışta tekrarlanır. |
 | Ölçüm | Bu makinede `app-ready → stores-loaded` 1.2 sn (CDM kuruluyken ~30 ms). |
 | Seçenek | Önceki açılışta indirme başarısız olduysa beklememek; indirme arka planda sürer, DRM'li sayfa CDM gelince yenilenir. |
-| Durum | Açık (ürün kararı) |
+| Durum | Uygulandı: boşa beklenen açılış `widevine-missing` işareti bırakır, sonrakiler beklemez. Asılı bağlantıda macOS'ta ilk açılış 3110 ms, ikinci 60 ms. |
 
 #### Doğrulananlar
 
