@@ -61,6 +61,7 @@ export const DEFAULT_ZOOM_FACTORS = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const;
 
 export const DISCARD_AFTER_MINUTES = [0, 15, 30, 60, 120] as const;
 export const AUTO_ARCHIVE_HOURS = [0, 12, 24, 168, 720] as const;
+export const HISTORY_MONTHS = [12, 0] as const;
 
 export interface BrowserState {
   tabs: TabSnapshot[];

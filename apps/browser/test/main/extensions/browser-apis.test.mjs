@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import apis from '../../../dist/main/extensions/browser-apis.js';
 import speech from '../../../dist/main/extensions/extension-speech.js';
 
-const { closedSessions, topSites, readingListChanges, removalPlan } = apis;
+const { closedSessions, readingListChanges, removalPlan } = apis;
 
 test('recently closed tabs come newest first and hide urls without the tabs permission', () => {
   const tabs = [1, 2, 3].map((n) => ({
@@ -24,24 +24,6 @@ test('recently closed tabs come newest first and hide urls without the tabs perm
   );
   assert.equal('url' in closedSessions(tabs, false)[0].tab, false);
   assert.equal(closedSessions(tabs, true, 999).length, 3);
-});
-
-test('top sites rank web pages by visits, then by the latest visit', () => {
-  const visit = (url, title, visitedAt) => ({ id: String(visitedAt), url, title, visitedAt });
-  assert.deepEqual(
-    topSites([
-      visit('https://a.example/', 'A old', 1),
-      visit('https://b.example/', 'B', 2),
-      visit('https://a.example/', 'A new', 3),
-      visit('yalqen://settings/', 'Settings', 4),
-      visit('https://c.example/', 'C', 5),
-    ]),
-    [
-      { url: 'https://a.example/', title: 'A new' },
-      { url: 'https://c.example/', title: 'C' },
-      { url: 'https://b.example/', title: 'B' },
-    ],
-  );
 });
 
 test('reading list changes become added, updated and removed events', () => {

@@ -42,7 +42,6 @@ import {
 import { type AgentElementRef, type AgentProviderId } from '../../shared/agent.js';
 import { modeFlags } from '../../shared/tab-modes.js';
 import { type BookmarkStore } from '../library/bookmarks.js';
-import { siteIcons } from '../library/site-icons.js';
 import { storageDomain } from '../privacy/site-storage.js';
 import type { BookmarksPanelView } from '../../shared/bookmarks-panel.js';
 import type { FavoriteStore } from '../library/favorites.js';
@@ -935,7 +934,7 @@ export class YalqenWindow {
         return '';
       }
     };
-    const icons = siteIcons(this.app.history.list(), [...new Set(list.map((bookmark) => domainOf(bookmark.url)))]);
+    const icons = this.app.history.siteIcons([...new Set(list.map((bookmark) => domainOf(bookmark.url)))]);
     const view: BookmarksPanelView = {
       folders: bookmarks.folders().map(({ id, title, parentId }) => ({ id, title, parentId })),
       bookmarks: list.map(({ id, title, url, folderId }) => ({
@@ -1727,17 +1726,16 @@ export class YalqenWindow {
   }
 
   private sidebarMenuLinks(): Pick<SidebarMenu, 'history' | 'bookmarks'> {
-    const visits = this.profile === 'private' ? [] : this.app.history.list();
-    const favicons = new Map(visits.map((visit) => [visit.url, visit.faviconUrl ?? null]));
-    const seen = new Set<string>();
-    const history = visits
-      .filter(({ url }) => !seen.has(url) && seen.add(url))
-      .slice(0, SIDEBAR_MENU_LINKS)
-      .map(({ url, title, faviconUrl }) => ({ url, title, faviconUrl: faviconUrl ?? null }));
+    const store = this.profile === 'private' ? null : this.app.history;
+    const history = (store?.recentPages(SIDEBAR_MENU_LINKS) ?? []).map(({ url, title, faviconUrl }) => ({
+      url,
+      title,
+      faviconUrl: faviconUrl ?? null,
+    }));
     const bookmarks = this.app.bookmarks
       .bookmarks()
       .slice(0, SIDEBAR_MENU_LINKS)
-      .map(({ url, title }) => ({ url, title, faviconUrl: favicons.get(url) ?? null }));
+      .map(({ url, title }) => ({ url, title, faviconUrl: store?.pageAt(url)?.faviconUrl ?? null }));
     return { history, bookmarks };
   }
 

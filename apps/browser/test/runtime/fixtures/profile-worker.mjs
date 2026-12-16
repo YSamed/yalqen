@@ -45,7 +45,7 @@ if (!selected.primary) {
         store.add(`https://${expected}.example/`, expected);
         store.saveNow();
         visits.visit(`https://${expected}.example/`, expected);
-        visits.saveNow();
+        visits.close();
         preferences.update({ theme: expected === 'work' ? 'dark' : 'light' });
         assert.equal(passwordHandlers.safeStorageCipher.available(), true);
         secrets.save('https://profile.example', { username: expected, password: `${expected}-secret` });

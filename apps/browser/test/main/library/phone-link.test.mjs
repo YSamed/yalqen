@@ -25,7 +25,7 @@ function computer(directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-phon
     name: 'Test Mac',
     now: () => NOW,
     folder: () => box.link.folder,
-    visits: () => box.visits,
+    visits: (after, until) => box.visits.filter(({ visitedAt }) => visitedAt > after && visitedAt <= until),
     tabs: () => [{ url: 'https://mac.test/', title: 'Mac' }],
     importVisits: (visits) => box.imported.push(...visits),
     onLinkChange: () => box.linkChanges++,

@@ -5,7 +5,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import settings from '../../../dist/main/app/settings.js';
 import bookmarks from '../../../dist/main/library/bookmarks.js';
-import history from '../../../dist/main/library/history.js';
 import workspaces from '../../../dist/main/library/workspaces.js';
 import autofill from '../../../dist/main/privacy/autofill.js';
 import passwords from '../../../dist/main/privacy/passwords.js';
@@ -38,12 +37,6 @@ const address = {
 };
 
 const stores = {
-  'history.json': {
-    open: (dir) => new history.HistoryStore(dir),
-    add: (store) => store.visit('https://kept.example/', 'Kept'),
-    count: (store) => store.list().length,
-    remove: (store) => store.remove(store.list()[0].id),
-  },
   'bookmarks.json': {
     open: (dir) => new bookmarks.BookmarkStore(dir),
     add: (store) => store.importBookmarks([{ title: 'Kept', url: 'https://kept.example/', folder: null }], []),

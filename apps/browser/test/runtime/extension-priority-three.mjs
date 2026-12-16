@@ -141,10 +141,9 @@ app
         bridge.sessionsChanged();
         return strip[1];
       },
-      history: () => [
-        { id: '1', url: `${base}b`, title: 'B', visitedAt: 1 },
-        { id: '2', url: `${base}a`, title: 'A', visitedAt: 2 },
-        { id: '3', url: `${base}a`, title: 'A', visitedAt: 3 },
+      topSites: () => [
+        { url: `${base}a`, title: 'A' },
+        { url: `${base}b`, title: 'B' },
       ],
       readingList,
       readingListChanged: () => bridge.readingListChanged(),

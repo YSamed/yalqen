@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { indexHistory } from '../../helpers/history-index.mjs';
 import suggestions from '../../../dist/main/address-bar/suggestions.js';
 
-const { MAX_SUGGESTIONS, indexHistory, searchKey, suggest: suggestFrom } = suggestions;
+const { MAX_SUGGESTIONS, searchKey, suggest: suggestFrom } = suggestions;
 
 const suggest = (input, { history, ...rest }) => suggestFrom(input, { ...rest, history: indexHistory(history) });
 
@@ -96,23 +97,6 @@ test('the list is limited', () => {
   assert.equal(suggest('a.com', { tabs: [], bookmarks: [], history }).length, MAX_SUGGESTIONS);
 });
 
-test('rebuilding an index reuses visits while reflecting title, address, and icon changes', () => {
-  const visit = { title: 'İlk', url: 'https://old.example/', visitedAt: 20 };
-  const older = { title: 'Older', url: visit.url, visitedAt: 10 };
-  assert.equal(indexHistory([visit, older]).pages[0].visits, 2);
-  visit.title = 'Yeni Başlık';
-  visit.url = 'https://new.example/';
-  visit.faviconUrl = 'https://new.example/new.ico';
-  const history = indexHistory([visit, older]);
-  assert.equal(history.pages.length, 2);
-  assert.equal(history.pages[0].name, 'yeni başlik');
-  assert.equal(history.pages[0].address, 'new.example/');
-  assert.equal(history.pages[0].visits, 1);
-  assert.equal(history.favicons.get('new.example'), visit.faviconUrl);
-  visit.faviconUrl = 'https://new.example/latest.ico';
-  assert.equal(indexHistory([visit]).favicons.get('new.example'), visit.faviconUrl);
-});
-
 test('suggestion text follows tab and bookmark title and address changes', () => {
   const tab = { id: 'tab', title: 'İstanbul', url: 'https://old.example/' };
   const bookmark = { title: 'Isparta', url: 'https://saved.example/' };
@@ -184,7 +168,8 @@ test('match quality ranks ahead of source priority and equal history ties stay s
 });
 
 test('Turkish and English typing find the same titles regardless of dotted or dotless i', () => {
-  assert.equal(searchKey('İstanbul Instagram ılık IŞIK'), 'istanbul instagram ilik işik');
+  assert.equal(searchKey('İstanbul Instagram ılık IŞIK'), 'istanbul instagram ilik isik');
+  assert.equal(searchKey('Şirket Çağrı café'), 'sirket cagri cafe');
   const titles = (input) =>
     suggest(input, {
       tabs: [],
@@ -194,6 +179,7 @@ test('Turkish and English typing find the same titles regardless of dotted or do
         { title: 'İstanbul', url: 'https://istanbul.gov.tr/Index', visitedAt: 1 },
       ],
     }).map((item) => item.title);
+  assert.deepEqual(titles('ınsta'), ['Instagram']);
   assert.deepEqual(titles('insta'), ['Instagram']);
   assert.deepEqual(titles('INSTA'), ['Instagram']);
   assert.deepEqual(titles('ısparta'), ['Isparta']);

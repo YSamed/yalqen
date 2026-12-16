@@ -3,7 +3,7 @@ import path from 'node:path';
 import { app, type NativeImage } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
-import { isWebUrl, type HistoryEntry, type HistoryStore } from '../library/history.js';
+import { isWebUrl, type HistoryChange, type HistoryStore, type VisitedPage } from '../library/history.js';
 import type { Bookmark, BookmarkFolder, BookmarkStore } from '../library/bookmarks.js';
 import type { DownloadManager } from '../library/download-manager.js';
 import { isActive, type DownloadEntry, type DownloadStore } from '../library/downloads.js';
@@ -34,37 +34,24 @@ const details = (value: unknown): Details => (typeof value === 'object' && value
 const optionalString = (value: unknown) => (typeof value === 'string' ? value : undefined);
 const time = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
-function historyItems(all: readonly HistoryEntry[], matches: readonly HistoryEntry[]) {
-  const counts = new Map<string, number>();
-  for (const entry of all) counts.set(entry.url, (counts.get(entry.url) ?? 0) + 1);
-  const items = new Map<string, Record<string, unknown>>();
-  for (const entry of matches) {
-    if (items.has(entry.url)) continue;
-    items.set(entry.url, {
-      id: entry.id,
-      url: entry.url,
-      title: entry.title,
-      lastVisitTime: entry.visitedAt,
-      visitCount: counts.get(entry.url) ?? 1,
-      typedCount: 0,
-    });
-  }
-  return [...items.values()];
+function historyItem(page: VisitedPage) {
+  return {
+    id: page.id,
+    url: page.url,
+    title: page.title,
+    lastVisitTime: page.visitedAt,
+    visitCount: page.visits,
+    typedCount: 0,
+  };
 }
 
-export function searchHistory(
-  all: readonly HistoryEntry[],
-  matches: readonly HistoryEntry[],
-  query: unknown,
-  now: number,
-) {
-  const { startTime, endTime, maxResults } = details(query);
+export function searchHistory(store: HistoryStore, query: unknown, now: number) {
+  const { text, startTime, endTime, maxResults } = details(query);
   const start = time(startTime) ?? now - DAY_MS;
   const end = time(endTime) ?? Infinity;
   const limit =
     Number.isInteger(maxResults) && (maxResults as number) > 0 ? (maxResults as number) : DEFAULT_HISTORY_RESULTS;
-  const inRange = matches.filter((entry) => entry.visitedAt >= start && entry.visitedAt < end);
-  return historyItems(all, inRange).slice(0, limit);
+  return store.pages(optionalString(text) ?? '', start, end, limit).map(historyItem);
 }
 
 export interface BookmarkNode {
@@ -274,8 +261,10 @@ export function downloadRequest(options: unknown) {
   return { url, filename: filename ?? null, headers: Object.keys(record).length > 0 ? record : undefined };
 }
 
+const noHistoryChange = () => ({ visited: new Set<string>(), removed: new Set<string>(), cleared: false });
+
 export class ExtensionLibrary {
-  private historySeen: readonly HistoryEntry[] | null = null;
+  private historySeen = noHistoryChange();
   private bookmarksSeen: Map<string, BookmarkNode> | null = null;
   private downloadsSeen: Map<number, ChromeDownload> | null = null;
   private readonly downloadIds = new Map<string, number>();
@@ -286,10 +275,10 @@ export class ExtensionLibrary {
     private readonly stores: LibraryStores,
     private readonly events: LibraryEvents,
   ) {
-    stores.history.onChange = () => this.schedule('history');
+    stores.history.onChange = (change) => this.historyChanged(change);
     stores.bookmarks.onChange = () => this.schedule('bookmarks');
     stores.downloadManager.onChange = () => this.schedule('downloads');
-    for (const namespace of ['history', 'bookmarks', 'downloads'] as const) this.diff(namespace);
+    for (const namespace of ['bookmarks', 'downloads'] as const) this.diff(namespace);
   }
 
   call(namespace: LibraryNamespace, method: string, args: unknown[], permissions: readonly string[]): unknown {
@@ -315,37 +304,37 @@ export class ExtensionLibrary {
     return namespace === 'bookmarks' ? this.bookmarkDiff() : this.downloadDiff();
   }
 
-  // Every visit, title and favicon change lands here, so without a listening extension only the list is kept: comparing
-  // a full history takes milliseconds. An entry's id and url never change, so the kept list stays a valid baseline.
   private historyChanges(): Change[] {
-    const entries = this.stores.history.list();
-    const before = this.historySeen;
-    this.historySeen = entries;
-    if (!before || !this.events.wants('history')) return [];
-    const now = new Set(entries.map((entry) => entry.id));
-    const seen = new Set(before.map((entry) => entry.id));
-    const added = entries.filter((entry) => !seen.has(entry.id));
-    const changes: Change[] = historyItems(entries, added).map((item) => ['history.onVisited', [item]]);
-    const urls = new Set(entries.map((entry) => entry.url));
-    const removed = [...new Set(before.filter((entry) => !now.has(entry.id)).map((entry) => entry.url))].filter(
-      (url) => !urls.has(url),
-    );
-    if (entries.length === 0 && before.length > 0)
-      changes.push(['history.onVisitRemoved', [{ allHistory: true, urls: [] }]]);
-    else if (removed.length > 0) changes.push(['history.onVisitRemoved', [{ allHistory: false, urls: removed }]]);
+    const { visited, removed, cleared } = this.historySeen;
+    this.historySeen = noHistoryChange();
+    const changes: Change[] = [...visited]
+      .slice(0, MAX_BULK)
+      .flatMap((url) => this.stores.history.pageAt(url) ?? [])
+      .map((page) => ['history.onVisited', [historyItem(page)]]);
+    const gone = [...removed].filter((url) => !this.stores.history.pageAt(url));
+    if (cleared) changes.push(['history.onVisitRemoved', [{ allHistory: true, urls: [] }]]);
+    else if (gone.length > 0) changes.push(['history.onVisitRemoved', [{ allHistory: false, urls: gone }]]);
     return changes;
+  }
+
+  private historyChanged({ visited = [], removed = [], cleared = false }: HistoryChange): void {
+    if (!this.events.wants('history')) return;
+    if (cleared) this.historySeen = { ...noHistoryChange(), cleared };
+    for (const url of visited) this.historySeen.visited.add(url);
+    for (const url of removed) this.historySeen.removed.add(url);
+    this.schedule('history');
   }
 
   private history(method: string, args: unknown[]): unknown {
     const store = this.stores.history;
     const [query] = args;
-    const { text, url, title } = details(query);
+    const { url, title } = details(query);
     switch (method) {
       case 'search':
-        return searchHistory(store.list(), store.list(optionalString(text) ?? ''), query, Date.now());
+        return searchHistory(store, query, Date.now());
       case 'getVisits': {
         if (typeof url !== 'string') throw new Error('url is required');
-        const visits = store.list().filter((entry) => entry.url === url);
+        const visits = store.visitsTo(url);
         return visits.map((entry) => ({
           id: visits[0].id,
           visitId: entry.id,
