@@ -124,6 +124,10 @@
       {
         "from": "build/zh_CN.lproj/InfoPlist.strings",
         "to": "zh_CN.lproj/InfoPlist.strings"
+      },
+      {
+        "from": "build/pt_BR.lproj/InfoPlist.strings",
+        "to": "pt_BR.lproj/InfoPlist.strings"
       }
     ],
     "publish": [
@@ -210,7 +214,8 @@
     "electronLanguages": [
       "tr",
       "en",
-      "zh-CN"
+      "zh-CN",
+      "pt-BR"
     ],
     "electronFuses": {
       "runAsNode": false,

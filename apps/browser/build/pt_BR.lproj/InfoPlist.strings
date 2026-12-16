@@ -1,0 +1,7 @@
+NSCameraUsageDescription = "Os sites podem usar sua câmera quando você permitir.";
+NSMicrophoneUsageDescription = "Os sites podem usar seu microfone quando você permitir.";
+NSLocationUsageDescription = "Os sites podem ver sua localização quando você permitir.";
+NSLocationWhenInUseUsageDescription = "Os sites podem ver sua localização quando você permitir.";
+NSDesktopFolderUsageDescription = "O Yalqen lista nos downloads as capturas de tela que você tira, quando você ativa isso nas Configurações.";
+NSDocumentsFolderUsageDescription = "O Yalqen salva aqui os arquivos que você baixa e lista as capturas de tela salvas aqui, quando você ativa isso nas Configurações.";
+NSDownloadsFolderUsageDescription = "O Yalqen salva aqui os arquivos que você baixa e lista as capturas de tela salvas aqui, quando você ativa isso nas Configurações.";

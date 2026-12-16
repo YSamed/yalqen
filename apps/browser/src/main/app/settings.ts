@@ -261,7 +261,8 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
       interfaceLanguage === 'system' ||
       interfaceLanguage === 'tr' ||
       interfaceLanguage === 'en' ||
-      interfaceLanguage === 'zh'
+      interfaceLanguage === 'zh' ||
+      interfaceLanguage === 'pt'
         ? (interfaceLanguage as InterfaceLanguage)
         : base.interfaceLanguage,
     pageTranslation: typeof pageTranslation === 'boolean' ? pageTranslation : base.pageTranslation,

@@ -39,6 +39,7 @@
     { value: 'tr' as const, label: 'Türkçe' },
     { value: 'en' as const, label: 'English' },
     { value: 'zh' as const, label: '简体中文' },
+    { value: 'pt' as const, label: 'Português (Brasil)' },
   ]);
   const startupInterfaceLanguage = untrack(() => view.values.interfaceLanguage);
 

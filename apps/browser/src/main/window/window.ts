@@ -650,7 +650,7 @@ export class YalqenWindow {
         const locale = getLocale();
         return {
           enabled: app.settings.get().pageTranslation,
-          language: locale === 'zh' ? 'en' : locale,
+          language: locale === 'zh' || locale === 'pt' ? 'en' : locale,
         };
       },
       agentScope: (tab) => app.agentScope(tab.url, tab.isPrivate && !this.isDeveloper),
