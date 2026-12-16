@@ -174,7 +174,8 @@ async function check() {
           `document.getElementById('chip') && [...document.querySelectorAll('.line')].map((line) => [...line.querySelectorAll('img')].filter((img) => img.naturalWidth > 0).length)`,
         )
         .catch(() => null);
-      if (lines?.length && lines.some((count) => count === 4)) return lines;
+      // Icons load one by one, so wait for both folders, not just the first one that fills.
+      if (lines?.length && lines.filter((count) => count === 4).length === 2) return lines;
     }
     return null;
   });
