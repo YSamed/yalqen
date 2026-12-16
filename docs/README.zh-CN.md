@@ -11,8 +11,8 @@
 ## 系统要求
 
 - **macOS：**搭载 Apple Silicon 的 macOS 13 Ventura 或更高版本。不支持 Intel Mac。
-- **Linux：**实验性 x64 AppImage，也可使用 Node.js 24 从源码构建。已在 Ubuntu 和 GNOME Wayland 上进行初步测试；Chromium 沙箱需要可用的非特权用户命名空间。
-- **Windows：**通过 NSIS 安装程序提供预览版。
+- **Linux：**实验性 x64 和 arm64 AppImage，也可使用 Node.js 24 从源码构建。已在 Ubuntu 和 GNOME Wayland 上进行初步测试；Chromium 沙箱需要可用的非特权用户命名空间。
+- **Windows：**通过 NSIS 安装程序提供预览版，需要 x64 版 Windows 10 或更高版本。没有 arm64 安装包。请参阅[已知限制](#windows-预览版)。
 
 ## 安装
 
@@ -28,11 +28,17 @@ brew install --cask YSamed/yalqen/yalqen
 
 ### Windows 预览版
 
-Windows `.exe` 安装程序发布后，可从 [Releases](https://github.com/YSamed/yalqen/releases) 下载。安装程序未经签名，Windows SmartScreen 可能会发出警告。
+Windows `.exe` 安装程序发布后，可从 [Releases](https://github.com/YSamed/yalqen/releases) 下载。可以只为当前用户安装，也可以为所有用户安装。
+
+已知限制：
+
+- 安装程序未经签名，Windows SmartScreen 可能会发出警告（[#462](https://github.com/YSamed/yalqen/issues/462)）。
+- CI 会在 Windows 上构建并测试 Yalqen，但真实电脑上的检查仅由一位使用 x64 版 Windows 11 的志愿者完成。Windows 10 未经测试。
+- 半透明玻璃窗口仅在 macOS 上可用。
 
 ### Linux 预览版
 
-[Releases](https://github.com/YSamed/yalqen/releases) 中提供 `Yalqen-<version>-x64.AppImage` 时，可下载并通过 `chmod +x` 添加可执行权限。旧版本可能没有 Linux 安装包。
+[Releases](https://github.com/YSamed/yalqen/releases) 中提供 `Yalqen-<version>-x64.AppImage`（ARM64 设备使用 `Yalqen-<version>-arm64.AppImage`）时，可下载并通过 `chmod +x` 添加可执行权限。旧版本可能没有 Linux 安装包。
 
 也可以在 Linux 上使用 Node.js 24 和 Git 构建：
 
@@ -47,7 +53,9 @@ AppImage 生成于 `apps/browser/build/release/`。打开前请添加可执行�
 
 ## 更新
 
-在 Linux 上，AppImage 会检查更新、在后台下载，并在 Yalqen 退出时安装。此功能尚未验证。如需手动更新，请关闭**设置 › 关于 › 自动检查更新**，然后下载新版 AppImage，或更新源码并重新构建。
+在 Linux 上，AppImage 会检查更新、在后台下载，并在您通过更新按钮重启或退出 Yalqen 时安装。通过重启更新已使用 x64 AppImage 在 Ubuntu 24.04 和 X11 上测试；arm64 AppImage、正常退出时安装以及 Wayland 尚未验证。0.5.13 及更早版本更新后可能不会重新打开，此时请再次打开 AppImage。如需手动更新，请关闭**设置 › 关于 › 自动检查更新**，然后下载新版 AppImage，或更新源码并重新构建。
+
+在 Windows 上，Yalqen 会检查更新、在后台下载，并在您通过更新按钮重启或退出时安装。一位志愿者已在单用户安装和所有用户安装中确认更新提示和重启均正常；从 0.5.26 更新到 0.5.27 后，标签页和设置得以保留。
 
 在 macOS 上，Yalqen 会在后台检查更新，并在重启时安装。如需通过 Homebrew 更新：
 

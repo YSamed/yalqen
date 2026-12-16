@@ -11,8 +11,8 @@
 ## Gereksinimler
 
 - **macOS:** Apple Silicon üzerinde macOS 13 Ventura veya üzeri. Intel Mac'ler desteklenmez.
-- **Linux:** deneysel x64 AppImage; Node.js 24 ile kaynak koddan da derlenebilir. İlk testler Ubuntu ve GNOME Wayland üzerinde yapıldı; Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışıyor olması gerekir.
-- **Windows:** NSIS kurucusuyla önizleme.
+- **Linux:** deneysel x64 ve arm64 AppImage; Node.js 24 ile kaynak koddan da derlenebilir. İlk testler Ubuntu ve GNOME Wayland üzerinde yapıldı; Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışıyor olması gerekir.
+- **Windows:** x64 Windows 10 veya üzeri için NSIS kurucusuyla önizleme. Arm64 paketi yoktur. [Bilinen sınırlara](#windows-önizlemesi) bakın.
 
 ## Kurulum
 
@@ -28,11 +28,17 @@ Ya da DMG dosyasını [Releases](https://github.com/YSamed/yalqen/releases/lates
 
 ### Windows önizlemesi
 
-Windows `.exe` kurucusu yayımlandığında [Sürümler](https://github.com/YSamed/yalqen/releases) sayfasından indirin. Kurucu imzasız olduğu için Windows SmartScreen uyarı gösterebilir.
+Windows `.exe` kurucusu yayımlandığında [Sürümler](https://github.com/YSamed/yalqen/releases) sayfasından indirin. Kurucu yalnız geçerli kullanıcıya ya da bütün kullanıcılara kurulum yapar.
+
+Bilinen sınırlar:
+
+- Kurucu imzasız olduğu için Windows SmartScreen uyarı gösterebilir ([#462](https://github.com/YSamed/yalqen/issues/462)).
+- CI, Yalqen'i Windows'ta derler ve test eder. Gerçek bilgisayardaki denemeleri ise yalnız x64 Windows 11 kullanan bir gönüllü yaptı. Windows 10 denenmedi.
+- Yarı saydam cam pencere yalnız macOS'ta vardır.
 
 ### Linux önizlemesi
 
-[Sürümler](https://github.com/YSamed/yalqen/releases) altında sunulduğunda `Yalqen-<version>-x64.AppImage` dosyasını indirin ve `chmod +x` ile çalıştırma izni verin. Eski sürümlerde Linux paketi bulunmayabilir.
+[Sürümler](https://github.com/YSamed/yalqen/releases) altında sunulduğunda `Yalqen-<version>-x64.AppImage` dosyasını, ARM64 cihazda `Yalqen-<version>-arm64.AppImage` dosyasını indirin ve `chmod +x` ile çalıştırma izni verin. Eski sürümlerde Linux paketi bulunmayabilir.
 
 Ya da Linux üzerinde Node.js 24 ve Git ile derleyin:
 
@@ -47,7 +53,9 @@ AppImage, `apps/browser/build/release/` klasörüne yazılır. Açmadan önce ç
 
 ## Güncellemeler
 
-Linux'ta AppImage güncellemeleri denetler, arka planda indirir ve Yalqen kapanınca kurar. Bu işlem henüz doğrulanmadı. Elle güncellemek için **Ayarlar › Hakkında › Güncellemeleri otomatik denetle** seçeneğini kapatın, ardından yeni AppImage dosyasını indirin ya da kaynak kodu güncelleyip yeniden derleyin.
+Linux'ta AppImage güncellemeleri denetler, arka planda indirir ve güncelleme düğmesiyle yeniden başlattığınızda ya da Yalqen kapanınca kurar. Yeniden başlatarak güncelleme, x64 AppImage ile Ubuntu 24.04 ve X11 üzerinde denendi; arm64 AppImage, normal kapanışta kurulum ve Wayland henüz doğrulanmadı. 0.5.13 ve önceki sürümler güncellemeden sonra yeniden açılmayabilir; bu durumda AppImage'ı tekrar açın. Elle güncellemek için **Ayarlar › Hakkında › Güncellemeleri otomatik denetle** seçeneğini kapatın, ardından yeni AppImage dosyasını indirin ya da kaynak kodu güncelleyip yeniden derleyin.
+
+Windows'ta Yalqen güncellemeleri denetler, arka planda indirir ve güncelleme düğmesiyle yeniden başlattığınızda ya da kapanınca kurar. Bir gönüllü, tek kullanıcılı ve bütün kullanıcılara yapılan kurulumlarda güncelleme bildirimini ve yeniden başlatmayı doğruladı. 0.5.26'dan 0.5.27'ye geçişte sekmeler ve ayarlar korundu.
 
 macOS'ta Yalqen güncellemeleri arka planda denetler ve yeniden başlatınca kurar. Güncellemeyi Homebrew ile yapmak için:
 
