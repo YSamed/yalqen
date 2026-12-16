@@ -98,6 +98,7 @@ test('a single-window session from before windows is read as one window', () => 
     );
     assert.deepEqual(new SessionStore(dir).load().windows, [{ activeTabId: null, tabs: [] }]);
     fs.writeFileSync(path.join(dir, 'tabs.json'), JSON.stringify({ version: 3 }));
+    fs.rmSync(path.join(dir, 'tabs.json.bak'));
     assert.equal(new SessionStore(dir).load(), null);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

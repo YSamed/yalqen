@@ -22,6 +22,7 @@ const {
   importBookmarkFile,
   importChromiumHistory,
   importErrorMessage,
+  importPlace,
   importFirefoxBookmarks,
   importFirefoxHistory,
   isFirefoxPlaces,
@@ -134,7 +135,10 @@ test('files that are not Chromium bookmarks are rejected with a clear message', 
   }
   assert.match(importErrorMessage(new SyntaxError('x')), /yer imi dosyası değil/);
   assert.match(importErrorMessage(Object.assign(new Error('x'), { code: 'ENOENT' })), /bulunamadı/);
-  assert.match(importErrorMessage(Object.assign(new Error('x'), { code: 'EACCES' })), /izni yok/);
+  assert.match(
+    importErrorMessage(Object.assign(new Error('x'), { code: 'EACCES' }), 'bookmarks', 'darwin'),
+    /izni yok/,
+  );
   assert.equal(importErrorMessage(new Error('disk')), 'disk');
 });
 
@@ -193,7 +197,10 @@ test('installed browser profiles are found with their display names', async () =
     );
 
     assert.deepEqual(
-      chromiumProfiles('Bookmarks', dir).map(({ label, file }) => [label, path.relative(dir, file)]),
+      chromiumProfiles('Bookmarks', importPlace('darwin', dir)).map(({ label, file }) => [
+        label,
+        path.relative(dir, file),
+      ]),
       [
         ['Chrome — Kişisel', path.join('Google', 'Chrome', 'Default', 'Bookmarks')],
         ['Chrome — Profile 2', path.join('Google', 'Chrome', 'Profile 2', 'Bookmarks')],
@@ -202,7 +209,7 @@ test('installed browser profiles are found with their display names', async () =
         ['Arc — Arc Kişisel', path.join('Arc', 'User Data', 'Default', 'Bookmarks')],
       ],
     );
-    assert.deepEqual(chromiumProfiles('History', dir), []);
+    assert.deepEqual(chromiumProfiles('History', importPlace('darwin', dir)), []);
   });
 });
 
@@ -498,12 +505,12 @@ test('Firefox profiles are read from profiles.ini and listed when they have plac
     ]);
     assert.deepEqual(parseFirefoxProfiles('', root), []);
 
-    assert.deepEqual(firefoxProfiles(dir), []);
+    assert.deepEqual(firefoxProfiles(importPlace('darwin', dir)), []);
     touch(path.join(root, 'profiles.ini'), ini);
     touch(path.join(root, 'Profiles/abcd.default-release/places.sqlite'), '');
     touch(path.join(elsewhere, 'places.sqlite'), '');
     fs.mkdirSync(path.join(root, 'Profiles/xyz.default'), { recursive: true });
-    assert.deepEqual(firefoxProfiles(dir), [
+    assert.deepEqual(firefoxProfiles(importPlace('darwin', dir)), [
       {
         label: 'Firefox — default-release',
         file: path.join(root, 'Profiles/abcd.default-release/places.sqlite'),
@@ -743,14 +750,14 @@ test('places.sqlite is read while Firefox has it open with recent writes still i
 
 test('a whole browser is imported in one step, from every profile', async () => {
   await withDir(async (dir) => {
-    assert.deepEqual(importableBrowsers(dir), []);
+    assert.deepEqual(importableBrowsers(importPlace('darwin', dir)), []);
     for (const file of ['Default/Bookmarks', 'Default/History', 'Profile 1/Bookmarks']) {
       touch(path.join(dir, 'Arc/User Data', file));
     }
     touch(path.join(dir, 'Arc/StorableSidebar.json'));
     touch(path.join(dir, 'Google/Chrome/Default/Bookmarks'));
     fs.mkdirSync(path.join(dir, 'Dia/User Data'), { recursive: true });
-    assert.deepEqual(importableBrowsers(dir), ['Arc', 'Dia', 'Chrome']);
+    assert.deepEqual(importableBrowsers(importPlace('darwin', dir)), ['Arc', 'Dia', 'Chrome']);
 
     const files = [];
     const importers = {
@@ -769,7 +776,7 @@ test('a whole browser is imported in one step, from every profile', async () => 
         return { visits: 5, skipped: 0 };
       },
     };
-    assert.deepEqual(await importBrowser('Arc', importers, dir), {
+    assert.deepEqual(await importBrowser('Arc', importers, importPlace('darwin', dir)), {
       bookmarks: 4,
       visits: 5,
       workspaces: 1,
@@ -785,10 +792,69 @@ test('a whole browser is imported in one step, from every profile', async () => 
       ],
     );
     const nothing = { bookmarks: 0, visits: 0, workspaces: 0 };
-    assert.deepEqual(await importBrowser('Dia', importers, dir), { ...nothing, error: null });
-    assert.deepEqual(await importBrowser('Edge', importers, dir), {
+    assert.deepEqual(await importBrowser('Dia', importers, importPlace('darwin', dir)), { ...nothing, error: null });
+    assert.deepEqual(await importBrowser('Edge', importers, importPlace('darwin', dir)), {
       ...nothing,
       error: i18n.t('browserImport.bookmarksNotFound'),
     });
   });
+});
+
+for (const [platform, dirs] of Object.entries({
+  win32: {
+    Arc: 'AppData/Local/Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc/User Data',
+    Chrome: 'AppData/Local/Google/Chrome/User Data',
+    Brave: 'AppData/Local/BraveSoftware/Brave-Browser/User Data',
+    Edge: 'AppData/Local/Microsoft/Edge/User Data',
+    Firefox: 'AppData/Roaming/Mozilla/Firefox',
+  },
+  linux: {
+    Chrome: '.config/google-chrome',
+    Brave: '.config/BraveSoftware/Brave-Browser',
+    Edge: '.config/microsoft-edge',
+    Firefox: 'snap/firefox/common/.mozilla/firefox',
+  },
+})) {
+  test(`browsers are found and imported from their ${platform} folders`, async () => {
+    await withDir(async (dir) => {
+      const place = importPlace(platform, dir);
+      assert.deepEqual(importableBrowsers(place), []);
+      for (const [name, root] of Object.entries(dirs)) {
+        if (name !== 'Firefox') {
+          touch(path.join(dir, root, 'Default/Bookmarks'));
+          touch(path.join(dir, root, 'Default/History'));
+          continue;
+        }
+        touch(path.join(dir, root, 'profiles.ini'), '[Profile0]\nName=main\nIsRelative=1\nPath=Profiles/main\n');
+        touch(path.join(dir, root, 'Profiles/main/places.sqlite'), '');
+      }
+      if (dirs.Arc) touch(path.join(dir, path.dirname(dirs.Arc), 'StorableSidebar.json'));
+      assert.deepEqual(importableBrowsers(place), Object.keys(dirs));
+      for (const [name, root] of Object.entries(dirs)) {
+        const files = [];
+        const importers = {
+          importBookmarks: async (file) => (files.push(file), { bookmarks: 1, folders: 0, skipped: 0 }),
+          importHistory: async (file) => (files.push(file), { visits: 1, skipped: 0 }),
+        };
+        assert.deepEqual(await importBrowser(name, importers, place), {
+          bookmarks: 1,
+          visits: 1,
+          workspaces: 0,
+          error: null,
+        });
+        assert.ok(files.length === 2 && files.every((file) => file.startsWith(path.join(dir, root))));
+      }
+    });
+  });
+}
+
+test('a file held by a running browser asks to close it', () => {
+  for (const [code, platform] of [
+    ['EBUSY', 'win32'],
+    ['EPERM', 'win32'],
+    ['EACCES', 'linux'],
+  ]) {
+    const error = Object.assign(new Error('x'), { code });
+    assert.equal(importErrorMessage(error, 'history', platform), i18n.t('browserImport.historyUnreadable'));
+  }
 });

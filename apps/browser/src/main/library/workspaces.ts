@@ -6,7 +6,7 @@ import { groupOrder, parseGroupParents, pruneGroupParents, tabGroupName } from '
 import { MAX_SPACES, workspaceIcon, type SpaceView, type WorkspaceSummary } from '../../shared/workspaces.js';
 import { spaceFrameTheme, type FrameTheme } from '../../shared/frame-theme.js';
 import type { SavedWindow, SavedTab } from '../tabs/persistence.js';
-import { writeFileAtomic } from '../storage/json-file.js';
+import { readSaved, renewCopies, writeFileAtomic } from '../storage/json-file.js';
 
 interface Workspace {
   id: string;
@@ -134,17 +134,17 @@ export class WorkspaceStore {
   ) {
     this.file = path.join(directory, 'workspaces.json');
     this.profileFile = path.join(directory, 'space-profiles.json');
-    try {
-      const value = JSON.parse(fs.readFileSync(this.profileFile, 'utf8')) as Partial<ProfileFile>;
+    const profiles = readSaved<Partial<ProfileFile>>(this.profileFile, (value) => !Array.isArray(value));
+    if (profiles) {
       this.profileState = {
-        default: isProfileId(value.default) ? value.default : null,
-        known: Array.isArray(value.known) ? [...new Set(value.known.filter(isProfileId))].slice(0, 200) : [],
+        default: isProfileId(profiles.default) ? profiles.default : null,
+        known: Array.isArray(profiles.known) ? [...new Set(profiles.known.filter(isProfileId))].slice(0, 200) : [],
       };
-    } catch {}
+    }
     try {
       if (fs.statSync(this.file).size > 8 * 1024 * 1024) return;
-      const values: unknown = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      if (!Array.isArray(values)) return;
+      const values = readSaved<unknown[]>(this.file, Array.isArray);
+      if (!values) return;
       for (const value of values.slice(0, MAX_SPACES)) {
         if (!value || typeof value !== 'object') continue;
         const entry = value as Workspace,
@@ -354,6 +354,7 @@ export class WorkspaceStore {
   remove(id: string): boolean {
     const entry = this.entries.find((item) => item.id === id);
     if (!entry || !this.replace(this.entries.filter((item) => item !== entry))) return false;
+    renewCopies(this.file);
     this.forgetUnused([profileOf(entry), entry.isolated !== undefined ? entry.id : null]);
     return true;
   }

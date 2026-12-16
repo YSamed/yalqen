@@ -105,7 +105,8 @@ import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
 import { relayMemoryPressure } from './app/memory-pressure-relay.js';
-import { LAZY_SAVE_DELAY_MS } from './storage/json-file.js';
+import { LAZY_SAVE_DELAY_MS, takeDamagedFiles } from './storage/json-file.js';
+import { startCrashLog } from './app/crash-log.js';
 import { installAppMenu, type AppMenuHost } from './app/app-menu.js';
 import { getLocale, pickLocale, setLocale, t } from '../shared/i18n.js';
 import { quarantineFile } from './platform.js';
@@ -221,6 +222,8 @@ const selectedProfile = (() => {
 const profileRegistry = selectedProfile.registry!;
 const primary = selectedProfile.primary;
 const externalUrls = new ExternalUrlInbox(primary);
+
+if (primary && !bench) startCrashLog();
 
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
 const chosenLanguage = launchSettings.interfaceLanguage;
@@ -1215,7 +1218,25 @@ function startBrowser(): void {
     persistentProfiles,
     closedTabs,
     onClosedTabsChange: () => closedTabStore.changed(),
-    clearClosedTabs: () => closedTabStore.clearSince(0),
+    onInterfaceStuck: (window) => {
+      if (window.window.isDestroyed()) return;
+      void dialog
+        .showMessageBox(window.window, {
+          type: 'error',
+          message: t('window.interfaceStuck'),
+          detail: t('window.interfaceStuckDetail'),
+          buttons: [t('settings.restart'), t('profiles.cancel')],
+          defaultId: 0,
+          cancelId: 1,
+        })
+        .then(({ response }) => {
+          if (response === 0) relaunch();
+        });
+    },
+    clearClosedTabs: () => {
+      closedTabStore.clearSince(0);
+      store.forgetCopies();
+    },
     pageTheme: fs.readFileSync(rendererPath('tokens.css'), 'utf8'),
     permissionsFor,
     openAppLink: (contents, url, isPrivate) => {
@@ -1470,6 +1491,7 @@ function startBrowser(): void {
     if (request.history) {
       history.clearSince(since);
       closedTabStore.clearSince(since);
+      store.forgetCopies();
       reloadPages(HISTORY_URL);
       reloadPages(NEW_TAB_URL);
     }
@@ -1504,6 +1526,11 @@ function startBrowser(): void {
           );
     Menu.buildFromTemplate(menu.submenu).popup({ window });
   };
+  const relaunch = () =>
+    quit.relaunch(() => {
+      app.releaseSingleInstanceLock();
+      app.relaunch({ args: profileArguments(process.argv.slice(1), persistentProfiles.id) });
+    });
   registerSettingsIpc({
     view: settingsView,
     profiles: persistentProfiles,
@@ -1518,11 +1545,7 @@ function startBrowser(): void {
     },
     updater,
     phoneLink,
-    relaunch: () =>
-      quit.relaunch(() => {
-        app.releaseSingleInstanceLock();
-        app.relaunch({ args: profileArguments(process.argv.slice(1), persistentProfiles.id) });
-      }),
+    relaunch,
     requestRules,
     permissionsFor: (contents) => dataFor(contents)?.permissions ?? null,
     siteIcons: (domains) => siteIcons(history.list(), domains),
@@ -1672,6 +1695,18 @@ function startBrowser(): void {
     });
     if (restoring && restored.length > 0 && first) openExternal([first, ...rest], external);
     else if (rest.length > 0) openExternal(rest, external);
+    const damaged = takeDamagedFiles();
+    const notified = mainWindow();
+    if (notified && damaged.restored.length + damaged.lost.length > 0 && !bench) {
+      void dialog.showMessageBox(notified.window, {
+        type: 'warning',
+        message: t('storage.damagedTitle'),
+        detail: [
+          ...(damaged.restored.length ? [t('storage.damagedRestored', { files: damaged.restored.join(', ') })] : []),
+          ...(damaged.lost.length ? [t('storage.damagedLost', { files: damaged.lost.join(', ') })] : []),
+        ].join('\n\n'),
+      });
+    }
     if (firstLaunch) {
       const window = mainWindow();
       const browsers = importableBrowsers();
