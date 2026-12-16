@@ -11,8 +11,8 @@
 ## Requirements
 
 - **macOS:** macOS 13 Ventura or later on Apple Silicon. Intel Macs are not supported.
-- **Linux:** experimental x64 AppImage, or build from source with Node.js 24. Initial testing covers Ubuntu with GNOME Wayland; Chromium sandboxing requires working unprivileged user namespaces.
-- **Windows:** preview NSIS installer.
+- **Linux:** experimental x64 and arm64 AppImages, or build from source with Node.js 24. Initial testing covers Ubuntu with GNOME Wayland; Chromium sandboxing requires working unprivileged user namespaces.
+- **Windows:** preview NSIS installer for x64 Windows 10 or later. There is no arm64 package. See [known limitations](#windows-preview).
 
 ## Install
 
@@ -28,11 +28,17 @@ Or download the DMG from [Releases](https://github.com/YSamed/yalqen/releases/la
 
 ### Windows preview
 
-Download the Windows `.exe` installer when it appears under [Releases](https://github.com/YSamed/yalqen/releases). The installer is unsigned, so Windows SmartScreen may show a warning.
+Download the Windows `.exe` installer when it appears under [Releases](https://github.com/YSamed/yalqen/releases). It installs for the current user or for all users.
+
+Known limitations:
+
+- The installer is unsigned, so Windows SmartScreen may show a warning ([#462](https://github.com/YSamed/yalqen/issues/462)).
+- CI builds and tests Yalqen on Windows, but the only checks on a real PC come from a volunteer on x64 Windows 11. Windows 10 is untested.
+- The translucent glass window is available only on macOS.
 
 ### Linux preview
 
-Download `Yalqen-<version>-x64.AppImage` when it appears under [Releases](https://github.com/YSamed/yalqen/releases), then make it executable with `chmod +x`. Older releases may not include Linux assets.
+Download `Yalqen-<version>-x64.AppImage`, or `Yalqen-<version>-arm64.AppImage` on ARM64, when it appears under [Releases](https://github.com/YSamed/yalqen/releases), then make it executable with `chmod +x`. Older releases may not include Linux assets.
 
 Or build on Linux with Node.js 24 and Git:
 
@@ -74,7 +80,9 @@ Netflix and Disney+ were not tested. Services that reserve HD or 4K for hardware
 
 ## Updates
 
-On Linux, the AppImage checks for updates, downloads them in the background and installs them when you restart from the update button or quit Yalqen. Restarting to update was tested on Ubuntu 24.04 with X11; installing on an ordinary quit and Wayland are not yet verified. Versions up to 0.5.13 may not reopen after the update; open the AppImage again in that case. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
+On Linux, the AppImage checks for updates, downloads them in the background and installs them when you restart from the update button or quit Yalqen. Restarting to update was tested with the x64 AppImage on Ubuntu 24.04 with X11; the arm64 AppImage, installing on an ordinary quit and Wayland are not yet verified. Versions up to 0.5.13 may not reopen after the update; open the AppImage again in that case. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
+
+On Windows, Yalqen checks for updates, downloads them in the background and installs them when you restart from the update button or quit. A volunteer confirmed the update prompt and restart for per-user and all-users installs; updating from 0.5.26 to 0.5.27 kept tabs and settings.
 
 On macOS, Yalqen checks for updates in the background and installs them on restart. To update through Homebrew instead:
 

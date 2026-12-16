@@ -61,7 +61,7 @@ Dosya referansları `yol:satır` biçimindedir ve hepsi `b19bd33a` için geçerl
 | Fuse ayarları | `package.json` → `electronFuses` | runAsNode kapalı, ASAR bütünlüğü açık, yalnız ASAR'dan yükleme açık |
 | İmzalama | `scripts/sign-mac.mjs`, `sign-win.mjs`, `vmp-sign.mjs` | Windows'ta Authenticode yok, yalnız VMP imzası var (`sign-win.mjs:4`) |
 | CI | `.github/workflows/ci.yml` | mac: `test:macos` · linux: `check:static` + `test:linux` + AppImage paketi · win: `test:windows` + paket |
-| Sürüm çıktısı | GitHub Release v0.5.15 | `arm64.dmg/zip`, `x64.exe`, `x64.AppImage`. Intel Mac, Windows arm64 ve Linux arm64 paketi yok. |
+| Sürüm çıktısı | GitHub Release v0.5.27 | `arm64.dmg/zip`, `x64.exe`, `x64.AppImage`, `arm64.AppImage`. Intel Mac ve Windows arm64 paketi yok. |
 
 ### L1 — Electron çekirdeği
 
@@ -201,6 +201,8 @@ Pencere başına ayrı `WebContentsView` örnekleri: arayüz, komut çubuğu (or
 
 ## 3. Platform analizi
 
+2026-12-16'da kenar çubuğunda adres, bellek baskısı, sürüm mimarisi, GAP-01 ve GAP-05 satırları v0.5.27'ye göre güncellendi. Diğer satırlar bölüm 0'daki tabana aittir.
+
 ### 3.1 Özellik matrisi
 
 | Konu | macOS | Windows | Linux | Kaynak |
@@ -208,12 +210,12 @@ Pencere başına ayrı `WebContentsView` örnekleri: arayüz, komut çubuğu (or
 | Başlık çubuğu | `hiddenInset`, trafik ışıkları | `hidden` + Window Controls Overlay | `hidden` + WCO | `window.ts:389-390` |
 | Cam / saydamlık | `vibrancy: 'hud'`, saydam pencere | Yok | Yok | `window/glass.ts:3` |
 | Tam ekran başlık şeridi | Yerel modül gizler | — | — | `window/fullscreen-titlebar.ts`, `native/*.mm` |
-| Kenar çubuğunda adres | Var | Yok (başlık düğmeleri araç satırında) | Yok | `window.ts:833` |
+| Kenar çubuğunda adres | Var | Var, yeni pencerelerde geçerli olur | Var, yeni pencerelerde geçerli olur | `window.ts` → `drawnCaption` |
 | Uygulama menüsü | Sistem menüsü | Pencere menüsü (`windowMenu`) | Pencere menüsü | `window.ts:830`, `app/menu.ts:68` |
 | Çıkış onayı | Var | Yok | Yok | `main.ts:561` |
 | Varsayılan tarayıcı | `setAsDefaultProtocolClient` | NSIS kayıt defteri + `ms-settings:defaultapps` | `setAsDefaultProtocolClient` + mimeTypes | `app/default-browser.ts`, `build/installer.nsh` |
 | Bildirim kimliği | — | `setAppUserModelId` | — | `main.ts:194` |
-| Bellek baskısı | `sysctl` (15 sn) | Her zaman `normal` | Her zaman `normal` | `tabs/memory-saver.ts:43` |
+| Bellek baskısı | `sysctl` (15 sn) | `os.freemem()` (15 sn) | `os.freemem()` (15 sn), baskı Chromium'a da iletilir | `tabs/memory-saver.ts`, `app/memory-pressure-relay.ts` |
 | Yazım denetimi | Sistem denetleyicisi | Hunspell dilleri ayarlanır | Hunspell dilleri ayarlanır | `app/sessions.ts:51` |
 | İndirme karantinası | `xattr com.apple.quarantine` | Yok | Yok | `platform.ts` → `quarantineFile` |
 | Ekran görüntüsü izleme | Var | Yok | Yok | `main.ts:692` |
@@ -225,18 +227,18 @@ Pencere başına ayrı `WebContentsView` örnekleri: arayüz, komut çubuğu (or
 | Sandbox | Varsayılan | Varsayılan | `--no-sandbox` ile açılmaz | `main.ts:177` |
 | Güncelleme | electron-updater, zip | electron-updater, `latest-win` kanalı | AppImage, `CHROME_DESKTOP` geçici çözümü | `app/updater.ts:27-41` |
 | İmzalama | Apple + VMP (EVS) | Yalnız VMP, Authenticode yok | Yok, provenance kaydı var | `scripts/sign-*.mjs` |
-| Sürüm mimarisi | yalnız arm64 | yalnız x64 | yalnız x64 | GitHub Release v0.5.15 |
+| Sürüm mimarisi | yalnız arm64 | yalnız x64 | x64 ve arm64 | GitHub Release v0.5.27 |
 | CI | `test:macos` + `build:renderer` | `test:windows` + paket | `check:static` + `test:linux` + paket | `.github/workflows/ci.yml` |
 
 ### 3.2 Platform boşlukları
 
 | Kimlik | Platform | Boşluk | Etki |
 | --- | --- | --- | --- |
-| GAP-01 | Windows, Linux | Bellek baskısına göre sekme atma çalışmaz | Düşük bellekli cihazda performans |
+| GAP-01 | Windows, Linux | Kapandı (OPT-22). Gerçek düşük bellekli cihazda denenmedi. | Düşük bellekli cihazda performans |
 | GAP-02 | Windows | Cam malzemesi yok. Electron `setBackgroundMaterial('mica' / 'acrylic')` sunar. | Görsel eşitlik |
 | GAP-03 | Windows | Authenticode imzası yok | SmartScreen uyarısı |
 | GAP-04 | macOS | Intel paketi yok. Yerel modül yine de x86_64 dilimi derler. | Intel kullanıcıları dışarıda, modülde fazladan dilim |
-| GAP-05 | Windows, Linux | arm64 paketi yok | Snapdragon / ARM Linux cihazları dışarıda |
+| GAP-05 | Windows | arm64 paketi yok. Linux arm64 AppImage yayımlanıyor. | Snapdragon cihazlar dışarıda |
 | GAP-06 | Linux | Yalnız AppImage. deb, rpm ve Flatpak yok. | Kurulum ve güncelleme yolu sınırlı |
 | GAP-07 | Hepsi | Ön yüz platform değeri derleme anında sabitlenir (`vite.config.mts`) | Çapraz derleme yanlış arayüz üretir. Paket hedef işletim sisteminde derlenmelidir. |
 
@@ -458,7 +460,7 @@ Bu bulgular statik okumayla başladı ve 2026-12-04 tarihinde ölçüldü. "Hipo
 | Sıklık | Periyodik (15 sn) |
 | Fikir | Linux için `/proc/pressure/memory`, Windows için `process.getSystemMemoryInfo()`. macOS'ta alt süreç yerine daha ucuz bir kaynak. |
 | Sonuç | macOS'ta `sysctl` yalnız atılabilir sekme varken 15 sn'de bir çalışır. Maliyet küçük. Windows ve Linux eşikleri bu makinede ayarlanamaz ve doğrulanamaz. |
-| Durum | Ertelendi. GAP-01 ile birlikte bir Windows ve Linux cihazında ele alınmalı. |
+| Durum | Windows ve Linux kısmı OPT-22 ile uygulandı. macOS'taki `sysctl` maliyeti küçük olduğu için değişmedi. |
 
 #### OPT-14 — Dondurma CDP hata ayıklayıcısı kullanıyor
 
@@ -610,7 +612,7 @@ Sıralama ölçütü: sıklık × tahmini etki ÷ risk. Tüm değerler ölçüle
 | OPT-08 | Reddedildi | Önbellek zaten sınırlı |
 | OPT-09 | Reddedildi | Görünüm başına ~0.7 ms |
 | OPT-10 | Ertelendi | 200 sekmede 0.7 ms |
-| OPT-13, GAP-01 | Ertelendi | Windows ve Linux cihazı gerekir |
+| OPT-13, GAP-01 | OPT-22 ile uygulandı | Gerçek Windows ve Linux cihazında izlenmeli |
 | OPT-14 | Reddedildi | Alternatif API yok |
 | OPT-15 | Reddedildi | Sayfa başına ~0.3 ms |
 | OPT-16 | Reddedildi | Sürekli maliyet yok |
