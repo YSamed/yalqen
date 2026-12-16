@@ -48,9 +48,16 @@
 !macroend
 
 !macro customInstall
+  ; A per-machine install replaces a per-user one, whose HKCU keys would win over HKLM and point at the removed app.
+  ${if} $installMode == "all"
+    !insertmacro yalqenUnregisterBrowser HKCU
+  ${endIf}
   !insertmacro yalqenRegisterBrowser SHELL_CONTEXT
 !macroend
 
+; An update runs the old uninstaller first. Keep the registration then, so Windows never sees the default browser missing.
 !macro customUnInstall
-  !insertmacro yalqenUnregisterBrowser SHELL_CONTEXT
+  ${ifNot} ${isUpdated}
+    !insertmacro yalqenUnregisterBrowser SHELL_CONTEXT
+  ${endIf}
 !macroend
