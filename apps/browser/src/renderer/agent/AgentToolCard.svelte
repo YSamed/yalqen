@@ -116,7 +116,7 @@
     margin: 8px 0;
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
   }
   .flow-results {
     padding: 0 12px 8px;
@@ -145,7 +145,7 @@
   }
   .flow-results strong {
     color: var(--text);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
   .flow-results .assertion-failed {
     color: var(--warn);

@@ -224,7 +224,7 @@
     height: 24px;
     padding: 0 4px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -244,7 +244,7 @@
   .dot {
     width: 7px;
     height: 7px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: currentColor;
   }
 </style>

@@ -162,7 +162,7 @@
     gap: 12px;
     margin-top: 8px;
     padding: 12px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
   .identity {
@@ -188,7 +188,7 @@
   }
   .hint {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
   .error {
     color: var(--warn);

@@ -184,7 +184,7 @@
     right: 6px;
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: light-dark(#b07a00, #e6c278);
   }
   .footer-button {
@@ -194,11 +194,11 @@
     height: 35px;
     padding: 0 10px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: transparent;
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
   }
   .footer-button:hover {
     background: var(--card-tile);
@@ -233,9 +233,9 @@
   }
   .tool-button {
     transition:
-      translate 160ms var(--ease-out),
-      scale 160ms var(--ease-out),
-      opacity 160ms var(--ease-out);
+      translate var(--duration-base) var(--ease-out),
+      scale var(--duration-base) var(--ease-out),
+      opacity var(--duration-base) var(--ease-out);
   }
   .tool-button.dragging {
     opacity: 0.35;
@@ -257,7 +257,7 @@
     pointer-events: none;
   }
   .space-icon {
-    font-size: 15px;
+    font-size: var(--text-xl);
     line-height: 1;
   }
   .spaces {
@@ -268,6 +268,6 @@
   }
 
   .spaces > :global(:not(.panel-toggle)) {
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--duration-fast) ease-out;
   }
 </style>

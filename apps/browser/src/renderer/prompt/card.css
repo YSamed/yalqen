@@ -19,7 +19,7 @@ body {
   width: 300px;
   box-sizing: border-box;
   padding: 0 6px 6px;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   background: var(--menu-surface);
   box-shadow:
     0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
@@ -59,12 +59,12 @@ body {
   height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
   text-align: left;
   cursor: default;
 }

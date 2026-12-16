@@ -142,7 +142,7 @@
     padding: 10px;
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
     scrollbar-width: thin;
   }
@@ -179,7 +179,7 @@
     padding: 8px;
     resize: vertical;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface-strong);
     color: var(--text);
     font: inherit;

@@ -72,7 +72,7 @@
     align-items: center;
     height: 36px;
     margin: 4px 0 2px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.06));
   }
 
@@ -125,8 +125,8 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
     cursor: default;
   }
 
@@ -145,7 +145,7 @@
     /* Reaches over the text's end, so a three-digit count still fits the fixed sidebar width. */
     margin: 0 2px 0 -4px;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: transparent;
     color: var(--text-muted);
     cursor: default;

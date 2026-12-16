@@ -192,7 +192,7 @@ button:not(:disabled) {
 
 :root[data-mode='developer'] body::after {
   position: fixed;
-  z-index: 2147483000;
+  z-index: var(--z-top);
   inset: 0;
   border-radius: var(--window-radius, 16px);
   box-shadow:

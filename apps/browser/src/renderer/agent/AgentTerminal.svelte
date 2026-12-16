@@ -335,8 +335,8 @@
   }
   h2 {
     margin: 0;
-    font-size: 17px;
-    font-weight: 600;
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-semibold);
   }
   .empty p {
     max-width: 280px;

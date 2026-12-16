@@ -47,12 +47,12 @@
   .markdown :global(h4) {
     margin: 16px 0 6px;
     font-size: var(--ai-text);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     line-height: 1.4;
   }
   .markdown :global(h1),
   .markdown :global(h2) {
-    font-size: 15px;
+    font-size: var(--text-xl);
   }
   .markdown :global(ul),
   .markdown :global(ol) {
@@ -82,7 +82,7 @@
     padding: 10px 12px;
     overflow-x: auto;
     border: 1px solid var(--page-divider);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--surface-strong);
   }
   .markdown :global(pre code) {

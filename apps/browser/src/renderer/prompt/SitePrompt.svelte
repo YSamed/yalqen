@@ -145,7 +145,7 @@
     place-items: center;
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: light-dark(#e6e6e9, #3a3d42);
     box-shadow: 0 0 0 2px var(--menu-surface);
   }
@@ -156,8 +156,8 @@
 
   h1 {
     margin: 0;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
     line-height: 16px;
     overflow-wrap: anywhere;
     text-wrap: pretty;
@@ -166,7 +166,7 @@
   p {
     margin: 2px 0 0;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: var(--text-xs);
     overflow-wrap: anywhere;
   }
 

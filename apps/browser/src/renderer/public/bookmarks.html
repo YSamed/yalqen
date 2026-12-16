@@ -36,7 +36,7 @@
       }
       h1 {
         margin: 0 0 24px;
-        font-size: 30px;
+        font-size: var(--text-display);
         letter-spacing: -0.03em;
       }
       a {
@@ -78,8 +78,8 @@
       h2 {
         margin: 12px 0 4px;
         color: var(--text-muted);
-        font-size: 13px;
-        font-weight: 600;
+        font-size: var(--text-md);
+        font-weight: var(--weight-semibold);
       }
       ol {
         margin: 0;
@@ -108,18 +108,18 @@
         white-space: nowrap;
       }
       .visit strong {
-        font-weight: 500;
+        font-weight: var(--weight-medium);
       }
       .visit span {
         color: var(--text-muted);
-        font-size: 12px;
+        font-size: var(--text-sm);
       }
       .visit:hover strong {
         color: var(--accent);
       }
       summary {
         color: var(--text-muted);
-        font-size: 13px;
+        font-size: var(--text-md);
         cursor: default;
       }
       details[open] {
@@ -135,7 +135,7 @@
       }
       .danger {
         color: #c94d4d;
-        font-size: 13px;
+        font-size: var(--text-md);
       }
       .empty {
         margin-top: 48px;
@@ -145,7 +145,7 @@
       .empty-folder {
         margin: 4px 0 0;
         color: var(--text-muted);
-        font-size: 13px;
+        font-size: var(--text-md);
       }
       .bulk {
         display: flex;

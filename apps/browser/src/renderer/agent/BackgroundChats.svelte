@@ -65,7 +65,7 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface);
   }
 
@@ -103,7 +103,7 @@
     flex: none;
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--text-muted);
   }
 

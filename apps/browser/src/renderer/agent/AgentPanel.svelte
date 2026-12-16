@@ -347,13 +347,13 @@
 
 <style>
   .agent-panel {
-    --ai-gutter: 16px;
-    --ai-text: 13px;
-    --ai-small: 12px;
-    --ai-meta: 11px;
+    --ai-gutter: var(--panel-gutter);
+    --ai-text: var(--text-md);
+    --ai-small: var(--text-sm);
+    --ai-meta: var(--text-xs);
     --ai-mono: 11.5px;
     --ai-mono-font: 'SF Mono', Menlo, 'Cascadia Mono', Consolas, monospace;
-    --ai-radius: 12px;
+    --ai-radius: var(--radius-xl);
     container: agent-panel / inline-size;
     position: relative;
     display: flex;
@@ -381,7 +381,7 @@
   }
   .resize-handle {
     position: absolute;
-    z-index: 2;
+    z-index: var(--z-raised);
     top: 0;
     bottom: 0;
     left: -8px;
@@ -426,7 +426,7 @@
     background: rgb(255 255 255 / 0.92);
     color: color-mix(in srgb, var(--frame-primary, var(--accent)) 70%, #000);
     font-size: 12.5px;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     line-height: 26px;
     white-space: nowrap;
   }
@@ -452,7 +452,7 @@
     flex: none;
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--text-muted);
   }
   .dot.active {

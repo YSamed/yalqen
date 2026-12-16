@@ -52,7 +52,7 @@
     height: 24px;
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: rgb(from var(--text) r g b / 0.7);
   }

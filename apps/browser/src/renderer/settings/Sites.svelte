@@ -481,7 +481,7 @@
     margin: 14px 0 0;
     padding: 0;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
     list-style: none;
   }
@@ -518,11 +518,11 @@
     place-items: center;
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface-hover);
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
   }
 
   .name {
@@ -533,7 +533,7 @@
 
   .name strong {
     overflow: hidden;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -567,8 +567,8 @@
   .body h3 {
     margin: 12px 0 2px;
     color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }

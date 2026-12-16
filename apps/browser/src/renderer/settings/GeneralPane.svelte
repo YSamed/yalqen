@@ -307,7 +307,7 @@
     margin: 6px 0 4px;
     padding: 14px 16px;
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
 

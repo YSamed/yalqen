@@ -65,7 +65,7 @@
     height: var(--size);
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--swatch);
     cursor: pointer;
     transition: box-shadow var(--transition, 120ms ease-out);

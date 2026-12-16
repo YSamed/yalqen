@@ -342,7 +342,7 @@
     flex-direction: column;
     width: min(640px, 100%);
     overflow: hidden;
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: var(--menu-surface);
     box-shadow:
       0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
@@ -401,14 +401,14 @@
     background-size: 200% 100%;
     background-clip: text;
     color: transparent;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
     animation: ai-shimmer 3s linear infinite;
   }
 
   .engine.ai-chip {
     color: var(--text);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .panel {
@@ -424,11 +424,11 @@
     height: 28px;
     padding: 0 10px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: light-dark(rgb(16 18 24 / 0.04), rgb(255 255 255 / 0.05));
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--text-md);
     cursor: default;
   }
 
@@ -464,7 +464,7 @@
     border-radius: 5px;
     color: var(--text-muted);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
 
   @property --ai-angle {
@@ -515,7 +515,7 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 17px;
+    font-size: var(--text-2xl);
     user-select: text;
   }
 
@@ -525,10 +525,10 @@
 
   .engine {
     padding: 2px 8px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--menu-hover);
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
     white-space: nowrap;
   }
 
@@ -550,10 +550,10 @@
     gap: 8px;
     height: 37px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: var(--text);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
     cursor: default;
   }
 
@@ -582,8 +582,8 @@
     margin-left: auto;
     overflow: hidden;
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 400;
+    font-size: var(--text-md);
+    font-weight: var(--weight-regular);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

@@ -18,7 +18,7 @@
     gap: 4px;
     margin-top: 8px;
     padding: 24px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
     color: var(--text-muted);
     text-align: center;

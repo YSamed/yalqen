@@ -260,7 +260,7 @@
     height: var(--chrome-control-size);
     padding-right: 12px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--text-muted);
     font: inherit;
@@ -325,7 +325,7 @@
     flex: none;
     width: 5px;
     height: 5px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
     content: '';
   }
@@ -346,7 +346,7 @@
     gap: 8px;
     margin: 2px 0 6px;
     padding: 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface-strong);
     box-shadow: var(--shadow);
   }

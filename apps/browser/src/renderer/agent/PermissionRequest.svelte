@@ -121,7 +121,7 @@
     font-size: var(--ai-small);
   }
   .approval-heading strong {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
   .approval > p {
     margin: 10px 0 8px;
@@ -132,7 +132,7 @@
   .approval pre {
     max-height: 150px;
     border: 1px solid var(--page-divider);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
   .approval-actions {
     display: flex;
@@ -165,7 +165,7 @@
     accent-color: var(--accent);
   }
   .answer-option strong {
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
   .answer-option small {
     display: block;

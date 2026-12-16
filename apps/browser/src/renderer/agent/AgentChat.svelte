@@ -478,8 +478,8 @@
   }
   h2 {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
     line-height: 1.25;
     letter-spacing: -0.1px;
     text-wrap: balance;
@@ -543,7 +543,7 @@
   .message.user .message-content {
     max-width: 85%;
     padding: 8px 12px;
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: var(--surface-hover);
   }
   .user-text {
@@ -581,7 +581,7 @@
   .working-dot {
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     background: var(--accent);
     animation: pulse 1.2s ease-in-out infinite;
   }
@@ -627,7 +627,7 @@
     line-height: 1.4;
   }
   .episode-text strong {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
   .episode-text span {
     overflow: hidden;
@@ -652,7 +652,7 @@
     display: block;
     width: 56px;
     height: 56px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     object-fit: cover;
     box-shadow: inset 0 0 0 1px var(--border);
   }

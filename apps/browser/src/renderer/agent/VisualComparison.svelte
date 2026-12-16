@@ -310,7 +310,7 @@
   }
   header strong {
     font-size: var(--ai-text);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
   .hint,
   .error {
@@ -375,12 +375,12 @@
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
   .slider-preview {
     position: relative;
     overflow: hidden;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
   .after-overlay {
     position: absolute;

@@ -112,7 +112,7 @@
     overflow: auto;
     box-sizing: border-box;
     padding: 6px;
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: var(--menu-surface);
     box-shadow:
       0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
@@ -145,7 +145,7 @@
     place-items: center;
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: color-mix(in srgb, var(--tone) 16%, transparent);
     color: var(--tone);
   }
@@ -162,8 +162,8 @@
 
   h1 {
     margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
     line-height: 1.35;
     overflow-wrap: anywhere;
     text-wrap: pretty;
@@ -172,14 +172,14 @@
   p {
     margin: 3px 0 0;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--text-md);
     line-height: 1.4;
   }
 
   p.section {
     margin: 6px 10px 2px;
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
   }
 
   .divider {
@@ -204,9 +204,9 @@
     min-height: 37px;
     box-sizing: border-box;
     padding: 9px 10px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
+    border-radius: var(--radius-md);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
     line-height: 1.35;
     overflow-wrap: anywhere;
   }
@@ -227,9 +227,9 @@
   .actions :global(.btn) {
     justify-content: center;
     height: 37px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
+    border-radius: var(--radius-md);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
   }
 
   .actions :global(.btn.tonal) {
@@ -253,7 +253,7 @@
   }
 
   .roomy h1 {
-    font-size: 18px;
+    font-size: var(--text-3xl);
     line-height: 24px;
   }
 
@@ -278,8 +278,8 @@
   .roomy .actions :global(.btn) {
     height: 34px;
     padding: 0 14px;
-    border-radius: 10px;
-    font-size: 13px;
+    border-radius: var(--radius-lg);
+    font-size: var(--text-md);
   }
 
   .roomy .actions :global(.btn.always) {
@@ -290,7 +290,7 @@
   kbd {
     margin-left: 9px;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--text-md);
     opacity: 0.7;
   }
 

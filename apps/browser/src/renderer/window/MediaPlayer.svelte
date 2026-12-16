@@ -202,7 +202,7 @@
     height: 40px;
     padding-left: 6px;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--card-tile);
     transition: background var(--transition);
   }
@@ -213,7 +213,7 @@
 
   .pill :global(.play) {
     flex: none;
-    border-radius: 50%;
+    border-radius: var(--radius-round);
   }
 
   .fill {
@@ -240,7 +240,7 @@
     height: 100%;
     padding: 0 10px 0 6px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: inherit;
     font: inherit;
     font-size: var(--font-size);

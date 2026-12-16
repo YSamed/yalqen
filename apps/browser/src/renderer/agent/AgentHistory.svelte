@@ -115,8 +115,8 @@
   }
   h2 {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
   }
   ul {
     display: grid;

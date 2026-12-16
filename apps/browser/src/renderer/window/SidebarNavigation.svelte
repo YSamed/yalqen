@@ -74,7 +74,7 @@
     /* Four buttons must fit beside the traffic lights without a wider sidebar. */
     width: 24px;
     height: 24px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     box-shadow: none;
     color: rgb(from var(--text) r g b / 0.5);
@@ -109,11 +109,11 @@
     margin: 1px 0 4px;
     padding: 0 14px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--card-tile);
     color: rgb(from var(--text) r g b / 0.8);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--text-lg);
     -webkit-app-region: no-drag;
   }
 
@@ -128,7 +128,7 @@
     height: 36px;
     margin: 1px 0 4px;
     padding-left: 4px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--card-tile);
   }
 

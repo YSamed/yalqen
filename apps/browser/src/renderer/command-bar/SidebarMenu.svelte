@@ -227,7 +227,7 @@
     flex-direction: column;
     width: 334px;
     overflow: hidden;
-    border-radius: 16px;
+    border-radius: var(--radius-2xl);
     background: var(--menu-surface);
     box-shadow:
       0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
@@ -263,7 +263,7 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 17px;
+    font-size: var(--text-2xl);
     user-select: text;
   }
 
@@ -288,8 +288,8 @@
   .body :global(.heading) {
     margin: 8px 10px 4px;
     color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
   }
 
   .body :global(.item) {
@@ -300,12 +300,12 @@
     height: 37px;
     padding: 0 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-medium);
     text-align: left;
     cursor: default;
   }
@@ -329,8 +329,8 @@
     align-items: center;
     gap: 6px;
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 400;
+    font-size: var(--text-md);
+    font-weight: var(--weight-regular);
   }
 
   .body :global(.icon) {
@@ -345,7 +345,7 @@
   .body :global(.icon img) {
     width: 16px;
     height: 16px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
 
   .body :global(.divider) {
@@ -357,7 +357,7 @@
   .body :global(.empty) {
     margin: 8px 10px 12px;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   @keyframes menu-in {
@@ -375,7 +375,7 @@
   .footer-drop {
     position: fixed;
     display: flex;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     outline: 1.5px dashed color-mix(in srgb, var(--text) 35%, transparent);
     outline-offset: -1.5px;
     background: var(--menu-hover);
@@ -384,7 +384,7 @@
   .slot {
     flex: 1;
     margin: 4px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   .slot.active {

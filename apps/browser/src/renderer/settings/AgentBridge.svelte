@@ -280,7 +280,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
   }
 
@@ -306,7 +306,7 @@
     margin-bottom: 8px;
     cursor: pointer;
     color: var(--text-muted);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .setup-head {
@@ -315,7 +315,7 @@
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 4px;
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   pre {
@@ -323,7 +323,7 @@
     padding: 10px 12px;
     overflow-x: auto;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     font-size: var(--font-size-small);
     white-space: pre;
