@@ -142,6 +142,15 @@ export const en = {
   'readingList.readOnly': 'The reading list is read only in private and developer tabs.',
   'readingList.empty': 'No matching saved pages.',
   'readingList.failed': 'The reading list could not be loaded or saved.',
+  'menu.showCrashLog': 'Show Crash Log',
+  'window.interfaceStuck': 'The Yalqen window keeps crashing',
+  'window.interfaceStuckDetail':
+    'Restart Yalqen to bring it back. To report the problem, send the crash log: View › Show Crash Log.',
+  'storage.damagedTitle': 'Some saved data was damaged',
+  'storage.damagedRestored':
+    'Restored from the copy made at the last start: {files}. Changes made after that may be missing.',
+  'storage.damagedLost':
+    'Could not be restored: {files}. Yalqen starts without this data and keeps the damaged file in the profile folder.',
   'readingList.saveFailed':
     'The page could not be saved. Use a regular HTTP/HTTPS tab and check that the list has fewer than 1,000 pages.',
   'reader.title': 'Reader view',

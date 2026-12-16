@@ -61,6 +61,7 @@ interface MenuActions {
   savePage(): void;
   openFile(): void;
   viewSource(): void;
+  showCrashLog(): void;
   devCommand(id: DevCommandId): void;
 }
 
@@ -271,6 +272,8 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
           })),
         },
         { label: t('menu.rotateDevice'), accelerator: key('rotateDevice'), click: actions.rotateDevice },
+        { type: 'separator' },
+        { label: t('menu.showCrashLog'), click: actions.showCrashLog },
       ],
     },
   ];

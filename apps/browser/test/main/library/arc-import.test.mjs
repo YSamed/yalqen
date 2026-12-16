@@ -12,8 +12,15 @@ i18n.setLocale('tr');
 
 const { BookmarkStore } = bookmarks;
 const { WorkspaceStore } = workspaces;
-const { arcSidebarSources, importArcSidebar, importBookmarkFile, importErrorMessage, isArcSidebar, parseArcSidebar } =
-  browserImport;
+const {
+  arcSidebarSources,
+  importArcSidebar,
+  importBookmarkFile,
+  importErrorMessage,
+  importPlace,
+  isArcSidebar,
+  parseArcSidebar,
+} = browserImport;
 
 const tab = (id, parentID, savedURL, title = null, savedTitle = '') => ({
   id,
@@ -149,11 +156,11 @@ test('the sidebar file is imported read-only and a half-written file asks to clo
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-arc-'));
   try {
     const file = path.join(dir, 'Arc', 'StorableSidebar.json');
-    assert.deepEqual(arcSidebarSources(dir), []);
+    assert.deepEqual(arcSidebarSources(importPlace('darwin', dir)), []);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const content = JSON.stringify(sidebar());
     fs.writeFileSync(file, content);
-    assert.deepEqual(arcSidebarSources(dir), [{ label: 'Arc — Kenar çubuğu', file }]);
+    assert.deepEqual(arcSidebarSources(importPlace('darwin', dir)), [{ label: 'Arc — Kenar çubuğu', file }]);
     assert.ok(isArcSidebar(file));
 
     const store = new BookmarkStore(path.join(dir, 'profile'));

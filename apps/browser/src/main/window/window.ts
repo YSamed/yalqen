@@ -244,6 +244,7 @@ export interface AppContext {
   closedTabs: SavedTab[];
   onClosedTabsChange(): void;
   clearClosedTabs(): void;
+  onInterfaceStuck(window: YalqenWindow): void;
   pageTheme: string;
   permissionsFor(browsing: Session, isPrivate: boolean): PermissionStore | null;
   openAppLink(contents: WebContents, url: string, isPrivate: boolean): void;
@@ -369,7 +370,7 @@ export class YalqenWindow {
     if (this.glassApplied) this.ui.setBackgroundColor('#00000000');
     this.uiContents.on('will-navigate', (event) => event.preventDefault());
     this.uiContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    watchInterfaceBridge(this.uiContents);
+    watchInterfaceBridge(this.uiContents, { onStuck: () => app.onInterfaceStuck(this) });
     this.uiContents.on('before-input-event', (event, input) => {
       if (!this.isPrivate && app.extensionBridge.shortcut(input, this.tabs.activeContents())) event.preventDefault();
     });

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { NavigationEntry, NavigationHistory } from 'electron';
 import type { OpenedBy } from '../../shared/tab-organize.js';
 import type { TabId } from '../../shared/types.js';
-import { JsonFile } from '../storage/json-file.js';
+import { JsonFile, readSaved } from '../storage/json-file.js';
 
 export interface SavedHistory {
   entries: NavigationEntry[];
@@ -110,19 +110,18 @@ export class SessionStore {
   }
 
   load(): SavedSession | null {
-    try {
-      const data = JSON.parse(fs.readFileSync(this.file, 'utf8')) as SavedSession | ({ version: 1 } & SavedWindow);
-      if (data.version === 1) {
-        return isSavedWindow(data)
-          ? { version: 2, windows: [{ activeTabId: data.activeTabId ?? data.tabs[0]?.id ?? null, tabs: data.tabs }] }
-          : null;
-      }
-      return data.version === 2 && Array.isArray(data.windows)
-        ? { version: 2, windows: data.windows.filter(isSavedWindow), ...(data.resume === true && { resume: true }) }
-        : null;
-    } catch {
-      return null;
+    const data = readSaved<SavedSession | ({ version: 1 } & SavedWindow)>(this.file, (saved) =>
+      saved.version === 1 ? isSavedWindow(saved) : saved.version === 2 && Array.isArray(saved.windows),
+    );
+    if (!data) return null;
+    if (data.version === 1) {
+      return { version: 2, windows: [{ activeTabId: data.activeTabId ?? data.tabs[0]?.id ?? null, tabs: data.tabs }] };
     }
+    return { version: 2, windows: data.windows.filter(isSavedWindow), ...(data.resume === true && { resume: true }) };
+  }
+
+  forgetCopies(): void {
+    this.json.forgetCopies();
   }
 
   scheduleSave(snapshot: () => SavedSession, delayMs?: number): void {

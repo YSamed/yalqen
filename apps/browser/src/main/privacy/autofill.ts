@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { AutofillData, AutofillInfo, AutofillKind, AutofillView } from '../../shared/autofill.js';
 import type { Cipher } from './passwords.js';
-import { writeFileAtomic } from '../storage/json-file.js';
+import { readSaved, renewCopies, writeFileAtomic } from '../storage/json-file.js';
 
 const MAX_RECORDS = 200;
 interface SavedRecord {
@@ -86,8 +86,11 @@ export class AutofillStore {
     this.file = path.join(directory, 'autofill.json');
     try {
       if (fs.statSync(this.file).size > 4 * 1024 * 1024) return;
-      const data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      if (data.version !== 1 || !Array.isArray(data.records)) return;
+      const data = readSaved<{ version: number; records: SavedRecord[] }>(
+        this.file,
+        ({ version, records }) => version === 1 && Array.isArray(records),
+      );
+      if (!data) return;
       const seen = new Set<string>();
       this.records = data.records.slice(0, MAX_RECORDS).filter((record: SavedRecord) => {
         if (
@@ -171,6 +174,7 @@ export class AutofillStore {
   }
   private replace(records: SavedRecord[]): boolean {
     if (!writeFileAtomic(this.file, JSON.stringify({ version: 1, records }))) return false;
+    renewCopies(this.file);
     this.records = records;
     this.summaries.clear();
     return true;

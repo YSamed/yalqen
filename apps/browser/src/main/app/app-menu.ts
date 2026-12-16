@@ -4,6 +4,7 @@ import { t } from '../../shared/i18n.js';
 import { NEW_TAB_URL, type DeviceId } from '../../shared/types.js';
 import { DEVICES } from '../devtools/devices.js';
 import type { WindowOptions, YalqenWindow } from '../window/window.js';
+import { showCrashLog } from './crash-log.js';
 import { buildMenu } from './menu.js';
 import type { SettingsStore } from './settings.js';
 import type { Updater } from './updater.js';
@@ -95,6 +96,7 @@ export function installAppMenu(host: AppMenuHost): void {
         toggleDarkSites: () => updateSettings({ darkSites: !settings.get().darkSites }),
         zoom: (direction) => current()?.tabs.zoom(direction),
         togglePanel: () => updateSettings({ panelCollapsed: !settings.get().panelCollapsed }),
+        showCrashLog,
         toggleFullScreen: () => current()?.toggleFullScreen(),
         toggleAgentPanel: () => current()?.toggleAgentPanel(),
         toggleDevTools: () => current()?.tabs.toggleDevTools(),

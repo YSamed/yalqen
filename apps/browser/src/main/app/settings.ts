@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type {
   InterfaceLanguage,
@@ -14,7 +13,7 @@ import { sanitizeSpaceRules } from '../../shared/space-rules.js';
 import { sanitizeSidebarWidgets } from '../../shared/sidebar-widgets.js';
 import { DEFAULT_ACCENT, isAccentColor } from '../../shared/accent.js';
 import { DEFAULT_FRAME_THEME, sanitizeFrameTheme } from '../../shared/frame-theme.js';
-import { JsonFile } from '../storage/json-file.js';
+import { JsonFile, readSaved } from '../storage/json-file.js';
 import { isAutoArchiveHours } from '../tabs/auto-archive.js';
 import { DEFAULT_DISCARD_AFTER_MINUTES, isDiscardAfterMinutes } from '../tabs/memory-saver.js';
 import { sanitizeAgentOrigins } from '../agent-bridge/tab-scope.js';
@@ -370,10 +369,7 @@ export class SettingsStore {
   }
 
   private load(defaults: Settings): Settings {
-    try {
-      return sanitizeSettings(JSON.parse(fs.readFileSync(this.file, 'utf8')), defaults);
-    } catch {
-      return defaults;
-    }
+    const saved = readSaved<object>(this.file, (data) => !Array.isArray(data));
+    return saved ? sanitizeSettings(saved, defaults) : defaults;
   }
 }

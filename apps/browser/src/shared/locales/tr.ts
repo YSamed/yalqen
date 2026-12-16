@@ -146,6 +146,15 @@ export const tr: Record<MessageKey, string> = {
   'readingList.readOnly': 'Okuma listesi gizli ve geliştirici sekmelerinde salt okunur.',
   'readingList.empty': 'Eşleşen kayıtlı sayfa yok.',
   'readingList.failed': 'Okuma listesi yüklenemedi veya kaydedilemedi.',
+  'menu.showCrashLog': 'Çökme Günlüğünü Göster',
+  'window.interfaceStuck': 'Yalqen penceresi tekrar tekrar çöküyor',
+  'window.interfaceStuckDetail':
+    'Geri getirmek için Yalqen’i yeniden başlatın. Sorunu bildirmek için çökme günlüğünü gönderin: Görünüm › Çökme Günlüğünü Göster.',
+  'storage.damagedTitle': 'Kaydedilmiş bazı veriler hasar görmüş',
+  'storage.damagedRestored':
+    'Son açılışta alınan kopyadan geri yüklendi: {files}. Sonradan yapılan değişiklikler eksik olabilir.',
+  'storage.damagedLost':
+    'Geri yüklenemedi: {files}. Yalqen bu veriler olmadan açılıyor ve hasarlı dosyayı profil klasöründe saklıyor.',
   'readingList.saveFailed':
     'Sayfa kaydedilemedi. Normal bir HTTP/HTTPS sekmesi kullanın ve listede 1.000’den az sayfa bulunduğunu kontrol edin.',
   'reader.title': 'Okuma görünümü',

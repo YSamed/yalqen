@@ -155,12 +155,26 @@ export class CommandBar {
     return this.opened && this.host?.window === window;
   }
 
+  // The next open builds a fresh bar; a dead one would cover the page and take its clicks.
+  private dropCrashed(view: WebContentsView): void {
+    if (this.view !== view) return;
+    this.close();
+    this.unpark();
+    this.view = null;
+    this.ready = false;
+    setImmediate(() => {
+      if (!view.webContents.isDestroyed()) view.webContents.close();
+    });
+  }
+
   private ensureView(): WebContentsView {
     if (this.view) return this.view;
     const view = createOverlayView(this.options.preload);
     const contents = view.webContents;
     this.view = view;
+    contents.once('render-process-gone', () => this.dropCrashed(view));
     this.loaded = loadRenderer(contents, this.options.page, { lang: getLocale() }).then(() => {
+      if (this.view !== view) return;
       this.ready = true;
       if (this.opened && this.lastOpen) contents.send(CommandBarChannel.open, this.lastOpen);
     });

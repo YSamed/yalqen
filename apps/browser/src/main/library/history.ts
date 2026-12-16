@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
-import { JsonFile, LAZY_SAVE_DELAY_MS } from '../storage/json-file.js';
+import { JsonFile, readSaved, LAZY_SAVE_DELAY_MS } from '../storage/json-file.js';
 import { indexHistory, searchKey, type HistoryIndex } from '../address-bar/suggestions.js';
 import { withoutHash } from '../address-bar/url.js';
 
@@ -30,12 +29,8 @@ export class HistoryStore {
   constructor(directory: string) {
     this.file = path.join(directory, 'history.json');
     this.json = new JsonFile(this.file, 'history');
-    try {
-      const data: unknown = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      if (Array.isArray(data)) {
-        this.entries = data.filter(isHistoryEntry).slice(0, MAX_VISITS);
-      }
-    } catch {}
+    const data = readSaved<unknown[]>(this.file, Array.isArray);
+    if (data) this.entries = data.filter(isHistoryEntry).slice(0, MAX_VISITS);
   }
 
   list(query = ''): HistoryEntry[] {
@@ -107,7 +102,7 @@ export class HistoryStore {
   removeUrl(url: string): void {
     const before = this.entries.length;
     this.entries = this.entries.filter((entry) => entry.url !== url);
-    if (this.entries.length !== before) this.changed();
+    if (this.entries.length !== before) this.removed();
   }
 
   removeSite(host: string, withSubdomains = false): number {
@@ -118,7 +113,7 @@ export class HistoryStore {
     });
     const removed = before - this.entries.length;
     if (removed) {
-      this.changed();
+      this.removed();
       this.saveNow();
     }
     return removed;
@@ -127,30 +122,35 @@ export class HistoryStore {
   removeRange(start: number, end: number): void {
     const before = this.entries.length;
     this.entries = this.entries.filter((entry) => entry.visitedAt < start || entry.visitedAt >= end);
-    if (this.entries.length !== before) this.changed();
+    if (this.entries.length !== before) this.removed();
   }
 
   remove(id: string): void {
     const index = this.entries.findIndex((entry) => entry.id === id);
     if (index < 0) return;
     this.entries.splice(index, 1);
-    this.changed();
+    this.removed();
   }
 
   clear(): void {
     this.entries = [];
-    this.changed();
+    this.removed();
     this.saveNow();
   }
 
   clearSince(since: number): void {
     this.entries = since > 0 ? this.entries.filter((entry) => entry.visitedAt < since) : [];
-    this.changed();
+    this.removed();
     this.saveNow();
   }
 
   saveNow(): void {
     this.json.flush();
+  }
+
+  private removed(): void {
+    this.json.forgetCopies();
+    this.changed();
   }
 
   private changed(delayMs?: number): void {
