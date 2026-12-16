@@ -47,6 +47,7 @@ test('unknown or mistyped fields fall back', () => {
       spaceRules: [],
       panelCollapsed: false,
       addressInSidebar: false,
+      sidebarHoverOpen: true,
       pinnedTabsStayHome: true,
       linkPeek: true,
       tabModes: false,

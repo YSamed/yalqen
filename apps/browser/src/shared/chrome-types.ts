@@ -92,6 +92,7 @@ export interface BrowserState {
   windowMenu?: boolean;
   panelCollapsed: boolean;
   addressInSidebar?: boolean;
+  sidebarHoverOpen?: boolean;
   drawnCaption?: boolean;
   tabModes?: boolean;
   bookmarksPanel?: import('./bookmarks-panel').BookmarksPanelView | null;
@@ -141,6 +142,7 @@ export interface ChromeLayout {
   pageRightInset?: number;
   pageRadius: number;
   agentPanelWidth?: number;
+  reflow?: boolean;
 }
 
 export interface AnchorRect {

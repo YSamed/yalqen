@@ -132,6 +132,7 @@ export interface SubmittedCredential {
 
 export const IpcChannel = {
   getState: 'yalqen:get-state',
+  sidebarPeekHeld: 'yalqen:sidebar-peek-held',
   state: 'yalqen:state',
   setLayout: 'yalqen:set-layout',
   action: 'yalqen:action',
@@ -186,6 +187,7 @@ export const IpcChannel = {
 
 export interface YalqenApi extends VisualComparisonApi, ResponsiveScanApi {
   getState(): Promise<BrowserState>;
+  sidebarPeekHeld(): Promise<boolean>;
   onState(listener: (serializedState: string) => void): () => void;
   setLayout(layout: ChromeLayout): void;
   send(action: UiAction): void;

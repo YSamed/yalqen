@@ -96,6 +96,7 @@ test('the window and agent panel register the same channels main.ts registered',
   const expected = [
     ['handle', PageChannel.pickerAccent],
     ['handle', IpcChannel.getState],
+    ['handle', IpcChannel.sidebarPeekHeld],
     ['on', IpcChannel.setLayout],
     ['on', IpcChannel.action],
     ...AGENT_CHANNELS.map(([kind, name]) => [kind, IpcChannel[name]]),

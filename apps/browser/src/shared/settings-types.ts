@@ -21,6 +21,7 @@ export interface SettingsValues {
   spaceRules: import('./space-rules').SpaceRule[];
   panelCollapsed: boolean;
   addressInSidebar: boolean;
+  sidebarHoverOpen: boolean;
   pinnedTabsStayHome: boolean;
   linkPeek: boolean;
   tabModes: boolean;

@@ -90,6 +90,13 @@
       onchange={(checked) => update({ addressInSidebar: checked })}
     />
   </SettingRow>
+  <SettingRow title={t('settings.sidebarHoverOpen')} hint={t('settings.sidebarHoverOpenHint')}>
+    <Switch
+      label={t('settings.sidebarHoverOpen')}
+      checked={values.sidebarHoverOpen}
+      onchange={(checked) => update({ sidebarHoverOpen: checked })}
+    />
+  </SettingRow>
   <SettingRow title={t('settings.sameTabsEveryWindow')} hint={t('settings.sameTabsEveryWindowHint')}>
     <Switch
       label={t('settings.sameTabsEveryWindow')}

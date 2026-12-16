@@ -25,6 +25,7 @@ function subscribe<T>(name: string, listener: (value: T) => void): () => void {
 
 const api: YalqenApi = {
   getState: () => ipcRenderer.invoke(channel.getState) as Promise<BrowserState>,
+  sidebarPeekHeld: () => ipcRenderer.invoke(channel.sidebarPeekHeld) as Promise<boolean>,
   onState: (listener) => subscribe<string>(channel.state, listener),
   setLayout: (layout: ChromeLayout) => ipcRenderer.send(channel.setLayout, layout),
   send: (action: UiAction) => ipcRenderer.send(channel.action, action),
