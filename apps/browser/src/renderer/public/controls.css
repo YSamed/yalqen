@@ -490,12 +490,13 @@ input[type='radio'] {
   );
 }
 
-/* One row in a popover menu: icon, label, trailing hint. The menu sets the row height and text size. */
+/* One row in a popover menu: icon, label, trailing hint. 36px like a tab row; the menu sets the text size. */
 .menu-item {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   width: 100%;
+  height: var(--row-md);
   padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-md);
