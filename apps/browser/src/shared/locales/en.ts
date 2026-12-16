@@ -142,6 +142,15 @@ export const en = {
   'readingList.readOnly': 'The reading list is read only in private and developer tabs.',
   'readingList.empty': 'No matching saved pages.',
   'readingList.failed': 'The reading list could not be loaded or saved.',
+  'menu.showCrashLog': 'Show Crash Log',
+  'window.interfaceStuck': 'The Yalqen window keeps crashing',
+  'window.interfaceStuckDetail':
+    'Restart Yalqen to bring it back. To report the problem, send the crash log: View › Show Crash Log.',
+  'storage.damagedTitle': 'Some saved data was damaged',
+  'storage.damagedRestored':
+    'Restored from the copy made at the last start: {files}. Changes made after that may be missing.',
+  'storage.damagedLost':
+    'Could not be restored: {files}. Yalqen starts without this data and keeps the damaged file in the profile folder.',
   'readingList.saveFailed':
     'The page could not be saved. Use a regular HTTP/HTTPS tab and check that the list has fewer than 1,000 pages.',
   'reader.title': 'Reader view',
@@ -1111,6 +1120,10 @@ export const en = {
     "Resolves site names with encrypted queries. Automatic uses it if your system's DNS provider supports it.",
   'settings.browsingData': 'Browsing data',
   'settings.clearOnExit': 'Clear cookies and site data on quit',
+  'settings.keepHistory': 'Keep history for',
+  'settings.keepHistoryHint': 'Older visits are deleted from this device.',
+  'settings.months12': '12 months',
+  'settings.keepForever': 'Forever',
   'settings.clearOnExitHint': 'Signs you out of sites each time Yalqen quits. Cache is cleared too. History stays.',
   'settings.clearBrowsingData': 'Clear browsing data',
   'settings.clearBrowsingDataHint':
@@ -1480,6 +1493,8 @@ export const en = {
   'internalPages.noHistory': "You haven't visited any pages yet.",
   'internalPages.removeFromHistory': 'Remove from history',
   'internalPages.removeFromHistoryNamed': 'Remove from history: {title}',
+  'internalPages.olderVisits': 'Older',
+  'internalPages.newerVisits': 'Newer',
   'internalPages.clearAllHistory': 'Clear all history',
   'internalPages.visitCount': '{count} visits',
   'internalPages.visitCount.one': '{count} visit',

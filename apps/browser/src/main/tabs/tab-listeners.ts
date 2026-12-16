@@ -1,4 +1,4 @@
-import type { WebContents, WebContentsView } from 'electron';
+import type { HandlerDetails, WebContents, WebContentsView, WindowOpenHandlerResponse } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { NEW_TAB_URL, PageChannel } from '../../shared/types.js';
 import { unreadCount } from '../../shared/unread.js';
@@ -245,45 +245,52 @@ function listenForWindowRequests(c: TabListenerContext, tab: Tab, contents: WebC
     }
     if (input.type === 'char') tab.edited = true;
   });
-  contents.setWindowOpenHandler(({ url, disposition, features }) => {
-    if (appLinkScheme(url)) {
-      c.options.onAppLink?.(contents, url, tab.isPrivate);
-      return { action: 'deny' };
-    }
-    if (
-      mayOpenWindow(
-        tab.activatedAt,
-        Date.now(),
-        c.options.popupsAllowed(contents.getURL(), tab.isPrivate, contents.session),
-      )
-    ) {
-      tab.activatedAt = 0;
-      const leavesHome =
-        disposition === 'foreground-tab' &&
-        features === '' &&
-        ((c.keepsPinnedHome(tab, url) && c.peeksLinks(tab)) || c.peeksFromFavorite(tab, url));
-      if (opensPeek(disposition, features, url) || leavesHome) {
-        c.options.onPeek(url, tab.isPrivate, tab.developer);
-        return { action: 'deny' };
-      }
-      if (opensInPlace(url) && !c.options.upgradeHttp(url)) {
-        // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
-        const webPreferences = pageWebPreferences(c.options.pagePreload, c.options.darkStart?.() ?? false);
-        return {
-          action: 'allow',
-          outlivesOpener: true,
-          overrideBrowserWindowOptions: { webPreferences },
-          createWindow: (options) =>
-            c.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences),
-        };
-      }
-      c.open(url, { isPrivate: tab.isPrivate, developer: tab.developer, openedBy: { id: tab.id, kind: 'child' } });
-      return { action: 'deny' };
-    }
-    tab.blockedPopups = recordBlocked(tab.blockedPopups, url);
-    c.changed();
+  contents.setWindowOpenHandler((details) => answerWindowOpen(c, tab, contents, details));
+}
+
+export function answerWindowOpen(
+  c: TabListenerContext,
+  tab: Tab,
+  contents: WebContents,
+  { url, disposition, features }: HandlerDetails,
+): WindowOpenHandlerResponse {
+  if (appLinkScheme(url)) {
+    c.options.onAppLink?.(contents, url, tab.isPrivate);
     return { action: 'deny' };
-  });
+  }
+  if (
+    mayOpenWindow(
+      tab.activatedAt,
+      Date.now(),
+      c.options.popupsAllowed(contents.getURL(), tab.isPrivate, contents.session),
+    )
+  ) {
+    tab.activatedAt = 0;
+    const leavesHome =
+      disposition === 'foreground-tab' &&
+      features === '' &&
+      ((c.keepsPinnedHome(tab, url) && c.peeksLinks(tab)) || c.peeksFromFavorite(tab, url));
+    if (opensPeek(disposition, features, url) || leavesHome) {
+      c.options.onPeek(url, tab.isPrivate, tab.developer);
+      return { action: 'deny' };
+    }
+    if (opensInPlace(url) && !c.options.upgradeHttp(url)) {
+      // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
+      const webPreferences = pageWebPreferences(c.options.pagePreload, c.options.darkStart?.() ?? false);
+      return {
+        action: 'allow',
+        outlivesOpener: true,
+        overrideBrowserWindowOptions: { webPreferences },
+        createWindow: (options) =>
+          c.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences),
+      };
+    }
+    c.open(url, { isPrivate: tab.isPrivate, developer: tab.developer, openedBy: { id: tab.id, kind: 'child' } });
+    return { action: 'deny' };
+  }
+  tab.blockedPopups = recordBlocked(tab.blockedPopups, url);
+  c.changed();
+  return { action: 'deny' };
 }
 
 function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsView, listen: Listen): void {

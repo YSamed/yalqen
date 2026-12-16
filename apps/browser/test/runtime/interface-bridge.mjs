@@ -20,7 +20,7 @@ const page = path.join(profile, 'index.html');
 fs.writeFileSync(page, '<title>Interface</title>');
 const windows = [];
 
-function interfaceWindow(name, withPreload) {
+function interfaceWindow(name, withPreload, options) {
   const window = new BrowserWindow({
     show: false,
     webPreferences: {
@@ -33,7 +33,7 @@ function interfaceWindow(name, withPreload) {
   windows.push(window);
   const loads = { count: 0 };
   window.webContents.on('did-finish-load', () => loads.count++);
-  bridge.watchInterfaceBridge(window.webContents);
+  bridge.watchInterfaceBridge(window.webContents, options);
   return { window, loads };
 }
 
@@ -54,8 +54,30 @@ app
     assert.equal(recovering.loads.count, 2);
     assert.equal(await recovering.window.webContents.executeJavaScript('window.yalqen.ready'), true);
 
+    let stuck = 0;
+    const crashing = interfaceWindow('bridge-crashing', true, { onStuck: () => stuck++ });
+    const contents = crashing.window.webContents;
+    await crashing.window.loadFile(page);
+    // A kill, not forcefullyCrashRenderer: on Linux that path goes through the crash handler and the process outlives the wait.
+    const crashRenderer = async () => {
+      const gone = new Promise((resolve) => contents.once('render-process-gone', resolve));
+      process.kill(contents.getOSProcessId(), 'SIGKILL');
+      await gone;
+    };
+    for (const crash of [1, 2]) {
+      const loaded = new Promise((resolve) => contents.once('did-finish-load', resolve));
+      await crashRenderer();
+      await loaded;
+      assert.equal(await contents.executeJavaScript('window.yalqen.ready'), true, `back after crash ${crash}`);
+      assert.equal(stuck, 0);
+    }
+    await crashRenderer();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(stuck, 1);
+    assert.equal(crashing.loads.count, 3);
+
     console.log(
-      'PASS: the window reloads its interface when it comes up without its preload bridge, at most twice, and leaves a healthy interface alone',
+      'PASS: the window reloads its interface when it comes up without its preload bridge, at most twice, leaves a healthy interface alone, and brings back a crashed one without looping',
     );
   })
   .catch((error) => {

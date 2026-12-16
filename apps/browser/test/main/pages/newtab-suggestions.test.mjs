@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { indexHistory } from '../../helpers/history-index.mjs';
 import changeFeed from '../../../dist/main/library/change-feed.js';
 import downloadsPage from '../../../dist/main/pages/downloads-page.js';
 import internalPages from '../../../dist/main/pages/internal-pages.js';
@@ -12,7 +13,7 @@ import i18n from '../../../dist/shared/i18n.js';
 i18n.setLocale('tr');
 
 const { loadInternalPages, serveInternalPages } = internalPages;
-const { indexHistory, suggest } = suggestionModule;
+const { suggest } = suggestionModule;
 const page = (name) => path.resolve('src/renderer/public', name);
 
 function serve(sources, settings = path.resolve('src/renderer/settings.html')) {
@@ -33,7 +34,7 @@ function serve(sources, settings = path.resolve('src/renderer/settings.html')) {
     settings,
   });
   serveInternalPages(session, pages, {
-    visits: () => [],
+    history: { list: () => [], count: () => 0 },
     phone: () => null,
     downloads: { list: () => [], changes: new changeFeed.ChangeFeed() },
     bookmarks: () => ({ folders: [], bookmarks: [] }),
@@ -166,7 +167,7 @@ test('cancelled download polls stop waiting and return no redundant HTML', async
 test('page titles with replacement patterns are inserted literally', async () => {
   const title = "Fiyat $& indirim $` $' $$";
   const handle = serve({
-    visits: () => [{ id: 'v', url: 'https://example.com/', title, visitedAt: Date.now() }],
+    history: { list: () => [{ id: 'v', url: 'https://example.com/', title, visitedAt: Date.now() }], count: () => 1 },
     bookmarks: () => ({
       folders: [],
       bookmarks: [{ id: 'b', url: 'https://example.com/', title, folderId: null, createdAt: 1 }],

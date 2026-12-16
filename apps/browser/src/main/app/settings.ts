@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type {
   InterfaceLanguage,
@@ -8,13 +7,18 @@ import type {
   ThemeSource,
 } from '../../shared/types.js';
 import type { AgentActionPolicy } from '../../shared/agent.js';
-import { DEFAULT_SIDEBAR_FOOTER_ITEMS, sanitizeSidebarFooterItems, DEFAULT_ZOOM_FACTORS } from '../../shared/types.js';
+import {
+  DEFAULT_SIDEBAR_FOOTER_ITEMS,
+  HISTORY_MONTHS,
+  sanitizeSidebarFooterItems,
+  DEFAULT_ZOOM_FACTORS,
+} from '../../shared/types.js';
 import { sanitizeStartupUrls } from '../../shared/startup-pages.js';
 import { sanitizeSpaceRules } from '../../shared/space-rules.js';
 import { sanitizeSidebarWidgets } from '../../shared/sidebar-widgets.js';
 import { DEFAULT_ACCENT, isAccentColor } from '../../shared/accent.js';
 import { DEFAULT_FRAME_THEME, sanitizeFrameTheme } from '../../shared/frame-theme.js';
-import { JsonFile } from '../storage/json-file.js';
+import { JsonFile, readSaved } from '../storage/json-file.js';
 import { isAutoArchiveHours } from '../tabs/auto-archive.js';
 import { DEFAULT_DISCARD_AFTER_MINUTES, isDiscardAfterMinutes } from '../tabs/memory-saver.js';
 import { sanitizeAgentOrigins } from '../agent-bridge/tab-scope.js';
@@ -49,6 +53,7 @@ const DEFAULTS: Settings = {
   sidebarFooterItems: [...DEFAULT_SIDEBAR_FOOTER_ITEMS],
   discardAfterMinutes: DEFAULT_DISCARD_AFTER_MINUTES,
   autoArchiveHours: 0,
+  historyMonths: HISTORY_MONTHS[0],
   adBlocking: true,
   threatProtection: true,
   adBlockExceptions: [],
@@ -140,6 +145,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     sidebarFooterItems,
     discardAfterMinutes,
     autoArchiveHours,
+    historyMonths,
     adBlocking,
     threatProtection,
     adBlockExceptions,
@@ -216,6 +222,9 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     sidebarFooterItems: sanitizeSidebarFooterItems(sidebarFooterItems, base.sidebarFooterItems),
     discardAfterMinutes: isDiscardAfterMinutes(discardAfterMinutes) ? discardAfterMinutes : base.discardAfterMinutes,
     autoArchiveHours: isAutoArchiveHours(autoArchiveHours) ? autoArchiveHours : base.autoArchiveHours,
+    historyMonths: (HISTORY_MONTHS as readonly unknown[]).includes(historyMonths)
+      ? (historyMonths as number)
+      : base.historyMonths,
     adBlocking: typeof adBlocking === 'boolean' ? adBlocking : base.adBlocking,
     threatProtection: typeof threatProtection === 'boolean' ? threatProtection : base.threatProtection,
     adBlockExceptions: Array.isArray(adBlockExceptions)
@@ -370,10 +379,7 @@ export class SettingsStore {
   }
 
   private load(defaults: Settings): Settings {
-    try {
-      return sanitizeSettings(JSON.parse(fs.readFileSync(this.file, 'utf8')), defaults);
-    } catch {
-      return defaults;
-    }
+    const saved = readSaved<object>(this.file, (data) => !Array.isArray(data));
+    return saved ? sanitizeSettings(saved, defaults) : defaults;
   }
 }

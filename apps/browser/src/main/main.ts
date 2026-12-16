@@ -93,7 +93,6 @@ import { clearLocalPages, localPageGate, localPageVerdict, initializeLocalPages 
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
 import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
-import { siteIcons } from './library/site-icons.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
 import { isolateLocalPages } from './privacy/local-files.js';
@@ -105,7 +104,8 @@ import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
 import { relayMemoryPressure } from './app/memory-pressure-relay.js';
-import { LAZY_SAVE_DELAY_MS } from './storage/json-file.js';
+import { LAZY_SAVE_DELAY_MS, takeDamagedFiles } from './storage/json-file.js';
+import { startCrashLog } from './app/crash-log.js';
 import { installAppMenu, type AppMenuHost } from './app/app-menu.js';
 import { getLocale, pickLocale, setLocale, t } from '../shared/i18n.js';
 import { quarantineFile } from './platform.js';
@@ -222,6 +222,8 @@ const profileRegistry = selectedProfile.registry!;
 const primary = selectedProfile.primary;
 const externalUrls = new ExternalUrlInbox(primary);
 
+if (primary && !bench) startCrashLog();
+
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
 const chosenLanguage = launchSettings.interfaceLanguage;
 if (chosenLanguage !== 'system') app.commandLine.appendSwitch('lang', chosenLanguage);
@@ -256,7 +258,7 @@ function startBrowser(): void {
     siteProtections.isAllowed('blockThirdPartyCookies', url, isPrivate);
   const { interfaceLanguage } = settings.get();
   if (interfaceLanguage !== 'system') setLocale(interfaceLanguage);
-  const history = new HistoryStore(userData);
+  const history = new HistoryStore(userData, () => settings.get().historyMonths);
   const repoPrompt = new RepoPrompt(userData);
   const chatPreferences = new ChatPreferenceStore(userData);
   const downloads = new DownloadStore(userData);
@@ -416,7 +418,7 @@ function startBrowser(): void {
       window.focus();
     },
   });
-  const siteStorage = new SiteStorageManager(daily, storageOrigins, () => history.list().map((entry) => entry.url));
+  const siteStorage = new SiteStorageManager(daily, storageOrigins, () => history.origins());
   observeStorageOrigins(daily, storageOrigins, (contents) =>
     windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
   );
@@ -857,7 +859,7 @@ function startBrowser(): void {
       window?.tabs.reopenClosed(id ?? undefined);
       return window && closedTabs.length < before ? window.tabs.activeContents() : null;
     },
-    history: () => history.list(),
+    topSites: (limit) => history.topPages(limit),
     readingList,
     readingListChanged,
     searchUrl: (text) => buildSearchUrl(searchEngine(), text),
@@ -1088,6 +1090,10 @@ function startBrowser(): void {
       JSON.stringify(next.keepAwakeSites) !== JSON.stringify(previous.keepAwakeSites)
     )
       eachWindow((window) => window.tabs.applyFreezeSetting());
+    if (next.historyMonths !== previous.historyMonths) {
+      history.expire();
+      reloadPages(HISTORY_URL);
+    }
     if (next.sameTabsEveryWindow && !previous.sameTabsEveryWindow) sharedTabs.join();
     if (!next.sameTabsEveryWindow && previous.sameTabsEveryWindow) sharedTabs.leave();
     if (next.autoUpdate !== previous.autoUpdate) updater.schedule();
@@ -1119,7 +1125,7 @@ function startBrowser(): void {
     directory: userData,
     cipher: safeStorageCipher,
     folder: () => syncFolder(),
-    visits: () => history.list(),
+    visits: (after, until, limit) => history.between(after, until, limit),
     tabs: () =>
       windows
         .filter((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null)
@@ -1215,7 +1221,25 @@ function startBrowser(): void {
     persistentProfiles,
     closedTabs,
     onClosedTabsChange: () => closedTabStore.changed(),
-    clearClosedTabs: () => closedTabStore.clearSince(0),
+    onInterfaceStuck: (window) => {
+      if (window.window.isDestroyed()) return;
+      void dialog
+        .showMessageBox(window.window, {
+          type: 'error',
+          message: t('window.interfaceStuck'),
+          detail: t('window.interfaceStuckDetail'),
+          buttons: [t('settings.restart'), t('profiles.cancel')],
+          defaultId: 0,
+          cancelId: 1,
+        })
+        .then(({ response }) => {
+          if (response === 0) relaunch();
+        });
+    },
+    clearClosedTabs: () => {
+      closedTabStore.clearSince(0);
+      store.forgetCopies();
+    },
     pageTheme: fs.readFileSync(rendererPath('tokens.css'), 'utf8'),
     permissionsFor,
     openAppLink: (contents, url, isPrivate) => {
@@ -1340,7 +1364,7 @@ function startBrowser(): void {
   });
   const servePages = (browsing: Session, isPrivate: boolean) =>
     serveInternalPages(browsing, internalPages, {
-      visits: (query) => history.list(query),
+      history,
       phone: () => (isPrivate ? null : phoneLink.phone),
       archived: () => (isPrivate ? [] : closedTabs),
       downloads: { list: () => downloads.list(), changes: downloadManager.changes },
@@ -1470,6 +1494,7 @@ function startBrowser(): void {
     if (request.history) {
       history.clearSince(since);
       closedTabStore.clearSince(since);
+      store.forgetCopies();
       reloadPages(HISTORY_URL);
       reloadPages(NEW_TAB_URL);
     }
@@ -1504,6 +1529,11 @@ function startBrowser(): void {
           );
     Menu.buildFromTemplate(menu.submenu).popup({ window });
   };
+  const relaunch = () =>
+    quit.relaunch(() => {
+      app.releaseSingleInstanceLock();
+      app.relaunch({ args: profileArguments(process.argv.slice(1), persistentProfiles.id) });
+    });
   registerSettingsIpc({
     view: settingsView,
     profiles: persistentProfiles,
@@ -1518,14 +1548,10 @@ function startBrowser(): void {
     },
     updater,
     phoneLink,
-    relaunch: () =>
-      quit.relaunch(() => {
-        app.releaseSingleInstanceLock();
-        app.relaunch({ args: profileArguments(process.argv.slice(1), persistentProfiles.id) });
-      }),
+    relaunch,
     requestRules,
     permissionsFor: (contents) => dataFor(contents)?.permissions ?? null,
-    siteIcons: (domains) => siteIcons(history.list(), domains),
+    siteIcons: (domains) => history.siteIcons(domains),
     onRequestRulesSaved: () => eachWindow((window) => window.tabs.refreshRequestRules()),
     setSpaceTheme: (id, theme) => {
       if (workspaces.setTheme(id, theme)) workspacesChanged();
@@ -1576,7 +1602,7 @@ function startBrowser(): void {
     extensions.stopUpdates();
     extensions.saveNow();
     netRequest.saveNow();
-    history.saveNow();
+    history.close();
     storageOrigins.saveNow();
     repoPrompt.saveNow();
     chatPreferences.saveNow();
@@ -1628,8 +1654,9 @@ function startBrowser(): void {
         upgradeHttp: (target) => httpsOnly.upgrade(target),
         onPromote: (page) => {
           const window = mainWindow() ?? openWindow({});
-          window.tabs.adoptView(page.view, page, 'active');
+          const id = window.tabs.adoptView(page.view, page, 'active');
           window.focus();
+          return (details) => window.tabs.answerWindowOpen(id, details);
         },
       });
     const routeExternal = (url: string | undefined, external: readonly string[]) =>
@@ -1671,6 +1698,18 @@ function startBrowser(): void {
     });
     if (restoring && restored.length > 0 && first) openExternal([first, ...rest], external);
     else if (rest.length > 0) openExternal(rest, external);
+    const damaged = takeDamagedFiles();
+    const notified = mainWindow();
+    if (notified && damaged.restored.length + damaged.lost.length > 0 && !bench) {
+      void dialog.showMessageBox(notified.window, {
+        type: 'warning',
+        message: t('storage.damagedTitle'),
+        detail: [
+          ...(damaged.restored.length ? [t('storage.damagedRestored', { files: damaged.restored.join(', ') })] : []),
+          ...(damaged.lost.length ? [t('storage.damagedLost', { files: damaged.lost.join(', ') })] : []),
+        ].join('\n\n'),
+      });
+    }
     if (firstLaunch) {
       const window = mainWindow();
       const browsers = importableBrowsers();

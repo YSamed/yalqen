@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import { passwordIssues } from '../../shared/password-health.js';
 import type { PasswordsView, SubmittedCredential } from '../../shared/types.js';
-import { JsonFile } from '../storage/json-file.js';
+import { JsonFile, readSaved } from '../storage/json-file.js';
 
 const MAX_USERNAME_LENGTH = 512;
 const MAX_PASSWORD_LENGTH = 4096;
@@ -185,7 +184,9 @@ export class PasswordStore {
   remove(id: string): void {
     const count = this.passwords.length;
     this.passwords = this.passwords.filter((entry) => entry.id !== id);
-    if (this.passwords.length !== count) this.persist();
+    if (this.passwords.length === count) return;
+    this.json?.forgetCopies();
+    this.persist();
   }
 
   logins(origin: string): SubmittedCredential[] {
@@ -267,18 +268,16 @@ export class PasswordStore {
 
   private load(): void {
     if (this.file === null) return;
-    try {
-      const data = JSON.parse(fs.readFileSync(this.file, 'utf8')) as SavedPasswords;
-      if (data.version !== 1) return;
-      if (Array.isArray(data.passwords)) {
-        this.passwords = data.passwords.flatMap((value) => sanitizeSaved(value) ?? []);
+    const data = readSaved<SavedPasswords>(this.file, ({ version }) => version === 1);
+    if (!data) return;
+    if (Array.isArray(data.passwords)) {
+      this.passwords = data.passwords.flatMap((value) => sanitizeSaved(value) ?? []);
+    }
+    if (Array.isArray(data.neverSave)) {
+      for (const origin of data.neverSave) {
+        if (typeof origin === 'string' && passwordOrigin(origin) === origin) this.never.add(origin);
       }
-      if (Array.isArray(data.neverSave)) {
-        for (const origin of data.neverSave) {
-          if (typeof origin === 'string' && passwordOrigin(origin) === origin) this.never.add(origin);
-        }
-      }
-    } catch {}
+    }
   }
 
   private persist(): void {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { t } from '../../shared/i18n';
+  import { IS_MAC } from '../platform';
   import IconButton from '../ui/IconButton.svelte';
   import type { AnchorRect, BrowserImportResult } from '../../shared/types';
   import markUrl from '../public/newtab-mark.png';
@@ -59,7 +60,7 @@
     }
     return {
       title: t('importScreen.invite'),
-      detail: t(name === 'Arc' ? 'importScreen.bringsSpaces' : 'importScreen.brings', { name }),
+      detail: t(name === 'Arc' && IS_MAC ? 'importScreen.bringsSpaces' : 'importScreen.brings', { name }),
       button: t('importScreen.start', { name }),
     };
   });

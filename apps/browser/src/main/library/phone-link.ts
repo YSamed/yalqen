@@ -7,7 +7,7 @@ import type { PhoneLinkView } from '../../shared/types.js';
 import { JsonFile } from '../storage/json-file.js';
 import type { Cipher } from '../privacy/passwords.js';
 import { SYNC_DIRECTORY, parseSyncFile } from './folder-sync.js';
-import { MAX_VISITS, isWebUrl, type ImportedVisit } from './history.js';
+import { isWebUrl, type ImportedVisit } from './history.js';
 
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_TABS = 500;
@@ -41,7 +41,7 @@ export interface PhoneLinkOptions {
   directory: string;
   cipher: Cipher;
   folder(): string | null;
-  visits(): readonly ImportedVisit[];
+  visits(after: number, until: number, limit: number): readonly ImportedVisit[];
   tabs(): LinkedTab[];
   importVisits(visits: ImportedVisit[]): void;
   onLinkChange(): void;
@@ -83,11 +83,12 @@ function parsePages(value: unknown, limit: number): Record<string, unknown>[] {
     : [];
 }
 
+const MAX_SYNCED_VISITS = 5000;
 const titleOf = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 512) : '');
 const parseTabs = (value: unknown): LinkedTab[] =>
   parsePages(value, MAX_TABS).map((tab) => ({ url: tab.url as string, title: titleOf(tab.title) }));
 const parseVisits = (value: unknown): ImportedVisit[] =>
-  parsePages(value, MAX_VISITS).flatMap((visit) =>
+  parsePages(value, MAX_SYNCED_VISITS).flatMap((visit) =>
     typeof visit.visitedAt === 'number' && Number.isFinite(visit.visitedAt)
       ? [{ url: visit.url as string, title: titleOf(visit.title), visitedAt: visit.visitedAt }]
       : [],
@@ -295,8 +296,7 @@ export class PhoneLink {
     const until = now - SETTLE_MS;
     // Read before the import, so the phone does not get its own visits back.
     const visits = this.options
-      .visits()
-      .filter(({ visitedAt }) => visitedAt > since && visitedAt <= until)
+      .visits(since, until, MAX_SYNCED_VISITS)
       .map(({ url, title, visitedAt }) => ({ url, title, visitedAt }));
     const received = parseVisits(request.visits).map((visit) => ({
       ...visit,

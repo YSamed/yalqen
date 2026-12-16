@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ClearDataRange, SettingsValues, ThreatListsView } from '../../shared/types';
+  import { HISTORY_MONTHS, type ClearDataRange, type SettingsValues, type ThreatListsView } from '../../shared/types';
   import { t } from '../../shared/i18n';
   import Button from '../ui/Button.svelte';
   import Select from '../ui/Select.svelte';
@@ -26,6 +26,10 @@
     { value: 'quad9', label: 'Quad9' },
     { value: 'off', label: t('settings.off') },
   ] as const;
+  const historyOptions = HISTORY_MONTHS.map((months) => ({
+    value: months,
+    label: t(months ? 'settings.months12' : 'settings.keepForever'),
+  }));
   const rangeOptions: { value: ClearDataRange; label: string }[] = [
     { value: 'hour', label: t('settings.rangeHour') },
     { value: 'day', label: t('settings.rangeDay') },
@@ -112,6 +116,15 @@
   <h2>{t('settings.browsingData')}</h2>
   <SettingRow title={t('settings.clearBrowsingData')} hint={t('settings.clearBrowsingDataRowHint')}>
     <Button variant="tonal" onclick={openClear}>{t('settings.clearDataEllipsis')}</Button>
+  </SettingRow>
+  <SettingRow title={t('settings.keepHistory')} hint={t('settings.keepHistoryHint')}>
+    <Select
+      controlled
+      aria-label={t('settings.keepHistory')}
+      options={historyOptions}
+      value={values.historyMonths}
+      onchange={(value) => update({ historyMonths: value })}
+    />
   </SettingRow>
   <SettingRow title={t('settings.clearOnExit')} hint={t('settings.clearOnExitHint')}>
     <Switch

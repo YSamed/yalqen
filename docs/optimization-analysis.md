@@ -872,7 +872,7 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 | Kanıt | `app/widevine.ts` → `widevineReady`: CDM kurulu değilse pencereler `components.whenReady()` sonucunu en çok 3 sn bekler. İndirme başarısız olursa (Google sunucularını engelleyen ağ, çevrimdışı) bu her açılışta tekrarlanır. |
 | Ölçüm | Bu makinede `app-ready → stores-loaded` 1.2 sn (CDM kuruluyken ~30 ms). |
 | Seçenek | Önceki açılışta indirme başarısız olduysa beklememek; indirme arka planda sürer, DRM'li sayfa CDM gelince yenilenir. |
-| Durum | Açık (ürün kararı) |
+| Durum | Uygulandı: boşa beklenen açılış `widevine-missing` işareti bırakır, sonrakiler beklemez. Asılı bağlantıda macOS'ta ilk açılış 3110 ms, ikinci 60 ms. |
 
 #### Doğrulananlar
 
@@ -918,3 +918,15 @@ Engelleyicinin kendisi ucuz. Asıl maliyet, `webRequest` dinleyicilerinin her is
 - **Yanıt aşamalarını eşzamanlı çalıştırmak.** JS tarafı yanıt başına 0.5 → 0.1 µs; 900 istekte 0.4 ms. Karmaşıklığa değmez.
 - **YouTube betiklerini tek çağrıda birleştirmek.** Ghostery'nin kendi kodunu yeniden yazmayı gerektirir; kazanç sayfa başına birkaç ms ile sınırlı.
 - **Görünüm kuralı gözlemcisi.** Ghostery değişiklikleri zaten topluyor ve bilinen sınıf ve kimlikleri tekrar sormuyor.
+
+### 2026-12-16: Geçmiş SQLite'a taşındı
+
+#### OPT-37: 5.000 ziyaret sınırı kalktı, adres çubuğu hızı korundu
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `library/history.ts` 5.000 ziyaretten eskisini siliyordu. Her değişiklikten sonra da bütün öneri dizini yeniden kuruluyordu. |
+| Değişiklik | Geçmiş `history.db` dosyasında (`node:sqlite`) durur. Çağıran yerler yalnız gereken satırları ister. Adres çubuğu en yeni 20.000 sayfayı bellekte tutar ve bir ziyaret yalnız kendi sayfasını günceller. |
+| Ölçüm | `scripts/bench-backend.mjs --omnibox`, Electron'un Node'u ile, tuş başına p95. 5.000 ziyaret: 0,18 → 0,18 ms. 50.000: 1,4 ms. 500.000: 1,5 ms. Eski dizin sınırsız olsaydı sırasıyla 1,3 ve 16,5 ms olurdu. 2 ms eşiği aşılmadığı için worker eklenmedi. |
+| Yavaş yollar | 50.000 ziyarette: eklenti araması 25 ms, eşleşmeyen geçmiş araması 10 ms, bütün geçmişi silme 105 ms. Eski dosyanın tek seferlik taşınması 5.000 ziyarette 34 ms. |
+| Durum | Uygulandı |

@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { ImportSource } from './browser-import.js';
-import { JsonFile } from '../storage/json-file.js';
+import { JsonFile, readSaved } from '../storage/json-file.js';
 import { LOCAL_SCHEME } from '../pages/local-pages.js';
 import { searchKey } from '../address-bar/suggestions.js';
 
@@ -74,52 +73,50 @@ export class BookmarkStore {
   constructor(directory: string) {
     this.file = path.join(directory, 'bookmarks.json');
     this.json = new JsonFile(this.file, 'bookmarks');
-    try {
-      const data = JSON.parse(fs.readFileSync(this.file, 'utf8')) as SavedBookmarks;
-      if (data.version !== 1 && data.version !== 2) return;
-      const seenFolders = new Set<string>();
-      this.folderList = (Array.isArray(data.folders) ? data.folders : [])
-        .filter(
-          (folder) =>
-            typeof folder?.id === 'string' &&
-            folder.id.length > 0 &&
-            !seenFolders.has(folder.id) &&
-            typeof folder.title === 'string' &&
-            Number.isFinite(folder.createdAt) &&
-            !!seenFolders.add(folder.id),
-        )
-        .map((folder) => ({ ...folder, parentId: typeof folder.parentId === 'string' ? folder.parentId : null }));
-      const folderIds = new Set(this.folderList.map((folder) => folder.id));
-      for (const folder of this.folderList) {
-        if (!folderIds.has(folder.parentId ?? '') || folder.parentId === folder.id) folder.parentId = null;
-      }
-      const byId = new Map(this.folderList.map((folder) => [folder.id, folder]));
-      for (const folder of this.folderList) {
-        const ancestors = new Set([folder.id]);
-        let parent = folder.parentId;
-        while (parent) {
-          if (ancestors.has(parent) || ancestors.size >= MAX_FOLDER_DEPTH) {
-            folder.parentId = null;
-            break;
-          }
-          ancestors.add(parent);
-          parent = byId.get(parent)?.parentId ?? null;
+    const data = readSaved<SavedBookmarks>(this.file, ({ version }) => version === 1 || version === 2);
+    if (!data) return;
+    const seenFolders = new Set<string>();
+    this.folderList = (Array.isArray(data.folders) ? data.folders : [])
+      .filter(
+        (folder) =>
+          typeof folder?.id === 'string' &&
+          folder.id.length > 0 &&
+          !seenFolders.has(folder.id) &&
+          typeof folder.title === 'string' &&
+          Number.isFinite(folder.createdAt) &&
+          !!seenFolders.add(folder.id),
+      )
+      .map((folder) => ({ ...folder, parentId: typeof folder.parentId === 'string' ? folder.parentId : null }));
+    const folderIds = new Set(this.folderList.map((folder) => folder.id));
+    for (const folder of this.folderList) {
+      if (!folderIds.has(folder.parentId ?? '') || folder.parentId === folder.id) folder.parentId = null;
+    }
+    const byId = new Map(this.folderList.map((folder) => [folder.id, folder]));
+    for (const folder of this.folderList) {
+      const ancestors = new Set([folder.id]);
+      let parent = folder.parentId;
+      while (parent) {
+        if (ancestors.has(parent) || ancestors.size >= MAX_FOLDER_DEPTH) {
+          folder.parentId = null;
+          break;
         }
+        ancestors.add(parent);
+        parent = byId.get(parent)?.parentId ?? null;
       }
-      this.bookmarkList = (Array.isArray(data.bookmarks) ? data.bookmarks : [])
-        .filter(
-          (bookmark) =>
-            typeof bookmark?.id === 'string' &&
-            typeof bookmark.title === 'string' &&
-            typeof bookmark.url === 'string' &&
-            canBookmark(bookmark.url) &&
-            Number.isFinite(bookmark.createdAt),
-        )
-        .map((bookmark) => ({
-          ...bookmark,
-          folderId: folderIds.has(bookmark.folderId ?? '') ? bookmark.folderId : null,
-        }));
-    } catch {}
+    }
+    this.bookmarkList = (Array.isArray(data.bookmarks) ? data.bookmarks : [])
+      .filter(
+        (bookmark) =>
+          typeof bookmark?.id === 'string' &&
+          typeof bookmark.title === 'string' &&
+          typeof bookmark.url === 'string' &&
+          canBookmark(bookmark.url) &&
+          Number.isFinite(bookmark.createdAt),
+      )
+      .map((bookmark) => ({
+        ...bookmark,
+        folderId: folderIds.has(bookmark.folderId ?? '') ? bookmark.folderId : null,
+      }));
   }
 
   folders(): BookmarkFolder[] {
@@ -179,7 +176,9 @@ export class BookmarkStore {
   remove(id: string): void {
     const before = this.bookmarkList.length;
     this.bookmarkList = this.bookmarkList.filter((bookmark) => bookmark.id !== id);
-    if (this.bookmarkList.length !== before) this.save();
+    if (this.bookmarkList.length === before) return;
+    this.json.forgetCopies();
+    this.save();
   }
 
   rename(id: string, title: string): void {
@@ -223,6 +222,7 @@ export class BookmarkStore {
     const before = this.bookmarkList.length;
     this.bookmarkList = this.bookmarkList.filter((bookmark) => !chosen.has(bookmark.id));
     if (before === this.bookmarkList.length) return false;
+    this.json.forgetCopies();
     this.save();
     return true;
   }

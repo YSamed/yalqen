@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import type { WebContents } from 'electron';
 import { readingUrl, type ReadingEntry } from '../../shared/reading-list.js';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
-import { isWebUrl, type HistoryEntry } from '../library/history.js';
 import type { ReadingListStore } from '../library/reading-list.js';
 import type { SavedTab } from '../tabs/persistence.js';
 
@@ -28,7 +27,7 @@ const DATA_TYPES = [...Object.keys(STORAGE_TYPES), ...LIBRARY_TYPES, 'cache', ..
 export interface BrowserApiHost {
   closedTabs(): readonly SavedTab[];
   reopenClosed(sessionId: string | null): WebContents | null;
-  history(): readonly HistoryEntry[];
+  topSites(limit: number): { url: string; title: string }[];
   readingList: ReadingListStore;
   readingListChanged(): void;
   searchUrl(text: string): string;
@@ -61,24 +60,6 @@ export function closedSessions(tabs: readonly SavedTab[], seesUrls: boolean, max
         ...(seesUrls ? { url: tab.url, title: tab.title, favIconUrl: tab.faviconUrl ?? undefined } : {}),
       },
     }));
-}
-
-export function topSites(entries: readonly HistoryEntry[], max = MAX_TOP_SITES): { url: string; title: string }[] {
-  const sites = new Map<string, { title: string; count: number; last: number }>();
-  for (const entry of entries) {
-    if (!isWebUrl(entry.url)) continue;
-    const site = sites.get(entry.url) ?? { title: entry.title, count: 0, last: 0 };
-    site.count += 1;
-    if (entry.visitedAt >= site.last) {
-      site.last = entry.visitedAt;
-      site.title = entry.title || site.title;
-    }
-    sites.set(entry.url, site);
-  }
-  return [...sites]
-    .sort(([, a], [, b]) => b.count - a.count || b.last - a.last)
-    .slice(0, max)
-    .map(([url, { title }]) => ({ url, title }));
 }
 
 // shortcut: Yalqen keeps no edit time, so lastUpdateTime is the time the entry was added.
@@ -170,7 +151,7 @@ export class ExtensionBrowserApis {
     context: { seesUrls: boolean; tab(contents: WebContents): unknown },
   ): unknown {
     if (namespace === 'sessions') return this.sessions(method, args, context);
-    if (namespace === 'topSites' && method === 'get') return topSites(this.host.history());
+    if (namespace === 'topSites' && method === 'get') return this.host.topSites(MAX_TOP_SITES);
     if (namespace === 'readingList') return this.readingList(method, args);
     if (namespace === 'browsingData') return this.browsingData(method, args);
     throw new Error(`Unsupported ${namespace} method`);

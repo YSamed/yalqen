@@ -327,8 +327,9 @@ test('promoting hands the loaded view to a tab with its privacy and drops the pe
   assert.equal(views.page.webContents.isDestroyed(), false);
   assert.equal(views.page.webContents.count('before-input-event'), 0);
   assert.equal(calls.promoted.length, 1);
-  const { view, ...page } = calls.promoted[0];
+  const { view, activatedAt, ...page } = calls.promoted[0];
   assert.equal(view, views.page);
+  assert.ok(activatedAt > 0);
   assert.deepEqual(page, {
     url: 'https://example.com/',
     title: 'Example',
