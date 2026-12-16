@@ -1,5 +1,7 @@
 import { BaseWindow, type WebContentsView } from 'electron';
+import { PEEK_HEADER } from '../../shared/link-peek.js';
 import type { PeekColors } from '../../shared/types.js';
+import { IS_MAC } from '../platform.js';
 import { LinkPeek, type PeekedPage, type WindowOpener } from './link-peek.js';
 import { themeNativeTitleBar } from './native-title-bar.js';
 
@@ -24,6 +26,7 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
     minHeight: 400,
     title: 'Yalqen',
     icon: host.icon,
+    ...(IS_MAC && { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: (PEEK_HEADER - 14) / 2 } }),
   });
   themeNativeTitleBar(window);
   const peek = new LinkPeek({

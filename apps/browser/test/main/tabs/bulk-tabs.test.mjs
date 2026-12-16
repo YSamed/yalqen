@@ -192,6 +192,29 @@ test('tab menu exposes duplicate and disables bulk operations without eligible t
   assert.deepEqual(called, ['duplicate', 'others']);
 });
 
+test('tab menu offers unloading the selected tabs', () => {
+  i18n.setLocale('tr');
+  const called = [];
+  const noop = () => {};
+  const menu = menus.tabMenuTemplate(
+    { pinned: false, isPrivate: false, url: 'https://example.com/', live: true },
+    false,
+    {
+      togglePin: noop,
+      toggleMute: noop,
+      discard: noop,
+      close: noop,
+      duplicate: noop,
+      closeOthers: noop,
+      closeRight: noop,
+      discardSelected: () => called.push('unload'),
+    },
+    { others: true, right: true, selected: 2 },
+  );
+  menu.find(({ label }) => label === 'Seçilenleri bellekten çıkar').click();
+  assert.deepEqual(called, ['unload']);
+});
+
 test('selected tabs close atomically, retain nonselected tabs and leave private data out of history', async () => {
   const manager = fixture();
   manager.tabs.at(-1).isPrivate = true;

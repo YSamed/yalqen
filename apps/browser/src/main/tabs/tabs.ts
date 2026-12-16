@@ -1036,6 +1036,10 @@ export class TabManager {
     this.changed(true);
   }
 
+  discardSelected(): void {
+    for (const id of this.selectedTabIds) this.discard(id);
+  }
+
   toggleSelectedPin(): void {
     const selected = this.tabs.filter((tab) => this.selected.has(tab.id));
     const pin = !selected.every((tab) => tab.pinnedUrl);

@@ -190,6 +190,7 @@
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header
+    class:titlebar={docked && IS_MAC}
     style:height="{PEEK_HEADER}px"
     bind:this={header}
     onpointerdown={(event) => startDrag(event, null)}
@@ -372,6 +373,11 @@
     box-sizing: border-box;
     padding: 0 8px;
     user-select: none;
+  }
+
+  header.titlebar {
+    padding-left: 78px;
+    -webkit-app-region: drag;
   }
 
   .card:not(.docked) header {
