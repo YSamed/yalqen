@@ -1,19 +1,12 @@
 import { displayHost } from '../../shared/hosts.js';
 import type { AddressSuggestion } from '../../shared/types.js';
 
-export interface Visit {
-  title: string;
-  url: string;
-  visitedAt: number;
-  faviconUrl?: string;
-}
-
 interface PageTextSource {
   title: string;
   url: string;
 }
 
-interface IndexedPage {
+export interface IndexedPage {
   url: string;
   title: string;
   address: string;
@@ -29,11 +22,13 @@ interface VisitText {
   address: string;
   name: string;
   words: string[];
-  host?: string;
 }
 
+// Accents, dots and letter widths do not matter in a search: "sirket" finds "Şirket".
 export function searchKey(text: string): string {
-  return text.toLowerCase().replace(/i\u0307|ı/g, 'i');
+  const lower = text.toLowerCase();
+  if (!/[^ -~]/.test(lower)) return lower;
+  return lower.normalize('NFKD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 }
 
 const pageTexts = new WeakMap<PageTextSource, VisitText>();
@@ -49,8 +44,8 @@ function textOf(page: PageTextSource): VisitText {
 }
 
 export interface HistoryIndex {
-  pages: readonly IndexedPage[];
-  favicons: ReadonlyMap<string, string>;
+  pages: Iterable<IndexedPage>;
+  favicons: Pick<ReadonlyMap<string, string>, 'get'>;
 }
 
 interface SuggestionSources {
@@ -97,31 +92,9 @@ function matchCachedScore(term: string, page: PageTextSource): number {
   return matchText(term, address, name, words);
 }
 
-export function indexHistory(history: readonly Visit[]): HistoryIndex {
-  const pages = new Map<string, IndexedPage>();
-  const favicons = new Map<string, string>();
-  for (const visit of history) {
-    const seen = pages.get(visit.url);
-    if (seen) {
-      seen.visits++;
-    } else {
-      const { address, name, words } = textOf(visit);
-      pages.set(visit.url, {
-        url: visit.url,
-        title: visit.title,
-        address,
-        name,
-        words,
-        visits: 1,
-        lastVisit: visit.visitedAt,
-      });
-    }
-    if (!visit.faviconUrl) continue;
-    const text = textOf(visit);
-    const host = (text.host ??= displayHost(visit.url));
-    if (host && !favicons.has(host)) favicons.set(host, visit.faviconUrl);
-  }
-  return { pages: [...pages.values()], favicons };
+export function indexPage(url: string, title: string, visits: number, lastVisit: number): IndexedPage {
+  const name = searchKey(title);
+  return { url, title, address: bareUrl(url), name, words: wordsOf(name), visits, lastVisit };
 }
 
 interface Candidate extends AddressSuggestion {

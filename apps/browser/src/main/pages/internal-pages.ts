@@ -4,12 +4,11 @@ import { protocol, type Session } from 'electron';
 import { getLocale, t, type MessageKey } from '../../shared/i18n.js';
 import { INTERNAL_SCHEME } from '../../shared/types.js';
 import { LOCAL_SCHEME } from './local-pages.js';
-import type { HistoryEntry } from '../library/history.js';
 import { serveArchive } from './archive-page.js';
 import type { SavedTab } from '../tabs/persistence.js';
 import { serveBookmarks, type BookmarksPageAssets } from './bookmarks-page.js';
 import { serveDownloads, type DownloadsPageAssets, type DownloadsPageSource } from './downloads-page.js';
-import { serveHistory, type PhoneTabs } from './history-page.js';
+import { serveHistory, type HistorySource, type PhoneTabs } from './history-page.js';
 import { escapeHtml, fillSlot } from './html.js';
 import { serveNewTab, type NewTabAssets, type NewTabSources } from './new-tab-page.js';
 import { htmlResponse, notFound, scriptResponse } from './responses.js';
@@ -48,7 +47,7 @@ interface InternalPageFiles {
 }
 
 interface InternalPageSources extends NewTabSources {
-  visits: (query: string) => HistoryEntry[];
+  history: HistorySource;
   phone: () => PhoneTabs;
   archived?: () => readonly SavedTab[];
   downloads: DownloadsPageSource;
@@ -153,7 +152,7 @@ export function serveInternalPages(session: Session, pages: InternalPages, sourc
       case 'downloads':
         return serveDownloads(url, pages.downloads, sources.downloads, request.signal);
       case 'history':
-        return serveHistory(url, pages.history, sources.visits, sources.phone());
+        return serveHistory(url, pages.history, sources.history, sources.phone());
       case 'archive':
         return serveArchive(url, pages.archive, sources.archived?.() ?? []);
       case 'bookmarks':

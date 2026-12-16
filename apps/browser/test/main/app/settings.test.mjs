@@ -20,6 +20,7 @@ test('unknown or mistyped fields fall back', () => {
       sidebarWidgets: 'media',
       discardAfterMinutes: 45,
       autoArchiveHours: 5,
+      historyMonths: 3,
       adBlocking: 'no',
       threatProtection: 'yes',
       httpsOnly: 'yes',
@@ -56,6 +57,7 @@ test('unknown or mistyped fields fall back', () => {
       sidebarFooterItems: ['spaces', 'downloads', 'screenshot'],
       discardAfterMinutes: 30,
       autoArchiveHours: 0,
+      historyMonths: 12,
       adBlocking: true,
       threatProtection: true,
       adBlockExceptions: [],
@@ -226,6 +228,7 @@ test('updates keep valid fields and persist', () => {
       panelCollapsed: true,
       discardAfterMinutes: 0,
       autoArchiveHours: 24,
+      historyMonths: 0,
       adBlocking: false,
       httpsOnly: true,
       blockThirdPartyCookies: true,
@@ -244,6 +247,7 @@ test('updates keep valid fields and persist', () => {
     assert.equal(reloaded.panelCollapsed, true);
     assert.equal(reloaded.discardAfterMinutes, 0);
     assert.equal(reloaded.autoArchiveHours, 24);
+    assert.equal(reloaded.historyMonths, 0);
     assert.equal(reloaded.adBlocking, false);
     assert.equal(reloaded.httpsOnly, true);
     assert.equal(reloaded.blockThirdPartyCookies, true);

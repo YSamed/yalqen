@@ -50,18 +50,25 @@ test('history and finished downloads are cleared from a point in time', () => {
         { id: 'o', url: 'https://old.com/', title: 'Old', visitedAt: 10 },
       ]),
     );
-    const visits = new history.HistoryStore(dir);
+    let visits = new history.HistoryStore(dir);
+    const reopen = () => {
+      visits.close();
+      return (visits = new history.HistoryStore(dir));
+    };
     visits.clearSince(15);
     assert.deepEqual(
-      visits.list().map((entry) => entry.id),
-      ['o'],
+      visits.list().map((entry) => entry.title),
+      ['Old'],
     );
     assert.deepEqual(
-      new history.HistoryStore(dir).list().map((entry) => entry.id),
-      ['o'],
+      reopen()
+        .list()
+        .map((entry) => entry.title),
+      ['Old'],
     );
     visits.clearSince(0);
-    assert.deepEqual(new history.HistoryStore(dir).list(), []);
+    assert.deepEqual(reopen().list(), []);
+    visits.close();
 
     const list = new downloads.DownloadStore(dir);
     const base = { url: 'https://a.com/f', savePath: '/tmp/f', receivedBytes: 1, totalBytes: 1 };

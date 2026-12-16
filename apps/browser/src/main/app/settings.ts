@@ -7,7 +7,12 @@ import type {
   ThemeSource,
 } from '../../shared/types.js';
 import type { AgentActionPolicy } from '../../shared/agent.js';
-import { DEFAULT_SIDEBAR_FOOTER_ITEMS, sanitizeSidebarFooterItems, DEFAULT_ZOOM_FACTORS } from '../../shared/types.js';
+import {
+  DEFAULT_SIDEBAR_FOOTER_ITEMS,
+  HISTORY_MONTHS,
+  sanitizeSidebarFooterItems,
+  DEFAULT_ZOOM_FACTORS,
+} from '../../shared/types.js';
 import { sanitizeStartupUrls } from '../../shared/startup-pages.js';
 import { sanitizeSpaceRules } from '../../shared/space-rules.js';
 import { sanitizeSidebarWidgets } from '../../shared/sidebar-widgets.js';
@@ -48,6 +53,7 @@ const DEFAULTS: Settings = {
   sidebarFooterItems: [...DEFAULT_SIDEBAR_FOOTER_ITEMS],
   discardAfterMinutes: DEFAULT_DISCARD_AFTER_MINUTES,
   autoArchiveHours: 0,
+  historyMonths: HISTORY_MONTHS[0],
   adBlocking: true,
   threatProtection: true,
   adBlockExceptions: [],
@@ -139,6 +145,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     sidebarFooterItems,
     discardAfterMinutes,
     autoArchiveHours,
+    historyMonths,
     adBlocking,
     threatProtection,
     adBlockExceptions,
@@ -215,6 +222,9 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     sidebarFooterItems: sanitizeSidebarFooterItems(sidebarFooterItems, base.sidebarFooterItems),
     discardAfterMinutes: isDiscardAfterMinutes(discardAfterMinutes) ? discardAfterMinutes : base.discardAfterMinutes,
     autoArchiveHours: isAutoArchiveHours(autoArchiveHours) ? autoArchiveHours : base.autoArchiveHours,
+    historyMonths: (HISTORY_MONTHS as readonly unknown[]).includes(historyMonths)
+      ? (historyMonths as number)
+      : base.historyMonths,
     adBlocking: typeof adBlocking === 'boolean' ? adBlocking : base.adBlocking,
     threatProtection: typeof threatProtection === 'boolean' ? threatProtection : base.threatProtection,
     adBlockExceptions: Array.isArray(adBlockExceptions)

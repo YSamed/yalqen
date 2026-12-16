@@ -21,24 +21,31 @@ const {
   suggestedFilename,
 } = library;
 
-const visit = (id, url, visitedAt, title = url) => ({ id, url, title, visitedAt });
-
 test('history search groups visits by url inside the time range', () => {
-  const all = [
-    visit('c', 'https://a.test/', 300),
-    visit('b', 'https://b.test/', 200),
-    visit('a', 'https://a.test/', 100),
-  ];
-  assert.deepEqual(searchHistory(all, all, { startTime: 0 }, 1000), [
-    { id: 'c', url: 'https://a.test/', title: 'https://a.test/', lastVisitTime: 300, visitCount: 2, typedCount: 0 },
-    { id: 'b', url: 'https://b.test/', title: 'https://b.test/', lastVisitTime: 200, visitCount: 1, typedCount: 0 },
-  ]);
-  assert.deepEqual(
-    searchHistory(all, all, { startTime: 150, endTime: 250 }, 1000).map((item) => item.id),
-    ['b'],
-  );
-  assert.equal(searchHistory(all, all, {}, 250 + 24 * 60 * 60 * 1000).length, 1);
-  assert.equal(searchHistory(all, all, { startTime: 0, maxResults: 1 }, 1000).length, 1);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const history = new historyModule.HistoryStore(directory);
+  try {
+    for (const [url, visitedAt] of [
+      ['https://a.test/', 100],
+      ['https://b.test/', 200],
+      ['https://a.test/', 300],
+    ])
+      history.importVisits([{ url, title: url, visitedAt }]);
+    const search = (query, now = 1000) => searchHistory(history, query, now);
+    assert.deepEqual(search({ startTime: 0 }), [
+      { id: '3', url: 'https://a.test/', title: 'https://a.test/', lastVisitTime: 300, visitCount: 2, typedCount: 0 },
+      { id: '2', url: 'https://b.test/', title: 'https://b.test/', lastVisitTime: 200, visitCount: 1, typedCount: 0 },
+    ]);
+    assert.deepEqual(
+      search({ startTime: 150, endTime: 250 }).map(({ url }) => url),
+      ['https://b.test/'],
+    );
+    assert.equal(search({}, 250 + 24 * 60 * 60 * 1000).length, 1);
+    assert.equal(search({ startTime: 0, maxResults: 1 }).length, 1);
+  } finally {
+    history.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('bookmarks form a Chrome tree under the bookmarks bar', () => {
@@ -139,8 +146,8 @@ test('extension download requests are checked before they start', () => {
 
 test('extension bookmark and history calls edit the stores and emit Chrome events', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const history = new historyModule.HistoryStore(directory);
   try {
-    const history = new historyModule.HistoryStore(directory);
     const bookmarks = new bookmarksModule.BookmarkStore(directory);
     const downloads = new downloadsModule.DownloadStore(directory);
     const downloadManager = { onChange: null, actions: () => ({}), changed() {} };
@@ -198,14 +205,15 @@ test('extension bookmark and history calls edit the stores and emit Chrome event
     assert.deepEqual(events.at(-1)[2], [{ allHistory: true, urls: [] }]);
     assert.throws(() => api.call('history', 'addUrl', [{ url: 'file:///x' }], []), /invalid/);
   } finally {
+    history.close();
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
 test('history changes made while no extension listens stay unreported, and later ones still arrive', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const history = new historyModule.HistoryStore(directory);
   try {
-    const history = new historyModule.HistoryStore(directory);
     history.visit('https://old.test/', 'Old');
     let listening = false;
     let asked = 0;
@@ -247,12 +255,14 @@ test('history changes made while no extension listens stay unreported, and later
     await settled();
     assert.deepEqual(events.at(-1), ['history.onVisitRemoved', [{ allHistory: true, urls: [] }]]);
   } finally {
+    history.close();
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
 test('extensions remove only completed download files and cannot accept dangerous downloads', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const history = new historyModule.HistoryStore(directory);
   try {
     const downloads = new downloadsModule.DownloadStore(directory);
     const file = (name) => path.join(directory, name);
@@ -277,7 +287,7 @@ test('extensions remove only completed download files and cannot accept dangerou
     const events = [];
     const api = new ExtensionLibrary(
       {
-        history: new historyModule.HistoryStore(directory),
+        history,
         bookmarks: new bookmarksModule.BookmarkStore(directory),
         downloads,
         downloadManager: { onChange: null, actions: () => ({}), changed() {} },
@@ -312,6 +322,7 @@ test('extensions remove only completed download files and cannot accept dangerou
     ]);
     await assert.rejects(remove('done.txt'), /already deleted/);
   } finally {
+    history.close();
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -310,7 +310,8 @@ Object.assign(api, {
   ];
   const sources = {
     pinned: () => [{ url: 'https://github.com/', title: 'GitHub', faviconUrl: null }],
-    visits: () => visits,
+    history: { list: () => visits, count: () => 600 },
+    phone: () => null,
     downloads: {
       list: () => [
         {
