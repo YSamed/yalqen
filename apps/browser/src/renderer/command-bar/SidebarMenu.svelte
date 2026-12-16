@@ -94,7 +94,7 @@
 
 <div class="backdrop">
   <div
-    class="panel"
+    class="panel popover-surface"
     class:tinted={menu.tint !== null}
     role="dialog"
     aria-label={menu.kind === 'chats'
@@ -146,7 +146,7 @@
   {#if flyout && !query.trim()}
     <div
       bind:clientHeight={flyoutHeight}
-      class="panel flyout"
+      class="panel flyout popover-surface"
       class:tinted={menu.tint !== null}
       role="menu"
       aria-label={flyout.kind === 'history' ? t('toolbar.history') : t('toolbar.bookmarks')}
@@ -159,7 +159,7 @@
         {#each flyoutLinks as link (link.url)}
           <button
             type="button"
-            class="item"
+            class="item menu-item"
             role="menuitem"
             onclick={() => onaction({ type: 'open-link', url: link.url })}
           >
@@ -176,7 +176,7 @@
         {#if flyoutLinks.length > 0}<div class="divider"></div>{/if}
         <button
           type="button"
-          class="item"
+          class="item menu-item"
           role="menuitem"
           onclick={() => onaction({ type: 'sidebar-command', command: flyout!.kind })}
         >
@@ -219,29 +219,14 @@
   }
 
   .panel {
-    --menu-surface: light-dark(#f7f7f8, #26282b);
-    --menu-hover: light-dark(rgb(16 18 24 / 0.06), rgb(255 255 255 / 0.08));
-    --menu-line: light-dark(rgb(16 18 24 / 0.08), rgb(255 255 255 / 0.08));
     position: absolute;
     display: flex;
     flex-direction: column;
     width: 334px;
     overflow: hidden;
     border-radius: var(--radius-2xl);
-    background: var(--menu-surface);
-    box-shadow:
-      0 0 0 0.5px light-dark(rgb(16 18 24 / 0.16), rgb(255 255 255 / 0.16)),
-      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06)),
-      0 18px 48px rgb(0 0 0 / 0.32);
     color: var(--text);
     animation: menu-in 140ms var(--ease-out);
-  }
-
-  .panel.tinted {
-    --menu-surface: light-dark(
-      color-mix(in srgb, var(--menu-tint) 6%, #f7f7f8),
-      color-mix(in srgb, var(--menu-tint) 16%, #222427)
-    );
   }
 
   .search {
@@ -293,21 +278,8 @@
   }
 
   .body :global(.item) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
     height: 37px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text);
-    font: inherit;
     font-size: var(--text-lg);
-    font-weight: var(--weight-medium);
-    text-align: left;
-    cursor: default;
   }
 
   .body :global(.item:is(:hover, :focus-visible, .open)) {

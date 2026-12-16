@@ -71,7 +71,7 @@
     <div
       bind:this={panel}
       bind:clientHeight={panelHeight}
-      class="panel"
+      class="panel popover-surface"
       class:tinted={open.tint !== null}
       role="dialog"
       aria-labelledby="site-prompt-title"
@@ -97,14 +97,14 @@
       </header>
       <div class="divider"></div>
       {#each open.actions as action, index (action.id)}
-        <button type="button" class="item" class:default={index === 0} onclick={() => answer(action.id)}>
+        <button type="button" class="item menu-item" class:default={index === 0} onclick={() => answer(action.id)}>
           <span class="icon"><Icon name={action.icon} /></span>
           <span class="label">{action.label}</span>
         </button>
       {/each}
       {#if open.settingsLabel}
         <div class="divider"></div>
-        <button type="button" class="item" onclick={() => api.openSettings()}>
+        <button type="button" class="item menu-item" onclick={() => api.openSettings()}>
           <span class="icon"><Icon name="sliders" /></span>
           <span class="label">{open.settingsLabel}</span>
           <span class="trail"><Icon name="forward" size={14} /></span>

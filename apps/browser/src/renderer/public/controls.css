@@ -470,3 +470,39 @@ input[type='radio'] {
     --control-press: 0ms;
   }
 }
+
+/* Floating surface shared by the menus, command bar, site prompts, confirm dialog, autofill picker and find bar.
+   --menu-surface, --menu-hover and --menu-line stay as names so rows and dividers inside can read them. */
+.popover-surface {
+  --menu-surface: var(--popover-surface);
+  --menu-hover: var(--popover-hover);
+  --menu-line: var(--popover-line);
+  border-radius: var(--radius-2xl);
+  background: var(--menu-surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+}
+
+.popover-surface.tinted {
+  --menu-surface: light-dark(
+    color-mix(in srgb, var(--menu-tint) 6%, #f7f7f8),
+    color-mix(in srgb, var(--menu-tint) 16%, #222427)
+  );
+}
+
+/* One row in a popover menu: icon, label, trailing hint. The menu sets the row height and text size. */
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: default;
+}
