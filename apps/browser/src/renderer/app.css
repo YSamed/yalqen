@@ -16,15 +16,11 @@
   --badge: var(--bg);
   --rim: none;
 
-  --radius: 10px;
-  --chrome-control-size: 34px;
-  --font:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Inter',
-    'Helvetica Neue', sans-serif;
-  --font-size: 13px;
-  --font-size-small: 11px;
-  --transition: 120ms ease-out;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --radius: var(--radius-lg);
+  --chrome-control-size: var(--control-lg);
+  --font-size: var(--text-md);
+  --font-size-small: var(--text-xs);
+  --transition: var(--duration-fast) ease-out;
 
   color-scheme: light;
 }

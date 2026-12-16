@@ -1,13 +1,7 @@
 :root {
-  --control-sm: 22px;
-  --control-md: 28px;
-  --control-lg: 34px;
-  --field-md: 40px;
-  --field-lg: 52px;
-  --radius-pill: 999px;
-  --radius-control: 8px;
-  --control-transition: 120ms ease-out;
-  --control-press: 160ms var(--ease-out, ease-out);
+  --radius-control: var(--radius-md);
+  --control-transition: var(--duration-fast) ease-out;
+  --control-press: var(--duration-base) var(--ease-out, ease-out);
 }
 
 .icon-btn,
