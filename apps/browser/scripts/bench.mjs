@@ -5,8 +5,9 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { mainModule } from './main-module.mjs';
 
 const require = createRequire(import.meta.url);
 const electron = require('electron');
@@ -115,10 +116,15 @@ function seedSession(urls) {
   return { version: 2, windows: [{ activeTabId: tabs[0]?.id ?? null, tabs }] };
 }
 
-function writeProfile(profile, { adBlocking, history, sessionUrls }) {
+async function writeProfile(profile, appDir, { adBlocking, history, sessionUrls }) {
   const write = (name, data) => fs.writeFileSync(path.join(profile, name), JSON.stringify(data));
   write('settings.json', { version: 1, adBlocking, startupBehavior: 'restore' });
   write('history.json', seedHistory(history));
+  // Without this the first start also moves the file into the database, which users meet only once.
+  const { HistoryStore } = (
+    await import(pathToFileURL(mainModule(path.join(appDir, 'dist/main'), 'library/history.js')))
+  ).default;
+  if (HistoryStore.prototype.close) new HistoryStore(profile).close();
   if (sessionUrls.length > 0) write('tabs.json', seedSession(sessionUrls));
   // Without the lists signature the app treats the engine as stale and rebuilds it during the run.
   if (adBlocking && engineCached()) {
@@ -171,7 +177,7 @@ function readRecords(file, session) {
 async function run({ out, session, scenario, variant, runIndex, adBlocking, history, sessionUrls, plan, appDir }) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-bench-'));
   try {
-    writeProfile(profile, { adBlocking, history, sessionUrls });
+    await writeProfile(profile, appDir, { adBlocking, history, sessionUrls });
     const result = await launch(
       {
         YALQEN_BENCH: out,

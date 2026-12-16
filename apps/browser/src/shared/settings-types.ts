@@ -32,6 +32,8 @@ export interface SettingsValues {
   sidebarFooterItems: SidebarFooterItem[];
   discardAfterMinutes: number;
   autoArchiveHours: number;
+  /** How long visits are kept; 0 keeps them forever. */
+  historyMonths: number;
   adBlocking: boolean;
   threatProtection: boolean;
   adBlockExceptions: string[];

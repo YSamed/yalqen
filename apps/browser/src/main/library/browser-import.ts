@@ -9,7 +9,7 @@ import {
   type ImportedBookmark,
   type ImportedBookmarkFolder,
 } from './bookmarks.js';
-import { isWebUrl, MAX_VISITS, type HistoryStore, type ImportedVisit } from './history.js';
+import { isWebUrl, type HistoryStore, type ImportedVisit } from './history.js';
 import { t } from '../../shared/i18n.js';
 import type { BrowserImportResult } from '../../shared/types.js';
 import type { WorkspaceStore } from './workspaces.js';
@@ -424,6 +424,8 @@ export async function importBookmarkFile(
   return { ...added, skipped: parsed.skipped + parsed.bookmarks.length - added.bookmarks };
 }
 
+// shortcut: an import writes in one go and stops the window for about a second at this size; import in parts to raise it.
+export const MAX_IMPORTED_VISITS = 50_000;
 const CHROMIUM_HISTORY_QUERY =
   'SELECT url, title, last_visit_time FROM urls WHERE hidden = 0 ORDER BY last_visit_time DESC, rowid';
 
@@ -456,10 +458,10 @@ function newestWebVisits<Row extends { url?: unknown; title?: unknown }>(
   let heap = false;
   let order = 0;
   for (const row of rows) {
-    if (sourceOrder === 'newest-first' && newest.length === MAX_VISITS) break;
+    if (sourceOrder === 'newest-first' && newest.length === MAX_IMPORTED_VISITS) break;
     const time = visitedAt(row);
     if (time === null) continue;
-    if (newest.length === MAX_VISITS) {
+    if (newest.length === MAX_IMPORTED_VISITS) {
       if (!heap) {
         for (let index = Math.floor(newest.length / 2) - 1; index >= 0; index--) siftDown(index);
         heap = true;
@@ -472,7 +474,7 @@ function newestWebVisits<Row extends { url?: unknown; title?: unknown }>(
       visit: { url, title: typeof row.title === 'string' ? row.title : '', visitedAt: time },
       order: order++,
     };
-    if (newest.length < MAX_VISITS) {
+    if (newest.length < MAX_IMPORTED_VISITS) {
       newest.push(candidate);
       continue;
     }

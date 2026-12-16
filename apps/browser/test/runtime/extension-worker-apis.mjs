@@ -14,6 +14,7 @@ import downloadManagerModule from '../../dist/main/library/download-manager.js';
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-worker-apis-')));
 app.setPath('userData', path.join(profile, 'profile'));
 const windows = [];
+let history;
 const deadline = setTimeout(() => app.exit(1), 30000);
 const server = http.createServer((req, res) => {
   if (req.url === '/file') {
@@ -149,7 +150,7 @@ app
       parentOf: () => undefined,
       onStateChange() {},
     });
-    const history = new historyModule.HistoryStore(library);
+    history = new historyModule.HistoryStore(library);
     bridge.attachLibrary({
       history,
       bookmarks: new bookmarksModule.BookmarkStore(library),
@@ -358,6 +359,7 @@ app
 
 registerBeforeQuit(() => {
   clearTimeout(deadline);
+  history?.close();
   server.close();
   for (const w of windows) if (!w.isDestroyed()) w.destroy();
 });

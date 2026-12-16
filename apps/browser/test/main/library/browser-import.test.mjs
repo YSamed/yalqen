@@ -16,6 +16,7 @@ const {
   chromiumProfiles,
   firefoxProfiles,
   firefoxTimeToUnixMs,
+  MAX_IMPORTED_VISITS,
   historyImportMenu,
   importableBrowsers,
   importBrowser,
@@ -33,7 +34,13 @@ const {
   parseFirefoxProfiles,
   webkitTimeToUnixMs,
 } = browserImport;
-const { HistoryStore, MAX_VISITS } = historyModule;
+const { HistoryStore } = historyModule;
+const openStores = [];
+const openHistory = (dir) => {
+  const store = new HistoryStore(path.join(dir, 'yalqen'));
+  openStores.push(store);
+  return store;
+};
 
 const NEW_YEAR = Date.UTC(2024, 0, 1);
 const NEW_YEAR_WEBKIT = '13348540800000000';
@@ -54,6 +61,7 @@ async function withDir(run) {
   try {
     await run(dir);
   } finally {
+    for (const store of openStores.splice(0)) store.close();
     await fs.promises.rm(dir, { recursive: true, force: true, retryDelay: 250, maxRetries: 20 });
   }
 }
@@ -237,22 +245,24 @@ test('Chromium history rows become web visits, newest first', () => {
   );
 });
 
-test('only the most recent visits up to the history cap are imported', () => {
-  const rows = Array.from({ length: MAX_VISITS + 10 }, (_, index) =>
+test('only the most recent visits up to the import cap are imported', () => {
+  const rows = Array.from({ length: MAX_IMPORTED_VISITS + 10 }, (_, index) =>
     visitRow(`https://site.example/${index}`, BigInt(NEW_YEAR_WEBKIT) + BigInt(index) * 1000n),
   );
   const visits = parseChromiumHistory(rows);
-  assert.equal(visits.length, MAX_VISITS);
+  assert.equal(visits.length, MAX_IMPORTED_VISITS);
   assert.deepEqual(visits[0], {
-    url: `https://site.example/${MAX_VISITS + 9}`,
+    url: `https://site.example/${MAX_IMPORTED_VISITS + 9}`,
     title: 'Sayfa',
-    visitedAt: NEW_YEAR + MAX_VISITS + 9,
+    visitedAt: NEW_YEAR + MAX_IMPORTED_VISITS + 9,
   });
   assert.equal(visits.at(-1).url, 'https://site.example/10');
 });
 
 test('streamed history keeps the newest valid rows and preserves source order at the cap', () => {
-  const rows = Array.from({ length: MAX_VISITS + 1 }, (_, index) => visitRow(`https://same-time.example/${index}`));
+  const rows = Array.from({ length: MAX_IMPORTED_VISITS + 1 }, (_, index) =>
+    visitRow(`https://same-time.example/${index}`),
+  );
   rows.push(
     visitRow('chrome://invalid/', BigInt(NEW_YEAR_WEBKIT) + 9000n),
     visitRow('https://no-time.example/', 0n),
@@ -264,14 +274,14 @@ test('streamed history keeps the newest valid rows and preserves source order at
     yield* rows;
   };
   const visits = parseChromiumHistory(stream());
-  assert.equal(visits.length, MAX_VISITS);
+  assert.equal(visits.length, MAX_IMPORTED_VISITS);
   assert.deepEqual(
     visits.slice(0, 3).map(({ url }) => url),
     ['https://latest.example/', 'https://middle.example/', 'https://newer.example/'],
   );
   assert.deepEqual(
     visits.slice(3).map(({ url }) => url),
-    rows.slice(0, MAX_VISITS - 3).map(({ url }) => url),
+    rows.slice(0, MAX_IMPORTED_VISITS - 3).map(({ url }) => url),
   );
   assert.deepEqual(
     parseFirefoxHistory(
@@ -287,7 +297,7 @@ test('streamed history keeps the newest valid rows and preserves source order at
 });
 
 test('unsorted streamed histories match the newest visits selected from the complete source', () => {
-  const rows = Array.from({ length: MAX_VISITS * 4 }, (_, index) => ({
+  const rows = Array.from({ length: MAX_IMPORTED_VISITS * 4 }, (_, index) => ({
     url: `https://site.example/${index}`,
     title: `Visit ${index}`,
     last_visit_time: BigInt(NEW_YEAR_WEBKIT) + BigInt(((index * 7919) % 1000) * 1000),
@@ -295,14 +305,14 @@ test('unsorted streamed histories match the newest visits selected from the comp
   const expected = rows
     .map(({ url, title, last_visit_time }) => ({ url, title, visitedAt: webkitTimeToUnixMs(last_visit_time) }))
     .sort((a, b) => b.visitedAt - a.visitedAt)
-    .slice(0, MAX_VISITS);
+    .slice(0, MAX_IMPORTED_VISITS);
   assert.deepEqual(parseChromiumHistory(rows[Symbol.iterator]()), expected);
 });
 
 test('newest-first history stops reading once the cap is filled', () => {
   let read = 0;
   function* rows() {
-    for (let index = 0; index < MAX_VISITS * 3; index++) {
+    for (let index = 0; index < MAX_IMPORTED_VISITS * 3; index++) {
       read++;
       yield {
         url: index % 10 === 0 ? 'chrome://newtab/' : `https://site.example/${index}`,
@@ -312,8 +322,8 @@ test('newest-first history stops reading once the cap is filled', () => {
     }
   }
   const visits = parseChromiumHistory(rows(), 'newest-first');
-  assert.equal(visits.length, MAX_VISITS);
-  assert.ok(read < MAX_VISITS * 1.2, `read ${read} rows`);
+  assert.equal(visits.length, MAX_IMPORTED_VISITS);
+  assert.ok(read < MAX_IMPORTED_VISITS * 1.2, `read ${read} rows`);
   assert.deepEqual(visits, parseChromiumHistory([...rows()]));
 });
 
@@ -325,7 +335,7 @@ test('an ordered import matches the unordered selection, ties and skipped rows i
     try {
       db.exec('BEGIN; DELETE FROM urls');
       const insert = db.prepare('INSERT INTO urls (url, title, last_visit_time, hidden) VALUES (?, ?, ?, ?)');
-      for (let index = 0; index < MAX_VISITS * 2; index++) {
+      for (let index = 0; index < MAX_IMPORTED_VISITS * 2; index++) {
         const row = {
           url: index % 13 === 0 ? 'about:blank' : `https://site.example/${index}`,
           title: `Visit ${index}`,
@@ -364,7 +374,7 @@ test('history is read from a temporary copy of a History database', async () => 
     historyDb(source).close();
     const before = fs.readFileSync(source);
     const copies = tempCopies();
-    const store = new HistoryStore(path.join(dir, 'yalqen'));
+    const store = openHistory(dir);
 
     assert.deepEqual(await importChromiumHistory(store, source), { visits: 1, skipped: 0 });
     assert.deepEqual(
@@ -373,7 +383,7 @@ test('history is read from a temporary copy of a History database', async () => 
     );
     assert.deepEqual(await importChromiumHistory(store, source), { visits: 0, skipped: 1 });
     assert.deepEqual(fs.readFileSync(source), before);
-    assert.deepEqual(fs.readdirSync(dir), ['History']);
+    assert.deepEqual(fs.readdirSync(dir), ['History', 'yalqen']);
     assert.equal(tempCopies(), copies);
   });
 });
@@ -388,7 +398,7 @@ test('history can be imported while the source browser is in the middle of a wri
     browser.exec(`UPDATE urls SET title = 'Yarım'; UPDATE visits SET note = '${'y'.repeat(200)}'`);
     assert.ok(fs.existsSync(`${source}-journal`));
 
-    const store = new HistoryStore(path.join(dir, 'yalqen'));
+    const store = openHistory(dir);
     assert.deepEqual(await importChromiumHistory(store, source), { visits: 1, skipped: 0 });
     assert.equal(store.list()[0].title, 'A');
     browser.exec('COMMIT');
@@ -399,7 +409,7 @@ test('history can be imported while the source browser is in the middle of a wri
 
 test('files that are not Chromium history are rejected with a clear message', async () => {
   await withDir(async (dir) => {
-    const store = new HistoryStore(path.join(dir, 'yalqen'));
+    const store = openHistory(dir);
     const message = async (file) => {
       try {
         await importChromiumHistory(store, file);
@@ -592,7 +602,7 @@ test('Firefox bookmark rows skip the built-in roots and tags and retain nested f
 
 const firefoxVisit = (url, last_visit_date = NEW_YEAR_FIREFOX, title = 'Sayfa') => ({ url, title, last_visit_date });
 
-test('Firefox history rows become web visits, newest first, up to the history cap', () => {
+test('Firefox history rows become web visits, newest first, up to the import cap', () => {
   assert.deepEqual(
     parseFirefoxHistory([
       firefoxVisit('https://old.example/', NEW_YEAR_FIREFOX, 'Eski'),
@@ -612,13 +622,13 @@ test('Firefox history rows become web visits, newest first, up to the history ca
     ],
   );
   const visits = parseFirefoxHistory(
-    Array.from({ length: MAX_VISITS + 10 }, (_, index) =>
+    Array.from({ length: MAX_IMPORTED_VISITS + 10 }, (_, index) =>
       firefoxVisit(`https://site.example/${index}`, NEW_YEAR_FIREFOX + BigInt(index) * 1000n),
     ),
   );
-  assert.equal(visits.length, MAX_VISITS);
-  assert.equal(visits[0].url, `https://site.example/${MAX_VISITS + 9}`);
-  assert.equal(visits[0].visitedAt, NEW_YEAR + MAX_VISITS + 9);
+  assert.equal(visits.length, MAX_IMPORTED_VISITS);
+  assert.equal(visits[0].url, `https://site.example/${MAX_IMPORTED_VISITS + 9}`);
+  assert.equal(visits[0].visitedAt, NEW_YEAR + MAX_IMPORTED_VISITS + 9);
   assert.equal(visits.at(-1).url, 'https://site.example/10');
 });
 
@@ -684,7 +694,7 @@ test('Firefox bookmarks and history are read from a temporary copy of places.sql
     const before = fs.readFileSync(source);
     const copies = tempCopies();
     const bookmarkStore = new BookmarkStore(path.join(dir, 'yalqen'));
-    const historyStore = new HistoryStore(path.join(dir, 'yalqen'));
+    const historyStore = openHistory(dir);
 
     assert.deepEqual(await importFirefoxBookmarks(bookmarkStore, source), { bookmarks: 4, folders: 3, skipped: 2 });
     const folders = new Map(bookmarkStore.folders().map(({ id, title }) => [id, title]));
@@ -739,7 +749,7 @@ test('places.sqlite is read while Firefox has it open with recent writes still i
     assert.ok(!fs.existsSync(`${source}-shm`));
 
     const bookmarkStore = new BookmarkStore(path.join(dir, 'yalqen'));
-    const historyStore = new HistoryStore(path.join(dir, 'yalqen'));
+    const historyStore = openHistory(dir);
     assert.deepEqual(await importFirefoxBookmarks(bookmarkStore, source), { bookmarks: 5, folders: 3, skipped: 2 });
     assert.equal(bookmarkStore.find('https://recent.example/').title, 'Yeni');
     assert.deepEqual(await importFirefoxHistory(historyStore, source), { visits: 5, skipped: 0 });

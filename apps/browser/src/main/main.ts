@@ -93,7 +93,6 @@ import { clearLocalPages, localPageGate, localPageVerdict, initializeLocalPages 
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
 import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
-import { siteIcons } from './library/site-icons.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
 import { isolateLocalPages } from './privacy/local-files.js';
@@ -259,7 +258,7 @@ function startBrowser(): void {
     siteProtections.isAllowed('blockThirdPartyCookies', url, isPrivate);
   const { interfaceLanguage } = settings.get();
   if (interfaceLanguage !== 'system') setLocale(interfaceLanguage);
-  const history = new HistoryStore(userData);
+  const history = new HistoryStore(userData, () => settings.get().historyMonths);
   const repoPrompt = new RepoPrompt(userData);
   const chatPreferences = new ChatPreferenceStore(userData);
   const downloads = new DownloadStore(userData);
@@ -419,7 +418,7 @@ function startBrowser(): void {
       window.focus();
     },
   });
-  const siteStorage = new SiteStorageManager(daily, storageOrigins, () => history.list().map((entry) => entry.url));
+  const siteStorage = new SiteStorageManager(daily, storageOrigins, () => history.origins());
   observeStorageOrigins(daily, storageOrigins, (contents) =>
     windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
   );
@@ -860,7 +859,7 @@ function startBrowser(): void {
       window?.tabs.reopenClosed(id ?? undefined);
       return window && closedTabs.length < before ? window.tabs.activeContents() : null;
     },
-    history: () => history.list(),
+    topSites: (limit) => history.topPages(limit),
     readingList,
     readingListChanged,
     searchUrl: (text) => buildSearchUrl(searchEngine(), text),
@@ -1091,6 +1090,10 @@ function startBrowser(): void {
       JSON.stringify(next.keepAwakeSites) !== JSON.stringify(previous.keepAwakeSites)
     )
       eachWindow((window) => window.tabs.applyFreezeSetting());
+    if (next.historyMonths !== previous.historyMonths) {
+      history.expire();
+      reloadPages(HISTORY_URL);
+    }
     if (next.sameTabsEveryWindow && !previous.sameTabsEveryWindow) sharedTabs.join();
     if (!next.sameTabsEveryWindow && previous.sameTabsEveryWindow) sharedTabs.leave();
     if (next.autoUpdate !== previous.autoUpdate) updater.schedule();
@@ -1122,7 +1125,7 @@ function startBrowser(): void {
     directory: userData,
     cipher: safeStorageCipher,
     folder: () => syncFolder(),
-    visits: () => history.list(),
+    visits: (after, until, limit) => history.between(after, until, limit),
     tabs: () =>
       windows
         .filter((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null)
@@ -1361,7 +1364,7 @@ function startBrowser(): void {
   });
   const servePages = (browsing: Session, isPrivate: boolean) =>
     serveInternalPages(browsing, internalPages, {
-      visits: (query) => history.list(query),
+      history,
       phone: () => (isPrivate ? null : phoneLink.phone),
       archived: () => (isPrivate ? [] : closedTabs),
       downloads: { list: () => downloads.list(), changes: downloadManager.changes },
@@ -1548,7 +1551,7 @@ function startBrowser(): void {
     relaunch,
     requestRules,
     permissionsFor: (contents) => dataFor(contents)?.permissions ?? null,
-    siteIcons: (domains) => siteIcons(history.list(), domains),
+    siteIcons: (domains) => history.siteIcons(domains),
     onRequestRulesSaved: () => eachWindow((window) => window.tabs.refreshRequestRules()),
     setSpaceTheme: (id, theme) => {
       if (workspaces.setTheme(id, theme)) workspacesChanged();
@@ -1599,7 +1602,7 @@ function startBrowser(): void {
     extensions.stopUpdates();
     extensions.saveNow();
     netRequest.saveNow();
-    history.saveNow();
+    history.close();
     storageOrigins.saveNow();
     repoPrompt.saveNow();
     chatPreferences.saveNow();

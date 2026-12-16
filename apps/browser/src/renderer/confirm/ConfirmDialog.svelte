@@ -187,7 +187,7 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    min-height: 37px;
+    min-height: var(--row-md);
     box-sizing: border-box;
     padding: 9px 10px;
     border-radius: var(--radius-md);

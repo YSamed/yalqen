@@ -29,6 +29,11 @@ export function takeDamagedFiles(): { restored: string[]; lost: string[] } {
   return { restored: damagedFiles.restored.splice(0), lost: damagedFiles.lost.splice(0) };
 }
 
+/** Adds a store of another kind to what takeDamagedFiles() tells. */
+export function reportLostFile(file: string): void {
+  damagedFiles.lost.push(path.basename(file));
+}
+
 /** Makes the backup match the file and drops a damaged copy, so deleted data does not live on beside it. */
 export function renewCopies(file: string): void {
   dropCopies(file);
