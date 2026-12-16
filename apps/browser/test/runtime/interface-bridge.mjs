@@ -58,14 +58,20 @@ app
     const crashing = interfaceWindow('bridge-crashing', true, { onStuck: () => stuck++ });
     const contents = crashing.window.webContents;
     await crashing.window.loadFile(page);
+    // A kill, not forcefullyCrashRenderer: on Linux that path goes through the crash handler and the process outlives the wait.
+    const crashRenderer = async () => {
+      const gone = new Promise((resolve) => contents.once('render-process-gone', resolve));
+      process.kill(contents.getOSProcessId(), 'SIGKILL');
+      await gone;
+    };
     for (const crash of [1, 2]) {
       const loaded = new Promise((resolve) => contents.once('did-finish-load', resolve));
-      contents.forcefullyCrashRenderer();
+      await crashRenderer();
       await loaded;
       assert.equal(await contents.executeJavaScript('window.yalqen.ready'), true, `back after crash ${crash}`);
       assert.equal(stuck, 0);
     }
-    contents.forcefullyCrashRenderer();
+    await crashRenderer();
     await new Promise((resolve) => setTimeout(resolve, 500));
     assert.equal(stuck, 1);
     assert.equal(crashing.loads.count, 3);
