@@ -4,6 +4,7 @@ import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlit
 import { indexPage, searchKey, type HistoryIndex, type IndexedPage } from '../address-bar/suggestions.js';
 import { withoutHash } from '../address-bar/url.js';
 import { readSaved, reportLostFile } from '../storage/json-file.js';
+import { storageDomain } from '../privacy/site-storage.js';
 import { siteIcons } from './site-icons.js';
 
 export const MAX_TITLE_CHANGES = 5;
@@ -58,6 +59,8 @@ interface PageRow {
   last: number;
 }
 
+type TouchedPage = Pick<PageRow, 'url' | 'visits' | 'last'>;
+
 export class HistoryStore {
   onChange: ((change: HistoryChange) => void) | null = null;
   private readonly file: string;
@@ -82,7 +85,15 @@ export class HistoryStore {
   /** Visits, newest first. */
   list(query = '', limit = -1, offset = 0): HistoryEntry[] {
     const { where, values } = matching(query);
-    return this.rows(`${ENTRIES} ${where} ORDER BY v.at DESC, v.id DESC LIMIT ? OFFSET ?`, ...values, limit, offset);
+    const matches = where && `WHERE page IN (SELECT p.id FROM pages p ${where})`;
+    // Picks the rows before it reads their pages, so skipped and unmatched visits cost little.
+    return this.rows(
+      `SELECT ${ENTRY} FROM (SELECT * FROM visits ${matches} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?) v
+       JOIN pages p ON p.id = v.page ORDER BY v.at DESC, v.id DESC`,
+      ...values,
+      limit,
+      offset,
+    );
   }
 
   count(query = ''): number {
@@ -97,6 +108,15 @@ export class HistoryStore {
   /** Pages visited in the range, each with its newest visit there and its count of all visits. */
   pages(query: string, start: number, end: number, limit: number): VisitedPage[] {
     const { where, values } = matching(query);
+    const [newest] = this.rows<{ last: number }>('SELECT last FROM pages ORDER BY last DESC LIMIT 1');
+    if (!newest) return [];
+    if (end > newest.last)
+      return this.rows(
+        `${PAGES} ${where || 'WHERE true'} AND p.last >= ? ORDER BY p.last DESC, p.id DESC LIMIT ?`,
+        ...values,
+        start,
+        limit,
+      );
     return this.rows(
       `SELECT ${ENTRY.replace('v.at', 'max(v.at)')}, p.visits FROM visits v JOIN pages p ON p.id = v.page
        ${where || 'WHERE true'} AND v.at >= ? AND v.at < ? GROUP BY p.id ORDER BY visitedAt DESC, v.id DESC LIMIT ?`,
@@ -141,9 +161,12 @@ export class HistoryStore {
 
   siteIcons(domains: readonly string[]): Record<string, string> {
     if (domains.length === 0) return {};
+    const wanted = new Set(domains);
+    const origins = this.origins().filter((origin) => wanted.has(storageDomain(new URL(origin).hostname)));
     const sites = this.rows<{ url: string; faviconUrl: string }>(
-      `SELECT origin AS url, favicon AS faviconUrl, max(last) AS last FROM pages WHERE favicon IS NOT NULL
-       GROUP BY origin ORDER BY last DESC`,
+      `SELECT origin AS url, favicon AS faviconUrl, max(last) AS last FROM pages
+       WHERE favicon IS NOT NULL AND origin IN (SELECT value FROM json_each(?)) GROUP BY origin ORDER BY last DESC`,
+      JSON.stringify(origins),
     );
     return siteIcons(sites, domains);
   }
@@ -355,23 +378,21 @@ export class HistoryStore {
   }
 
   private dropVisits(where: string, ...values: SQLInputValue[]): number {
-    const { removed, urls } = this.attempt({ removed: 0, urls: [] as string[] }, () =>
+    const { removed, touched } = this.attempt({ removed: 0, touched: [] as TouchedPage[] }, () =>
       this.write(() => {
         this.statement('DELETE FROM touched').run();
         this.statement(`INSERT INTO touched SELECT DISTINCT page FROM visits WHERE ${where}`).run(...values);
         const { changes } = this.statement(`DELETE FROM visits WHERE ${where}`).run(...values);
-        this.statement(
+        const touched = this.statement(
           `UPDATE pages SET (visits, last) = (SELECT count(*), coalesce(max(at), 0) FROM visits WHERE page = pages.id)
-           WHERE id IN (SELECT page FROM touched)`,
-        ).run();
-        const gone = this.statement(
-          'DELETE FROM pages WHERE visits = 0 AND id IN (SELECT page FROM touched) RETURNING url',
-        ).all() as { url: string }[];
-        return { removed: Number(changes), urls: gone.map(({ url }) => url) };
+           WHERE id IN (SELECT page FROM touched) RETURNING url, visits, last`,
+        ).all() as unknown as TouchedPage[];
+        this.statement('DELETE FROM pages WHERE visits = 0 AND id IN (SELECT page FROM touched)').run();
+        return { removed: Number(changes), touched };
       }),
     );
     if (removed === 0) return 0;
-    this.cachedPages = null;
+    this.refreshIndex(touched);
     this.hostIcons.clear();
     const cleared = this.rows('SELECT 1 FROM visits LIMIT 1').length === 0;
     // The log still holds the deleted rows until it is folded into the file.
@@ -379,7 +400,9 @@ export class HistoryStore {
       if (cleared) this.db?.exec('VACUUM');
       this.db?.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     });
-    this.onChange?.(cleared ? { cleared } : { removed: urls });
+    this.onChange?.(
+      cleared ? { cleared } : { removed: touched.filter(({ visits }) => visits === 0).map(({ url }) => url) },
+    );
     return removed;
   }
 
@@ -408,6 +431,19 @@ export class HistoryStore {
 
   private reindex({ url, title, visits, last }: Omit<PageRow, 'id'>): void {
     this.cachedPages?.set(url, indexPage(url, title, visits, last));
+  }
+
+  private refreshIndex(touched: readonly TouchedPage[]): void {
+    // A full index leaves out older pages, and they may now take the place of the removed ones.
+    if (!this.cachedPages || this.cachedPages.size >= MAX_INDEXED_PAGES) {
+      this.cachedPages = null;
+      return;
+    }
+    for (const { url, visits, last } of touched) {
+      const page = this.cachedPages.get(url);
+      if (visits === 0) this.cachedPages.delete(url);
+      else if (page) this.cachedPages.set(url, { ...page, visits, lastVisit: last });
+    }
   }
 
   private write<T>(work: () => T): T {

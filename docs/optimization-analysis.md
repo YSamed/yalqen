@@ -930,5 +930,15 @@ Engelleyicinin kendisi ucuz. Asıl maliyet, `webRequest` dinleyicilerinin her is
 | Kanıt | `library/history.ts` 5.000 ziyaretten eskisini siliyordu. Her değişiklikten sonra da bütün öneri dizini yeniden kuruluyordu. |
 | Değişiklik | Geçmiş `history.db` dosyasında (`node:sqlite`) durur. Çağıran yerler yalnız gereken satırları ister. Adres çubuğu en yeni 20.000 sayfayı bellekte tutar ve bir ziyaret yalnız kendi sayfasını günceller. |
 | Ölçüm | `scripts/bench-backend.mjs --omnibox`, Electron'un Node'u ile, tuş başına p95. 5.000 ziyaret: 0,18 → 0,18 ms. 50.000: 1,4 ms. 500.000: 1,5 ms. Eski dizin sınırsız olsaydı sırasıyla 1,3 ve 16,5 ms olurdu. 2 ms eşiği aşılmadığı için worker eklenmedi. |
-| Yavaş yollar | 50.000 ziyarette: eklenti araması 25 ms, eşleşmeyen geçmiş araması 10 ms, bütün geçmişi silme 105 ms. Eski dosyanın tek seferlik taşınması 5.000 ziyarette 34 ms. |
+| Yavaş yollar | 50.000 ziyarette bütün geçmişi silme yaklaşık 110 ms. Eski dosyanın tek seferlik taşınması 5.000 ziyarette 34 ms. |
+| Durum | Uygulandı |
+
+#### OPT-38: Geçmişte arama, silme ve simge sorguları yalnız gereken satırları okur
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `library/history.ts` eşleşmeyen aramada ve eklenti aramasında bütün ziyaretleri sayfalarıyla birleştiriyordu. Tek kayıt silinince adres çubuğu dizini baştan kuruluyordu. |
+| Değişiklik | Arama önce ziyaretleri seçer, sonra sayfalarını okur. Eklenti araması ziyaret yerine sayfa tablosunu kullanır. Silme, dizinde yalnız dokunduğu sayfaları günceller. Dosya biçimi değişmedi. |
+| Ölçüm | 50.000 ziyaret, ortanca. Silme ve ardından dizin: 36 → 0,3 ms. Eşleşmeyen arama: 15,5 → 2,5 ms. Eklenti araması: 26 → 0,1 ms. Site simgeleri: 11 → 1,8 ms. |
+| Bedel | Çok sonuçlu arama 1 → 4 ms. Dizin 20.000 sayfayla doluysa silme onu yine baştan kurar. |
 | Durum | Uygulandı |
