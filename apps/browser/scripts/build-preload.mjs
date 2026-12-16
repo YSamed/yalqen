@@ -15,6 +15,7 @@ const PRELOADS = [
   'page-preload',
   'extension-apis',
   'google-sign-in',
+  'media-permissions',
 ];
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(project, 'dist/preload');
