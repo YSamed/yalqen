@@ -23,7 +23,6 @@ export type UiAction =
   | { type: 'activate-tab'; id: TabId; animate?: boolean }
   | { type: 'select-tab'; id: TabId; mode: 'toggle' | 'range' }
   | { type: 'clear-tab-selection' }
-  | { type: 'close-selected-tabs' }
   | { type: 'clean-tabs' }
   | { type: 'organize-tabs' }
   | { type: 'undo-organize-tabs' }

@@ -30,6 +30,7 @@ interface TabMenuActions {
   moveToNewFolder?(): void;
   muteSelected?(): void;
   pinSelected?(): void;
+  discardSelected?(): void;
 }
 
 interface TabMenuAvailability {
@@ -114,6 +115,7 @@ export function tabMenuTemplate(
       { label: t('window.closeSelectedTabs', { count: availability.selected! }), click: actions.closeSelected },
       { label: t('window.muteSelectedTabs'), click: actions.muteSelected },
       { label: t('window.pinSelectedTabs'), click: actions.pinSelected },
+      ...(actions.discardSelected ? [{ label: t('window.unloadSelectedTabs'), click: actions.discardSelected }] : []),
       ...(availability.splitSelected
         ? [{ label: t('window.splitSelectedTabs', { count: availability.selected! }), click: actions.splitSelected }]
         : []),

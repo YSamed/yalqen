@@ -2406,6 +2406,7 @@ export class YalqenWindow {
           },
           muteSelected: () => tabs.toggleSelectedMute(),
           pinSelected: () => tabs.toggleSelectedPin(),
+          discardSelected: () => tabs.discardSelected(),
           splitWithActive: () => tabs.splitWithActive(id),
           unsplit: () => tabs.unsplit(id),
           splitSelected: () => tabs.splitSelected(),

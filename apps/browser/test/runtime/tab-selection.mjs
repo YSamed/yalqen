@@ -102,7 +102,6 @@ app
     ipcMain.on(IpcChannel.action, (_event, action) => {
       if (action.type === 'select-tab') manager.selectTab(action.id, action.mode);
       else if (action.type === 'clear-tab-selection') manager.clearSelection();
-      else if (action.type === 'close-selected-tabs') void manager.closeSelected();
     });
     await window.loadFile(path.resolve('dist/renderer/index.html'));
     await eventually("document.querySelectorAll('aside button.select').length === 4");
@@ -115,11 +114,11 @@ app
       "document.querySelector('aside button.select[title=\"https://d.example/\"]').getAttribute('aria-pressed') === 'true'",
     );
     assert.deepEqual(manager.selectedTabIds, ['c', 'd']);
-    await click('.selection button.clear-selection');
+    window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
     await eventually("document.querySelectorAll('aside button.select[aria-pressed=true]').length === 0");
     await click('aside button.select[title="https://c.example/"]', [toggleModifier]);
     await eventually("document.querySelectorAll('aside button.select[aria-pressed=true]').length === 2");
-    await click('.selection button.icon-btn');
+    await manager.closeSelected();
     await eventually("document.querySelectorAll('aside button.select').length === 2");
     assert.deepEqual(
       manager.tabs.map(({ id }) => id),
@@ -130,7 +129,7 @@ app
       ['c', 'a'],
     );
     console.log(
-      'PASS: production Svelte sidebar handles real Cmd/Ctrl/Shift selection, pressed states, clearing and selected close IPC',
+      'PASS: production Svelte sidebar handles real Cmd/Ctrl/Shift selection, pressed states, Escape clearing and selected close',
     );
   })
   .then(() => app.quit())

@@ -112,7 +112,6 @@ app
         menu[1].click();
       } else if (action.type === 'select-tab') manager.selectTab(action.id, action.mode);
       else if (action.type === 'clear-tab-selection') manager.clearSelection();
-      else if (action.type === 'close-selected-tabs') void manager.closeSelected();
       else if (action.type === 'rename-tab-group') manager.renameGroup(action.name, action.next);
       else if (action.type === 'toggle-tab-group') manager.toggleGroup(action.name);
     });

@@ -704,31 +704,6 @@
         cleanableTabs={cleanableCount}
       />
     {/if}
-
-    {#if selectedTabIds.length > 1}
-      <footer class="footer">
-        <div
-          class="selection"
-          aria-label={t('tabPanel.selected', { count: selectedTabIds.length })}
-          title={t('tabPanel.selectionHint')}
-        >
-          <span aria-live="polite">{t('tabPanel.selected', { count: selectedTabIds.length })}</span>
-          <IconButton
-            icon="close"
-            size="sm"
-            label={t('window.closeSelectedTabs', { count: selectedTabIds.length })}
-            onclick={() => send({ type: 'close-selected-tabs' })}
-          />
-          <button
-            class="clear-selection"
-            aria-label={t('tabPanel.clearSelection')}
-            onclick={() => send({ type: 'clear-tab-selection' })}
-          >
-            Esc
-          </button>
-        </div>
-      </footer>
-    {/if}
   </div>
 </aside>
 
@@ -837,8 +812,7 @@
     transition: opacity var(--duration-fast) ease-out;
   }
 
-  .body > :not(.lists, .spaces, .footer),
-  .footer > :global(:not(.panel-toggle)) {
+  .body > :not(.lists, .spaces) {
     transition: opacity var(--duration-fast) ease-out;
   }
 
@@ -870,26 +844,6 @@
   .favorite.selected :global(.icon-btn) {
     box-shadow: inset 0 0 0 1.5px var(--accent);
     background-color: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-
-  .selection {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: 0 0 100%;
-    color: var(--text-muted);
-    font-size: var(--font-size-small);
-  }
-  .selection span {
-    flex: 1;
-  }
-  .clear-selection {
-    border: 0;
-    border-radius: 5px;
-    padding: 4px;
-    background: var(--surface);
-    color: inherit;
-    font: inherit;
   }
 
   .audible-dot {
@@ -1311,11 +1265,6 @@
     visibility: hidden;
   }
 
-  .card .footer :global(.icon-btn.surface) {
-    background: transparent;
-    box-shadow: none;
-  }
-
   .new-tab-row {
     flex: none;
     margin-top: 4px;
@@ -1468,19 +1417,6 @@
 
   .row.lifted .actions {
     display: none;
-  }
-
-  .footer {
-    display: flex;
-    flex-wrap: wrap;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: var(--chrome-control-size);
-    margin-top: auto;
-    gap: 2px;
-    padding-top: 8px;
   }
 
   .spacer {

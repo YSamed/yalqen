@@ -115,9 +115,6 @@ const HANDLERS: ActionHandlers = {
   'clear-tab-selection': (w) => {
     w.tabs.clearSelection();
   },
-  'close-selected-tabs': (w) => {
-    void w.tabs.closeSelected();
-  },
   'clean-tabs': (w) => {
     void w.tabs.cleanTabs();
   },
