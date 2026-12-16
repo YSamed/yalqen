@@ -688,6 +688,7 @@ export class YalqenWindow {
         const opener = this.tabs.activeTabId;
         const id = this.tabs.adoptView(page.view, page);
         if (split && opener) this.tabs.splitInto(id, opener);
+        return (details) => this.tabs.answerWindowOpen(id, details);
       },
       onClosed: () => {
         if (this.window.isDestroyed()) return;

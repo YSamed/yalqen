@@ -3,10 +3,12 @@ import {
   WebContentsView,
   type BaseWindow,
   type ContextMenuParams,
+  type HandlerDetails,
   type Rectangle,
   type Session,
   type WebContents,
   type WebPreferences,
+  type WindowOpenHandlerResponse,
 } from 'electron';
 import {
   BOOKMARKS_URL,
@@ -63,7 +65,13 @@ import { CoUse } from './co-use.js';
 import type { PersistChange, SavedGroups, SavedTab, SavedWindow } from './persistence.js';
 import { captureHistory, createTab, liveContents, savedTab, type Tab } from './tab.js';
 import { createPageView } from './page-view.js';
-import { attachTabListeners, tryFocusSearch, type Listen, type TabListenerContext } from './tab-listeners.js';
+import {
+  answerWindowOpen,
+  attachTabListeners,
+  tryFocusSearch,
+  type Listen,
+  type TabListenerContext,
+} from './tab-listeners.js';
 import { mirrorOrder, type MirrorChange, type MirrorState, type MirrorTab } from './shared-tabs.js';
 import { edgeColor } from './page-color.js';
 import { checkBeforeUnload } from './before-unload.js';
@@ -2726,7 +2734,15 @@ export class TabManager {
 
   adoptView(
     view: WebContentsView,
-    page: { url: string; title: string; isPrivate: boolean; developer?: boolean; interacted: boolean; edited: boolean },
+    page: {
+      url: string;
+      title: string;
+      isPrivate: boolean;
+      developer?: boolean;
+      interacted: boolean;
+      activatedAt?: number;
+      edited: boolean;
+    },
     openKind: 'child' | 'active' = 'child',
   ): TabId {
     const opener = this.active();
@@ -2738,6 +2754,7 @@ export class TabManager {
     tab.loading = view.webContents.isLoading();
     tab.loadingSince = tab.loading ? Date.now() : null;
     tab.interacted = page.interacted;
+    tab.activatedAt = page.activatedAt ?? 0;
     tab.edited = page.edited;
     tab.visitId = page.isPrivate ? null : this.options.onVisit(page.url, page.title);
     this.insertAfterActive(tab);
@@ -2745,6 +2762,12 @@ export class TabManager {
     this.dropForeignView(tab);
     this.activate(tab.id);
     return tab.id;
+  }
+
+  answerWindowOpen(id: TabId, details: HandlerDetails): WindowOpenHandlerResponse {
+    const tab = this.find(id);
+    const contents = tab && liveContents(tab);
+    return contents ? answerWindowOpen(this.listenerContext(), tab, contents, details) : { action: 'deny' };
   }
 
   // A dark site keeps a dark view behind it, so reloads and navigations do not flash white before the first paint.

@@ -1,8 +1,16 @@
-import type { BaseWindow, Point, Rectangle, WebContents, WebContentsView } from 'electron';
+import type {
+  BaseWindow,
+  HandlerDetails,
+  Point,
+  Rectangle,
+  WebContents,
+  WebContentsView,
+  WindowOpenHandlerResponse,
+} from 'electron';
 import { getLocale } from '../../shared/i18n.js';
 import { peekLayout, peekOrigin, type PeekFrame } from '../../shared/link-peek.js';
 import { PeekChannel, type PeekAction, type PeekColors, type PeekState, type TabId } from '../../shared/types.js';
-import { isActivation, isPeekable } from '../tabs/popups.js';
+import { isActivation, isPeekable, mayOpenWindow, opensPopup } from '../tabs/popups.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { raiseToTop } from './overlay-view.js';
 
@@ -21,8 +29,12 @@ export interface PeekedPage {
   isPrivate: boolean;
   developer?: boolean;
   interacted: boolean;
+  activatedAt: number;
   edited: boolean;
 }
+
+/** Answers a window the page opens, as the tab it became. */
+export type WindowOpener = (details: HandlerDetails) => WindowOpenHandlerResponse;
 
 export interface PeekOwner {
   tabId: TabId | null;
@@ -40,7 +52,7 @@ export interface LinkPeekHost {
   createOverlay: () => WebContentsView;
   createPageView: (isPrivate: boolean, developer?: boolean) => WebContentsView;
   upgradeHttp: (url: string) => string | null;
-  onPromote: (page: PeekedPage, split: boolean) => void;
+  onPromote: (page: PeekedPage, split: boolean) => WindowOpener;
   onClosed: () => void;
 }
 
@@ -50,6 +62,7 @@ interface OpenPeek {
   isPrivate: boolean;
   developer: boolean;
   interacted: boolean;
+  activatedAt: number;
   edited: boolean;
   page: WebContentsView;
   overlay: WebContentsView;
@@ -81,6 +94,7 @@ export class LinkPeek {
       isPrivate,
       developer,
       interacted: false,
+      activatedAt: 0,
       edited: false,
       page,
       overlay,
@@ -157,13 +171,13 @@ export class LinkPeek {
     this.current?.page.webContents.reload();
   }
 
-  promote(split = false): void {
+  promote(split = false): WindowOpener | null {
     const current = this.current;
-    if (!current) return;
+    if (!current) return null;
     this.release(current);
     const { webContents } = current.page;
     liveContents(current.overlay)?.close();
-    this.host.onPromote(
+    return this.host.onPromote(
       {
         view: current.page,
         url: webContents.getURL() || current.url,
@@ -171,6 +185,7 @@ export class LinkPeek {
         isPrivate: current.isPrivate,
         developer: current.developer,
         interacted: current.interacted,
+        activatedAt: current.activatedAt,
         edited: current.edited,
       },
       split,
@@ -265,7 +280,10 @@ export class LinkPeek {
       this.dismiss();
     });
     onPage('input-event', (_event, input) => {
-      if (isActivation(input.type)) current.interacted = true;
+      if (isActivation(input.type)) {
+        current.interacted = true;
+        current.activatedAt = Date.now();
+      }
       if (input.type === 'char') current.edited = true;
     });
     onPage('will-navigate', (event) => {
@@ -291,7 +309,12 @@ export class LinkPeek {
       if (channel === PeekChannel.action) this.run(current, message as PeekAction);
       else if (channel === PeekChannel.frame) this.setFrame(current, message as PeekFrame);
     });
-    page.setWindowOpenHandler(({ url }) => {
+    page.setWindowOpenHandler((details) => {
+      const { url, disposition, features } = details;
+      if (opensPopup(disposition, features, url)) {
+        if (!mayOpenWindow(current.activatedAt, Date.now(), false)) return { action: 'deny' };
+        return this.promote()?.(details) ?? { action: 'deny' };
+      }
       if (isPeekable(url)) this.go(current, url);
       return { action: 'deny' };
     });

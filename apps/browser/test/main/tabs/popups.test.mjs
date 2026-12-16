@@ -5,8 +5,16 @@ import i18n from '../../../dist/shared/i18n.js';
 
 i18n.setLocale('tr');
 
-const { ACTIVATION_MS, MAX_BLOCKED, blockedPopupsTemplate, isActivation, mayOpenWindow, opensInPlace, recordBlocked } =
-  popups;
+const {
+  ACTIVATION_MS,
+  MAX_BLOCKED,
+  blockedPopupsTemplate,
+  isActivation,
+  mayOpenWindow,
+  opensInPlace,
+  opensPopup,
+  recordBlocked,
+} = popups;
 
 test('a recent click or key press lets a page open a window', () => {
   assert.equal(mayOpenWindow(0, 10_000, false), false);
@@ -25,6 +33,15 @@ test('web and blank popups keep their opener, internal pages open as plain tabs'
   assert.equal(opensInPlace('about:blank'), true);
   assert.equal(opensInPlace('yalqen://newtab/'), false);
   assert.equal(opensInPlace('javascript:alert(1)'), false);
+});
+
+test('only a sized script window is a popup that needs its opener', () => {
+  const size = 'width=500,height=600';
+  assert.equal(opensPopup('new-window', size, 'https://accounts.google.com/o/oauth2/auth'), true);
+  assert.equal(opensPopup('new-window', size, 'about:blank'), true);
+  assert.equal(opensPopup('new-window', '', 'https://example.com/'), false);
+  assert.equal(opensPopup('foreground-tab', '', 'https://example.com/'), false);
+  assert.equal(opensPopup('new-window', size, 'yalqen://newtab/'), false);
 });
 
 test('blocked addresses are kept newest last, without duplicates or scripts', () => {
