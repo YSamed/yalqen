@@ -226,7 +226,8 @@ if (primary && !bench) startCrashLog();
 
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
 const chosenLanguage = launchSettings.interfaceLanguage;
-if (chosenLanguage !== 'system') app.commandLine.appendSwitch('lang', chosenLanguage);
+if (chosenLanguage !== 'system')
+  app.commandLine.appendSwitch('lang', chosenLanguage === 'pt' ? 'pt-BR' : chosenLanguage);
 // The spare renderer (~60 MB) makes the next new page open sooner. Chromium skips making one while memory is low,
 // and this feature ends the one it holds when memory runs low; on Linux the notice comes from relayMemoryPressure.
 app.commandLine.appendSwitch('enable-features', 'SpareRendererForSitePerProcess,KillSpareRenderOnMemoryPressure');

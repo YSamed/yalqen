@@ -1,11 +1,12 @@
 import { en, type MessageKey } from './locales/en.js';
+import { pt } from './locales/pt.js';
 import { tr } from './locales/tr.js';
 import { zh } from './locales/zh.js';
 
-export type Locale = 'en' | 'tr' | 'zh';
+export type Locale = 'en' | 'tr' | 'zh' | 'pt';
 export type { MessageKey };
 
-const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, tr, zh };
+const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, tr, zh, pt };
 let current: Locale = 'en';
 
 export function pickLocale(languages: readonly (string | null | undefined)[]): Locale {

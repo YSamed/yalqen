@@ -7,11 +7,13 @@ import i18n from '../../dist/shared/i18n.js';
 import english from '../../dist/shared/locales/en.js';
 import turkish from '../../dist/shared/locales/tr.js';
 import chinese from '../../dist/shared/locales/zh.js';
+import portuguese from '../../dist/shared/locales/pt.js';
 
 const { getLocale, pickLocale, setLocale, t } = i18n;
 const { en } = english;
 const { tr } = turkish;
 const { zh } = chinese;
+const { pt } = portuguese;
 const renderer = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/renderer');
 const placeholders = (message) => [...message.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
@@ -21,12 +23,14 @@ test('the first device language with a translation wins, otherwise English', () 
   assert.equal(pickLocale(['zh-Hans-CN', 'tr-TR']), 'zh');
   assert.equal(pickLocale(['zh-Hans-CN', 'de-DE']), 'zh');
   assert.equal(pickLocale(['TR_tr']), 'tr');
+  assert.equal(pickLocale(['pt-BR', 'en-US']), 'pt');
+  assert.equal(pickLocale(['pt_BR']), 'pt');
   assert.equal(pickLocale([]), 'en');
   assert.equal(pickLocale([null, '']), 'en');
 });
 
 test('all languages have the same messages and placeholders', () => {
-  for (const locale of [tr, zh]) {
+  for (const locale of [tr, zh, pt]) {
     assert.deepEqual(Object.keys(locale).sort(), Object.keys(en).sort());
     for (const [key, message] of Object.entries(en)) {
       if (key.endsWith('.one')) {
@@ -50,6 +54,8 @@ test('messages fill placeholders and use the singular form for a count of one', 
   assert.equal(t(base, { count: 3 }), tr[base].replace('{count}', '3'));
   setLocale('zh');
   assert.equal(t(base, { count: 3 }), zh[base].replace('{count}', '3'));
+  setLocale('pt');
+  assert.equal(t(base, { count: 3 }), pt[base].replace('{count}', '3'));
 });
 
 test('page templates only reference existing messages', () => {
