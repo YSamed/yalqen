@@ -328,6 +328,16 @@
     if (!canPeek) sidebarPeek.close();
   });
 
+  // A double-click on empty sidebar space works like the sidebar button: it keeps a peeked sidebar, and it hands a
+  // kept sidebar back to the hover peek, which stays open until the pointer leaves.
+  function toggleSidebarByDoubleClick(event: MouseEvent): void {
+    if (!sidebarVisible || tooNarrowForPanel || pageFullScreen || event.clientX >= shownWidth) return;
+    if ((event.target as Element | null)?.closest('.row, button, a, input, textarea, [contenteditable="true"]')) return;
+    if (tucked) return;
+    if (!collapsed) sidebarPeek.hold();
+    window.yalqen.send({ type: 'toggle-panel' });
+  }
+
   onMount(() => {
     const offState = onBrowserState((next) => {
       browser = reuseBrowserState(browser, next);
@@ -348,6 +358,7 @@
   onresize={() => (windowWidth = window.innerWidth)}
   onpointermove={(event) => sidebarPeek.pointerAt(event.clientX < shownWidth || event.buttons !== 0)}
   onpointerup={(event) => sidebarPeek.pointerAt(event.clientX < shownWidth)}
+  ondblclick={toggleSidebarByDoubleClick}
 />
 <svelte:document onmouseleave={() => sidebarPeek.pointerAt(false)} />
 

@@ -121,7 +121,7 @@ export const tr: Record<MessageKey, string> = {
   'spaces.icon': 'Simge',
   'spaces.delete': 'Alanı sil',
   'spaces.deleteConfirm': '{name} silinsin mi?',
-  'spaces.deleteDetail': 'Açık sekmeleri ana alana taşınır.',
+  'spaces.deleteDetail': 'Sabitlenenler dahil tüm sekmeleri kapanır. Kapatılan sekmeyi aç ile geri getirebilirsin.',
   'spaces.cancel': 'Vazgeç',
   'menu.spaceNumber': 'Alan {number}',
   'airTraffic.title': 'Bağlantı yönlendirme',

@@ -112,7 +112,7 @@ export const zh = {
   'spaces.icon': '图标',
   'spaces.delete': '删除空间',
   'spaces.deleteConfirm': '删除{name}？',
-  'spaces.deleteDetail': '其打开的标签页移至主空间。',
+  'spaces.deleteDetail': '其所有标签页（包括固定的）都会关闭。用“重新打开已关闭的标签页”可以找回。',
   'spaces.cancel': '取消',
   'menu.spaceNumber': '空间{number}',
   'airTraffic.title': '链接路由',

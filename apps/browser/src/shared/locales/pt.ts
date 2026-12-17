@@ -121,7 +121,7 @@ export const pt: Record<MessageKey, string> = {
   'spaces.icon': 'Ícone',
   'spaces.delete': 'Excluir espaço',
   'spaces.deleteConfirm': 'Excluir {name}?',
-  'spaces.deleteDetail': 'As abas abertas dele vão para o espaço principal.',
+  'spaces.deleteDetail': 'Todas as abas dele são fechadas, inclusive as fixadas. Reabrir aba fechada as traz de volta.',
   'spaces.cancel': 'Cancelar',
   'menu.spaceNumber': 'Espaço {number}',
   'airTraffic.title': 'Roteamento de links',
