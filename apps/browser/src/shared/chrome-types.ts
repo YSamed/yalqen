@@ -112,6 +112,7 @@ export interface BrowserState {
   extensions: boolean;
   profile: ProfileKind;
   agentPanelOpen: boolean;
+  sidePanelWidth?: number;
   agentFloating?: boolean;
   agentSession: AgentSessionState;
   agentChat: AgentChatState;
