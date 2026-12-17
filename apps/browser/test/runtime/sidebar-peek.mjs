@@ -39,11 +39,53 @@ finish(
 
     await hover(3, 400);
     await ui.eventually(shown);
+    // The hidden test window slides the sidebar in slowly, so aim inside whatever part of it is out.
+    const x = await ui.run(
+      `Math.max(2, Math.floor(document.querySelector('${panel}').getBoundingClientRect().right / 2))`,
+    );
+    await deliver(ui.window.webContents, 'keyup', () => {
+      for (const clickCount of [1, 2]) {
+        ui.window.webContents.sendInputEvent({ type: 'mouseDown', x, y: 700, button: 'left', clickCount });
+        ui.window.webContents.sendInputEvent({ type: 'mouseUp', x, y: 700, button: 'left', clickCount });
+      }
+      ui.window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' });
+    });
+    assert.equal(ui.actions.filter((action) => action.type === 'toggle-panel').length, 1);
+    console.log('PASS: a double-click on the peeked sidebar keeps it open like the sidebar button');
+
     ui.push({ ...state, panelCollapsed: false });
     await hover(700, 400);
     ui.push(state);
     await ui.eventually(hidden);
     console.log('PASS: changing the saved state ends the peek');
+
+    const doubleClick = (x, y) =>
+      deliver(ui.window.webContents, 'keyup', () => {
+        for (const clickCount of [1, 2]) {
+          ui.window.webContents.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount });
+          ui.window.webContents.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount });
+        }
+        ui.window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' });
+      });
+    const toggles = () => ui.actions.filter((action) => action.type === 'toggle-panel').length;
+    const kept = { ...state, panelCollapsed: false };
+    ui.push(kept);
+    await ui.eventually(`document.querySelector('${panel}').getBoundingClientRect().right > 150`);
+    const row = await ui.run(`(() => {
+      const r = document.querySelector('.row').getBoundingClientRect();
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+    })()`);
+    let before = toggles();
+    await doubleClick(row.x, row.y);
+    assert.equal(toggles(), before, 'a double-click on a tab row leaves the sidebar alone');
+    await doubleClick(100, 700);
+    assert.equal(toggles(), before + 1);
+    ui.push(state);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.ok(await ui.run(shown), 'the released sidebar stays out while the pointer is on it');
+    await hover(700, 400);
+    await ui.eventually(hidden);
+    console.log('PASS: a double-click on a kept sidebar hands it back to the hover peek');
 
     const split = {
       ...state,

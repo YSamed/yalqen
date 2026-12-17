@@ -17,6 +17,12 @@ export class SidebarPeek {
     }, OPEN_DELAY_MS);
   }
 
+  hold(): void {
+    clearTimeout(this.timer);
+    this.open = true;
+    this.inside = true;
+  }
+
   retreat(): void {
     if (!this.open) clearTimeout(this.timer);
   }
