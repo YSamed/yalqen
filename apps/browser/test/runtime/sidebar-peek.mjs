@@ -81,6 +81,8 @@ finish(
     await doubleClick(100, 700);
     assert.equal(toggles(), before + 1);
     ui.push(state);
+    // On the macOS CI runner the pointer counts as gone after the layout change, so place it on the sidebar again.
+    await hover(100, 400);
     await new Promise((resolve) => setTimeout(resolve, 600));
     assert.ok(await ui.run(shown), 'the released sidebar stays out while the pointer is on it');
     await hover(700, 400);
