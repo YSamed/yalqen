@@ -15,7 +15,7 @@ export interface AppMenuHost {
   settings: SettingsStore;
   updateSettings(patch: unknown): void;
   updater: Updater;
-  toggleBookmark(url: string, title: string): void;
+  toggleBookmark(url: string, title: string, space: string): void;
   saveReadingPage(window: YalqenWindow): void;
   hideElement(window: YalqenWindow): void;
   clipToEasel(window: YalqenWindow): void;
@@ -120,8 +120,9 @@ export function installAppMenu(host: AppMenuHost): void {
                 window.tabs.openSettings();
               }),
         toggleBookmark: () => {
-          const page = current()?.tabs.activePage();
-          if (page) host.toggleBookmark(page.url, page.title);
+          const tabs = current()?.tabs;
+          const page = tabs?.activePage();
+          if (tabs && page) host.toggleBookmark(page.url, page.title, tabs.activeSpaceId);
         },
         showBookmarks: inWindow((window) => window.tabs.openBookmarks()),
         saveReadingPage: inWindow((window) => host.saveReadingPage(window)),

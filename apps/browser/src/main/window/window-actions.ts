@@ -351,7 +351,7 @@ const HANDLERS: ActionHandlers = {
   },
   'toggle-bookmark': (w) => {
     const page = w.tabs.activePage();
-    if (page) w.app.toggleBookmark(page.url, page.title);
+    if (page) w.app.toggleBookmark(page.url, page.title, w.tabs.activeSpaceId);
   },
   'toggle-site-dark': (w) => {
     const url = w.tabs.activeUrl;
@@ -372,11 +372,16 @@ const HANDLERS: ActionHandlers = {
       w.app.runBookmarksCommand(
         'rename',
         new URLSearchParams({ id: action.id, title: action.title, url: action.url.trim() }),
+        w.tabs.activeSpaceId,
       );
   },
   'rename-bookmark-folder': (w, action) => {
     if (typeof action.id === 'string' && typeof action.title === 'string' && action.title.trim())
-      w.app.runBookmarksCommand('rename-folder', new URLSearchParams({ id: action.id, title: action.title }));
+      w.app.runBookmarksCommand(
+        'rename-folder',
+        new URLSearchParams({ id: action.id, title: action.title }),
+        w.tabs.activeSpaceId,
+      );
   },
   'open-bookmarks-page': (w) => {
     w.tabs.openBookmarks();
@@ -387,12 +392,23 @@ const HANDLERS: ActionHandlers = {
       return;
     }
     w.popup(
-      libraryMenuTemplate(w.app.bookmarks, {
+      libraryMenuTemplate(w.app.library(w.tabs.activeSpaceId).bookmarks, {
         open: (url) => w.tabs.navigate(url),
         showAll: () => w.tabs.openBookmarks(),
-        importBookmarks: (file) => void importBookmarksWithDialog(w.owner.window, w.app.importBookmarks, file),
-        importHistory: (file) => void importHistoryWithDialog(w.owner.window, w.app.importHistory, file),
-        exportBookmarks: () => void exportBookmarksWithDialog(w.owner.window, w.app.bookmarks),
+        importBookmarks: (file) =>
+          void importBookmarksWithDialog(
+            w.owner.window,
+            (source) => w.app.importBookmarks(source, w.tabs.activeSpaceId),
+            file,
+          ),
+        importHistory: (file) =>
+          void importHistoryWithDialog(
+            w.owner.window,
+            (source) => w.app.importHistory(source, w.tabs.activeSpaceId),
+            file,
+          ),
+        exportBookmarks: () =>
+          void exportBookmarksWithDialog(w.owner.window, w.app.library(w.tabs.activeSpaceId).bookmarks),
       }),
     );
   },

@@ -42,6 +42,7 @@ import {
 import { type AgentElementRef, type AgentProviderId } from '../../shared/agent.js';
 import { modeFlags } from '../../shared/tab-modes.js';
 import { type BookmarkStore } from '../library/bookmarks.js';
+import type { ProfileData } from '../privacy/profile-stores.js';
 import { storageDomain } from '../privacy/site-storage.js';
 import type { BookmarksPanelView } from '../../shared/bookmarks-panel.js';
 import type { FavoriteStore } from '../library/favorites.js';
@@ -68,7 +69,6 @@ import { withBadgeDot } from '../extensions/action-api.js';
 import { ExtensionSidePanel } from '../extensions/extension-side-panel.js';
 import type { FindBar, FindBarHost } from './find-bar.js';
 import { applyGlass, glassAvailable } from './glass.js';
-import type { HistoryStore } from '../library/history.js';
 import type { HttpsOnly } from '../privacy/https-only.js';
 import { canViewSource, formatAddress, type AddressFormat } from '../devtools/page-export.js';
 import { NavigationHint, type HistoryDirection } from './navigation-hint.js';
@@ -215,7 +215,9 @@ export interface AppContext {
   sitePrompts: SitePrompts;
   autofillPicker: AutofillPicker;
   importScreen: ImportScreen;
-  history: HistoryStore;
+  // The history, bookmarks and reading list of a space's profile; a space without one reads the shared pool.
+  library(space: string): ProfileData;
+  spaceProfile(space: string): string | null;
   repoPrompt: RepoPrompt;
   dismissUpdate: () => void;
   installUpdate: () => void;
@@ -223,7 +225,6 @@ export interface AppContext {
   defaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
   chatPreferences: ChatPreferenceStore;
   downloads: DownloadStore;
-  bookmarks: BookmarkStore;
   favorites: FavoriteStore;
   favoritesChanged(): void;
   liveFolders: LiveFolderStore;
@@ -252,11 +253,11 @@ export interface AppContext {
   exchangeRates: ExchangeRates;
   downloadActions(window: YalqenWindow): DownloadActions;
   downloadsChanged(): void;
-  toggleBookmark(url: string, title: string): void;
-  bookmarkTabs(tabs: { url: string; title: string }[]): void;
-  runBookmarksCommand(command: string, params: URLSearchParams): void;
-  importBookmarks(file: string): Promise<BookmarkImportResult>;
-  importHistory(file: string): Promise<HistoryImportResult>;
+  toggleBookmark(url: string, title: string, space: string): void;
+  bookmarkTabs(tabs: { url: string; title: string }[], space: string): void;
+  runBookmarksCommand(command: string, params: URLSearchParams, space: string): void;
+  importBookmarks(file: string, space: string): Promise<BookmarkImportResult>;
+  importHistory(file: string, space: string): Promise<HistoryImportResult>;
   runDownloadsCommand(command: string, params: URLSearchParams, contents: WebContents): void;
   updateSettings(patch: unknown): void;
   deviceId(): DeviceId;
@@ -309,7 +310,7 @@ export class YalqenWindow {
   private readonly projectFiles = new ProjectFiles();
   private agentPanelOpen = false;
   private bookmarksPanelOpen = false;
-  private bookmarksPanelCache: { revision: number; view: BookmarksPanelView } | null = null;
+  private bookmarksPanelCache: { store: BookmarkStore; revision: number; view: BookmarksPanelView } | null = null;
   private signingIn = false;
   private pickedElements: AgentElementRef[] = [];
   private readonly references = new Map<string, ReferenceCapture>();
@@ -434,8 +435,8 @@ export class YalqenWindow {
         this.preconnector.typed(input, app.searchEngine());
         const matches = suggest(input, {
           tabs: this.tabs.suggestionTabs(),
-          bookmarks: app.bookmarks.suggestions(),
-          history: this.tabs.activeIsPrivate ? EMPTY_HISTORY_INDEX : app.history.index(),
+          bookmarks: this.library.bookmarks.suggestions(),
+          history: this.tabs.activeIsPrivate ? EMPTY_HISTORY_INDEX : this.library.history.index(),
         });
         const show = () => {
           const answer = answerFor(input, app.exchangeRates.table(), getLocale());
@@ -590,23 +591,24 @@ export class YalqenWindow {
         }
         this.syncPageFullScreen();
       },
-      onVisit: (url, title) => app.history.visit(url, title),
-      onVisitTitle: (id, title) => app.history.setTitle(id, title),
-      onVisitFavicon: (id, faviconUrl) => app.history.setFavicon(id, faviconUrl),
-      onHistoryDelete: (id) => app.history.remove(id),
-      onHistoryClear: () => {
-        app.history.clear();
+      onVisit: (url, title, space) => app.library(space).history.visit(url, title),
+      onVisitTitle: (id, title, space) => app.library(space).history.setTitle(id, title),
+      onVisitFavicon: (id, faviconUrl, space) => app.library(space).history.setFavicon(id, faviconUrl),
+      onHistoryDelete: (id, space) => app.library(space).history.remove(id),
+      onHistoryClear: (space) => {
+        app.library(space).history.clear();
         app.clearClosedTabs();
       },
-      isBookmarked: (url) => app.bookmarks.has(url),
+      isBookmarked: (url, space) => app.library(space).bookmarks.has(url),
       darkStart: () => darkMayApply(app.settings.get()),
       siteDark: this.isPrivate ? undefined : (url) => darkApplies(app.settings.get(), url),
       sitePrompt: (contents) => app.sitePrompts.badgeFor(contents),
       onPageCommand: (page, command, params, contents) => {
         if (page === 'bookmarks') {
-          if (command === 'import') void importBookmarksWithDialog(this.window, app.importBookmarks);
-          else if (command === 'export') void exportBookmarksWithDialog(this.window, app.bookmarks);
-          else app.runBookmarksCommand(command, params);
+          if (command === 'import')
+            void importBookmarksWithDialog(this.window, (file) => app.importBookmarks(file, this.tabs.activeSpaceId));
+          else if (command === 'export') void exportBookmarksWithDialog(this.window, this.library.bookmarks);
+          else app.runBookmarksCommand(command, params, this.tabs.activeSpaceId);
         } else app.runDownloadsCommand(command, params, contents);
       },
       onFindResult: (result) => this.findBar.showResult(this.window, result),
@@ -894,7 +896,7 @@ export class YalqenWindow {
       frameTheme: this.app.settings.get().frameTheme,
       accent: this.accent(),
       defaultZoom: this.app.settings.get().defaultZoom,
-      downloads: this.app.downloads.summary(),
+      downloads: this.app.downloads.summary(this.app.spaceProfile(this.tabs.activeSpaceId)),
       extensions: !this.isPrivate,
       profile: this.profile,
       agentPanelOpen: this.agentPanelOpen,
@@ -929,9 +931,14 @@ export class YalqenWindow {
     this.pushState();
   }
 
+  private get library(): ProfileData {
+    return this.app.library(this.tabs.activeSpaceId);
+  }
+
   private bookmarksPanelView(): BookmarksPanelView {
-    const bookmarks = this.app.bookmarks;
-    if (this.bookmarksPanelCache?.revision === bookmarks.revision) return this.bookmarksPanelCache.view;
+    const { bookmarks, history } = this.library;
+    const cache = this.bookmarksPanelCache;
+    if (cache?.store === bookmarks && cache.revision === bookmarks.revision) return cache.view;
     const list = bookmarks.bookmarks();
     const domainOf = (url: string) => {
       try {
@@ -940,7 +947,7 @@ export class YalqenWindow {
         return '';
       }
     };
-    const icons = this.app.history.siteIcons([...new Set(list.map((bookmark) => domainOf(bookmark.url)))]);
+    const icons = history.siteIcons([...new Set(list.map((bookmark) => domainOf(bookmark.url)))]);
     const view: BookmarksPanelView = {
       folders: bookmarks.folders().map(({ id, title, parentId }) => ({ id, title, parentId })),
       bookmarks: list.map(({ id, title, url, folderId }) => ({
@@ -951,7 +958,7 @@ export class YalqenWindow {
         icon: icons[domainOf(url)] ?? null,
       })),
     };
-    this.bookmarksPanelCache = { revision: bookmarks.revision, view };
+    this.bookmarksPanelCache = { store: bookmarks, revision: bookmarks.revision, view };
     return view;
   }
 
@@ -1671,7 +1678,7 @@ export class YalqenWindow {
       tint: this.menuTint(),
       area: this.pageArea,
     });
-    if (!this.tabs.activeIsPrivate) setImmediate(() => this.app.history.index());
+    if (!this.tabs.activeIsPrivate) setImmediate(() => this.library.history.index());
   }
 
   menuTint(): string | null {
@@ -1723,7 +1730,7 @@ export class YalqenWindow {
         downloads:
           kind === 'downloads'
             ? this.app.downloads
-                .list()
+                .list(this.app.spaceProfile(this.tabs.activeSpaceId))
                 .slice(0, SIDEBAR_MENU_LINKS)
                 .map((entry) => ({ id: entry.id, filename: entry.filename, status: downloadStatus(entry) }))
             : [],
@@ -1732,13 +1739,13 @@ export class YalqenWindow {
   }
 
   private sidebarMenuLinks(): Pick<SidebarMenu, 'history' | 'bookmarks'> {
-    const store = this.profile === 'private' ? null : this.app.history;
+    const store = this.profile === 'private' ? null : this.library.history;
     const history = (store?.recentPages(SIDEBAR_MENU_LINKS) ?? []).map(({ url, title, faviconUrl }) => ({
       url,
       title,
       faviconUrl: faviconUrl ?? null,
     }));
-    const bookmarks = this.app.bookmarks
+    const bookmarks = this.library.bookmarks
       .bookmarks()
       .slice(0, SIDEBAR_MENU_LINKS)
       .map(({ url, title }) => ({ url, title, faviconUrl: store?.pageAt(url)?.faviconUrl ?? null }));
@@ -1888,7 +1895,7 @@ export class YalqenWindow {
     await clearSiteData(browsing, origin, sharedToo);
     if (checkboxChecked && !isPrivate) {
       const removeHistory = () => {
-        if (!this.app.history.removeSite(sharedToo ? domain : host, sharedToo)) return;
+        if (!this.library.history.removeSite(sharedToo ? domain : host, sharedToo)) return;
         this.tabs.reloadPages(HISTORY_URL);
         this.tabs.reloadPages(NEW_TAB_URL);
       };
@@ -2194,7 +2201,7 @@ export class YalqenWindow {
   private tabCard(id: TabId): TabCard | null {
     const tab = this.tabs.snapshotFor(id);
     if (!tab) return null;
-    const bookmarked = this.app.bookmarks.has(tab.url);
+    const bookmarked = this.library.bookmarks.has(tab.url);
     const split = this.tabs.splitOf(id);
     const actions: TabCard['actions'] = [
       { id: 'pin', label: t(tab.pinned ? 'window.unpinTab' : 'window.pinTab'), on: tab.pinned, enabled: true },
@@ -2231,7 +2238,7 @@ export class YalqenWindow {
         if (this.tabs.snapshotFor(member)?.pinned === tab.pinned) this.tabs.togglePin(member);
     } else if (action === 'pin') this.tabs.togglePin(id);
     else if (action === 'chat') this.openAgentPanel();
-    else if (action === 'bookmark') this.app.toggleBookmark(tab.url, tab.title);
+    else if (action === 'bookmark') this.app.toggleBookmark(tab.url, tab.title, this.tabs.activeSpaceId);
     else if (action === 'split') {
       if (this.tabs.splitTabIds.includes(id)) this.tabs.unsplit(id);
       else this.tabs.splitWithActive(id);
@@ -2602,7 +2609,11 @@ export class YalqenWindow {
       {
         label: t('sidebarContext.bookmarkAll'),
         enabled: persistent && open.length > 0,
-        click: () => this.app.bookmarkTabs(open.map(({ url, title }) => ({ url, title }))),
+        click: () =>
+          this.app.bookmarkTabs(
+            open.map(({ url, title }) => ({ url, title })),
+            this.tabs.activeSpaceId,
+          ),
       },
       separator,
       {

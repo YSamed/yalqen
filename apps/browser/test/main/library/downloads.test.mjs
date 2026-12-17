@@ -161,3 +161,38 @@ test('downloads of private tabs are listed but never saved', () => {
     );
   });
 });
+
+test('each space profile lists, counts and clears only its own downloads', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-downloads-profile-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const store = new DownloadStore(root);
+  store.add(entry({ id: 'shared' }));
+  store.add(entry({ id: 'space', profile: 'p1' }));
+  store.add(entry({ id: 'running', profile: 'p1', state: 'progressing' }));
+  assert.deepEqual(
+    store.list(null).map(({ id }) => id),
+    ['shared'],
+  );
+  assert.deepEqual(
+    store.list('p1').map(({ id }) => id),
+    ['running', 'space'],
+  );
+  assert.equal(store.list().length, 3);
+  assert.equal(store.summary(null).active, 0);
+  assert.equal(store.summary('p1').active, 1);
+  store.clearFinished('p1');
+  assert.deepEqual(
+    store.list().map(({ id }) => id),
+    ['running', 'shared'],
+  );
+  store.saveNow();
+  assert.deepEqual(
+    new DownloadStore(root).list('p1').map(({ id }) => id),
+    ['running'],
+  );
+  store.removeProfile('p1');
+  assert.deepEqual(
+    store.list().map(({ id }) => id),
+    ['running', 'shared'],
+  );
+});
