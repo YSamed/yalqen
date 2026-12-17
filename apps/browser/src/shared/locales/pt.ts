@@ -341,7 +341,7 @@ export const pt: Record<MessageKey, string> = {
   'profiles.createEllipsis': 'Criar perfil…',
   'profiles.dataSharing': 'Dados do perfil',
   'profiles.dataSharingHint':
-    'Logins, cookies, senhas, cartões e permissões de sites seguem esta escolha. Histórico e favoritos são compartilhados por todos os perfis.',
+    'Logins, cookies, senhas, cartões, permissões de sites, histórico, favoritos, lista de leitura e downloads seguem esta escolha.',
   'profiles.dataScopeTitle': 'Dados do perfil',
   'profiles.dataScope': 'Perfil',
   'profiles.dataScopeHint':

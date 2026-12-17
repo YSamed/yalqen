@@ -304,7 +304,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
     });
   });
   listen('page-title-updated', (_event, title) => {
-    if (tab.url === contents.getURL()) c.options.onVisitTitle(tab.visitId, title);
+    if (tab.url === contents.getURL()) c.options.onVisitTitle(tab.visitId, title, tab.visitSpace);
     if (c.media?.tabId === tab.id) void c.refreshMedia(tab.id);
     const unread = unreadCount(contents.getURL(), title, tab.unread);
     if (tab.title === title && tab.unread === unread) return;
@@ -314,7 +314,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
   });
   listen('page-favicon-updated', (_event, favicons) => {
     const faviconUrl = favicons[0] ?? null;
-    if (faviconUrl && tab.url === contents.getURL()) c.options.onVisitFavicon(tab.visitId, faviconUrl);
+    if (faviconUrl && tab.url === contents.getURL()) c.options.onVisitFavicon(tab.visitId, faviconUrl, tab.visitSpace);
     if (tab.faviconUrl === faviconUrl) return;
     tab.faviconUrl = faviconUrl;
     c.changed('lazy');
@@ -328,7 +328,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
     tab.loading = false;
     tab.loadingSince = null;
     c.syncAgentFor(tab, tab.url);
-    c.options.onVisitTitle(tab.visitId, contents.getTitle());
+    c.options.onVisitTitle(tab.visitId, contents.getTitle(), tab.visitSpace);
     c.freezer.maybeFreeze(tab);
     c.changed();
   });
@@ -408,7 +408,10 @@ function listenForLoads(
     tab.upgrade = null;
     const title = contents.getTitle();
     if (title && title !== tab.title) tab.title = title;
-    if (newVisit) tab.visitId = tab.isPrivate ? null : c.options.onVisit(tab.url, tab.url);
+    if (newVisit) {
+      tab.visitSpace = tab.space;
+      tab.visitId = tab.isPrivate ? null : c.options.onVisit(tab.url, tab.url, tab.space);
+    }
     c.changed(true);
   };
   const onDebuggerDetach = () => {

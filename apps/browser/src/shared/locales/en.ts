@@ -335,7 +335,7 @@ export const en = {
   'profiles.createEllipsis': 'Create Profile…',
   'profiles.dataSharing': 'Profile data',
   'profiles.dataSharingHint':
-    'Sign-ins, cookies, passwords, cards and site permissions follow this choice. History and bookmarks are shared by all profiles.',
+    'Sign-ins, cookies, passwords, cards, site permissions, history, bookmarks, reading list and downloads follow this choice.',
   'profiles.dataScopeTitle': 'Profile data',
   'profiles.dataScope': 'Profile',
   'profiles.dataScopeHint':

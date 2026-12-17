@@ -30,7 +30,7 @@ app
     const browsing = session.fromPartition('reading-list');
     const privateSession = session.fromPartition('private-reading-list');
     handlers.installReadingListHandlers({
-      store,
+      store: () => store,
       owned: (contents) => windows.some((window) => window.webContents === contents),
       writable: (contents) => contents.session === browsing,
       changed: () => handlers.broadcastReadingList(webContents.getAllWebContents()),

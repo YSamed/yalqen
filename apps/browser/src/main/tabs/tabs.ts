@@ -166,11 +166,12 @@ interface TabManagerOptions {
   onUpdateCard: (action: UpdateCardAction) => void;
   onDefaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
   onHtmlFullScreenChange: (tabId: TabId, fullScreen: boolean) => void;
-  onVisit: (url: string, title: string) => string | null;
-  onVisitTitle: (id: string | null, title: string) => void;
-  onVisitFavicon: (id: string | null, faviconUrl: string) => void;
-  onHistoryDelete: (id: string) => void;
-  onHistoryClear: () => void;
+  // space: the tab's space, whose profile keeps the history and bookmarks.
+  onVisit: (url: string, title: string, space: string) => string | null;
+  onVisitTitle: (id: string | null, title: string, space: string) => void;
+  onVisitFavicon: (id: string | null, faviconUrl: string, space: string) => void;
+  onHistoryDelete: (id: string, space: string) => void;
+  onHistoryClear: (space: string) => void;
   onFindResult: (result: FindResult) => void;
   zoomFor: (url: string, isPrivate: boolean) => number;
   defaultZoom: () => number;
@@ -181,7 +182,7 @@ interface TabManagerOptions {
   onCertificateProceed: (token: string, url: string) => boolean;
   popupsAllowed: (url: string, isPrivate: boolean, browsing: Session) => boolean;
   onPageCommand: (page: CommandPage, command: string, params: URLSearchParams, contents: WebContents) => void;
-  isBookmarked: (url: string) => boolean;
+  isBookmarked: (url: string, space: string) => boolean;
   // Whether new page views ask for the dark theme synchronously before their first paint.
   darkStart?: () => boolean;
   siteDark?: (url: string) => boolean;
@@ -2783,7 +2784,8 @@ export class TabManager {
     tab.interacted = page.interacted;
     tab.activatedAt = page.activatedAt ?? 0;
     tab.edited = page.edited;
-    tab.visitId = page.isPrivate ? null : this.options.onVisit(page.url, page.title);
+    tab.visitSpace = tab.space;
+    tab.visitId = page.isPrivate ? null : this.options.onVisit(page.url, page.title, tab.space);
     this.insertAfterActive(tab);
     this.mount(tab, view);
     this.dropForeignView(tab);
@@ -3045,7 +3047,7 @@ export class TabManager {
         this.options.onPageCommand(navigation.page, navigation.name, navigation.params, contents);
         return;
       case 'history-delete':
-        this.options.onHistoryDelete(navigation.id);
+        this.options.onHistoryDelete(navigation.id, tab.space);
         contents.reload();
         return;
       case 'archive-restore':
@@ -3053,7 +3055,7 @@ export class TabManager {
         contents.reload();
         return;
       case 'history-clear':
-        this.options.onHistoryClear();
+        this.options.onHistoryClear(tab.space);
         void contents.loadURL(HISTORY_URL);
         return;
       case 'new-tab-search':
@@ -3125,7 +3127,7 @@ export class TabManager {
       group: tab.group,
       isPrivate: tab.isPrivate,
       developer: tab.developer,
-      bookmarked: this.options.isBookmarked(tab.url),
+      bookmarked: this.options.isBookmarked(tab.url, tab.space),
       dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : this.options.siteDark?.(tab.url),
       security: tab.failed ? 'local' : securityState(tab.url, this.options.hasCertificateException(tab.url)),
       blockedPopups: tab.blockedPopups.length,

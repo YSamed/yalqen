@@ -162,7 +162,7 @@ import {
   isSettingsFrame,
   settingsSpace,
 } from './app/settings-page.js';
-import { partitionDataProfile, ProfileStores } from './privacy/profile-stores.js';
+import { partitionDataProfile, ProfileStores, type ProfileData } from './privacy/profile-stores.js';
 import { registerSettingsIpc } from './app/settings-ipc.js';
 import {
   applyCookieBlocking,
@@ -270,7 +270,9 @@ function startBrowser(): void {
     forgetSessionData(partitionSession(partition));
     sessions.spaces.delete(partition);
     const profile = partitionDataProfile(partition);
-    if (profile) profileStores.forget(profile);
+    if (!profile) return;
+    profileStores.forget(profile);
+    downloads.removeProfile(profile);
   });
   const regularSessions = () => [daily, ...workspaces.storedPartitions().map(partitionSession)];
   const favorites = new FavoriteStore(userData);
@@ -298,7 +300,12 @@ function startBrowser(): void {
   const closedTabs = closedTabStore.tabs;
   let privatePermissions = new PermissionStore(null);
   let privateZoom = new ZoomStore(null, defaultZoom);
-  const profileStores = new ProfileStores(userData, safeStorageCipher, { passwords, autofill, permissions });
+  const profileStores = new ProfileStores(
+    userData,
+    safeStorageCipher,
+    { passwords, autofill, permissions, history, bookmarks, readingList },
+    () => settings.get().historyMonths,
+  );
   // undefined means the session or settings scope belongs to no known profile, so it gets no data at all.
   const dataProfileOf = (contents: WebContents): string | null | undefined => {
     const space = settingsSpace(contents);
@@ -317,6 +324,18 @@ function startBrowser(): void {
     const profile = dataProfileOf(contents);
     return profile === undefined ? null : profileStores.get(profile);
   };
+  // Private and developer sessions belong to no profile; they read the shared pool, as before profiles had their own.
+  const libraryFor = (browsing: Session | null): ProfileData =>
+    profileStores.get((browsing && sessionDataProfile(browsing)) ?? null) ?? profileStores.shared;
+  const libraryForSpace = (space: string): ProfileData =>
+    profileStores.get(workspaces.profile(space)) ?? profileStores.shared;
+  const knownLibraries = (): ProfileData[] => [
+    profileStores.shared,
+    ...workspaces.storedPartitions().flatMap((partition) => {
+      const profile = partitionDataProfile(partition);
+      return (profile && profileStores.get(profile)) || [];
+    }),
+  ];
   const permissionsFor = (browsing: Session | null, isPrivate: boolean) => {
     if (isPrivate) return privatePermissions;
     const profile = browsing ? sessionDataProfile(browsing) : undefined;
@@ -334,7 +353,7 @@ function startBrowser(): void {
     extensionBridge.readingListChanged();
   };
   installReadingListHandlers({
-    store: readingList,
+    store: (contents) => libraryFor(contents.session).readingList,
     owned: (contents) => windows.some((window) => window.tabs.hasContents(contents)),
     writable: (contents) =>
       isRegularSession(sessions, contents.session) &&
@@ -822,6 +841,7 @@ function startBrowser(): void {
 
   const downloadManager = new DownloadManager({
     store: downloads,
+    profileOf: (browsing) => sessionDataProfile(browsing) ?? null,
     daily,
     privateBrowsing,
     developer,
@@ -1023,7 +1043,13 @@ function startBrowser(): void {
   const importScreen = new ImportScreen({
     preload: preloadPath('import-preload'),
     page: rendererPath('import.html'),
-    run: (name) => importBrowser(name, context),
+    run: (name) => {
+      const space = current?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID;
+      return importBrowser(name, {
+        importBookmarks: (file) => context.importBookmarks(file, space),
+        importHistory: (file) => context.importHistory(file, space),
+      });
+    },
     pageArea: (base) => windows.find((window) => window.window === base)?.pageBounds ?? null,
   });
   setPageAccent(accentHex(settings.get().accentColor));
@@ -1092,7 +1118,7 @@ function startBrowser(): void {
     )
       eachWindow((window) => window.tabs.applyFreezeSetting());
     if (next.historyMonths !== previous.historyMonths) {
-      history.expire();
+      for (const library of profileStores.loaded()) library.history.expire();
       reloadPages(HISTORY_URL);
     }
     if (next.sameTabsEveryWindow && !previous.sameTabsEveryWindow) sharedTabs.join();
@@ -1186,7 +1212,8 @@ function startBrowser(): void {
     sitePrompts,
     autofillPicker,
     importScreen,
-    history,
+    library: libraryForSpace,
+    spaceProfile: (space) => workspaces.profile(space),
     repoPrompt,
     dismissUpdate: () => {
       const status = updater.status();
@@ -1203,7 +1230,6 @@ function startBrowser(): void {
     },
     chatPreferences,
     downloads,
-    bookmarks,
     favorites,
     favoritesChanged: pushState,
     liveFolders,
@@ -1253,27 +1279,30 @@ function startBrowser(): void {
     exchangeRates,
     downloadActions: (window) => downloadManager.actions(() => window.tabs.openDownloads()),
     downloadsChanged,
-    toggleBookmark: (url, title) => {
-      const existing = bookmarks.find(url);
-      if (existing) bookmarks.remove(existing.id);
-      else bookmarks.add(url, title);
+    toggleBookmark: (url, title, space) => {
+      const { bookmarks: store } = libraryForSpace(space);
+      const existing = store.find(url);
+      if (existing) store.remove(existing.id);
+      else store.add(url, title);
       bookmarksChanged();
     },
-    bookmarkTabs: (tabs) => {
-      for (const { url, title } of tabs) if (!bookmarks.has(url)) bookmarks.add(url, title);
+    bookmarkTabs: (tabs, space) => {
+      const { bookmarks: store } = libraryForSpace(space);
+      for (const { url, title } of tabs) if (!store.has(url)) store.add(url, title);
       bookmarksChanged();
     },
-    runBookmarksCommand: (command, params) => {
-      if (runBookmarksCommand(bookmarks, command, params)) bookmarksChanged();
+    runBookmarksCommand: (command, params, space) => {
+      if (runBookmarksCommand(libraryForSpace(space).bookmarks, command, params)) bookmarksChanged();
     },
-    importBookmarks: async (file) => {
-      const result = await importBookmarkFile(bookmarks, file, workspaces);
+    importBookmarks: async (file, space) => {
+      const result = await importBookmarkFile(libraryForSpace(space).bookmarks, file, workspaces);
       if (result.bookmarks > 0 || result.folders > 0) bookmarksChanged();
       if (result.workspaces) workspacesChanged();
       return result;
     },
-    importHistory: async (file) => {
-      const result = await (isFirefoxPlaces(file) ? importFirefoxHistory : importChromiumHistory)(history, file);
+    importHistory: async (file, space) => {
+      const store = libraryForSpace(space).history;
+      const result = await (isFirefoxPlaces(file) ? importFirefoxHistory : importChromiumHistory)(store, file);
       if (result.visits > 0) reloadPages(HISTORY_URL);
       return result;
     },
@@ -1363,13 +1392,22 @@ function startBrowser(): void {
     easels: rendererPath('easels.html'),
     settings: rendererPath('settings.html'),
   });
-  const servePages = (browsing: Session, isPrivate: boolean) =>
+  const servePages = (browsing: Session, isPrivate: boolean) => {
+    // Private and developer sessions keep their own data out, so they read the shared pool as before.
+    const library = () => libraryFor(browsing);
+    const profile = sessionDataProfile(browsing) ?? null;
     serveInternalPages(browsing, internalPages, {
-      history,
+      history: {
+        list: (...args) => library().history.list(...args),
+        count: (...args) => library().history.count(...args),
+      },
       phone: () => (isPrivate ? null : phoneLink.phone),
       archived: () => (isPrivate ? [] : closedTabs),
-      downloads: { list: () => downloads.list(), changes: downloadManager.changes },
-      bookmarks: (query) => ({ folders: bookmarks.folders(), bookmarks: bookmarks.bookmarks(query) }),
+      downloads: { list: () => downloads.list(profile), changes: downloadManager.changes },
+      bookmarks: (query) => ({
+        folders: library().bookmarks.folders(),
+        bookmarks: library().bookmarks.bookmarks(query),
+      }),
       readyUpdate: () => {
         const status = updater.status();
         return !isPrivate && status.state === 'ready' && settings.get().dismissedUpdate !== status.version
@@ -1384,8 +1422,8 @@ function startBrowser(): void {
       suggestions: (query) => {
         const matches = suggest(query, {
           tabs: [],
-          bookmarks: bookmarks.suggestions(),
-          history: isPrivate ? EMPTY_HISTORY_INDEX : history.index(),
+          bookmarks: library().bookmarks.suggestions(),
+          history: isPrivate ? EMPTY_HISTORY_INDEX : library().history.index(),
         });
         // shortcut: the page sees freshly loaded rates on its next keystroke, push them to it if that feels slow.
         if (conversionOf(query, getLocale())) exchangeRates.refresh(() => {});
@@ -1393,6 +1431,7 @@ function startBrowser(): void {
         return answer ? [answer, ...matches] : matches;
       },
     });
+  };
   servePages(daily, false);
   servePages(privateBrowsing, true);
   servePages(developer, true);
@@ -1444,7 +1483,8 @@ function startBrowser(): void {
     manageWebApps: (window) => webApps.show(window.window),
     saveReadingPage: (window) => {
       const page = window.tabs.snapshotFor();
-      if (page && saveReadingPage(readingList, { ...page, developer: window.isDeveloper })) {
+      const store = libraryForSpace(window.tabs.activeSpaceId).readingList;
+      if (page && saveReadingPage(store, { ...page, developer: window.isDeveloper })) {
         readingListChanged();
         window.tabs.openReadingList();
       } else void dialog.showMessageBox(window.window, { type: 'info', message: t('readingList.saveFailed') });
@@ -1493,7 +1533,7 @@ function startBrowser(): void {
   });
   const clearLibrary = (since: number, request: { history: boolean; downloads: boolean }) => {
     if (request.history) {
-      history.clearSince(since);
+      for (const library of knownLibraries()) library.history.clearSince(since);
       closedTabStore.clearSince(since);
       store.forgetCopies();
       reloadPages(HISTORY_URL);
@@ -1518,15 +1558,16 @@ function startBrowser(): void {
     const window = settingsParent(contents) ?? windowOf(contents)?.window;
     if (!window) return;
     const firefox = firefoxProfiles();
+    const space = (windowOf(contents) ?? current)?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID;
     const menu =
       kind === 'bookmarks'
         ? bookmarkImportMenu(
             [...chromiumProfiles('Bookmarks'), ...arcSidebarSources(), ...firefox],
-            (file) => void importBookmarksWithDialog(window, context.importBookmarks, file),
+            (file) => void importBookmarksWithDialog(window, (source) => context.importBookmarks(source, space), file),
           )
         : historyImportMenu(
             [...chromiumProfiles('History'), ...firefox],
-            (file) => void importHistoryWithDialog(window, context.importHistory, file),
+            (file) => void importHistoryWithDialog(window, (source) => context.importHistory(source, space), file),
           );
     Menu.buildFromTemplate(menu.submenu).popup({ window });
   };
@@ -1603,12 +1644,10 @@ function startBrowser(): void {
     extensions.stopUpdates();
     extensions.saveNow();
     netRequest.saveNow();
-    history.close();
     storageOrigins.saveNow();
     repoPrompt.saveNow();
     chatPreferences.saveNow();
     downloads.saveNow();
-    bookmarks.saveNow();
     liveFolders.saveNow();
     zoom.saveNow();
     profileStores.saveAll();

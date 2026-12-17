@@ -27,6 +27,8 @@ const ITEM_COMMANDS = new Set<string>(['open', 'show', 'pause', 'resume', 'cance
 
 interface DownloadManagerOptions {
   store: DownloadStore;
+  // The space profile a session's downloads belong to; null is the shared pool.
+  profileOf?: (browsing: Session) => string | null;
   daily: Session;
   privateBrowsing: Session;
   developer: Session;
@@ -63,7 +65,7 @@ export class DownloadManager {
   }
 
   watch(browsing: Session, isPrivate: boolean): void {
-    browsing.on('will-download', this.onWillDownload(isPrivate));
+    browsing.on('will-download', this.onWillDownload(isPrivate, this.options.profileOf?.(browsing) ?? null));
   }
 
   changed(): void {
@@ -152,7 +154,7 @@ export class DownloadManager {
       return;
     }
     if (command === 'clear') {
-      this.options.store.clearFinished();
+      this.options.store.clearFinished(contents ? (this.options.profileOf?.(contents.session) ?? null) : undefined);
       this.changed();
       return;
     }
@@ -224,7 +226,7 @@ export class DownloadManager {
     }
   }
 
-  private onWillDownload(isPrivate: boolean) {
+  private onWillDownload(isPrivate: boolean, profile: string | null) {
     return (_event: Event, item: DownloadItem, contents?: WebContents): void => {
       if (contents && this.options.ignore?.(contents)) {
         item.cancel();
@@ -250,7 +252,7 @@ export class DownloadManager {
       const id = randomUUID();
       const place = (savePath: string, paused: boolean) => {
         if (retryPath || !this.options.askBeforeDownload()) {
-          this.track(item, savePath, isPrivate, id);
+          this.track(item, savePath, isPrivate, id, profile);
           waiter?.(id);
           if (paused) item.resume();
           return;
@@ -261,7 +263,7 @@ export class DownloadManager {
           if (chosen && item.getState() === 'progressing') {
             item.setSavePath(chosen);
             this.reservedPaths.add(chosen);
-            this.track(item, chosen, isPrivate, id);
+            this.track(item, chosen, isPrivate, id, profile);
             waiter?.(id);
             item.resume();
             return;
@@ -379,10 +381,10 @@ export class DownloadManager {
     };
   }
 
-  private track(item: DownloadItem, savePath: string, isPrivate: boolean, id: string): void {
+  private track(item: DownloadItem, savePath: string, isPrivate: boolean, id: string, profile: string | null): void {
     const { store } = this.options;
     this.items.set(id, item);
-    store.add(this.entry(id, item, savePath, isPrivate));
+    store.add({ ...this.entry(id, item, savePath, isPrivate), ...(profile ? { profile } : {}) });
     item.on('updated', (_updated, state) => {
       store.update(id, {
         state: state === 'interrupted' ? 'interrupted' : item.isPaused() ? 'paused' : 'progressing',

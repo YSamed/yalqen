@@ -343,7 +343,7 @@ export const tr: Record<MessageKey, string> = {
   'profiles.createEllipsis': 'Profil oluştur…',
   'profiles.dataSharing': 'Profil verileri',
   'profiles.dataSharingHint':
-    'Oturumlar, çerezler, parolalar, kartlar ve site izinleri bu seçime göre ayrılır. Geçmiş ve yer imleri tüm profillerde ortaktır.',
+    'Oturumlar, çerezler, parolalar, kartlar, site izinleri, geçmiş, yer imleri, okuma listesi ve indirmeler bu seçime göre ayrılır.',
   'profiles.dataScopeTitle': 'Profil verileri',
   'profiles.dataScope': 'Profil',
   'profiles.dataScopeHint':
