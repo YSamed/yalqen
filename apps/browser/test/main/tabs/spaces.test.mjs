@@ -13,6 +13,8 @@ function fixture({ spaces = ['work', 'home'], seeds = {} } = {}) {
     translation: () => ({ enabled: false, language: 'en' }),
     upgradeHttp: () => null,
     onChange() {},
+    onHtmlFullScreenChange() {},
+    window: { contentView: { removeChildView() {} } },
     closed: [],
     spaceIds: () => known,
     spaceSeed: (id) => seeds[id] ?? null,
@@ -28,6 +30,7 @@ function fixture({ spaces = ['work', 'home'], seeds = {} } = {}) {
           navigationHistory: { canGoBack: () => false, canGoForward: () => false, length: () => 0 },
           focus() {},
           send() {},
+          close() {},
         },
       };
     }
@@ -202,7 +205,7 @@ test('sessions keep every space, the active space and its folders; old sessions 
   assert.equal(legacy.manager.toSavedWindow().tabs[0].space, undefined);
 });
 
-test('a workspace snapshot holds only the tabs of one space, and restored tabs of a removed space move to the main space', () => {
+test('a workspace snapshot holds only the tabs of one space, and restored tabs of a missing space move to the main space', () => {
   const { manager: m, known } = fixture();
   populate(m, [
     { id: 'a', url: 'https://a.example/' },
@@ -215,7 +218,7 @@ test('a workspace snapshot holds only the tabs of one space, and restored tabs o
 
   known.splice(known.indexOf('work'), 1);
   m.syncSpaces();
-  assert.deepEqual(ids(m.state().tabs), ['a', 'c']);
+  assert.deepEqual(ids(m.state().tabs), ['a']);
 
   const stale = fixture({ spaces: [] });
   stale.manager.restore({
@@ -223,6 +226,45 @@ test('a workspace snapshot holds only the tabs of one space, and restored tabs o
     tabs: [{ id: 'c', url: 'https://c.example/', title: 'C', space: 'deleted', faviconUrl: null, history: null }],
   });
   assert.deepEqual(ids(stale.manager.state().tabs), ['c']);
+});
+
+test('deleting a space closes all its tabs, pinned ones too, into recently closed', () => {
+  const { manager: m, known } = fixture();
+  populate(m, [
+    { id: 'a', url: 'https://a.example/', pinnedUrl: 'https://a.example/' },
+    { id: 'b', url: 'https://b.example/' },
+    { id: 'p', url: 'https://p.example/', space: 'work', pinnedUrl: 'https://p.example/' },
+    { id: 'o', url: 'https://o.example/', space: 'work' },
+  ]);
+  m.switchSpace('work');
+  m.activate('o');
+  known.splice(known.indexOf('work'), 1);
+  m.syncSpaces();
+  assert.deepEqual(ids(m.tabs), ['a', 'b']);
+  assert.equal(m.find('a').pinnedUrl, 'https://a.example/', 'the main space keeps its own pins');
+  assert.equal(m.activeSpaceId, '');
+  assert.ok(['a', 'b'].includes(m.activeId));
+  assert.deepEqual(
+    m.options.closed.map((tab) => tab.url),
+    ['https://p.example/', 'https://o.example/'],
+  );
+
+  const stale = fixture({ spaces: [] });
+  stale.manager.restore({
+    activeTabId: 'p',
+    tabs: [
+      {
+        id: 'p',
+        url: 'https://p.example/',
+        title: 'P',
+        space: 'deleted',
+        pinnedUrl: 'https://p.example/',
+        faviconUrl: null,
+        history: null,
+      },
+    ],
+  });
+  assert.equal(stale.manager.find('p').pinnedUrl, null, 'a restored tab of a missing space keeps no pin');
 });
 
 test('the first visit loads the starting tabs of a saved workspace once per window', () => {

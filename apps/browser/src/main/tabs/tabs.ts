@@ -355,15 +355,52 @@ export class TabManager {
     if (id !== undefined) this.switchSpace(id);
   }
 
+  // A deleted space takes all its tabs, pinned ones too; they stay in recently closed.
   syncSpaces(): void {
     const ids = this.spaceIds();
-    for (const tab of this.tabs) if (!ids.includes(tab.space)) tab.space = DEFAULT_SPACE_ID;
+    const gone = this.tabs.filter((tab) => !ids.includes(tab.space));
+    const lostActive = gone.some((tab) => tab.id === this.activeId);
+    this.closeTabs(gone);
     if (!ids.includes(this.space)) this.space = DEFAULT_SPACE_ID;
     for (const state of [this.groupStates, this.spaceActive])
       for (const id of state.keys()) if (!ids.includes(id)) state.delete(id);
     for (const id of this.seeded) if (!ids.includes(id)) this.seeded.delete(id);
     this.realignSessions();
+    if (lostActive) this.activateFirstOrOpen();
     this.changed(true);
+  }
+
+  private closeTabs(list: Tab[]): void {
+    for (const tab of list) {
+      this.leaveSplit(tab.id);
+      this.openedPinned.delete(tab.id);
+      this.selected.delete(tab.id);
+      this.coUse.forget(tab.id);
+      this.destroyView(tab);
+      this.tabs.splice(this.tabs.indexOf(tab), 1);
+      if (tab.isPrivate) continue;
+      this.options.closed.push({ ...savedTab(tab), closedAt: Date.now() });
+      if (this.options.closed.length > MAX_CLOSED_TABS) this.options.closed.shift();
+    }
+    if (!list.length) return;
+    this.options.onClosedChanged?.();
+    this.autoReloader.sync();
+  }
+
+  private activateFirstOrOpen(): void {
+    this.activeId = null;
+    const target = this.listOrder()[0];
+    if (target) this.activate(target.id);
+    else this.open();
+  }
+
+  // A restored tab whose space is missing may only mean the spaces did not load, so it is kept, but its pin
+  // belonged to that space and must not join the main space's pins.
+  private moveToMainSpace(tab: Tab): void {
+    tab.space = DEFAULT_SPACE_ID;
+    if (!tab.pinnedUrl) return;
+    tab.pinnedUrl = null;
+    this.openedPinned.delete(tab.id);
   }
 
   syncNewTabMarkColors(): void {
@@ -559,7 +596,7 @@ export class TabManager {
   activate(id: TabId, animate = false): void {
     const next = this.find(id);
     if (!next) return;
-    if (!this.spaceIds().includes(next.space)) next.space = DEFAULT_SPACE_ID;
+    if (!this.spaceIds().includes(next.space)) this.moveToMainSpace(next);
     this.enterSpace(next.space);
     if (next.group) this.expandGroup(next.group);
     this.selected.clear();
@@ -2209,7 +2246,7 @@ export class TabManager {
     for (const id of session.seededSpaces ?? []) if (ids.includes(id)) this.seeded.add(id);
     for (const saved of session.tabs) {
       const tab = this.createRecord(saved);
-      if (!ids.includes(tab.space)) tab.space = DEFAULT_SPACE_ID;
+      if (!ids.includes(tab.space)) this.moveToMainSpace(tab);
       this.tabs.push(tab);
     }
     for (const tab of this.tabs) if (tab.openedBy && !this.find(tab.openedBy.id)) tab.openedBy = null;
@@ -2239,24 +2276,10 @@ export class TabManager {
   replacePins(saved: SavedWindow, space: string): void {
     const pinned = this.tabs.filter((tab) => tab.space === space && tab.pinnedUrl);
     const lostActive = pinned.some((tab) => tab.id === this.activeId);
-    for (const tab of pinned) {
-      this.leaveSplit(tab.id);
-      this.openedPinned.delete(tab.id);
-      this.selected.delete(tab.id);
-      this.destroyView(tab);
-      this.tabs.splice(this.tabs.indexOf(tab), 1);
-      this.options.closed.push({ ...savedTab(tab), closedAt: Date.now() });
-      if (this.options.closed.length > MAX_CLOSED_TABS) this.options.closed.shift();
-    }
-    if (pinned.length) this.options.onClosedChanged?.();
+    this.closeTabs(pinned);
     if (pinned.some((tab) => tab.id === this.spaceActive.get(space))) this.spaceActive.delete(space);
-    this.autoReloader.sync();
     this.importIntoSpace({ ...saved, tabs: saved.tabs.filter((tab) => tab.pinnedUrl) }, space, true);
-    if (!lostActive) return;
-    this.activeId = null;
-    const target = this.listOrder()[0];
-    if (target) this.activate(target.id);
-    else this.open();
+    if (lostActive) this.activateFirstOrOpen();
   }
 
   mirrorState(): MirrorState {

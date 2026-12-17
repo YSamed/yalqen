@@ -117,7 +117,7 @@ export const en = {
   'spaces.icon': 'Icon',
   'spaces.delete': 'Delete space',
   'spaces.deleteConfirm': 'Delete {name}?',
-  'spaces.deleteDetail': 'Its open tabs move to the main space.',
+  'spaces.deleteDetail': 'All its tabs close, pinned ones too. Reopen Closed Tab brings them back.',
   'spaces.cancel': 'Cancel',
   'menu.spaceNumber': 'Space {number}',
   'airTraffic.title': 'Link routing',
