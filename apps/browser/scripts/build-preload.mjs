@@ -16,6 +16,7 @@ const PRELOADS = [
   'extension-apis',
   'google-sign-in',
   'media-permissions',
+  'adblock-scriptlets',
 ];
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(project, 'dist/preload');
