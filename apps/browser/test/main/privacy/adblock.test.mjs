@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { ElectronBlocker } from '@ghostery/adblocker-electron';
 import adblock from '../../../dist/main/privacy/adblock.js';
+import adblockEngine from '../../../dist/main/privacy/adblock-engine.js';
 
 const { loadEngine } = adblock;
+const { pageScriptlets } = adblockEngine;
 
 test('disabled startup leaves the ad blocking engine unloaded until it is requested', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-'));
@@ -123,11 +125,52 @@ test('scriptlets sharing global helpers can be injected one after another', asyn
       getExtendedRules: false,
       getRulesFromHostname: true,
     });
-    assert.equal(scripts.length, 2);
+    assert.deepEqual(scripts, [], 'the late Ghostery path no longer injects scriptlets');
+
+    const code = pageScriptlets(blocker, 'https://example.com/watch');
+    assert.match(code, /function first/);
+    assert.match(code, /function second/);
+    assert.equal(pageScriptlets(blocker, 'https://other.example/'), '');
 
     const page = vm.createContext({});
-    for (const script of scripts) vm.runInContext(script, page);
+    vm.runInContext(code, page);
     assert.equal(vm.runInContext('String(() => 1)', page), '() => 1');
+    assert.equal(vm.runInContext('typeof wrapToString', page), 'undefined', 'helpers stay out of the page');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('scriptlets that rewrite YouTube player requests stay out of YouTube only', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-'));
+  const cache = path.join(dir, 'filters.bin');
+  try {
+    const rules = ['kept', 'xhr-edit', 'fetch-edit', 'node-text, serverContract'];
+    const engine = ElectronBlocker.parse(
+      ['youtube.com', 'example.com'].flatMap((site) => rules.map((rule) => `${site}##+js(${rule})`)).join('\n'),
+      { loadCosmeticFilters: true },
+    );
+    const scriptlet = (name, body) => ({ name: `${name}.js`, aliases: [], body, dependencies: [] });
+    engine.updateResources(
+      JSON.stringify({
+        scriptlets: [
+          scriptlet('kept', 'function kept() {}'),
+          scriptlet('xhr-edit', 'function trustedJsonEditXhrRequest() {}'),
+          scriptlet('fetch-edit', 'function jsonEditFetchRequest() {}'),
+          scriptlet('node-text', 'function nodeText() {}'),
+        ],
+      }),
+      'test',
+    );
+    fs.writeFileSync(cache, engine.serialize());
+    const { blocker } = await loadEngine(cache);
+    const youtube = pageScriptlets(blocker, 'https://www.youtube.com/watch?v=1');
+    assert.match(youtube, /function kept/);
+    assert.doesNotMatch(youtube, /JsonEdit|jsonEdit|serverContract/);
+    const other = pageScriptlets(blocker, 'https://example.com/');
+    assert.match(other, /trustedJsonEditXhrRequest/);
+    assert.match(other, /jsonEditFetchRequest/);
+    assert.match(other, /serverContract/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -176,6 +176,7 @@
   const agentReservedWidth = $derived(
     agentVisible ? agentWidth + sideMargin : bookmarksVisible ? BOOKMARKS_PANEL_WIDTH + sideMargin : 0,
   );
+  const sidePanelWidth = $derived(fields.get('sidePanelWidth') ?? 0);
   const pageRightInset = $derived(IS_WINDOWS ? (sideVisible ? CARD_PAGE_INSET : 0) : edgeInset);
   let shownWidth = $state(PANEL_WIDTH);
   let panelSlide = $state(0);
@@ -514,7 +515,7 @@
     class="page"
     class:blank
     class:split={splitPanes.length > 1}
-    style:margin={pageFullScreen ? '0' : `0 ${pageRightInset}px ${edgeInset}px 0`}
+    style:margin={pageFullScreen ? '0' : `0 ${pageRightInset + sidePanelWidth}px ${edgeInset}px 0`}
     style:border-radius={pageFullScreen || splitPanes.length > 1
       ? '0'
       : blank && !toolbarHidden

@@ -544,6 +544,8 @@ export class YalqenWindow {
       sharedActivity: (link) => app.sharedTabActivity(this, link),
       spaceSession: (id) => app.spaceSession(id),
       onChange: (persist) => {
+        // A closing tab can still report audio or title changes after its window is gone.
+        if (this.window.isDestroyed()) return;
         this.syncAgentProjectWithTab();
         this.syncExtensionSidePanel();
         app.extensionBridge.tabsChanged(this.window.id, this.tabs.activeContents());
@@ -665,6 +667,7 @@ export class YalqenWindow {
         if (this.window.isDestroyed()) return;
         const { width, height } = this.window.getContentBounds();
         this.placePage(width, height);
+        this.pushState();
       },
     });
 
@@ -895,6 +898,7 @@ export class YalqenWindow {
       extensions: !this.isPrivate,
       profile: this.profile,
       agentPanelOpen: this.agentPanelOpen,
+      sidePanelWidth: this.sidePanel?.reserved ?? 0,
       agentFloating: this.app.settings.get().agentFloating,
       agentSession: this.agentSession.state(),
       agentChat: this.agentChat.state(),

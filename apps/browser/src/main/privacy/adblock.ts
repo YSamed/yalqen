@@ -1,5 +1,7 @@
 import type { ElectronBlocker } from '@ghostery/adblocker-electron';
-import { ipcMain, powerMonitor, type OnBeforeRequestListenerDetails, type Session } from 'electron';
+import { ipcMain, powerMonitor, type OnBeforeRequestListenerDetails, type Session, type WebContents } from 'electron';
+import { ADBLOCK_SCRIPTLETS_CHANNEL } from '../../shared/adblock.js';
+import { preloadPath } from '../app/paths.js';
 import type { NetRequestVerdict } from '../extensions/net-request.js';
 import { HEADER_STAGE, setReceiveStage } from './header-stages.js';
 import { applyAdBlockExceptions } from './adblock-exceptions.js';
@@ -18,6 +20,8 @@ export class AdBlocker {
   private blocker: ElectronBlocker | null = null;
   private loading: Promise<void> | null = null;
   private refreshTimer: NodeJS.Timeout | null = null;
+  private readonly scriptletSessions = new WeakSet<Session>();
+  private servingScriptlets = false;
   private refreshing = false;
   private stale = false;
   private wanted = false;
@@ -66,6 +70,31 @@ export class AdBlocker {
     this.destroyed = true;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = null;
+  }
+
+  // The preload blocks on this answer, so the listener must exist before any session gets the preload.
+  private serveScriptlets(session: Session): void {
+    if (!this.servingScriptlets) {
+      ipcMain.on(ADBLOCK_SCRIPTLETS_CHANNEL, (event, url: unknown) => {
+        event.returnValue = this.scriptlets(event.sender, url);
+      });
+      this.servingScriptlets = true;
+    }
+    if (this.scriptletSessions.has(session)) return;
+    this.scriptletSessions.add(session);
+    session.registerPreloadScript({ type: 'frame', filePath: preloadPath('adblock-scriptlets') });
+  }
+
+  private scriptlets(contents: WebContents, url: unknown): string {
+    const blocker = this.blocker;
+    if (!blocker || !this.wanted || this.destroyed || typeof url !== 'string' || !/^https?:/.test(url)) return '';
+    if (!blocker.isBlockingEnabled(contents.session) || this.allowed(contents.session, url)) return '';
+    try {
+      return engineModule().pageScriptlets(blocker, url);
+    } catch (error) {
+      console.warn('[adblock] scriptlets could not be prepared:', error);
+      return '';
+    }
   }
 
   private async load(): Promise<void> {
@@ -124,6 +153,7 @@ export class AdBlocker {
         ipcMain.removeHandler(COSMETIC_FILTERS_CHANNEL);
         ipcMain.removeHandler(MUTATION_OBSERVER_CHANNEL);
         blocker.enableBlockingInSession(session);
+        this.serveScriptlets(session);
       } else {
         blocker.disableBlockingInSession(session);
       }
