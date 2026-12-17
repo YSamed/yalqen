@@ -18,6 +18,7 @@ export interface DownloadEntry {
   startedAt: number;
   private?: boolean;
   screenshot?: boolean;
+  profile?: string;
 }
 
 const MAX_ENTRIES = 200;
@@ -89,7 +90,8 @@ function isEntry(value: unknown): value is DownloadEntry {
     STATES.has(entry.state) &&
     Number.isFinite(entry.receivedBytes) &&
     Number.isFinite(entry.totalBytes) &&
-    Number.isFinite(entry.startedAt)
+    Number.isFinite(entry.startedAt) &&
+    (entry.profile === undefined || typeof entry.profile === 'string')
   );
 }
 
@@ -113,12 +115,13 @@ export class DownloadStore {
     } catch {}
   }
 
-  list(): DownloadEntry[] {
-    return this.entries.map((entry) => ({ ...entry }));
+  // profile: a space profile id or null for the shared pool; left out, every download counts.
+  list(profile?: string | null): DownloadEntry[] {
+    return this.of(profile).map((entry) => ({ ...entry }));
   }
 
-  summary(): DownloadsSummary {
-    return { ...downloadsSummary(this.entries), started: this.started };
+  summary(profile?: string | null): DownloadsSummary {
+    return { ...downloadsSummary(this.of(profile)), started: this.started };
   }
 
   get(id: string): DownloadEntry | undefined {
@@ -157,9 +160,19 @@ export class DownloadStore {
     this.entries = this.entries.filter((entry) => !entry.private || isActive(entry));
   }
 
-  clearFinished(): void {
-    this.entries = this.entries.filter(isActive);
+  clearFinished(profile?: string | null): void {
+    const finished = new Set(this.of(profile).filter((entry) => !isActive(entry)));
+    this.entries = this.entries.filter((entry) => !finished.has(entry));
     this.save();
+  }
+
+  removeProfile(profile: string): void {
+    this.entries = this.entries.filter((entry) => entry.profile !== profile || isActive(entry));
+    this.save();
+  }
+
+  private of(profile: string | null | undefined): DownloadEntry[] {
+    return profile === undefined ? this.entries : this.entries.filter((entry) => (entry.profile ?? null) === profile);
   }
 
   saveNow(): void {

@@ -48,6 +48,8 @@ export interface Tab {
   history: SavedHistory | null;
   emulation: Emulation | null;
   visitId: string | null;
+  // The space whose history holds visitId; the tab may move to another space before the title arrives.
+  visitSpace: string;
   openerId: TabId | null;
   // Kept across restarts for tab organizing only; openerId also steers close and freeze behavior.
   openedBy: OpenedBy | null;
@@ -102,6 +104,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     history: saved.history ?? null,
     emulation: null,
     visitId: null,
+    visitSpace: '',
     openerId: null,
     openedBy: saved.id ? parseOpenedBy(saved.openedBy) : null,
     agent: null,

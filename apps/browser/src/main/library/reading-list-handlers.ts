@@ -15,7 +15,7 @@ export function isLibraryFrame(event: IpcMainInvokeEvent, host: string): boolean
   }
 }
 interface Host {
-  store: ReadingListStore;
+  store(contents: WebContents): ReadingListStore;
   owned(contents: WebContents): boolean;
   writable(contents: WebContents): boolean;
   changed(): void;
@@ -30,7 +30,7 @@ export function installReadingListHandlers(host: Host): void {
       !['all', 'read', 'unread'].includes(status as string)
     )
       return null;
-    return { entries: host.store.list(query, status as string), writable: host.writable(event.sender) };
+    return { entries: host.store(event.sender).list(query, status as string), writable: host.writable(event.sender) };
   });
   ipcMain.handle(ReadingListChannel.read, (event, id: unknown, read: unknown) => {
     if (
@@ -41,13 +41,13 @@ export function installReadingListHandlers(host: Host): void {
       typeof read !== 'boolean'
     )
       return false;
-    const saved = host.store.setRead(id, read);
+    const saved = host.store(event.sender).setRead(id, read);
     if (saved) host.changed();
     return saved;
   });
   ipcMain.handle(ReadingListChannel.remove, (event, id: unknown) => {
     if (!permitted(event) || !host.writable(event.sender) || typeof id !== 'string' || id.length > 128) return false;
-    const saved = host.store.remove(id);
+    const saved = host.store(event.sender).remove(id);
     if (saved) host.changed();
     return saved;
   });

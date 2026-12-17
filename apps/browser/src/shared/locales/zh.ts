@@ -320,7 +320,7 @@ export const zh = {
   'profiles.edit': '编辑配置文件',
   'profiles.createEllipsis': '创建配置文件…',
   'profiles.dataSharing': '配置文件数据',
-  'profiles.dataSharingHint': '登录、cookie、密码、卡和站点权限遵循此选择。历史记录和书签由所有配置文件共享。',
+  'profiles.dataSharingHint': '登录、cookie、密码、卡、站点权限、历史记录、书签、阅读列表和下载内容都遵循此选择。',
   'profiles.dataScopeTitle': '配置文件数据',
   'profiles.dataScope': '配置文件',
   'profiles.dataScopeHint': '每个配置文件都保留自己的密码、卡和站点权限。选择要显示的数据。',
