@@ -19,7 +19,6 @@ const ORIGIN = 'https://login.example';
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-profile-stores-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const shared = {
     passwords: new passwords.PasswordStore(root, cipher),
     autofill: new autofill.AutofillStore(root, cipher),
@@ -28,8 +27,13 @@ function fixture(t) {
     bookmarks: new bookmarks.BookmarkStore(root),
     readingList: new readingList.ReadingListStore(root),
   };
-  t.after(() => shared.history.close());
-  return { root, shared, stores: new ProfileStores(root, cipher, shared, () => 0) };
+  const stores = new ProfileStores(root, cipher, shared, () => 0);
+  // Windows cannot remove a folder that holds an open history database.
+  t.after(() => {
+    stores.saveAll();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  return { root, shared, stores };
 }
 
 test('only space partitions with a profile id resolve to a data profile', () => {
@@ -80,6 +84,4 @@ test('history, bookmarks and the reading list of a profile stay apart from the s
   stores.forget(A);
   assert.equal(fs.existsSync(directory), false);
   assert.equal(stores.get(A).history.count(''), 0);
-  stores.get(A).history.close();
-  stores.get(B).history.close();
 });
