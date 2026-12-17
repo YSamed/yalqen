@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.29](https://github.com/YSamed/yalqen/compare/v0.5.28...v0.5.29) (2026-12-17)
+
+
+### Features
+
+* pin the sidebar by double-click and close a deleted space's tabs ([#714](https://github.com/YSamed/yalqen/issues/714)) ([0f356e9](https://github.com/YSamed/yalqen/commit/0f356e9287c1d11572c3f5f74ab88617f06cbdf5))
+* scope history, bookmarks and reading list to space profiles ([#715](https://github.com/YSamed/yalqen/issues/715)) ([9b8a495](https://github.com/YSamed/yalqen/commit/9b8a4953abf4621124e8590699e75af784f9bbee))
+
+
+### Bug Fixes
+
+* let meet ask for the microphone on undecided sites ([#711](https://github.com/YSamed/yalqen/issues/711)) ([005f480](https://github.com/YSamed/yalqen/commit/005f48088408c3e323b69647fab5b082f1546d96))
+* stop youtube rewinding and buffering on the next video ([#713](https://github.com/YSamed/yalqen/issues/713)) ([f112a0c](https://github.com/YSamed/yalqen/commit/f112a0cf98e32a30c46e264c473a215b4c6e94ee))
+
 ## [0.5.28](https://github.com/YSamed/yalqen/compare/v0.5.27...v0.5.28) (2026-12-16)
 
 
