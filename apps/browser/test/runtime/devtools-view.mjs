@@ -21,10 +21,13 @@ const server = http.createServer((_req, res) => {
 });
 
 let tabManager;
-async function eventually(predicate, label) {
+async function eventually(predicate, label, describe) {
   const start = Date.now();
   while (!(await predicate())) {
-    if (Date.now() - start > 5000) throw new Error(`Timed out: ${label}`);
+    if (Date.now() - start > 5000) {
+      const details = describe ? await describe().catch((error) => String(error)) : '';
+      throw new Error(`Timed out: ${label}${details ? ` (${details})` : ''}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
@@ -135,7 +138,12 @@ app
       last.webContents.executeJavaScript(
         "(() => { const pane = document.querySelector('.main-tabbed-pane'); if (!pane) return false; const b = pane.getBoundingClientRect(); return Emulation.AdvancedApp.instance().rootSplitWidget.showMode() === 'OnlySidebar' && Math.round(b.x) === 0 && Math.round(b.width) === innerWidth && Math.round(b.bottom) === innerHeight; })()",
       );
-    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right');
+    // On a timeout, say what the frontend showed instead, so a failure on a slow runner can be told apart.
+    const frontendLayout = () =>
+      last.webContents.executeJavaScript(
+        "(() => { const pane = document.querySelector('.main-tabbed-pane'); const b = pane?.getBoundingClientRect(); let mode; try { mode = Emulation.AdvancedApp.instance().rootSplitWidget.showMode(); } catch (error) { mode = String(error); } return JSON.stringify({ mode, pane: b && [b.x, b.y, b.width, b.bottom].map(Math.round), inner: [innerWidth, innerHeight], url: location.href.slice(0, 40), ready: document.readyState }); })()",
+      );
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right', frontendLayout);
     await dockSide('bottom');
     await eventually(() => tabManager.state().devToolsDivider?.side === 'bottom', 'DevTools docked to the bottom');
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 414 });
@@ -148,11 +156,11 @@ app
       value: 40,
       side: 'bottom',
     });
-    await eventually(frontendFillsView, 'the DevTools frontend fills its view at the bottom');
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view at the bottom', frontendLayout);
     await dockSide('left');
     await eventually(() => tabManager.state().devToolsDivider?.side === 'left', 'DevTools docked to the left');
     assert.deepEqual(tab.view.getBounds(), { x: 506, y: 50, width: 594, height: 700 });
-    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the left');
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the left', frontendLayout);
     await dockSide('right');
     await eventually(
       () => tabManager.state().devToolsDivider?.side === 'right' && tabManager.state().devToolsDivider.x === 794,
