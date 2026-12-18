@@ -10,6 +10,10 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 The release pull request is opened by GitHub Actions, so CI does not run on it; merge it with the admin bypass. To rebuild release assets for an existing tag, run Release, Release (macOS), Release (Windows), or Release (Linux) from the Actions tab with that tag.
 
+## What’s New card
+
+The first launch after an update shows a card with the features listed for that exact version in `src/shared/whats-new.ts`. To add one, put the version first in that list with at most six features, add their texts to every file in `src/shared/locales/`, and draw them in `src/renderer/whats-new/WhatsNewArt.svelte`. A version that is not listed shows no card. If the release gets a different number than planned, change it in the list too.
+
 ## Announcing a release
 
 ```bash
