@@ -889,6 +889,8 @@ export const pt: Record<MessageKey, string> = {
   'toolbar.splitWithTab': 'Dividir com uma nova aba',
   'toolbar.copyLink': 'Copiar link',
   'toolbar.siteSettings': 'Configurações do site',
+  'toolbar.translating': 'Traduzindo a página…',
+  'toolbar.translateFailed': 'Não foi possível traduzir a página. Tentar de novo',
   'toolbar.siteDarkOn': 'Usar aparência escura neste site',
   'toolbar.siteDarkOff': 'Desativar a aparência escura neste site',
   'toolbar.close': 'Fechar',

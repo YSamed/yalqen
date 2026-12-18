@@ -883,6 +883,8 @@ export const tr: Record<MessageKey, string> = {
   'toolbar.splitWithTab': 'Yeni sekmeyle böl',
   'toolbar.copyLink': 'Bağlantıyı kopyala',
   'toolbar.siteSettings': 'Site ayarları',
+  'toolbar.translating': 'Sayfa çevriliyor…',
+  'toolbar.translateFailed': 'Sayfa çevrilemedi. Yeniden dene',
   'toolbar.siteDarkOn': 'Bu sitede koyu görünümü aç',
   'toolbar.siteDarkOff': 'Bu sitede koyu görünümü kapat',
   'toolbar.close': 'Kapat',

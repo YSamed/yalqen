@@ -875,6 +875,8 @@ export const en = {
   'toolbar.splitWithTab': 'Split with new tab',
   'toolbar.copyLink': 'Copy link',
   'toolbar.siteSettings': 'Site settings',
+  'toolbar.translating': 'Translating page…',
+  'toolbar.translateFailed': "Couldn't translate the page. Try again",
   'toolbar.siteDarkOn': 'Use dark appearance on this site',
   'toolbar.siteDarkOff': 'Turn off dark appearance on this site',
   'toolbar.close': 'Close',
