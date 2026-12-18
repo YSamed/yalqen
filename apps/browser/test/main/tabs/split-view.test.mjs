@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import persistence from '../../../dist/main/tabs/persistence.js';
 import placement from '../../../dist/main/tabs/page-placement.js';
 import tabs from '../../../dist/main/tabs/tabs.js';
 import menus from '../../../dist/main/window/window-menus.js';
@@ -145,6 +146,65 @@ test('a tab joins only one split and exiting removes the whole split', () => {
   assert.deepEqual(manager.splits, [['b', 'c']]);
   manager.unsplit('c');
   assert.deepEqual(manager.splitTabIds, []);
+});
+
+test('splits and their pane sizes come back after a restart', () => {
+  const manager = fixture();
+  const changes = [];
+  manager.options.onChange = (persist) => changes.push(persist);
+  manager.split(['c', 'a'], true);
+  manager.split(['d', 'e']);
+  manager.activeId = 'a';
+  manager.placement.bounds = { x: 0, y: 0, width: 1006, height: 500 };
+  manager.resizeSplit(0, 303);
+  assert.equal(changes.at(-1), 'lazy');
+
+  const saved = JSON.parse(JSON.stringify(manager.toSavedWindow()));
+  const restored = fixture([]);
+  restored.restore(saved);
+  assert.deepEqual(restored.splits, [
+    ['c', 'a'],
+    ['d', 'e'],
+  ]);
+  assert.equal(restored.activeTabId, 'a');
+  assert.deepEqual(restored.slotOf(restored.find('a')), manager.slotOf(manager.find('a')));
+  assert.ok(Math.abs(restored.slotOf(restored.find('a')).weights[0] - 0.3) < 1e-9);
+  assert.deepEqual(restored.toSavedWindow().splits, saved.splits);
+
+  assert.equal(manager.toSavedWindow('').splits, undefined);
+  assert.equal(persistence.pinnedOnly(saved).splits, undefined);
+});
+
+test('a private pane is left out of the saved split', () => {
+  const manager = fixture();
+  manager.split(['a', 'b', 'c']);
+  manager.splitWeights.set(manager.splits[0], [0.2, 0.3, 0.5]);
+  manager.find('b').isPrivate = true;
+  assert.deepEqual(manager.toSavedWindow().splits, [{ tabs: ['a', 'c'] }]);
+  manager.find('c').isPrivate = true;
+  assert.equal(manager.toSavedWindow().splits, undefined);
+});
+
+test('damaged saved splits are skipped and bad sizes fall back to equal panes', () => {
+  const { tabs: saved } = fixture().toSavedWindow();
+  const restored = (splits) => {
+    const manager = fixture([]);
+    manager.restore({ activeTabId: 'a', tabs: saved, splits });
+    return manager;
+  };
+  for (const splits of [undefined, 'x', [null, 1, {}, { tabs: 'ab' }]]) assert.deepEqual(restored(splits).splits, []);
+  assert.deepEqual(
+    restored([
+      { tabs: ['a', 'a'] },
+      { tabs: ['a', 'gone'] },
+      { tabs: ['a', 'b', 'c', 'd', 'e'] },
+      { tabs: ['a', 'b'] },
+      { tabs: ['b', 'c'] },
+    ]).splits,
+    [['a', 'b']],
+  );
+  for (const weights of [[1], [0, 1], [2, 2], [-1, 2], ['0.5', 0.5], [null, 1]])
+    assert.deepEqual(restored([{ tabs: ['a', 'b'], weights }]).slotOf({ id: 'a' }), { index: 0, count: 2 });
 });
 
 test('a full-screen pane takes the whole page while the split stays', () => {

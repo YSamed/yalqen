@@ -53,7 +53,7 @@ test('unknown or mistyped fields fall back', () => {
       tabModes: false,
       autoDeveloperMode: true,
       bookmarksPanel: false,
-      touchIdPasskeys: false,
+      touchIdPasskeys: true,
       sidebarWidgets: ['media'],
       sidebarFooterItems: ['spaces', 'downloads', 'screenshot'],
       discardAfterMinutes: 30,
@@ -155,10 +155,10 @@ test('shortcut overrides keep only known commands with valid key combinations', 
   assert.deepEqual(sanitizeSettings({ shortcuts: 'Ctrl+T' }).shortcuts, {});
 });
 
-test('Touch ID passkeys are off by default and kept once turned on', () => {
-  assert.equal(sanitizeSettings(null).touchIdPasskeys, false);
-  assert.equal(sanitizeSettings({ touchIdPasskeys: true }).touchIdPasskeys, true);
-  assert.equal(sanitizeSettings({ touchIdPasskeys: 1 }).touchIdPasskeys, false);
+test('Touch ID passkeys are on by default and stay off once turned off', () => {
+  assert.equal(sanitizeSettings(null).touchIdPasskeys, true);
+  assert.equal(sanitizeSettings({ touchIdPasskeys: false }).touchIdPasskeys, false);
+  assert.equal(sanitizeSettings({ touchIdPasskeys: 1 }).touchIdPasskeys, true);
 });
 
 test('tab modes are off by default and kept once turned on', () => {
