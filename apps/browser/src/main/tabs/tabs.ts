@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import {
   WebContentsView,
   type BaseWindow,
@@ -92,7 +93,7 @@ import {
   MEDIA_READ_SCRIPT,
   MEDIA_TOGGLE_SCRIPT,
   MEDIA_WORLD_ID,
-  PIP_ENTER_SCRIPT,
+  pipEnterScript,
   PIP_EXIT_SCRIPT,
   pipSwitch,
   mediaSeekScript,
@@ -119,6 +120,7 @@ import { bulkCloseTargets, type BulkCloseMode } from './bulk-tabs.js';
 import { selectTabIds, moveTabSelection, type TabSelectionMode } from '../../shared/tab-selection.js';
 import { TabTranslation } from './tab-translation.js';
 import { certificateChainFor, type CertificateDetails } from '../privacy/certificate-details.js';
+import { pageScriptPath } from '../app/paths.js';
 import { stepZoom } from './zoom.js';
 import { MAX_CLOSED_TABS } from './closed-tabs.js';
 import { modeFlags, modeOf, type TabMode } from '../../shared/tab-modes.js';
@@ -127,6 +129,8 @@ import { tabForBookmark } from '../../shared/bookmarks-panel.js';
 const STORAGE_WORLD_ID = 1001;
 // Lets the page paint its top edge before the toolbar samples it.
 const PAGE_COLOR_DELAYS_MS = [300, 1500];
+
+let miniPlayerScript: string | undefined;
 
 interface TabManagerOptions {
   newTabOverride?: () => string | null;
@@ -1324,9 +1328,10 @@ export class TabManager {
     }
     const contents = enter ? liveContents(previous) : undefined;
     if (!previous || !contents) return;
+    miniPlayerScript ??= fs.readFileSync(pageScriptPath('mini-player'), 'utf8');
     previous.pip = true;
     void contents
-      .executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code: PIP_ENTER_SCRIPT }], true)
+      .executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code: pipEnterScript(miniPlayerScript) }], true)
       .then((entered) => {
         if (entered !== true) previous.pip = false;
       })

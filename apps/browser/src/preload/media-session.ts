@@ -7,7 +7,6 @@ const PAGE_SCRIPT = `(() => {
   const setActionHandler = MediaSession.prototype.setActionHandler;
   MediaSession.prototype.setActionHandler = function (action, handler) {
     setActionHandler.call(this, action, handler);
-    if (action !== 'previoustrack' && action !== 'nexttrack') return;
     if (typeof handler === 'function') handlers.set(action, handler);
     else handlers.delete(action);
   };
