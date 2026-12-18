@@ -128,6 +128,32 @@ test('a change moves the start-up switch before the open sessions', () => {
   assert.equal(commandLine.hasSwitch('proxy-server'), false);
 });
 
+test('open connections are closed once a proxy route is in place, so none keep going direct', async () => {
+  const events = [];
+  const session = {
+    setProxy: async (config) => void events.push(`proxy:${config.mode}`),
+    closeAllConnections: async () => void events.push('close'),
+  };
+  const app = { setProxy: async (config) => void events.push(`app:${config.mode}`) };
+  const control = new ProxyControl(OFF, { contents: () => [], probe: async () => true });
+  control.addSession(session);
+  control.addSession(app);
+
+  control.apply(ON);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, ['proxy:fixed_servers', 'app:fixed_servers', 'close'], 'closed after the new route');
+
+  events.length = 0;
+  control.apply({ ...ON, port: 1081 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, ['proxy:fixed_servers', 'app:fixed_servers', 'close'], 'a new server closes them too');
+
+  events.length = 0;
+  control.apply(OFF);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, ['proxy:system', 'app:system'], 'turning it off leaves open connections alone');
+});
+
 test('the status follows the latest check of the proxy server', async () => {
   const answers = [];
   const probes = [];

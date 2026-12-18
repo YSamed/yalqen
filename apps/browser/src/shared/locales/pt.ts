@@ -1657,6 +1657,8 @@ export const pt: Record<MessageKey, string> = {
   'errorPage.proxyTitle': 'O servidor proxy não conectou',
   'errorPage.proxyMessage':
     '{host} não foi aberto porque seu servidor proxy não conectou. Sua conexão normal não foi usada. Verifique o proxy nas Configurações ou desative-o.',
+  'errorPage.systemProxyMessage':
+    '{host} não foi aberto porque o servidor proxy configurado neste computador não se conectou. Verifique o proxy nas configurações de rede do sistema.',
   'errorPage.httpsOnlyTitle': 'Este site não tem suporte a conexões seguras',
   'errorPage.httpsOnlyMessage':
     'Não foi possível abrir {host} via HTTPS. Se você continuar com HTTP, suas informações neste site serão enviadas sem criptografia e outras pessoas poderão vê-las.',

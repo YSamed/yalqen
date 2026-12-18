@@ -17,10 +17,21 @@ export function isCertificateError(code: number): boolean {
   return code <= -200 && code > -300;
 }
 
-export function describeError(code: number, url: string): ErrorText {
+export function isProxyError(code: number): boolean {
+  return PROXY_ERRORS.has(code);
+}
+
+/**
+ * `ownProxy` says whether Yalqen's proxy setting is on. When it is off, a proxy error comes from a proxy set on this
+ * computer (or a launch flag), so the page must not tell the user to turn off a setting they never turned on.
+ */
+export function describeError(code: number, url: string, ownProxy = true): ErrorText {
   const host = hostOf(url) ?? url;
   if (PROXY_ERRORS.has(code))
-    return { title: t('errorPage.proxyTitle'), message: t('errorPage.proxyMessage', { host }) };
+    return {
+      title: t('errorPage.proxyTitle'),
+      message: t(ownProxy ? 'errorPage.proxyMessage' : 'errorPage.systemProxyMessage', { host }),
+    };
   switch (code) {
     case -106:
       return { title: t('errorPage.noInternetTitle'), message: t('errorPage.noInternetMessage') };

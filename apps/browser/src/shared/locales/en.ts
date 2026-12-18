@@ -1623,6 +1623,8 @@ export const en = {
   'errorPage.proxyTitle': "The proxy server didn't connect",
   'errorPage.proxyMessage':
     "{host} wasn't opened because your proxy server didn't connect. Your normal connection wasn't used. Check the proxy in Settings, or turn it off.",
+  'errorPage.systemProxyMessage':
+    "{host} wasn't opened because the proxy server set up on this computer didn't connect. Check the proxy in your system's network settings.",
   'errorPage.httpsOnlyTitle': "This site doesn't support secure connections",
   'errorPage.httpsOnlyMessage':
     "{host} couldn't be opened over HTTPS. If you continue with HTTP, your information on this site is sent unencrypted and can be seen by others.",

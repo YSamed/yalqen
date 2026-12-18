@@ -193,6 +193,8 @@ interface TabManagerOptions {
   sitePrompt?: (contents: WebContents | null) => SitePromptBadge | null;
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
+  /** Whether Yalqen's own proxy setting is on, so a proxy error page can say which proxy failed. */
+  proxyOn?: () => boolean;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
   confirmHttpRedirect: (url: string, contents: WebContents) => Promise<boolean>;
   onContextMenu: (contents: WebContents, params: ContextMenuParams) => void;

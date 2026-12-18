@@ -95,7 +95,7 @@ import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
-import { ProxyControl, ProxySwitch } from './privacy/proxy.js';
+import { ProxyControl, ProxySwitch, webRtcPolicy } from './privacy/proxy.js';
 import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
@@ -917,6 +917,7 @@ function startBrowser(): void {
       if (value === null && current?.extensionId !== id) return;
       updateSettings({ privacyOverrides: value === null ? rest : { ...rest, [service]: { extensionId: id, value } } });
     },
+    webRtcPolicy: () => webRtcPolicy(settings.get().proxy),
   });
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);

@@ -1636,6 +1636,8 @@ export const tr: Record<MessageKey, string> = {
   'errorPage.proxyTitle': 'Proxy sunucusu bağlanmadı',
   'errorPage.proxyMessage':
     "Proxy sunucunuz bağlanmadığı için {host} açılmadı. Normal bağlantınız kullanılmadı. Ayarlar'dan proxy'yi denetleyin ya da kapatın.",
+  'errorPage.systemProxyMessage':
+    "Bu bilgisayarda ayarlı proxy sunucusu bağlanmadığı için {host} açılmadı. Sisteminizin ağ ayarlarındaki proxy'yi denetleyin.",
   'errorPage.httpsOnlyTitle': 'Bu site güvenli bağlantıyı desteklemiyor',
   'errorPage.httpsOnlyMessage':
     '{host} HTTPS ile açılamadı. HTTP ile devam ederseniz bu sitedeki bilgileriniz şifrelenmeden gönderilir ve başkaları tarafından görülebilir.',

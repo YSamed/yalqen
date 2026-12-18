@@ -59,7 +59,13 @@
   });
 
   function saveProxy(patch: Partial<SettingsValues['proxy']> = {}): void {
-    if (proxyInvalid) return;
+    if (proxyInvalid) {
+      // Turning the proxy off, or picking another type, never waits on a half-typed address: the fields keep the
+      // saved server, so a mistake in them can't leave every tab on a proxy the user is trying to leave.
+      if (patch.enabled === false || patch.scheme) void update({ proxy: { ...values.proxy, ...patch } });
+      if (patch.enabled === false) editingProxy = false;
+      return;
+    }
     void update({ proxy: { ...values.proxy, host: draftHost ?? '', port: draftPort, ...patch } });
   }
 

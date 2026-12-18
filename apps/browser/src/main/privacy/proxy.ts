@@ -38,6 +38,8 @@ export class ProxySwitch {
 
 interface ProxyTarget {
   setProxy(config: ProxyConfigLike): Promise<void>;
+  /** Sessions have it, the app object does not. */
+  closeAllConnections?(): Promise<void>;
 }
 
 interface WebRtcTarget {
@@ -115,7 +117,16 @@ export class ProxyControl {
     if (JSON.stringify(config) !== route) {
       // The switch first, so a session created while the others catch up already starts on the new route.
       this.options.proxySwitch?.set(activeProxyServer(setting));
-      for (const target of this.targets) void target.setProxy(config).catch(() => {});
+      // setProxy() leaves sockets that are already open alone, and Chromium can reuse a pooled one for the next
+      // request to the same site, so a tab that was open before the proxy was turned on could keep a direct
+      // connection. Closing them once the new route is in place makes every later request choose a route again.
+      // Only when the new route goes through a proxy: turning it off has nothing to hide.
+      const closeOpen = config.mode === 'fixed_servers';
+      for (const target of this.targets)
+        void target
+          .setProxy(config)
+          .then(() => (closeOpen ? target.closeAllConnections?.() : undefined))
+          .catch(() => {});
     }
     if (webRtcPolicy(setting) !== policy) for (const contents of this.options.contents()) this.addContents(contents);
     this.check();
