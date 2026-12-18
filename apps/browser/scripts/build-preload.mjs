@@ -12,6 +12,7 @@ const PRELOADS = [
   'autofill-picker-preload',
   'import-preload',
   'peek-preload',
+  'whats-new-preload',
   'page-preload',
   'extension-apis',
   'google-sign-in',

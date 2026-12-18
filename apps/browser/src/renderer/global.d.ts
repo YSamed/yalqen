@@ -9,6 +9,7 @@ import type {
   SettingsApi,
   YalqenApi,
 } from '../shared/types';
+import type { WhatsNewApi } from '../shared/whats-new';
 
 interface WindowControlsOverlay extends EventTarget {
   readonly visible: boolean;
@@ -28,6 +29,7 @@ declare global {
     yalqenSitePrompt: SitePromptApi;
     yalqenImport: ImportApi;
     yalqenAutofillPicker: AutofillPickerApi;
+    yalqenWhatsNew: WhatsNewApi;
   }
 
   interface Navigator {
