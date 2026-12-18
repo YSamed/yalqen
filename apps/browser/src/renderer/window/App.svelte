@@ -404,7 +404,6 @@
         navigation={toolbarHidden ? sidebarNavigation : undefined}
         fullWidth={PANEL_WIDTH}
         {agents}
-        updateReady={browser.updateReady ?? false}
         {downloads}
         {profile}
         {footerItems}

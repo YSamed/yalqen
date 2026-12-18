@@ -71,7 +71,6 @@ app
         onPageSwipe: noop,
         onNewTabSearch: noop,
         onRepoPrompt: noop,
-        onUpdateCard: noop,
         onHtmlFullScreenChange: noop,
         onVisit: () => null,
         onVisitTitle: noop,

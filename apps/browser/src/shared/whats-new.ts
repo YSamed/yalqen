@@ -1,6 +1,6 @@
 import type { MessageKey } from './i18n.js';
 
-export type WhatsNewArt = 'split' | 'sidebar' | 'profiles' | 'subtitles' | 'history';
+export type WhatsNewArt = 'split' | 'sidebar' | 'profiles' | 'subtitles' | 'history' | 'update';
 
 interface WhatsNewItem {
   art: WhatsNewArt;
@@ -28,10 +28,22 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
   },
 ];
 
-export const WhatsNewChannel = { close: 'yalqen-whats-new:close' } as const;
+export const WhatsNewChannel = {
+  close: 'yalqen-whats-new:close',
+  install: 'yalqen-whats-new:install',
+  colors: 'yalqen-whats-new:colors',
+} as const;
+
+/** The colors of the active space. */
+export interface WhatsNewColors {
+  accent: string;
+  tint: string | null;
+}
 
 export interface WhatsNewApi {
+  onColors(listener: (colors: WhatsNewColors) => void): void;
   close(): void;
+  installUpdate(): void;
 }
 
 export function itemsFor(release: WhatsNewRelease | undefined, platform: string): WhatsNewItem[] {

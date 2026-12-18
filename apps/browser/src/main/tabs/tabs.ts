@@ -48,11 +48,7 @@ import { NO_OVERRIDES, hasOverrides } from '../devtools/page-overrides.js';
 import type { HeaderValue, PausedRequest } from '../devtools/request-rules.js';
 import { newTraceparent } from '../agent-bridge/tracing.js';
 import { type ThreatGuard } from '../privacy/threat-guard.js';
-import {
-  type UpdateCardAction,
-  type DefaultBrowserCardAction,
-  type InternalNavigation,
-} from '../pages/internal-navigation.js';
+import { type DefaultBrowserCardAction, type InternalNavigation } from '../pages/internal-navigation.js';
 import { MEASURE_STORAGE_SCRIPT, parseStorageUsage, type StorageUsage } from '../privacy/site-data.js';
 import { securityState } from '../privacy/site-info.js';
 import { shouldArchive } from './auto-archive.js';
@@ -167,9 +163,8 @@ interface TabManagerOptions {
   onPageSwipe: (direction: 'back' | 'forward') => void;
   onNewTabSearch: (query: string, engine?: SearchEngineId) => void;
   onRepoPrompt: (action: RepoPromptAction) => void;
-  onUpdateCard: (action: UpdateCardAction) => void;
   onDefaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
-  onHtmlFullScreenChange: (tabId: TabId, fullScreen: boolean) => void;
+  onHtmlFullScreenChange: () => void;
   // space: the tab's space, whose profile keeps the history and bookmarks.
   onVisit: (url: string, title: string, space: string) => string | null;
   onVisitTitle: (id: string | null, title: string, space: string) => void;
@@ -256,7 +251,6 @@ export class TabManager {
   private readonly placement = new PagePlacement((tab) => this.slotOf(tab));
   private readonly splits: TabId[][] = [];
   private shown: Tab[] = [];
-  private fullScreenId: TabId | null = null;
   private splitPreview: SplitSide | null = null;
   private readonly splitWeights = new WeakMap<TabId[], number[]>();
   private readonly autoReloader = new AutoReloader(() => this.tabs);
@@ -294,6 +288,10 @@ export class TabManager {
 
   get activeUrl(): string {
     return this.active()?.url ?? NEW_TAB_URL;
+  }
+
+  get activePageFullScreen(): boolean {
+    return this.active()?.fullScreen ?? false;
   }
 
   get showsOnlyNewTab(): boolean {
@@ -741,7 +739,7 @@ export class TabManager {
     const active = this.activeId;
     if (!active) return [];
     const split = this.splitOf(active);
-    return split && this.fullScreenId !== active ? split : [active];
+    return split && !this.activePageFullScreen ? split : [active];
   }
 
   private isVisible(tab: Tab): boolean {
@@ -2441,7 +2439,7 @@ export class TabManager {
     this.openedPinned.delete(tab.id);
     this.selected.delete(tab.id);
     if (this.selectionAnchor === tab.id) this.selectionAnchor = null;
-    if (this.fullScreenId === tab.id) this.fullScreenId = null;
+    tab.fullScreen = false;
     if (this.spaceActive.get(tab.space) === tab.id) this.spaceActive.delete(tab.space);
     this.shown = this.shown.filter((item) => item !== tab);
     this.destroyView(tab);
@@ -2682,7 +2680,7 @@ export class TabManager {
     const position = this.here.indexOf(tab);
     const partner = this.leaveSplit(id);
     this.shown = this.shown.filter((item) => item !== tab);
-    if (this.fullScreenId === id) this.fullScreenId = null;
+    tab.fullScreen = false;
     this.selected.delete(id);
     if (this.selectionAnchor === id) this.selectionAnchor = null;
     this.reanchorOpenedPinned(id);
@@ -2693,7 +2691,7 @@ export class TabManager {
     tab.detachListeners = null;
     if (tab.view) this.options.window.contentView.removeChildView(tab.view);
     if (tab.devTools) this.options.window.contentView.removeChildView(tab.devTools);
-    this.options.onHtmlFullScreenChange(tab.id, false);
+    this.options.onHtmlFullScreenChange();
     this.autoReloader.sync();
     if (this.activeId === id) {
       this.activeId = null;
@@ -3000,12 +2998,6 @@ export class TabManager {
       get freezer() {
         return manager.freezer;
       },
-      get fullScreenId() {
-        return manager.fullScreenId;
-      },
-      set fullScreenId(value) {
-        manager.fullScreenId = value;
-      },
       keepsPinnedHome: (...args) => manager.keepsPinnedHome(...args),
       leavePinned: (...args) => manager.leavePinned(...args),
       get media() {
@@ -3097,10 +3089,6 @@ export class TabManager {
         if (navigation.action === 'star') void contents.loadURL(REPO_URL);
         else contents.reload();
         return;
-      case 'new-tab-update':
-        this.options.onUpdateCard(navigation.action);
-        if (navigation.action === 'close') contents.reload();
-        return;
       case 'new-tab-default-browser':
         void this.options.onDefaultBrowserCard(navigation.action).then(() => {
           if (!contents.isDestroyed()) contents.reload();
@@ -3114,11 +3102,11 @@ export class TabManager {
     const view = tab.view;
     if (!view) return;
     this.shown = this.shown.filter((item) => item !== tab);
-    if (this.fullScreenId === tab.id) this.fullScreenId = null;
+    tab.fullScreen = false;
     if (this.media?.tabId === tab.id) this.media = null;
     tab.detachListeners?.();
     tab.detachListeners = null;
-    this.options.onHtmlFullScreenChange(tab.id, false);
+    this.options.onHtmlFullScreenChange();
     tab.view = null;
     tab.loading = false;
     tab.loadingSince = null;

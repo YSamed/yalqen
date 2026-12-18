@@ -44,7 +44,6 @@ export interface TabListenerContext {
   readonly devToolsEnded: TabManager['devToolsEnded'];
   readonly find: TabManager['find'];
   readonly freezer: TabManager['freezer'];
-  fullScreenId: TabManager['fullScreenId'];
   readonly keepsPinnedHome: TabManager['keepsPinnedHome'];
   readonly leavePinned: TabManager['leavePinned'];
   media: TabManager['media'];
@@ -191,16 +190,14 @@ export function listenForPageChrome(c: TabListenerContext, tab: Tab, view: WebCo
   });
 
   listen('enter-html-full-screen', () => {
-    c.fullScreenId = tab.id;
+    tab.fullScreen = true;
     c.showVisible();
-    c.options.onHtmlFullScreenChange(tab.id, true);
+    c.options.onHtmlFullScreenChange();
   });
   listen('leave-html-full-screen', () => {
-    if (c.fullScreenId === tab.id) {
-      c.fullScreenId = null;
-      c.showVisible();
-    }
-    c.options.onHtmlFullScreenChange(tab.id, false);
+    tab.fullScreen = false;
+    c.showVisible();
+    c.options.onHtmlFullScreenChange();
   });
 }
 

@@ -115,6 +115,23 @@
           <path class="caption-text" d="M28 66.5H62M69 66.5H100" />
         </g>
       </g>
+    {:else if name === 'update'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        <path class="line" d="M0 22H206" />
+        <circle class="dot" cx="12" cy="11" r="3" />
+        <circle class="dot" cx="23" cy="11" r="3" />
+        <circle class="dot" cx="34" cy="11" r="3" />
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(228, 50, 92, 92, 46, 9)}
+        <g transform={plane(228, 50)}>
+          <circle class="tint" cx="46" cy="46" r="34" />
+          <circle class="glow" cx="46" cy="46" r="34" />
+          <path class="line hands" transform="rotate(-28 46 46)" d="M46 28V62M33 50 46 63 59 50" />
+        </g>
+      </g>
     {:else}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

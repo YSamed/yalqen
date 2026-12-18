@@ -10,13 +10,15 @@
   const api = window.yalqenWhatsNew;
   const query = new URLSearchParams(location.search);
   const version = query.get('version');
-  const tint = query.get('tint');
+  let colors = $state({ accent: query.get('accent') ?? '', tint: query.get('tint') });
+  api.onColors((next) => (colors = next));
+  const update = query.get('kind') === 'update';
   const items = itemsFor(
     WHATS_NEW.find((release) => release.version === version),
     PLATFORM,
   );
 
-  document.documentElement.style.setProperty('--accent', query.get('accent'));
+  $effect.pre(() => document.documentElement.style.setProperty('--accent', colors.accent));
 
   let step = $state(0);
   let card = $state<HTMLElement>();
@@ -42,10 +44,31 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-{#if item}
+{#if update}
   <div
-    class={['card', 'popover-surface', tint && 'tinted']}
-    style:--menu-tint={tint}
+    class={['card', 'popover-surface', colors.tint && 'tinted']}
+    style:--menu-tint={colors.tint}
+    role="dialog"
+    aria-labelledby="update-title"
+    aria-describedby="update-text"
+    tabindex="-1"
+    bind:this={card}
+  >
+    <div class="art"><WhatsNewArt name="update" /></div>
+    <div class="text">
+      <span class="step">{t('whatsNew.updateReady')}</span>
+      <h1 id="update-title">{t('whatsNew.updateTitle', { version: version ?? '' })}</h1>
+      <p id="update-text">{t('whatsNew.updateBody')}</p>
+    </div>
+    <div class="actions">
+      <Button size="lg" onclick={() => api.close()}>{t('whatsNew.updateLater')}</Button>
+      <Button variant="primary" size="lg" onclick={() => api.installUpdate()}>{t('whatsNew.updateInstall')}</Button>
+    </div>
+  </div>
+{:else if item}
+  <div
+    class={['card', 'popover-surface', colors.tint && 'tinted']}
+    style:--menu-tint={colors.tint}
     role="dialog"
     aria-label={t('whatsNew.title')}
     tabindex="-1"
