@@ -9,7 +9,7 @@ import tabs from '../../dist/main/tabs/tabs.js';
 
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-devtools-view-')));
 app.setPath('userData', path.join(profile, 'profile'));
-const deadline = setTimeout(() => app.exit(1), 30000);
+const deadline = setTimeout(() => app.exit(1), 60000);
 process.on('uncaughtException', (error) => {
   console.error(error);
   app.exit(1);
@@ -21,10 +21,10 @@ const server = http.createServer((_req, res) => {
 });
 
 let tabManager;
-async function eventually(predicate, label, describe) {
+async function eventually(predicate, label, describe, timeout = 5000) {
   const start = Date.now();
   while (!(await predicate())) {
-    if (Date.now() - start > 5000) {
+    if (Date.now() - start > timeout) {
       const details = describe ? await describe().catch((error) => String(error)) : '';
       throw new Error(`Timed out: ${label}${details ? ` (${details})` : ''}`);
     }
@@ -136,13 +136,19 @@ app
     // DevTools may put an infobar (such as its language offer) above the panels, so the top edge is not checked.
     const frontendFillsView = () =>
       last.webContents.executeJavaScript(
-        "(() => { const pane = document.querySelector('.main-tabbed-pane'); if (!pane) return false; const b = pane.getBoundingClientRect(); return Emulation.AdvancedApp.instance().rootSplitWidget.showMode() === 'OnlySidebar' && Math.round(b.x) === 0 && Math.round(b.width) === innerWidth && Math.round(b.bottom) === innerHeight; })()",
+        "(() => { try { const pane = document.querySelector('.main-tabbed-pane'); const b = pane.getBoundingClientRect(); return Emulation.AdvancedApp.instance().rootSplitWidget.showMode() === 'OnlySidebar' && Math.round(b.x) === 0 && Math.round(b.width) === innerWidth && Math.round(b.bottom) === innerHeight; } catch { return false; } })()",
       );
     // On a timeout, say what the frontend showed instead, so a failure on a slow runner can be told apart.
     const frontendLayout = () =>
       last.webContents.executeJavaScript(
         "(() => { const pane = document.querySelector('.main-tabbed-pane'); const b = pane?.getBoundingClientRect(); let mode; try { mode = Emulation.AdvancedApp.instance().rootSplitWidget.showMode(); } catch (error) { mode = String(error); } return JSON.stringify({ mode, pane: b && [b.x, b.y, b.width, b.bottom].map(Math.round), inner: [innerWidth, innerHeight], url: location.href.slice(0, 40), ready: document.readyState }); })()",
       );
+    // A frontend opened on a busy machine can take several seconds to create its app.
+    const frontendShown = () =>
+      last.webContents.executeJavaScript(
+        '(() => { try { return Boolean(Emulation.AdvancedApp.instance().rootSplitWidget); } catch { return false; } })()',
+      );
+    await eventually(frontendShown, 'the DevTools frontend shows its UI', frontendLayout, 20000);
     await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right', frontendLayout);
     await dockSide('bottom');
     await eventually(() => tabManager.state().devToolsDivider?.side === 'bottom', 'DevTools docked to the bottom');

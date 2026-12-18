@@ -7,7 +7,14 @@ export const DOCK_SIDE_HOOK = `(async () => {
   for (let attempts = 100; !document.querySelector('.main-tabbed-pane') && attempts > 0; attempts--) await pause();
   const { DockController } = await import('devtools://devtools/bundled/ui/legacy/legacy.js');
   // Yalqen places the page itself, so the frontend's own page area stays hidden whenever it comes back.
-  const rootSplit = () => globalThis.Emulation?.AdvancedApp?.instance().rootSplitWidget;
+  // instance() throws until the frontend has created its app.
+  const rootSplit = () => {
+    try {
+      return globalThis.Emulation.AdvancedApp.instance().rootSplitWidget;
+    } catch {
+      return undefined;
+    }
+  };
   const hide = () => {
     const split = rootSplit();
     if (split && split.showMode() !== 'OnlySidebar') split.hideMain();
