@@ -121,7 +121,6 @@
     "transition-duration: 380ms": 1
   },
   "window/MediaPlayer.svelte": {
-    "border-radius: 0 2px 2px 0": 1,
     "transition: width 1s linear": 1
   },
   "window/OrganizeHint.svelte": {
@@ -131,7 +130,6 @@
     "border-radius: 7px": 1
   },
   "window/TabPanel.svelte": {
-    "border-radius: 5px": 1,
     "border-radius: 1px": 2,
     "z-index: 1": 2,
     "animation: organize-ring 3.6s ease-in-out forwards": 1,
