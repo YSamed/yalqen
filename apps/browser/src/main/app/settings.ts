@@ -49,7 +49,7 @@ const DEFAULTS: Settings = {
   tabModes: false,
   autoDeveloperMode: true,
   bookmarksPanel: false,
-  touchIdPasskeys: false,
+  touchIdPasskeys: true,
   sidebarWidgets: ['media'],
   sidebarFooterItems: [...DEFAULT_SIDEBAR_FOOTER_ITEMS],
   discardAfterMinutes: DEFAULT_DISCARD_AFTER_MINUTES,
