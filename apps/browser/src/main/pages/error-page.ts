@@ -10,12 +10,17 @@ export interface ErrorText {
   message: string;
 }
 
+// The proxy could not be reached, refused the tunnel or asked for a password. Chromium does not retry without it.
+const PROXY_ERRORS = new Set([-111, -115, -120, -127, -130, -131, -136, -323]);
+
 export function isCertificateError(code: number): boolean {
   return code <= -200 && code > -300;
 }
 
 export function describeError(code: number, url: string): ErrorText {
   const host = hostOf(url) ?? url;
+  if (PROXY_ERRORS.has(code))
+    return { title: t('errorPage.proxyTitle'), message: t('errorPage.proxyMessage', { host }) };
   switch (code) {
     case -106:
       return { title: t('errorPage.noInternetTitle'), message: t('errorPage.noInternetMessage') };

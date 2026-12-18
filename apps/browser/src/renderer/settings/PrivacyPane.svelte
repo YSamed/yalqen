@@ -1,21 +1,25 @@
 <script lang="ts">
   import { HISTORY_MONTHS, type ClearDataRange, type SettingsValues, type ThreatListsView } from '../../shared/types';
   import { t } from '../../shared/i18n';
+  import { proxyHost, proxyPort, type ProxyScheme, type ProxyStatus } from '../../shared/proxy';
   import Button from '../ui/Button.svelte';
   import Select from '../ui/Select.svelte';
   import Switch from '../ui/Switch.svelte';
+  import TextField from '../ui/TextField.svelte';
   import SettingRow from './SettingRow.svelte';
 
   let {
     values,
     update,
     threatLists,
+    proxyStatus = 'off',
     section,
   }: {
     section: 'protection' | 'advanced';
     values: SettingsValues;
     update: (patch: Partial<SettingsValues>) => Promise<void>;
     threatLists?: ThreatListsView;
+    proxyStatus?: ProxyStatus;
   } = $props();
 
   const api = window.yalqenSettings;
@@ -26,6 +30,39 @@
     { value: 'quad9', label: 'Quad9' },
     { value: 'off', label: t('settings.off') },
   ] as const;
+  const proxySchemes: { value: ProxyScheme; label: string }[] = [
+    { value: 'socks5', label: 'SOCKS5' },
+    { value: 'http', label: 'HTTP' },
+    { value: 'https', label: 'HTTPS' },
+  ];
+  let hostDraft = $state('');
+  let portDraft = $state('');
+  let editingProxy = $state(false);
+  $effect(() => {
+    if (editingProxy) return;
+    hostDraft = values.proxy.host;
+    portDraft = values.proxy.port === null ? '' : String(values.proxy.port);
+  });
+  const draftHost = $derived(hostDraft.trim() ? proxyHost(hostDraft) : '');
+  const draftPort = $derived(portDraft.trim() ? proxyPort(portDraft) : null);
+  const draftComplete = $derived(!!draftHost && draftPort !== null);
+  // While the proxy is on, clearing a field would turn it off, so an empty field counts as a mistake too.
+  const proxyInvalid = $derived(
+    draftHost === null || (!!portDraft.trim() && draftPort === null) || (values.proxy.enabled && !draftComplete),
+  );
+  const proxyServerText = $derived(`${values.proxy.host}:${values.proxy.port ?? ''}`);
+  const proxyDetail = $derived.by(() => {
+    if (!values.proxy.enabled) return draftComplete ? undefined : t('settings.proxyNeedsAddress');
+    if (proxyStatus === 'reachable') return t('settings.proxyReachable', { server: proxyServerText });
+    if (proxyStatus === 'unreachable') return t('settings.proxyUnreachable', { server: proxyServerText });
+    return t('settings.proxyChecking', { server: proxyServerText });
+  });
+
+  function saveProxy(patch: Partial<SettingsValues['proxy']> = {}): void {
+    if (proxyInvalid) return;
+    void update({ proxy: { ...values.proxy, host: draftHost ?? '', port: draftPort, ...patch } });
+  }
+
   const historyOptions = HISTORY_MONTHS.map((months) => ({
     value: months,
     label: t(months ? 'settings.months12' : 'settings.keepForever'),
@@ -169,6 +206,60 @@
   </dialog>
 {:else}
   <h2>{t('settings.network')}</h2>
+  <SettingRow
+    title={t('settings.proxy')}
+    hint={t('settings.proxyHint')}
+    detail={proxyDetail}
+    detailError={values.proxy.enabled && proxyStatus === 'unreachable'}
+  >
+    <Switch
+      label={t('settings.proxy')}
+      checked={values.proxy.enabled}
+      disabled={!values.proxy.enabled && (!draftComplete || proxyInvalid)}
+      onchange={(checked) => saveProxy({ enabled: checked })}
+    />
+  </SettingRow>
+  <SettingRow
+    title={t('settings.proxyAddress')}
+    hint={t('settings.proxyAddressHint')}
+    detail={proxyInvalid ? t('settings.proxyInvalid') : undefined}
+    detailError
+    labelFor="proxy-host"
+  >
+    <div class="proxy-server">
+      <Select
+        controlled
+        aria-label={t('settings.proxyType')}
+        options={proxySchemes}
+        value={values.proxy.scheme}
+        onchange={(scheme) => saveProxy({ scheme })}
+      />
+      <TextField
+        id="proxy-host"
+        class="proxy-host"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="127.0.0.1"
+        invalid={draftHost === null || (values.proxy.enabled && !hostDraft.trim())}
+        bind:value={hostDraft}
+        onfocus={() => (editingProxy = true)}
+        onchange={() => saveProxy()}
+        onblur={() => (editingProxy = proxyInvalid)}
+      />
+      <TextField
+        class="proxy-port"
+        inputmode="numeric"
+        autocomplete="off"
+        aria-label={t('settings.proxyPort')}
+        placeholder="1080"
+        invalid={(!!portDraft.trim() && draftPort === null) || (values.proxy.enabled && !portDraft.trim())}
+        bind:value={portDraft}
+        onfocus={() => (editingProxy = true)}
+        onchange={() => saveProxy()}
+        onblur={() => (editingProxy = proxyInvalid)}
+      />
+    </div>
+  </SettingRow>
   <SettingRow title={t('settings.secureDns')} hint={t('settings.secureDnsHint')} labelFor="secure-dns">
     <Select
       controlled
@@ -252,5 +343,20 @@
 
   .sources {
     margin: 8px 0 12px;
+  }
+
+  .proxy-server {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .proxy-server :global(.proxy-host) {
+    width: 160px;
+  }
+
+  .proxy-server :global(.proxy-port) {
+    width: 64px;
   }
 </style>

@@ -1131,6 +1131,21 @@ export const tr: Record<MessageKey, string> = {
   'settings.secureDns': 'Güvenli DNS',
   'settings.secureDnsHint':
     'Site adlarını şifreli sorgularla çözer. Otomatik, sistemin DNS sağlayıcısı destekliyorsa kullanır.',
+  'settings.proxy': 'Proxy sunucusu',
+  'settings.proxyHint':
+    'Tüm sekmeleri kendi proxy sunucunuz üzerinden gönderir; örneğin bir SSH tüneli ya da VPN sağlayıcınızın sunucusu. Yanıt vermezse sayfalar normal bağlantınızı kullanmak yerine açılmaz ve WebRTC IP adresinizi gösteremez.',
+  'settings.proxyType': 'Proxy türü',
+  'settings.proxyHost': 'Proxy sunucusu adresi',
+  'settings.proxyPort': 'Bağlantı noktası',
+  'settings.proxyAddress': 'Sunucu',
+  'settings.proxyAddressHint':
+    'Site adlarını bu bilgisayar değil proxy çözer. localhost gibi bu bilgisayardaki adresler proxy kullanmaz.',
+  'settings.proxyNeedsAddress': 'Açmak için bir sunucu ve bağlantı noktası girin.',
+  'settings.proxyInvalid': 'Bir ana bilgisayar adı ya da IP adresi ve 1 ile 65535 arasında bir bağlantı noktası girin.',
+  'settings.proxyChecking': '{server} denetleniyor…',
+  'settings.proxyReachable': 'Açık. Sekmeler {server} üzerinden gider.',
+  'settings.proxyUnreachable':
+    "{server} sunucusuna ulaşılamıyor. Yanıt verene ya da proxy'yi kapatana kadar sayfalar açılmaz.",
   'settings.browsingData': 'Tarama verileri',
   'settings.clearOnExit': 'Çıkışta çerezleri ve site verilerini sil',
   'settings.keepHistory': 'Geçmişi saklama süresi',
@@ -1618,6 +1633,9 @@ export const tr: Record<MessageKey, string> = {
     '{host} için güvenli bir bağlantı kurulamadı. Saldırganlar bu siteden parola, mesaj veya kart bilgilerinizi çalmaya çalışıyor olabilir.',
   'errorPage.genericTitle': 'Bu sayfa açılamadı',
   'errorPage.genericMessage': '{host} yüklenirken bir hata oluştu.',
+  'errorPage.proxyTitle': 'Proxy sunucusu bağlanmadı',
+  'errorPage.proxyMessage':
+    "Proxy sunucunuz bağlanmadığı için {host} açılmadı. Normal bağlantınız kullanılmadı. Ayarlar'dan proxy'yi denetleyin ya da kapatın.",
   'errorPage.httpsOnlyTitle': 'Bu site güvenli bağlantıyı desteklemiyor',
   'errorPage.httpsOnlyMessage':
     '{host} HTTPS ile açılamadı. HTTP ile devam ederseniz bu sitedeki bilgileriniz şifrelenmeden gönderilir ve başkaları tarafından görülebilir.',

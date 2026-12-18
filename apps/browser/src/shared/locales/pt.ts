@@ -1140,6 +1140,21 @@ export const pt: Record<MessageKey, string> = {
   'settings.secureDns': 'DNS seguro',
   'settings.secureDnsHint':
     'Resolve os nomes dos sites com consultas criptografadas. Automático usa esse recurso se o provedor de DNS do seu sistema tiver suporte.',
+  'settings.proxy': 'Servidor proxy',
+  'settings.proxyHint':
+    'Envia todas as abas pelo seu próprio servidor proxy, como um túnel SSH ou um servidor do seu provedor de VPN. Se ele parar de responder, as páginas não abrem em vez de usar sua conexão normal, e o WebRTC não consegue revelar seu endereço IP.',
+  'settings.proxyType': 'Tipo de proxy',
+  'settings.proxyHost': 'Endereço do servidor proxy',
+  'settings.proxyPort': 'Porta',
+  'settings.proxyAddress': 'Servidor',
+  'settings.proxyAddressHint':
+    'Os nomes dos sites são resolvidos pelo proxy, não por este computador. Endereços deste computador, como localhost, não usam o proxy.',
+  'settings.proxyNeedsAddress': 'Digite um servidor e uma porta para ativar.',
+  'settings.proxyInvalid': 'Digite um nome de host ou endereço IP e uma porta de 1 a 65535.',
+  'settings.proxyChecking': 'Verificando {server}…',
+  'settings.proxyReachable': 'Ativado. As abas passam por {server}.',
+  'settings.proxyUnreachable':
+    'Não foi possível acessar {server}. As páginas não abrem até ele responder ou você desativar o proxy.',
   'settings.browsingData': 'Dados de navegação',
   'settings.clearOnExit': 'Limpar cookies e dados de sites ao sair',
   'settings.keepHistory': 'Manter o histórico por',
@@ -1639,6 +1654,9 @@ export const pt: Record<MessageKey, string> = {
     'Não foi possível estabelecer uma conexão segura com {host}. Pode haver alguém tentando roubar suas senhas, mensagens ou dados de cartão neste site.',
   'errorPage.genericTitle': 'Não é possível abrir esta página',
   'errorPage.genericMessage': 'Ocorreu um erro ao carregar {host}.',
+  'errorPage.proxyTitle': 'O servidor proxy não conectou',
+  'errorPage.proxyMessage':
+    '{host} não foi aberto porque seu servidor proxy não conectou. Sua conexão normal não foi usada. Verifique o proxy nas Configurações ou desative-o.',
   'errorPage.httpsOnlyTitle': 'Este site não tem suporte a conexões seguras',
   'errorPage.httpsOnlyMessage':
     'Não foi possível abrir {host} via HTTPS. Se você continuar com HTTP, suas informações neste site serão enviadas sem criptografia e outras pessoas poderão vê-las.',

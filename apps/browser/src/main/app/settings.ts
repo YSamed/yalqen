@@ -26,6 +26,7 @@ import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINES } from '../address-bar/search.js'
 import { sanitizeProtectionExceptions } from '../privacy/site-protections.js';
 import { sanitizeShortcuts } from '../../shared/shortcuts.js';
 import { sanitizePrivacyOverrides } from '../../shared/privacy-services.js';
+import { DEFAULT_PROXY, sanitizeProxy } from '../../shared/proxy.js';
 
 export interface Settings extends SettingsValues {
   version: 1;
@@ -72,6 +73,7 @@ const DEFAULTS: Settings = {
   clearOnExit: false,
   blockedPermissionRequests: [],
   secureDns: 'automatic',
+  proxy: DEFAULT_PROXY,
   defaultZoom: 1,
   interfaceLanguage: 'system',
   pageTranslation: true,
@@ -165,6 +167,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     clearOnExit,
     blockedPermissionRequests,
     secureDns,
+    proxy,
     defaultZoom,
     interfaceLanguage,
     pageTranslation,
@@ -253,6 +256,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     blockedPermissionRequests: sanitizeBlockedPermissions(blockedPermissionRequests, base.blockedPermissionRequests),
     secureDns:
       typeof secureDns === 'string' && SECURE_DNS.has(secureDns) ? (secureDns as SecureDnsSetting) : base.secureDns,
+    proxy: sanitizeProxy(proxy, base.proxy),
     defaultZoom:
       typeof defaultZoom === 'number' && (DEFAULT_ZOOM_FACTORS as readonly number[]).includes(defaultZoom)
         ? defaultZoom
@@ -310,7 +314,8 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
 }
 
 // Left out of settings files: AI agent access and usage consent must be granted on each Mac, and the rest are
-// tied to this machine (a folder path, the Keychain group, a dismissed update or default-browser prompt).
+// tied to this machine (a folder path, the Keychain group, a proxy that may only run here, a dismissed update or
+// default-browser prompt).
 const LOCAL_ONLY_KEYS = [
   'agentBridge',
   'agentOrigins',
@@ -324,6 +329,7 @@ const LOCAL_ONLY_KEYS = [
   'dismissedUpdate',
   'defaultBrowserPromptDismissed',
   'privacyOverrides',
+  'proxy',
 ] as const satisfies readonly (keyof Settings)[];
 
 export const SETTINGS_FILE_FORMAT = 'yalqen-settings';
