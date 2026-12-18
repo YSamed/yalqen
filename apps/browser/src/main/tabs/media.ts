@@ -50,15 +50,20 @@ export const MEDIA_TOGGLE_SCRIPT = `(() => {${FIND_MEDIA}
   return Promise.race([started, new Promise((resolve) => setTimeout(resolve, 1000))]).then(() => undefined);
 })()`;
 
-export const PIP_ENTER_SCRIPT = `(() => {${FIND_MEDIA}
+export function pipEnterScript(miniPlayer: string): string {
+  return `if (!globalThis.__yalqenMiniPlayer) {${miniPlayer}
+globalThis.__yalqenMiniPlayer = YalqenMiniPlayer;}
+(() => {${FIND_MEDIA}
   const video = audible.find(
     (item) => item.tagName === 'VIDEO' && !item.paused && !item.ended && item.readyState > 1 && !item.disablePictureInPicture,
   );
   if (!video || !document.pictureInPictureEnabled || document.pictureInPictureElement) return false;
-  return video.requestPictureInPicture().then(() => true, () => false);
+  return globalThis.__yalqenMiniPlayer.open(video);
 })()`;
+}
 
 export const PIP_EXIT_SCRIPT = `(() => {
+  globalThis.__yalqenMiniPlayer?.cancel();
   if (document.pictureInPictureElement) return document.exitPictureInPicture().then(() => undefined, () => undefined);
 })()`;
 
