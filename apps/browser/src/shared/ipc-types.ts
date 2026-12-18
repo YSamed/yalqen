@@ -96,7 +96,6 @@ export type UiAction =
   | { type: 'open-profile-menu' }
   | { type: 'open-sidebar-menu'; kind: SidebarMenuKind; anchor: AnchorRect; footer?: AnchorRect }
   | { type: 'set-sidebar-footer-items'; items: SidebarFooterItem[] }
-  | { type: 'install-update' }
   | { type: 'open-extensions-menu'; anchor: AnchorRect }
   | { type: 'open-site-prompt'; anchor: AnchorRect; auto: boolean }
   | { type: 'close-site-prompt' }
@@ -107,6 +106,7 @@ export type UiAction =
 
 export const PageChannel = {
   newTabMarkColor: 'yalqen:new-tab-mark-color',
+  appBadge: 'yalqen:app-badge',
   tabTransition: 'yalqen:tab-transition',
   swipe: 'yalqen:page-swipe',
   pointerDown: 'yalqen:page-pointer-down',

@@ -52,6 +52,8 @@ export interface SettingsValues {
   clearOnExit: boolean;
   blockedPermissionRequests: PromptPermission[];
   secureDns: SecureDnsSetting;
+  /** The user's own proxy server for every tab; off by default. */
+  proxy: import('./proxy').ProxySetting;
   defaultZoom: number;
   interfaceLanguage: InterfaceLanguage;
   pageTranslation: boolean;
@@ -127,6 +129,7 @@ export interface SettingsView {
   spaces: import('./workspaces').SpaceView[];
   spaceShares: { id: string; spaceIds: string[] }[];
   privacyControllers: Partial<Record<import('./privacy-services').PrivacyService, string>>;
+  proxyStatus: import('./proxy').ProxyStatus;
 }
 
 export interface SettingsSaveResult {

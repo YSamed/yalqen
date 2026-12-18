@@ -6,6 +6,7 @@
     title,
     hint,
     detail,
+    detailError = false,
     labelFor,
     stacked = false,
     children,
@@ -13,6 +14,7 @@
     title: string;
     hint?: string;
     detail?: string;
+    detailError?: boolean;
     labelFor?: string;
     stacked?: boolean;
     children: Snippet;
@@ -31,7 +33,7 @@
       </span>
     {/if}
   </span>
-  {#if detail}<span class="hint">{detail}</span>{/if}
+  {#if detail}<span class={detailError ? 'error' : 'hint'}>{detail}</span>{/if}
 {/snippet}
 
 <div class="row" class:stacked>

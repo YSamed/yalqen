@@ -89,6 +89,7 @@ app
       },
       path.resolve(import.meta.dirname, '../../dist/preload/extension-apis.js'),
     );
+    let webRtc = 'default';
     bridge.attachPrivacy({
       get: (id, service) => ({
         value: privacyServiceValue(values, service, loaded),
@@ -100,6 +101,7 @@ app
         values.privacyOverrides = value === null ? rest : { ...rest, [service]: { extensionId: id, value } };
         bridge.privacyChanged(service);
       },
+      webRtcPolicy: () => webRtc,
     });
 
     const manager = await browsing.extensions.loadExtension(
@@ -132,6 +134,12 @@ app
       levelOfControl: 'controlled_by_this_extension',
     });
     assert.deepEqual(await send('fixed'), { value: 'default', levelOfControl: 'not_controllable' });
+    webRtc = 'disable_non_proxied_udp';
+    assert.deepEqual(
+      await send('fixed'),
+      { value: 'disable_non_proxied_udp', levelOfControl: 'not_controllable' },
+      'extensions see the policy the proxy setting put on pages',
+    );
     assert.deepEqual(await send('clear'), { value: true, levelOfControl: 'controllable_by_this_extension' });
     assert.equal(values.privacyOverrides.passwordSavingEnabled, undefined);
 

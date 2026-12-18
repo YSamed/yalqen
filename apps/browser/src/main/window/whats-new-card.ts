@@ -7,7 +7,7 @@ import {
   type WebContentsView,
 } from 'electron';
 import { getLocale } from '../../shared/i18n.js';
-import { WhatsNewChannel } from '../../shared/whats-new.js';
+import { WhatsNewChannel, type WhatsNewColors } from '../../shared/whats-new.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { createOverlayView, raiseToTop } from './overlay-view.js';
 
@@ -33,14 +33,20 @@ interface WhatsNewCardOptions {
   page: string;
   /** Where the page is, or null while it fills the screen. */
   pageArea: (window: BaseWindow) => Rectangle | null;
-  accent: () => string;
-  tint: (window: BaseWindow) => string | null;
+  colors: (window: BaseWindow) => WhatsNewColors;
+  onClosed: (kind: WhatsNewKind) => void;
+  onInstall: () => void;
 }
 
+/** `update` is a downloaded version waiting for a restart; `news` lists what the running version brought. */
+export type WhatsNewKind = 'news' | 'update';
+
 interface OpenCard {
+  kind: WhatsNewKind;
   window: BaseWindow;
   view: WebContentsView;
   loaded: Promise<boolean>;
+  colors: WhatsNewColors;
   returnFocus: WebContents | null;
 }
 
@@ -49,16 +55,18 @@ export class WhatsNewCard {
 
   constructor(private readonly options: WhatsNewCardOptions) {
     ipcMain.on(WhatsNewChannel.close, this.onClose);
+    ipcMain.on(WhatsNewChannel.install, this.onInstall);
   }
 
   /** Opens without taking focus; resolves to whether the card is on screen. */
-  open(window: BaseWindow, version: string): Promise<boolean> {
-    if (this.current?.window === window) return this.current.loaded;
+  open(window: BaseWindow, kind: WhatsNewKind, version: string): Promise<boolean> {
+    if (this.current?.window === window && this.current.kind === kind) return this.current.loaded;
     this.close();
     if (window.isDestroyed()) return Promise.resolve(false);
     const view = createOverlayView(this.options.preload);
-    const tint = this.options.tint(window);
-    const query = { lang: getLocale(), version, accent: this.options.accent(), ...(tint && { tint }) };
+    const colors = this.options.colors(window);
+    const { accent, tint } = colors;
+    const query = { lang: getLocale(), kind, version, accent, ...(tint && { tint }) };
     const loaded = loadRenderer(view.webContents, this.options.page, query).then(
       () => this.current?.view === view,
       (error: unknown) => {
@@ -67,7 +75,7 @@ export class WhatsNewCard {
         return false;
       },
     );
-    this.current = { window, view, loaded, returnFocus: null };
+    this.current = { kind, window, view, loaded, colors, returnFocus: null };
     window.contentView.addChildView(view);
     window.once('closed', this.close);
     this.relayout(window);
@@ -75,9 +83,13 @@ export class WhatsNewCard {
   }
 
   async openFocused(window: BaseWindow, version: string, returnFocus: WebContents | null): Promise<void> {
-    if (!(await this.open(window, version)) || !this.current) return;
+    if (!(await this.open(window, 'news', version)) || !this.current) return;
     this.current.returnFocus = returnFocus;
     this.current.view.webContents.focus();
+  }
+
+  get isOpen(): boolean {
+    return this.current !== null;
   }
 
   relayout(window: BaseWindow): void {
@@ -88,11 +100,17 @@ export class WhatsNewCard {
   }
 
   keepOnTop(window: BaseWindow): void {
-    if (this.current?.window === window) raiseToTop(window, this.current.view);
+    if (this.current?.window !== window) return;
+    raiseToTop(window, this.current.view);
+    const colors = this.options.colors(window);
+    if (colors.accent === this.current.colors.accent && colors.tint === this.current.colors.tint) return;
+    this.current.colors = colors;
+    this.current.view.webContents.send(WhatsNewChannel.colors, colors);
   }
 
   destroy(): void {
     ipcMain.off(WhatsNewChannel.close, this.onClose);
+    ipcMain.off(WhatsNewChannel.install, this.onInstall);
     this.close();
   }
 
@@ -111,6 +129,15 @@ export class WhatsNewCard {
   };
 
   private readonly onClose = (event: IpcMainEvent): void => {
-    if (event.sender === this.current?.view.webContents) this.close();
+    if (!this.current || event.sender !== this.current.view.webContents) return;
+    const { kind } = this.current;
+    this.close();
+    this.options.onClosed(kind);
+  };
+
+  private readonly onInstall = (event: IpcMainEvent): void => {
+    if (this.current?.kind !== 'update' || event.sender !== this.current.view.webContents) return;
+    this.close();
+    this.options.onInstall();
   };
 }

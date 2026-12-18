@@ -965,6 +965,11 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.next': 'İleri',
   'whatsNew.done': 'Bitti',
   'whatsNew.close': 'Kapat',
+  'whatsNew.updateReady': 'Güncelleme hazır',
+  'whatsNew.updateTitle': 'Yalqen {version} hazır',
+  'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
+  'whatsNew.updateInstall': 'Yeniden başlat',
+  'whatsNew.updateLater': 'Daha sonra',
   'whatsNew.splitTitle': 'Bölünmüş görünüm geri gelir',
   'whatsNew.splitBody': 'Yeniden başlatınca bölünmüş sekmeler, bıraktığınız bölme boyutlarıyla açılır.',
   'whatsNew.sidebarTitle': 'Kenar çubuğu fareyle açılır',
@@ -1165,6 +1170,21 @@ export const tr: Record<MessageKey, string> = {
   'settings.secureDns': 'Güvenli DNS',
   'settings.secureDnsHint':
     'Site adlarını şifreli sorgularla çözer. Otomatik, sistemin DNS sağlayıcısı destekliyorsa kullanır.',
+  'settings.proxy': 'Proxy sunucusu',
+  'settings.proxyHint':
+    'Tüm sekmeleri kendi proxy sunucunuz üzerinden gönderir; örneğin bir SSH tüneli ya da VPN sağlayıcınızın sunucusu. Yanıt vermezse sayfalar normal bağlantınızı kullanmak yerine açılmaz ve WebRTC IP adresinizi gösteremez.',
+  'settings.proxyType': 'Proxy türü',
+  'settings.proxyHost': 'Proxy sunucusu adresi',
+  'settings.proxyPort': 'Bağlantı noktası',
+  'settings.proxyAddress': 'Sunucu',
+  'settings.proxyAddressHint':
+    'Site adlarını bu bilgisayar değil proxy çözer. localhost gibi bu bilgisayardaki adresler proxy kullanmaz.',
+  'settings.proxyNeedsAddress': 'Açmak için bir sunucu ve bağlantı noktası girin.',
+  'settings.proxyInvalid': 'Bir ana bilgisayar adı ya da IP adresi ve 1 ile 65535 arasında bir bağlantı noktası girin.',
+  'settings.proxyChecking': '{server} denetleniyor…',
+  'settings.proxyReachable': 'Açık. Sekmeler {server} üzerinden gider.',
+  'settings.proxyUnreachable':
+    "{server} sunucusuna ulaşılamıyor. Yanıt verene ya da proxy'yi kapatana kadar sayfalar açılmaz.",
   'settings.browsingData': 'Tarama verileri',
   'settings.clearOnExit': 'Çıkışta çerezleri ve site verilerini sil',
   'settings.keepHistory': 'Geçmişi saklama süresi',
@@ -1464,8 +1484,6 @@ export const tr: Record<MessageKey, string> = {
   'tabPanel.cleanTabs': '{count} sekmeyi temizle',
   'tabPanel.cleanTabs.one': '1 sekmeyi temizle',
   'tabPanel.noTabsToClean': 'Temizlenecek sekme yok',
-  'tabPanel.updateReady': 'Güncelleme hazır',
-  'tabPanel.restart': 'Yeniden başlat',
   'tabPanel.agentsWaiting': '{count} onay bekliyor',
   'tabPanel.agentsWaiting.one': '{count} onay bekliyor',
   'tabPanel.agentsWorking': '{count} ajan',
@@ -1526,9 +1544,6 @@ export const tr: Record<MessageKey, string> = {
   'pageExport.fallbackFileName': 'sayfa',
 
   'internalPages.close': 'Kapat',
-  'internalPages.updateTitle': 'Yalqen {version} hazır',
-  'internalPages.updateText': 'Güncelleme indirildi. Kullanmaya başlamak için yeniden başlat.',
-  'internalPages.updateInstall': 'Yeniden başlat',
   'internalPages.defaultBrowserTitle': 'Yalqen varsayılan tarayıcın olduğunda en iyi şekilde çalışır',
   'internalPages.repoTitle': "Yalqen'i beğendin mi?",
   'internalPages.repoText': "GitHub'da yıldız vermen projenin görünür olmasına yardım eder.",
@@ -1652,6 +1667,11 @@ export const tr: Record<MessageKey, string> = {
     '{host} için güvenli bir bağlantı kurulamadı. Saldırganlar bu siteden parola, mesaj veya kart bilgilerinizi çalmaya çalışıyor olabilir.',
   'errorPage.genericTitle': 'Bu sayfa açılamadı',
   'errorPage.genericMessage': '{host} yüklenirken bir hata oluştu.',
+  'errorPage.proxyTitle': 'Proxy sunucusu bağlanmadı',
+  'errorPage.proxyMessage':
+    "Proxy sunucunuz bağlanmadığı için {host} açılmadı. Normal bağlantınız kullanılmadı. Ayarlar'dan proxy'yi denetleyin ya da kapatın.",
+  'errorPage.systemProxyMessage':
+    "Bu bilgisayarda ayarlı proxy sunucusu bağlanmadığı için {host} açılmadı. Sisteminizin ağ ayarlarındaki proxy'yi denetleyin.",
   'errorPage.httpsOnlyTitle': 'Bu site güvenli bağlantıyı desteklemiyor',
   'errorPage.httpsOnlyMessage':
     '{host} HTTPS ile açılamadı. HTTP ile devam ederseniz bu sitedeki bilgileriniz şifrelenmeden gönderilir ve başkaları tarafından görülebilir.',

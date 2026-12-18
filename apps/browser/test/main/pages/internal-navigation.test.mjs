@@ -34,11 +34,6 @@ test('command addresses are recognised with their arguments', () => {
   assert.equal(internalNavigation('yalqen://newtab/repo?action=bogus'), null);
   assert.equal(internalNavigation('yalqen://newtab/announcement?action=try'), null);
   assert.equal(internalNavigation('yalqen://newtab/feedback?action=open'), null);
-  assert.deepEqual(internalNavigation('yalqen://newtab/update?action=install'), {
-    type: 'new-tab-update',
-    action: 'install',
-  });
-  assert.equal(internalNavigation('yalqen://newtab/update?action=bogus'), null);
   assert.deepEqual(internalNavigation('yalqen://newtab/default-browser?action=make'), {
     type: 'new-tab-default-browser',
     action: 'make',

@@ -137,6 +137,8 @@ interface Receiver {
 export interface PrivacyServicesHost {
   get(extensionId: string, service: PrivacyService): { value: boolean; levelOfControl: LevelOfControl };
   set(extensionId: string, service: PrivacyService, value: boolean | null): void;
+  /** The WebRTC IP handling policy pages run with now: Yalqen's proxy setting decides it, extensions only read it. */
+  webRtcPolicy?(): string;
 }
 
 export class ExtensionBridge {
@@ -1321,6 +1323,11 @@ export class ExtensionBridge {
   }
 
   private privacy(extensionId: string, method: string, [service, details]: unknown[]): unknown {
+    // Read-only, and readable without the permission as before; it reports what pages really use.
+    if (service === 'webRTCIPHandlingPolicy') {
+      if (method !== 'get') throw new Error("Can't modify regular settings from an extension.");
+      return { value: this.privacyHost?.webRtcPolicy?.() ?? 'default', levelOfControl: 'not_controllable' };
+    }
     if (!this.mayUsePrivacy(extensionId)) throw new Error('Missing privacy permission');
     if (!this.privacyHost || !isPrivacyService(service)) throw new Error('Unsupported privacy setting');
     if (method === 'get') return this.privacyHost.get(extensionId, service);

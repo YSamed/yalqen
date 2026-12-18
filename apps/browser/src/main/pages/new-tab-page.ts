@@ -6,7 +6,6 @@ import { htmlResponse, notFound, scriptResponse } from './responses.js';
 
 const NEW_TAB_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'self'; connect-src 'self'";
-const UPDATE_MARKER = '__YALQEN_UPDATE_SLOT__';
 const REPO_PROMPT_MARKER = '__YALQEN_REPO_PROMPT_SLOT__';
 const ENGINE_MARKER = '__YALQEN_ENGINE_SLOT__';
 const DEFAULT_BROWSER_MARKER = '__YALQEN_DEFAULT_BROWSER_SLOT__';
@@ -20,23 +19,11 @@ export interface NewTabAssets {
 }
 
 export interface NewTabSources {
-  readyUpdate: () => string | null;
   showDefaultBrowserPrompt?: () => boolean;
   showRepoPrompt: () => boolean;
   engine?: () => string;
   accent?: () => string;
   suggestions: (query: string) => AddressSuggestion[];
-}
-
-function renderUpdate(version: string): string {
-  return `<aside class="repo-prompt update" aria-labelledby="update-title">
-    <a class="icon-btn sm tone-muted repo-prompt-close" href="${NEW_TAB_URL}update?action=close" aria-label="${t('internalPages.close')}">${SMALL_FORGET_ICON}</a>
-    <strong id="update-title">${t('internalPages.updateTitle', { version: escapeHtml(version) })}</strong>
-    <p>${t('internalPages.updateText')}</p>
-    <div class="repo-prompt-actions">
-      <a class="btn primary" href="${NEW_TAB_URL}update?action=install">${t('internalPages.updateInstall')}</a>
-    </div>
-  </aside>`;
 }
 
 function renderDefaultBrowserBar(): string {
@@ -77,13 +64,11 @@ export function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSourc
       );
     }
     case '/': {
-      const readyUpdate = sources.readyUpdate();
-      const defaultBar = !readyUpdate && sources.showDefaultBrowserPrompt?.() === true;
+      const defaultBar = sources.showDefaultBrowserPrompt?.() === true;
       const slots: [string, string][] = [
-        [UPDATE_MARKER, readyUpdate ? renderUpdate(readyUpdate) : ''],
         [ENGINE_MARKER, escapeHtml(sources.engine?.() ?? '')],
         [DEFAULT_BROWSER_MARKER, defaultBar ? renderDefaultBrowserBar() : ''],
-        [REPO_PROMPT_MARKER, !readyUpdate && !defaultBar && sources.showRepoPrompt() ? renderRepoPrompt() : ''],
+        [REPO_PROMPT_MARKER, !defaultBar && sources.showRepoPrompt() ? renderRepoPrompt() : ''],
       ];
       const accent = sources.accent?.();
       const template = accent

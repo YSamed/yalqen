@@ -956,6 +956,11 @@ export const en = {
   'whatsNew.next': 'Next',
   'whatsNew.done': 'Done',
   'whatsNew.close': 'Close',
+  'whatsNew.updateReady': 'Update ready',
+  'whatsNew.updateTitle': 'Yalqen {version} is ready',
+  'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
+  'whatsNew.updateInstall': 'Restart',
+  'whatsNew.updateLater': 'Later',
   'whatsNew.splitTitle': 'Split views come back',
   'whatsNew.splitBody': 'Yalqen reopens your split tabs after a restart, with each pane at the size you left it.',
   'whatsNew.sidebarTitle': 'Sidebar on hover',
@@ -1156,6 +1161,20 @@ export const en = {
   'settings.secureDns': 'Secure DNS',
   'settings.secureDnsHint':
     "Resolves site names with encrypted queries. Automatic uses it if your system's DNS provider supports it.",
+  'settings.proxy': 'Proxy server',
+  'settings.proxyHint':
+    "Sends every tab through your own proxy server, such as an SSH tunnel or one from your VPN provider. If it stops answering, pages don't load instead of using your normal connection, and WebRTC can't reveal your IP address.",
+  'settings.proxyType': 'Proxy type',
+  'settings.proxyHost': 'Proxy server address',
+  'settings.proxyPort': 'Port',
+  'settings.proxyAddress': 'Server',
+  'settings.proxyAddressHint':
+    "Site names are looked up by the proxy, not this computer. Addresses on this computer, such as localhost, don't use it.",
+  'settings.proxyNeedsAddress': 'Enter a server and port to turn it on.',
+  'settings.proxyInvalid': 'Enter a host name or IP address and a port from 1 to 65535.',
+  'settings.proxyChecking': 'Checking {server}…',
+  'settings.proxyReachable': 'On. Tabs go through {server}.',
+  'settings.proxyUnreachable': "Can't reach {server}. Pages won't load until it answers or you turn the proxy off.",
   'settings.browsingData': 'Browsing data',
   'settings.clearOnExit': 'Clear cookies and site data on quit',
   'settings.keepHistory': 'Keep history for',
@@ -1453,8 +1472,6 @@ export const en = {
   'tabPanel.cleanTabs': 'Clean {count} tabs',
   'tabPanel.cleanTabs.one': 'Clean 1 tab',
   'tabPanel.noTabsToClean': 'No tab to clean',
-  'tabPanel.updateReady': 'Update ready',
-  'tabPanel.restart': 'Restart',
   'tabPanel.agentsWaiting': '{count} need you',
   'tabPanel.agentsWaiting.one': '{count} needs you',
   'tabPanel.agentsWorking': '{count} agents',
@@ -1515,9 +1532,6 @@ export const en = {
   'pageExport.fallbackFileName': 'page',
 
   'internalPages.close': 'Close',
-  'internalPages.updateTitle': 'Yalqen {version} is ready',
-  'internalPages.updateText': 'The update is downloaded. Restart to start using it.',
-  'internalPages.updateInstall': 'Restart',
   'internalPages.defaultBrowserTitle': 'Yalqen works best as your default browser',
   'internalPages.repoTitle': 'Enjoying Yalqen?',
   'internalPages.repoText': 'A star on GitHub helps more people find the project.',
@@ -1641,6 +1655,11 @@ export const en = {
     "A secure connection to {host} couldn't be established. Attackers might be trying to steal your passwords, messages, or card details from this site.",
   'errorPage.genericTitle': "This page can't be opened",
   'errorPage.genericMessage': 'An error occurred while loading {host}.',
+  'errorPage.proxyTitle': "The proxy server didn't connect",
+  'errorPage.proxyMessage':
+    "{host} wasn't opened because your proxy server didn't connect. Your normal connection wasn't used. Check the proxy in Settings, or turn it off.",
+  'errorPage.systemProxyMessage':
+    "{host} wasn't opened because the proxy server set up on this computer didn't connect. Check the proxy in your system's network settings.",
   'errorPage.httpsOnlyTitle': "This site doesn't support secure connections",
   'errorPage.httpsOnlyMessage':
     "{host} couldn't be opened over HTTPS. If you continue with HTTP, your information on this site is sent unencrypted and can be seen by others.",
