@@ -8,6 +8,7 @@ import {
   type Rectangle,
   type Session,
   type WebContents,
+  type WebFrameMain,
   type WebPreferences,
   type WindowOpenHandlerResponse,
 } from 'electron';
@@ -95,6 +96,7 @@ import {
   mediaSeekScript,
   mediaSkipScript,
   parsePageMedia,
+  pickFrameMedia,
   type PageMedia,
 } from './media.js';
 import {
@@ -1309,6 +1311,8 @@ export class TabManager {
     return {
       tabId: tab.id,
       title: info?.title || tab.title || host,
+      site: host,
+      faviconUrl: tab.faviconUrl,
       duration: info?.duration ?? null,
       position: info?.position ?? null,
       playing: info && info.position !== null ? !info.paused : audible,
@@ -1346,19 +1350,40 @@ export class TabManager {
     if (!tab || !contents) return;
     void this.freezer
       .unfreeze(tab)
-      .then(() => contents.executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code }], true))
+      .then(() => this.runInMediaFrame(contents, tab.mediaFrame, code, true))
       .then(() => setTimeout(() => void this.refreshMedia(id), 150))
       .catch(() => {});
   }
 
+  private runInMediaFrame(
+    contents: WebContents,
+    frame: WebFrameMain | null,
+    code: string,
+    userGesture: boolean,
+  ): Promise<unknown> {
+    if (frame && !frame.isDestroyed() && frame !== contents.mainFrame)
+      return frame.executeJavaScript(code, userGesture);
+    return contents.executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code }], userGesture);
+  }
+
   private refreshMedia(id: TabId): Promise<void> {
-    const contents = liveContents(this.find(id));
-    if (!contents || this.media?.tabId !== id) return Promise.resolve();
-    return contents
-      .executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code: MEDIA_READ_SCRIPT }], false)
-      .then((raw) => {
-        if (this.media?.tabId !== id) return;
-        const info = parsePageMedia(raw);
+    const tab = this.find(id);
+    const contents = liveContents(tab);
+    if (!tab || !contents || this.media?.tabId !== id) return Promise.resolve();
+    const read = async (frame: WebFrameMain) => ({
+      frame,
+      // A frame that blocks scripts or is going away may never answer.
+      raw: await Promise.race([
+        this.runInMediaFrame(contents, frame, MEDIA_READ_SCRIPT, false).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
+      ]),
+    });
+    return Promise.all(contents.mainFrame.framesInSubtree.map(read))
+      .then((found) => {
+        if (this.media?.tabId !== id || contents.isDestroyed()) return;
+        const picked = pickFrameMedia(found, tab.mediaFrame);
+        const info = parsePageMedia(picked?.raw);
+        tab.mediaFrame = info && info.position !== null ? (picked?.frame ?? null) : null;
         if (info && info.position === null && info.paused && !contents.isCurrentlyAudible()) this.media = null;
         else this.media = { tabId: id, info, updatedAt: Date.now() };
         this.changed();
