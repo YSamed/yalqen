@@ -22,6 +22,8 @@ const SITE_HOST = 'yalqen-proxy-test.invalid';
 const SITE = `http://${SITE_HOST}/`;
 
 const httpRequests = [];
+// Only the test page's requests: Chromium may send its own background requests through the proxy as well.
+const siteRequests = () => httpRequests.filter((url) => url.startsWith(SITE));
 const httpProxy = http.createServer((request, response) => {
   httpRequests.push(request.url);
   response.setHeader('Content-Type', 'text/html');
@@ -123,7 +125,18 @@ app
     assert.equal(contents.getWebRTCIPHandlingPolicy(), 'disable_non_proxied_udp');
     await contents.loadURL(SITE);
     assert.equal(await pageText(contents), 'via socks proxy');
-    assert.deepEqual(socksTargets, [SITE_HOST], 'the SOCKS5 proxy gets the site name, not an address');
+    // Chromium's own background requests, such as a component update check, go through the proxy too, so the
+    // proxy can see other site names. What matters is that the page's host arrives by name and nothing by address.
+    assert.deepEqual(
+      socksTargets.filter((target) => target === SITE_HOST),
+      [SITE_HOST],
+      'the SOCKS5 proxy gets the site name',
+    );
+    assert.deepEqual(
+      socksTargets.filter((target) => target.startsWith('address type')),
+      [],
+      'the SOCKS5 proxy never gets an address in place of a name',
+    );
     assert.deepEqual(await iceCandidates(contents), [], 'WebRTC finds no address to share');
 
     control.apply({ ...socks, scheme: 'http', port: httpPort });
@@ -133,7 +146,7 @@ app
     );
     await contents.loadURL(SITE);
     assert.equal(await pageText(contents), 'via http proxy');
-    assert.deepEqual(httpRequests, [SITE]);
+    assert.deepEqual(siteRequests(), [SITE]);
 
     control.apply({ ...socks, scheme: 'http', port: deadPort });
     await eventually(
@@ -145,7 +158,7 @@ app
       (error) => error,
     );
     assert.equal(failed?.errno, -130, 'ERR_PROXY_CONNECTION_FAILED, not a direct attempt');
-    assert.deepEqual(httpRequests, [SITE]);
+    assert.deepEqual(siteRequests(), [SITE]);
 
     control.apply({ ...socks, enabled: false });
     await eventually(
