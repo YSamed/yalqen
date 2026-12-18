@@ -59,10 +59,10 @@ import { AutoReloader } from './auto-reload.js';
 import { shouldDiscard, type DiscardCandidate } from './memory-saver.js';
 import { PagePlacement, devToolsSizeAt, type PaneSlot } from './page-placement.js';
 import { DOCK_SIDE_HOOK, dockSideFromMessage } from './devtools-dock.js';
-import { resizeWeights } from '../../shared/split-layout.js';
+import { resizeWeights, validWeights } from '../../shared/split-layout.js';
 import { organizeTabs, type OpenedBy, type OrganizeGroup, type OrganizeMotion } from '../../shared/tab-organize.js';
 import { CoUse } from './co-use.js';
-import type { PersistChange, SavedGroups, SavedTab, SavedWindow } from './persistence.js';
+import type { PersistChange, SavedGroups, SavedSplit, SavedTab, SavedWindow } from './persistence.js';
 import { captureHistory, createTab, liveContents, savedTab, type Tab } from './tab.js';
 import { createPageView } from './page-view.js';
 import {
@@ -2165,7 +2165,7 @@ export class TabManager {
       resizeWeights(this.placement.bounds, this.splitWeights.get(split), split.length, index, x),
     );
     for (const shown of this.shown) if (shown.view) void this.placement.place(shown, shown.view, true);
-    this.changed();
+    this.changed('lazy');
   }
 
   resizeDevTools(position: number): void {
@@ -2251,12 +2251,36 @@ export class TabManager {
       this.tabs.push(tab);
     }
     for (const tab of this.tabs) if (tab.openedBy && !this.find(tab.openedBy.id)) tab.openedBy = null;
+    this.restoreSplits(session.splits);
     const active = session.activeTabId ? this.find(session.activeTabId) : undefined;
     if (active) {
       this.activate(active.id);
     } else {
       this.open(url, { space });
     }
+  }
+
+  private restoreSplits(saved: unknown): void {
+    if (!Array.isArray(saved)) return;
+    for (const entry of saved as (Partial<SavedSplit> | null)[]) {
+      if (!Array.isArray(entry?.tabs)) continue;
+      const tabs = [...new Set(entry.tabs)].flatMap((id) => this.find(id) ?? []);
+      if (tabs.length < 2 || tabs.length > MAX_SPLIT_PANES) continue;
+      if (tabs.some((tab) => tab.space !== tabs[0].space || this.splitOf(tab.id))) continue;
+      const split = tabs.map((tab) => tab.id);
+      this.splits.push(split);
+      if (validWeights(entry.weights, split.length)) this.splitWeights.set(split, entry.weights);
+    }
+  }
+
+  private savedSplits(kept: readonly Tab[]): SavedSplit[] {
+    const ids = new Set(kept.map((tab) => tab.id));
+    return this.splits.flatMap((split) => {
+      const tabs = split.filter((id) => ids.has(id));
+      if (tabs.length < 2) return [];
+      const weights = this.splitWeights.get(split);
+      return [{ tabs, ...(weights?.length === tabs.length && { weights }) }];
+    });
   }
 
   importIntoSpace(saved: SavedWindow, space: string, keepLinks = false): void {
@@ -2451,6 +2475,7 @@ export class TabManager {
         .map((space) => [space, groupsOf(space)]),
     );
     const seeded = [...this.seeded].filter((id) => id !== DEFAULT_SPACE_ID);
+    const splits = only === undefined ? this.savedSplits(kept) : [];
     return {
       activeTabId: kept.some((tab) => tab.id === active) ? active! : (kept[0]?.id ?? null),
       tabs: kept.map((tab) => ({
@@ -2461,6 +2486,7 @@ export class TabManager {
       ...groupsOf(only ?? DEFAULT_SPACE_ID),
       ...(only === undefined && Object.keys(spaceGroups).length && { spaceGroups }),
       ...(only === undefined && seeded.length && { seededSpaces: seeded }),
+      ...(splits.length && { splits }),
     };
   }
 

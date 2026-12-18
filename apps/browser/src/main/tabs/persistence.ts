@@ -60,11 +60,17 @@ export interface SavedGroups {
   groupParents?: Record<string, string>;
 }
 
+export interface SavedSplit {
+  tabs: TabId[];
+  weights?: number[];
+}
+
 export interface SavedWindow extends SavedGroups {
   activeTabId: TabId | null;
   tabs: SavedTab[];
   spaceGroups?: Record<string, SavedGroups>;
   seededSpaces?: string[];
+  splits?: SavedSplit[];
   webAppId?: string;
 }
 

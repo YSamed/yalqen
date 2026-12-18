@@ -44,3 +44,12 @@ export function resizeWeights(
   shares[index + 1] = pair - shares[index];
   return shares;
 }
+
+export function validWeights(value: unknown, count: number): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === count &&
+    value.every((share) => typeof share === 'number' && share > 0) &&
+    Math.abs(value.reduce((sum: number, share: number) => sum + share, 0) - 1) < 0.001
+  );
+}
