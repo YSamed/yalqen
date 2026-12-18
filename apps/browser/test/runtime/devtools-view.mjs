@@ -6,6 +6,7 @@ import path from 'node:path';
 import { app, BaseWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../helpers/cleanup-tasks.mjs';
 import tabs from '../../dist/main/tabs/tabs.js';
+import dock from '../../dist/main/tabs/devtools-dock.js';
 
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-devtools-view-')));
 app.setPath('userData', path.join(profile, 'profile'));
@@ -126,6 +127,24 @@ app
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 700 });
     tabManager.toggleDevTools();
     const last = tab.devTools;
+    const trace = [];
+    const t0 = Date.now();
+    const note = (what) => trace.push(`${Date.now() - t0}ms ${what}`);
+    const run = last.webContents.executeJavaScript.bind(last.webContents);
+    last.webContents.executeJavaScript = (code, ...rest) => {
+      const hook = code === dock.DOCK_SIDE_HOOK;
+      if (hook) note('hook called');
+      const result = run(code, ...rest);
+      if (hook)
+        result.then(
+          () => note('hook resolved'),
+          (error) => note(`hook rejected: ${error}`),
+        );
+      return result;
+    };
+    for (const event of ['did-start-loading', 'dom-ready', 'did-finish-load', 'did-fail-load', 'render-process-gone'])
+      last.webContents.on(event, () => note(event));
+    last.webContents.on('console-message', (event) => note(`console ${event.level}: ${event.message.slice(0, 160)}`));
     const dockScripts = Object.fromEntries(
       ['right', 'left', 'bottom'].map((side) => [
         side,
@@ -143,7 +162,15 @@ app
       last.webContents.executeJavaScript(
         "(() => { const pane = document.querySelector('.main-tabbed-pane'); const b = pane?.getBoundingClientRect(); let mode; try { mode = Emulation.AdvancedApp.instance().rootSplitWidget.showMode(); } catch (error) { mode = String(error); } return JSON.stringify({ mode, pane: b && [b.x, b.y, b.width, b.bottom].map(Math.round), inner: [innerWidth, innerHeight], url: location.href.slice(0, 40), ready: document.readyState }); })()",
       );
-    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right', frontendLayout);
+    const diagnose = async () => {
+      const before = await frontendLayout().catch(String);
+      await last.webContents.executeJavaScript(dock.DOCK_SIDE_HOOK).catch((error) => note(`manual hook: ${error}`));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const after = await frontendLayout().catch(String);
+      return `${before}; after running the hook again: ${after}; trace: ${trace.join(' | ')}`;
+    };
+    await eventually(frontendFillsView, 'the DevTools frontend fills its view on the right', diagnose);
+    console.log('TRACE', trace.join(' | '));
     await dockSide('bottom');
     await eventually(() => tabManager.state().devToolsDivider?.side === 'bottom', 'DevTools docked to the bottom');
     assert.deepEqual(tab.view.getBounds(), { x: 100, y: 50, width: 1000, height: 414 });
