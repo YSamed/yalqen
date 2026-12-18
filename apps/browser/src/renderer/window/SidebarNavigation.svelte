@@ -8,6 +8,7 @@
   import NavigationButtons from './NavigationButtons.svelte';
   import PanelToggle from './PanelToggle.svelte';
   import PromptChip from './PromptChip.svelte';
+  import TranslateButton from './TranslateButton.svelte';
 
   let {
     tab,
@@ -37,6 +38,7 @@
     <button
       class="address"
       class:blank
+      class:translatable={!blank && tab?.translation.available}
       title={t('toolbar.addressTitle')}
       onclick={() => send({ type: 'open-address' })}
       oncontextmenu={(event) => {
@@ -47,7 +49,12 @@
       {#key tab?.id}<LoadProgress loading={tab?.loading ?? false} since={tab?.loadingSince} />{/key}
       <span class="label">{tab && !blank ? siteLabel(tab) : t('commandBar.placeholder')}</span>
     </button>
-    {#if tab?.prompt && !blank}<span class="prompt-slot"><PromptChip badge={tab.prompt} /></span>{/if}
+    {#if tab && !blank}
+      <span class="slot">
+        {#if tab.prompt}<PromptChip badge={tab.prompt} />{/if}
+        <TranslateButton {tab} size="sm" />
+      </span>
+    {/if}
   </div>
 </div>
 
@@ -146,8 +153,13 @@
     background: transparent;
   }
 
-  .prompt-slot {
+  .address.translatable {
+    padding-right: 34px;
+  }
+
+  .slot {
     position: absolute;
+    display: flex;
     top: 8px;
     right: 7px;
   }

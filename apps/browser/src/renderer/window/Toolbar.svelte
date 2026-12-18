@@ -11,6 +11,7 @@
   import NavigationButtons from './NavigationButtons.svelte';
   import PageActions from './PageActions.svelte';
   import PromptChip from './PromptChip.svelte';
+  import TranslateButton from './TranslateButton.svelte';
   import PanelToggle from './PanelToggle.svelte';
   import LoadProgress from './LoadProgress.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -344,6 +345,7 @@
               </button>
               {#if tab.prompt}<PromptChip badge={tab.prompt} />{/if}
               <PageActions {tab} />
+              <TranslateButton {tab} />
             </div>
           </li>
         {/key}
@@ -404,7 +406,10 @@
               {/if}
             </button>
             {#if tab.id === activeTab?.id && tab.prompt}<PromptChip badge={tab.prompt} />{/if}
-            {#if tab.id === activeTab?.id}<PageActions {tab} />{/if}
+            {#if tab.id === activeTab?.id}
+              <PageActions {tab} />
+              <TranslateButton {tab} />
+            {/if}
           </div>
           <IconButton
             size="lg"

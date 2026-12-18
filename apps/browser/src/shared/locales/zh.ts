@@ -833,6 +833,8 @@ export const zh = {
   'toolbar.splitWithTab': '使用新标签页拆分',
   'toolbar.copyLink': '复制链接',
   'toolbar.siteSettings': '网站设置',
+  'toolbar.translating': '正在翻译页面…',
+  'toolbar.translateFailed': '无法翻译页面，请重试',
   'toolbar.siteDarkOn': '在此使用深色外观网站',
   'toolbar.siteDarkOff': '关闭此网站上的深色外观',
   'toolbar.close': '关闭',
