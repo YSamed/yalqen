@@ -26,6 +26,8 @@ import type { Updater } from './updater.js';
 
 export interface SettingsIpcHost {
   view(): SettingsView;
+  /** Asks the proxy server again, so an open settings page shows whether it answers now. */
+  checkProxy?(): void;
   update(patch: unknown): SettingsValues | null;
   clearData(request: ClearDataRequest): Promise<void>;
   showImportMenu(kind: 'bookmarks' | 'history', contents: WebContents): void;
@@ -90,6 +92,7 @@ export function registerSettingsIpc(host: SettingsIpcHost): void {
   handleSettingsCall(SettingsChannel.profiles, () => host.profiles.view());
   handleSettingsCall(SettingsChannel.profileAction, (_event, action, id, name) => host.profiles.run(action, id, name));
   handleSettingsCall(SettingsChannel.get, async () => {
+    host.checkProxy?.();
     await refreshDefaultBrowser();
     return host.view();
   });

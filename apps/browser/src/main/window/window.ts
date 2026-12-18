@@ -158,6 +158,7 @@ import { startupPages } from '../../shared/startup-pages.js';
 import type { WebAppInfo } from '../../shared/web-apps.js';
 import { ACCENT_COLORS, accentHex, PRIVATE_ACCENT, type AccentColorId } from '../../shared/accent.js';
 import { IS_MAC, openAsText } from '../platform.js';
+import { activeProxyServer } from '../../shared/proxy.js';
 import { FloatingChat } from '../agent-bridge/floating-chat.js';
 import { hideFullScreenTitlebar, menuBarEdge } from './fullscreen-titlebar.js';
 import { RESTING_SLIDE, slideMenuBar } from './menu-bar-slide.js';
@@ -629,6 +630,7 @@ export class YalqenWindow {
       upgradeHttp: (url) => app.httpsOnly.upgrade(url),
       newTabOverride: () => app.extensionBridge.newTabOverride(),
       httpsOnlyWarning: (https, http) => app.httpsOnly.warn(https, http),
+      proxyOn: () => activeProxyServer(app.settings.get().proxy) !== null,
       onProceedHttp: (token, currentUrl) => app.httpsOnly.proceed(token, currentUrl),
       threatGuard: app.threatGuard,
       confirmHttpRedirect: async (url, contents) => {
