@@ -202,11 +202,14 @@ async function openWithCaptions(video: CapturableVideo, wanted: () => boolean, r
     source.getTracks().forEach(start);
     output.muted = true;
     output.srcObject = new MediaStream([generator]);
-    if (video.paused && video.readyState >= 2) await draw(video);
+    // The generator may drop a still sent before the stream has a consumer.
+    const prime = setInterval(() => {
+      if (video.paused && video.readyState >= 2) void draw(video).catch(close);
+    }, CAPTION_READ_MS);
     const started = await Promise.race([
       output.play().then(() => true),
       new Promise<boolean>((resolve) => setTimeout(resolve, FIRST_FRAME_MS, false)),
-    ]);
+    ]).finally(() => clearInterval(prime));
     if (!started || !wanted()) throw new Error('The mini player did not start');
     if (replacing && document.pictureInPictureElement !== video) throw new Error('The mini player closed');
     await output.requestPictureInPicture();
@@ -219,15 +222,25 @@ async function openWithCaptions(video: CapturableVideo, wanted: () => boolean, r
   signal.addEventListener('abort', releasePlayback);
   video.addEventListener('play', () => void output.play().catch(() => {}), { signal });
   video.addEventListener('pause', () => output.pause(), { signal });
-  // A paused stream receives no new frames. Present just the updated still.
+  // Hidden tabs can suspend video frame callbacks. Send the still twice to
+  // restart the stream, then pause the copy independently of the compositor.
   if (video.paused) output.pause();
+  let refreshing = false;
   const refresh = setInterval(() => {
-    if (!video.paused || !output.paused || video.readyState < 2 || captionText(video) === caption) return;
-    captionReadAt = -Infinity;
-    output.requestVideoFrameCallback(() => {
-      if (video.paused) output.pause();
-    });
-    void output.play().catch(() => {});
+    if (!video.paused || video.readyState < 2) {
+      refreshing = false;
+      return;
+    }
+    if (captionText(video) !== caption) {
+      captionReadAt = -Infinity;
+      refreshing = true;
+      void output.play().catch(() => {});
+    } else if (refreshing) {
+      refreshing = false;
+    } else {
+      if (!output.paused) output.pause();
+      return;
+    }
     void draw(video).catch(leave);
   }, CAPTION_READ_MS);
   signal.addEventListener('abort', () => clearInterval(refresh));
