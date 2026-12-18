@@ -11,6 +11,7 @@ interface Host {
 }
 
 const validId = (id: unknown): id is string => typeof id === 'string' && id.length <= 128;
+const validIds = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.every(validId);
 
 export function installEasels(host: Host): { clip(clip: Omit<EaselClip, 'id' | 'kind' | 'x' | 'y'>): string | null } {
   const changed = () => {
@@ -49,10 +50,17 @@ export function installEasels(host: Host): { clip(clip: Omit<EaselClip, 'id' | '
       write(event) && validId(id) && validId(itemId) && host.store.patch(id, itemId, patch),
   );
   ipcMain.handle(
-    EaselChannel.removeItem,
-    (event, id: unknown, itemId: unknown) =>
-      write(event) && validId(id) && validId(itemId) && host.store.removeItem(id, itemId),
+    EaselChannel.moveItems,
+    (event, id: unknown, itemIds: unknown, dx: unknown, dy: unknown) =>
+      write(event) && validId(id) && validIds(itemIds) && host.store.moveItems(id, itemIds, dx, dy),
   );
+  ipcMain.handle(
+    EaselChannel.removeItems,
+    (event, id: unknown, itemIds: unknown) =>
+      write(event) && validId(id) && validIds(itemIds) && host.store.removeItems(id, itemIds),
+  );
+  ipcMain.handle(EaselChannel.undo, (event, id: unknown) => write(event) && validId(id) && host.store.undo(id));
+  ipcMain.handle(EaselChannel.redo, (event, id: unknown) => write(event) && validId(id) && host.store.redo(id));
   return {
     clip: (clip) => {
       const added = host.store.clip(clip, host.defaultName());
