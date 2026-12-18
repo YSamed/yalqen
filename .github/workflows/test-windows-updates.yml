@@ -1,0 +1,106 @@
+name: Verify Windows updates
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: Older official release, v0.5.28 or newer
+        required: true
+        type: string
+      to_tag:
+        description: Newer official release
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/test-windows-updates.yml
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Default browser registration (${{ matrix.mode }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: currentuser
+            hive: HKCU
+          - mode: allusers
+            hive: HKLM
+    timeout-minutes: 20
+    env:
+      FROM_TAG: ${{ inputs.from_tag || 'v0.5.28' }}
+      TO_TAG: ${{ inputs.to_tag || 'v0.5.29' }}
+      MODE: ${{ matrix.mode }}
+      HIVE: ${{ matrix.hive }}
+    steps:
+      - name: Download and verify official installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in "$FROM_TAG" "$TO_TAG"; do
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            gh release download "$tag" --repo YSamed/yalqen \
+              --pattern "Yalqen-${tag#v}-x64.exe" \
+              --pattern "yalqen-${tag#v}-win.intoto.jsonl" --dir installers
+            gh attestation verify "installers/Yalqen-${tag#v}-x64.exe" \
+              --repo YSamed/yalqen --bundle "installers/yalqen-${tag#v}-win.intoto.jsonl"
+          done
+      - name: Update and check the registration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $from = $env:FROM_TAG.TrimStart('v')
+          $to = $env:TO_TAG.TrimStart('v')
+          $software = "$($env:HIVE):\Software"
+          $client = "$software\Clients\StartMenuInternet\Yalqen.exe"
+          $progId = "$software\Classes\YalqenHTML"
+
+          function Invoke-Setup($file, $arguments) {
+            $process = Start-Process $file -ArgumentList $arguments -PassThru
+            if (-not $process.WaitForExit(300000)) { throw "$file did not finish" }
+            if ($process.ExitCode -ne 0) { throw "$file exited with $($process.ExitCode)" }
+          }
+
+          function Assert-Registered($version) {
+            $capabilities = (Get-ItemProperty "$software\RegisteredApplications").Yalqen
+            if ($capabilities -ne 'Software\Clients\StartMenuInternet\Yalqen.exe\Capabilities') {
+              throw "RegisteredApplications has '$capabilities'"
+            }
+            $links = Get-ItemProperty "$client\Capabilities\URLAssociations"
+            if ($links.http -ne 'YalqenHTML' -or $links.https -ne 'YalqenHTML') { throw 'http or https is not registered' }
+            $command = (Get-Item "$progId\shell\open\command").GetValue('')
+            if ($command -notmatch '^"(.+\\Yalqen\.exe)" "%1"$') { throw "Unexpected open command: $command" }
+            $app = $Matches[1]
+            $installed = (Get-Item $app).VersionInfo.ProductVersion
+            if ($installed -notmatch "^$([regex]::Escape($version))(\.0)?$") { throw "$app is $installed, not $version" }
+            Write-Host "Registered: $app $installed"
+            return $app
+          }
+
+          Invoke-Setup "installers\Yalqen-$from-x64.exe" @('/S', "/$env:MODE")
+          $null = Assert-Registered $from
+
+          # The new installer writes the registration again, so only a marker shows whether it was deleted in between.
+          foreach ($key in $client, $progId) { Set-ItemProperty $key -Name UpdateMarker -Value kept }
+
+          # electron-updater passes --updated. The installer finds the install mode itself.
+          Invoke-Setup "installers\Yalqen-$to-x64.exe" @('--updated', '/S')
+          $app = Assert-Registered $to
+          foreach ($key in $client, $progId) {
+            if ((Get-ItemProperty $key).UpdateMarker -ne 'kept') { throw "$key was deleted during the update" }
+          }
+          Write-Host 'The registration was kept during the update'
+
+          # A normal uninstall must delete the same keys, which also proves the marker check can fail.
+          Invoke-Setup (Join-Path (Split-Path $app) 'Uninstall Yalqen.exe') @('/S', "/$env:MODE")
+          $deadline = (Get-Date).AddMinutes(2)
+          while ((Test-Path $client) -or (Test-Path $progId)) {
+            if ((Get-Date) -gt $deadline) { throw 'The uninstaller left the registration behind' }
+            Start-Sleep -Seconds 1
+          }
+          Write-Host 'The uninstaller removed the registration'
