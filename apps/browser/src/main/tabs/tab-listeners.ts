@@ -6,7 +6,7 @@ import { withoutHash } from '../address-bar/url.js';
 import { NO_OVERRIDES } from '../devtools/page-overrides.js';
 import { type PausedRequest } from '../devtools/request-rules.js';
 import { isSameVisit } from '../library/history.js';
-import { ERR_ABORTED, errorPageScript, isCertificateError } from '../pages/error-page.js';
+import { describeError, ERR_ABORTED, errorPageScript, isCertificateError, isProxyError } from '../pages/error-page.js';
 import { internalNavigation, isAllowedFrom } from '../pages/internal-navigation.js';
 import { appLinkScheme } from '../privacy/app-links.js';
 import { PROCEED_URL } from '../privacy/certificates.js';
@@ -457,7 +457,17 @@ function listenForLoads(
       failure = errorPageScript(c.options.pageTheme, code, name, url, `${PROCEED_HTTP_URL}${token}`, true);
     } else {
       const token = isCertificateError(code) ? c.options.certificateToken(url) : null;
-      failure = errorPageScript(c.options.pageTheme, code, name, url, token ? `${PROCEED_URL}${token}` : null);
+      // A proxy error while Yalqen's own proxy is off came from the system's proxy, not from the setting.
+      const text = isProxyError(code) && c.options.proxyOn?.() === false ? describeError(code, url, false) : undefined;
+      failure = errorPageScript(
+        c.options.pageTheme,
+        code,
+        name,
+        url,
+        token ? `${PROCEED_URL}${token}` : null,
+        false,
+        text,
+      );
     }
     tab.url = url;
     tab.failed = true;

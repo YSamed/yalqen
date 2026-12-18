@@ -76,6 +76,7 @@ test('unknown or mistyped fields fall back', () => {
       clearOnExit: false,
       blockedPermissionRequests: [],
       secureDns: 'automatic',
+      proxy: { enabled: false, scheme: 'socks5', host: '', port: null },
       defaultZoom: 1,
       interfaceLanguage: 'system',
       pageTranslation: true,
@@ -234,6 +235,7 @@ test('updates keep valid fields and persist', () => {
       httpsOnly: true,
       blockThirdPartyCookies: true,
       secureDns: 'quad9',
+      proxy: { enabled: true, scheme: 'http', host: 'Proxy.Test', port: '3128' },
       defaultZoom: 1.25,
       interfaceLanguage: 'tr',
       askBeforeDownload: false,
@@ -253,6 +255,7 @@ test('updates keep valid fields and persist', () => {
     assert.equal(reloaded.httpsOnly, true);
     assert.equal(reloaded.blockThirdPartyCookies, true);
     assert.equal(reloaded.secureDns, 'quad9');
+    assert.deepEqual(reloaded.proxy, { enabled: true, scheme: 'http', host: 'proxy.test', port: 3128 });
     assert.equal(reloaded.defaultZoom, 1.25);
     assert.equal(reloaded.interfaceLanguage, 'tr');
     assert.equal(reloaded.askBeforeDownload, false);
@@ -374,6 +377,7 @@ test('settings files carry portable values and leave local ones out', () => {
     agentBridge: true,
     downloadDirectory: '/tmp/x',
     syncFolder: '/tmp/s',
+    proxy: { enabled: true, scheme: 'socks5', host: '127.0.0.1', port: 1080 },
   };
   const file = JSON.parse(settingsFileText(values));
   assert.equal(file.format, 'yalqen-settings');
@@ -381,11 +385,12 @@ test('settings files carry portable values and leave local ones out', () => {
   assert.equal('agentBridge' in file.settings, false);
   assert.equal('downloadDirectory' in file.settings, false);
   assert.equal('syncFolder' in file.settings, false);
+  assert.equal('proxy' in file.settings, false, 'a proxy may only run on this computer');
 
   const patch = parseSettingsFile(
     JSON.stringify({
       format: 'yalqen-settings',
-      settings: { theme: 'light', agentActions: 'allow' },
+      settings: { theme: 'light', agentActions: 'allow', proxy: { enabled: true, host: 'a.test', port: 80 } },
     }),
   );
   assert.deepEqual(patch, { theme: 'light' });

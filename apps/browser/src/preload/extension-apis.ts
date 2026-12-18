@@ -638,7 +638,12 @@ function installExtensionApis(api: Bridge): void {
       },
       network: {
         networkPredictionEnabled: fixedSetting(true),
-        webRTCIPHandlingPolicy: fixedSetting('default'),
+        webRTCIPHandlingPolicy: {
+          ...fixedSetting('default'),
+          // The proxy setting changes it, so ask instead of reporting a fixed value.
+          get: (_details: unknown, callback: Callback) =>
+            settle(api.browserCall('privacy', 'get', ['webRTCIPHandlingPolicy']), callback),
+        },
       },
       websites: {
         thirdPartyCookiesAllowed: fixedSetting(true),

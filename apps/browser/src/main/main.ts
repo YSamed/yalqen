@@ -98,6 +98,8 @@ import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
+import { ProxyControl, ProxySwitch, webRtcPolicy } from './privacy/proxy.js';
+import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
 import { FindBar } from './window/find-bar.js';
@@ -230,6 +232,9 @@ const externalUrls = new ExternalUrlInbox(primary);
 if (primary && !bench) startCrashLog();
 
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
+// Before the app is ready, so the default session and every one after it start on the proxy.
+const proxySwitch = new ProxySwitch(app.commandLine);
+proxySwitch.set(activeProxyServer(launchSettings.proxy));
 const chosenLanguage = launchSettings.interfaceLanguage;
 if (chosenLanguage !== 'system')
   app.commandLine.appendSwitch('lang', chosenLanguage === 'pt' ? 'pt-BR' : chosenLanguage);
@@ -241,11 +246,20 @@ function startBrowser(): void {
   const userData = app.getPath('userData');
   initializeLocalPages(userData);
   app.userAgentFallback = chromeUserAgent(app.userAgentFallback);
+  const settings = new SettingsStore(userData);
+  const proxy = new ProxyControl(settings.get().proxy, {
+    contents: () => webContents.getAllWebContents(),
+    proxySwitch,
+    onStatus: () => broadcastSettings(settingsView()),
+  });
+  proxy.addSession(app);
+  proxy.addSession(session.defaultSession);
+  app.on('session-created', (created) => proxy.addSession(created));
+  app.on('web-contents-created', (_event, contents) => proxy.addContents(contents));
   serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
   installAppBadge();
   const sessions = openBrowsingSessions();
   const { daily, privateBrowsing, developer } = sessions;
-  const settings = new SettingsStore(userData);
   const threatLists = new LocalThreatLists(
     userData,
     () => settings.get().threatProtection,
@@ -909,6 +923,7 @@ function startBrowser(): void {
       if (value === null && current?.extensionId !== id) return;
       updateSettings({ privacyOverrides: value === null ? rest : { ...rest, [service]: { extensionId: id, value } } });
     },
+    webRtcPolicy: () => webRtcPolicy(settings.get().proxy),
   });
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
@@ -1108,6 +1123,7 @@ function startBrowser(): void {
       spaces: [{ id: DEFAULT_SPACE_ID, name: t('spaces.default'), icon: null }, ...workspaces.spaces()],
       spaceShares: workspaces.profiles(),
       privacyControllers: privacyControllers(values.privacyOverrides),
+      proxyStatus: proxy.status(),
     };
   };
   const updater = new Updater({
@@ -1130,6 +1146,7 @@ function startBrowser(): void {
     if (next.threatProtection && !previous.threatProtection) void threatLists.update();
     if (next.defaultZoom !== previous.defaultZoom) eachWindow((window) => window.tabs.applyDefaultZoom());
     if (next.secureDns !== previous.secureDns) app.configureHostResolver(hostResolverOptions(next.secureDns));
+    proxy.apply(next.proxy);
     nativeTheme.themeSource = next.theme;
     if (next.darkSites !== previous.darkSites) refreshAppMenu();
     if (
@@ -1601,6 +1618,7 @@ function startBrowser(): void {
     });
   registerSettingsIpc({
     view: settingsView,
+    checkProxy: () => proxy.check(),
     profiles: persistentProfiles,
     update: updateSettings,
     clearData,

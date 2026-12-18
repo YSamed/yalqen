@@ -8,7 +8,10 @@ export const EaselChannel = {
   remove: 'yalqen-easels:remove',
   add: 'yalqen-easels:add',
   patch: 'yalqen-easels:patch',
-  removeItem: 'yalqen-easels:remove-item',
+  moveItems: 'yalqen-easels:move-items',
+  removeItems: 'yalqen-easels:remove-items',
+  undo: 'yalqen-easels:undo',
+  redo: 'yalqen-easels:redo',
   changed: 'yalqen-easels:changed',
 } as const;
 export interface EaselClip {
@@ -22,6 +25,16 @@ export interface EaselClip {
   url: string;
   title: string;
 }
+interface EaselImage {
+  id: string;
+  kind: 'image';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  src: string;
+  title: string;
+}
 interface EaselNote {
   id: string;
   kind: 'note';
@@ -31,6 +44,23 @@ interface EaselNote {
   h: number;
   text: string;
 }
+interface EaselText extends Omit<EaselNote, 'kind'> {
+  kind: 'text';
+  color: string;
+}
+export const EASEL_SHAPES = ['rect', 'ellipse', 'arrow'] as const;
+// Width and height are signed: an arrow runs from (x, y) to (x + w, y + h).
+interface EaselShape {
+  id: string;
+  kind: 'shape';
+  shape: (typeof EASEL_SHAPES)[number];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  width: number;
+}
 interface EaselStroke {
   id: string;
   kind: 'stroke';
@@ -38,7 +68,7 @@ interface EaselStroke {
   width: number;
   points: number[];
 }
-export type EaselItem = EaselClip | EaselNote | EaselStroke;
+export type EaselItem = EaselClip | EaselImage | EaselNote | EaselText | EaselShape | EaselStroke;
 export interface Easel {
   id: string;
   name: string;
@@ -62,6 +92,9 @@ export interface EaselApi {
   remove(id: string): Promise<boolean>;
   add(id: string, item: unknown): Promise<EaselItem | null>;
   patch(id: string, itemId: string, patch: unknown): Promise<boolean>;
-  removeItem(id: string, itemId: string): Promise<boolean>;
+  moveItems(id: string, itemIds: string[], dx: number, dy: number): Promise<boolean>;
+  removeItems(id: string, itemIds: string[]): Promise<boolean>;
+  undo(id: string): Promise<boolean>;
+  redo(id: string): Promise<boolean>;
   onChange(listener: () => void): () => void;
 }

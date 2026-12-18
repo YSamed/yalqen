@@ -19,6 +19,27 @@ test('common failures get a specific explanation', () => {
   assert.equal(describeError(-999, 'https://a.com/').title, 'Bu sayfa açılamadı');
 });
 
+test('a proxy failure says the normal connection was not used', () => {
+  for (const code of [-130, -120, -111, -127]) {
+    const text = describeError(code, 'https://a.com/x');
+    assert.equal(text.title, 'Proxy sunucusu bağlanmadı', String(code));
+    assert.match(
+      text.message,
+      /^Proxy sunucunuz bağlanmadığı için a\.com açılmadı\. Normal bağlantınız kullanılmadı\./,
+    );
+  }
+  assert.equal(describeError(-121, 'https://a.com/').title, 'Bu sayfa açılamadı', 'the proxy answered for this one');
+});
+
+test("a system proxy's failure does not point at Yalqen's proxy setting", () => {
+  const text = describeError(-130, 'https://a.com/x', false);
+  assert.equal(text.title, 'Proxy sunucusu bağlanmadı');
+  assert.match(text.message, /^Bu bilgisayarda ayarlı proxy sunucusu bağlanmadığı için a\.com açılmadı\./);
+  assert.doesNotMatch(text.message, /Normal bağlantınız kullanılmadı/);
+  assert.equal(errorPage.isProxyError(-130), true);
+  assert.equal(errorPage.isProxyError(-105), false);
+});
+
 test('page text is escaped', () => {
   const html = errorPageHtml(THEME, -105, 'ERR_<b>', 'https://<script>.com/');
   assert.ok(!html.includes('<script>'));
