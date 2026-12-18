@@ -1545,8 +1545,7 @@ export const zh = {
   'errorPage.proxyTitle': '代理服务器未能连接',
   'errorPage.proxyMessage':
     '由于代理服务器未能连接，{host} 没有打开，也没有改用您的普通连接。请在设置中检查代理，或将其关闭。',
-  'errorPage.systemProxyMessage':
-    '无法打开 {host}，因为此电脑上设置的代理服务器未能连接。请检查系统网络设置中的代理。',
+  'errorPage.systemProxyMessage': '无法打开 {host}，因为此电脑上设置的代理服务器未能连接。请检查系统网络设置中的代理。',
   'errorPage.httpsOnlyTitle': '此站点不支持安全连接',
   'errorPage.httpsOnlyMessage':
     '无法通过 HTTPS 打开 {host}。如果您继续使用 HTTP，您在该网站上的信息将以未加密的形式发送，并且可以被其他人看到。',
