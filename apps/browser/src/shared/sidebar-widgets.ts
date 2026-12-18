@@ -4,6 +4,8 @@ export type SidebarWidgetId = (typeof SIDEBAR_WIDGET_IDS)[number];
 export interface MediaInfo {
   tabId: string;
   title: string;
+  site: string;
+  faviconUrl: string | null;
   duration: number | null;
   position: number | null;
   playing: boolean;

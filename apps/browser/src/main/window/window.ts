@@ -58,6 +58,7 @@ import type { CommandBar, CommandBarHost } from '../address-bar/command-bar.js';
 import type { ConfirmDialog } from './confirm-dialog.js';
 import type { AutofillPicker } from './autofill-picker.js';
 import type { ImportScreen } from './import-screen.js';
+import type { WhatsNewCard } from './whats-new-card.js';
 import { contextMenuTemplate } from './context-menu.js';
 import { autoReloadSeconds, isDevCommandInput, matchDevCommands, overridePatch } from '../devtools/dev-commands.js';
 import { isZoomCommand } from '../../shared/sidebar-menu.js';
@@ -157,6 +158,7 @@ import { startupPages } from '../../shared/startup-pages.js';
 import type { WebAppInfo } from '../../shared/web-apps.js';
 import { ACCENT_COLORS, accentHex, PRIVATE_ACCENT, type AccentColorId } from '../../shared/accent.js';
 import { IS_MAC, openAsText } from '../platform.js';
+import { activeProxyServer } from '../../shared/proxy.js';
 import { FloatingChat } from '../agent-bridge/floating-chat.js';
 import { hideFullScreenTitlebar, menuBarEdge } from './fullscreen-titlebar.js';
 import { RESTING_SLIDE, slideMenuBar } from './menu-bar-slide.js';
@@ -215,13 +217,11 @@ export interface AppContext {
   sitePrompts: SitePrompts;
   autofillPicker: AutofillPicker;
   importScreen: ImportScreen;
+  whatsNew: WhatsNewCard;
   // The history, bookmarks and reading list of a space's profile; a space without one reads the shared pool.
   library(space: string): ProfileData;
   spaceProfile(space: string): string | null;
   repoPrompt: RepoPrompt;
-  dismissUpdate: () => void;
-  installUpdate: () => void;
-  updateReady: () => boolean;
   defaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
   chatPreferences: ChatPreferenceStore;
   downloads: DownloadStore;
@@ -336,7 +336,7 @@ export class YalqenWindow {
   private revealed = false;
   private openPopups = 0;
   private revealPending = false;
-  private htmlFullScreenTabId: string | null = null;
+  private pageFullScreen = false;
   private pushQueued = false;
   private lastPushedState = '';
   private findTarget: { tabId: string; url: string } | null = null;
@@ -550,15 +550,13 @@ export class YalqenWindow {
         this.syncAgentProjectWithTab();
         this.syncExtensionSidePanel();
         app.extensionBridge.tabsChanged(this.window.id, this.tabs.activeContents());
-        if (this.htmlFullScreenTabId && this.htmlFullScreenTabId !== this.tabs.activeTabId) {
-          this.htmlFullScreenTabId = null;
-          this.syncPageFullScreen();
-        }
+        this.syncPageFullScreen();
         const target = this.findTarget;
         if (target && (target.tabId !== this.tabs.activeTabId || target.url !== withoutHash(this.tabs.activeUrl))) {
           this.endFind();
         }
         this.peek.closeUnless(this.peekOwner());
+        app.whatsNew.keepOnTop(this.window);
         this.floatingChat.keepOnTop();
         this.peek.keepOnTop();
         this.findBar.keepOnTop(this.window);
@@ -576,21 +574,8 @@ export class YalqenWindow {
         else this.openInput(query, engine ? resolveSearchEngine(engine, null) : null);
       },
       onRepoPrompt: (action) => app.repoPrompt.respond(action),
-      onUpdateCard: (action) => {
-        if (action === 'install') app.installUpdate();
-        else app.dismissUpdate();
-      },
       onDefaultBrowserCard: (action) => app.defaultBrowserCard(action),
-      onHtmlFullScreenChange: (tabId, fullScreen) => {
-        if (fullScreen) {
-          if (tabId !== this.tabs.activeTabId || this.htmlFullScreenTabId === tabId) return;
-          this.htmlFullScreenTabId = tabId;
-        } else {
-          if (this.htmlFullScreenTabId !== tabId) return;
-          this.htmlFullScreenTabId = null;
-        }
-        this.syncPageFullScreen();
-      },
+      onHtmlFullScreenChange: () => this.syncPageFullScreen(),
       onVisit: (url, title, space) => app.library(space).history.visit(url, title),
       onVisitTitle: (id, title, space) => app.library(space).history.setTitle(id, title),
       onVisitFavicon: (id, faviconUrl, space) => app.library(space).history.setFavicon(id, faviconUrl),
@@ -626,6 +611,7 @@ export class YalqenWindow {
       upgradeHttp: (url) => app.httpsOnly.upgrade(url),
       newTabOverride: () => app.extensionBridge.newTabOverride(),
       httpsOnlyWarning: (https, http) => app.httpsOnly.warn(https, http),
+      proxyOn: () => activeProxyServer(app.settings.get().proxy) !== null,
       onProceedHttp: (token, currentUrl) => app.httpsOnly.proceed(token, currentUrl),
       threatGuard: app.threatGuard,
       confirmHttpRedirect: async (url, contents) => {
@@ -912,7 +898,6 @@ export class YalqenWindow {
       agentProjectId: this.activeProjectId,
       agentConversationId: this.agentProject.conversationId,
       agentBackgroundChats: this.agentProject.backgroundChats(),
-      updateReady: this.app.updateReady(),
     };
   }
 
@@ -2444,7 +2429,7 @@ export class YalqenWindow {
     return this.isPrivate || this.webApp ? [] : this.app.workspaces.spaces();
   }
 
-  private accent(spaceId = this.tabs.activeSpaceId): string {
+  accent(spaceId = this.tabs.activeSpaceId): string {
     const space = this.spaces().find(({ id }) => id === spaceId);
     return space?.theme?.colors[0] ?? accentHex(this.app.settings.get().accentColor);
   }
@@ -2779,8 +2764,8 @@ export class YalqenWindow {
       : 'opaque';
   }
 
-  private isPageFullScreen(): boolean {
-    return this.htmlFullScreenTabId !== null && this.htmlFullScreenTabId === this.tabs.activeTabId;
+  isPageFullScreen(): boolean {
+    return this.tabs.activePageFullScreen;
   }
 
   private peekOwner(): PeekOwner {
@@ -2794,7 +2779,9 @@ export class YalqenWindow {
   }
 
   private syncPageFullScreen(): void {
-    if (this.isPageFullScreen()) {
+    if (this.pageFullScreen === this.isPageFullScreen()) return;
+    this.pageFullScreen = !this.pageFullScreen;
+    if (this.pageFullScreen) {
       this.commandBar.close(this.window);
       this.peek.close();
       this.endFind();
@@ -2847,6 +2834,7 @@ export class YalqenWindow {
     this.pageArea = bounds;
     this.commandBar.updateArea(this.window, bounds);
     this.app.importScreen.updateArea(this.window);
+    this.app.whatsNew.relayout(this.window);
     this.placeFloatingChat();
     this.findBar.relayout(this.window);
     this.peek.relayout();

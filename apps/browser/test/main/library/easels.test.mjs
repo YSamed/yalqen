@@ -49,6 +49,43 @@ test('items from the page are validated and clips only come from the main proces
     assert.equal(easelItem({ ...bad, kind: 'clip', x: 0, y: 0 }, true), null, bad.url + bad.src.slice(0, 30));
 });
 
+test('images come from the page as JPEG, without a source address', () =>
+  withDir((directory) => {
+    const image = { kind: 'image', x: 0, y: 0, w: 200, h: 100, src: jpeg, title: 'photo.png' };
+    const store = new EaselStore(directory);
+    const easel = store.create('Board');
+    const added = store.add(easel.id, { ...image, url: 'https://a.example/' });
+    assert.deepEqual(added, { ...image, id: added.id });
+    assert.equal(store.patch(easel.id, added.id, { w: 400, h: 200 }), true);
+    assert.deepEqual(new EaselStore(directory).get(easel.id).items, [{ ...added, w: 400, h: 200 }]);
+    for (const src of ['data:image/png;base64,AAAA', 'https://evil.example/x.jpg', `${jpeg}${'A'.repeat(400_000)}`])
+      assert.equal(easelItem({ ...image, src }, false), null, src.slice(0, 30));
+  }));
+
+test('shapes and plain text are validated, kept and movable', () =>
+  withDir((directory) => {
+    const arrow = { kind: 'shape', shape: 'arrow', x: 90, y: 80, w: -50, h: -40, color: '#E11D48', width: 3 };
+    const text = { ...note, kind: 'text', color: '#22AA55' };
+    for (const bad of [
+      { ...arrow, shape: 'star' },
+      { ...arrow, color: 'red' },
+      { ...arrow, width: 0 },
+      { ...arrow, w: Infinity },
+      { ...text, color: undefined },
+      { ...text, text: 'x'.repeat(2001) },
+    ])
+      assert.equal(easelItem(bad, false), null, JSON.stringify(bad).slice(0, 80));
+    const store = new EaselStore(directory);
+    const easel = store.create('Board');
+    const first = store.add(easel.id, arrow);
+    const second = store.add(easel.id, text);
+    assert.equal(store.patch(easel.id, first.id, { x: 100, y: 100 }), true);
+    assert.deepEqual(new EaselStore(directory).get(easel.id).items, [
+      { ...arrow, id: first.id, x: 100, y: 100, color: '#e11d48' },
+      { ...text, id: second.id, color: '#22aa55' },
+    ]);
+  }));
+
 test('easels persist items, patch only allowed fields and keep per-easel caps', () =>
   withDir((directory) => {
     const store = new EaselStore(directory);
@@ -68,8 +105,8 @@ test('easels persist items, patch only allowed fields and keep per-easel caps', 
 
     const reopened = new EaselStore(directory);
     assert.deepEqual(reopened.list(), [{ id: easel.id, name: 'Research board', count: 2 }]);
-    assert.equal(reopened.removeItem(easel.id, added.id), true);
-    assert.equal(reopened.removeItem(easel.id, added.id), false);
+    assert.equal(reopened.removeItems(easel.id, [added.id]), true);
+    assert.equal(reopened.removeItems(easel.id, [added.id]), false);
     assert.equal(reopened.rename(easel.id, 'Renamed'), true);
     assert.equal(new EaselStore(directory).get(easel.id).items.length, 1);
     assert.equal(reopened.remove(easel.id), true);
@@ -103,6 +140,83 @@ test('caps: easels, items per easel and total file size', () =>
     while (roomy.add(target.id, big, true)) accepted++;
     assert.ok(accepted > 5 && accepted < 100, String(accepted));
     assert.ok(fs.statSync(roomy.file).size <= 8 * 1024 * 1024);
+  }));
+
+test('undo and redo restore items, including clips, with their ids and order', () =>
+  withDir((directory) => {
+    const store = new EaselStore(directory);
+    const { easel, item } = store.clip(clip, 'Board');
+    const added = store.add(easel.id, note);
+    store.patch(easel.id, added.id, { x: 99 });
+    store.removeItems(easel.id, [item.id]);
+    const items = () => store.get(easel.id).items.map(({ id, x }) => [id, x]);
+    assert.equal(store.undo(easel.id), true);
+    assert.deepEqual(items(), [
+      [item.id, item.x],
+      [added.id, 99],
+    ]);
+    store.undo(easel.id);
+    assert.equal(items()[1][1], note.x);
+    store.redo(easel.id);
+    assert.equal(items()[1][1], 99);
+    assert.equal(new EaselStore(directory).get(easel.id).items.length, 2);
+
+    store.rename(easel.id, 'Renamed');
+    store.undo(easel.id);
+    assert.equal(store.get(easel.id).name, 'Renamed');
+    assert.equal(items()[1][1], note.x);
+
+    store.add(easel.id, stroke);
+    store.redo(easel.id);
+    assert.equal(items().length, 3, 'a new change clears redo');
+    for (let i = 0; i < 5; i++) assert.equal(store.undo(easel.id), true);
+    assert.equal(items().length, 0);
+    assert.equal(store.undo('missing'), false);
+  }));
+
+test('several items move and go as one undo step, strokes included', () =>
+  withDir((directory) => {
+    const store = new EaselStore(directory);
+    const { easel, item: picture } = store.clip(clip, 'Board');
+    const line = store.add(easel.id, stroke);
+    const fixed = store.add(easel.id, note);
+    const items = () => store.get(easel.id).items;
+    const before = items();
+    const ids = [picture.id, line.id];
+    assert.equal(store.moveItems(easel.id, ids, 5, -3), true);
+    assert.deepEqual([items()[0].x, items()[0].y], [picture.x + 5, picture.y - 3]);
+    assert.deepEqual(items()[1].points, [5, -3, 15.3, 7]);
+    assert.deepEqual(items()[2], fixed);
+    assert.equal(store.undo(easel.id), true);
+    assert.deepEqual(items(), before);
+
+    for (const [dx, dy] of [
+      [NaN, 0],
+      ['5', 0],
+      [20_000, 0],
+    ])
+      assert.equal(store.moveItems(easel.id, ids, dx, dy), false, String(dx));
+    assert.equal(store.moveItems(easel.id, ['missing'], 1, 1), false);
+    assert.deepEqual(items(), before, 'a move that does not fit changes nothing');
+
+    assert.equal(store.removeItems(easel.id, ids), true);
+    assert.deepEqual(items(), [fixed]);
+    store.undo(easel.id);
+    assert.deepEqual(items(), before);
+  }));
+
+test('a step that cannot be saved stays available', () =>
+  withDir((directory) => {
+    const store = new EaselStore(directory);
+    const easel = store.create('Board');
+    store.add(easel.id, note);
+    fs.rmSync(store.file);
+    fs.mkdirSync(path.join(store.file, 'blocked'), { recursive: true });
+    assert.equal(store.undo(easel.id), false);
+    assert.equal(store.get(easel.id).items.length, 1);
+    fs.rmSync(store.file, { recursive: true });
+    assert.equal(store.undo(easel.id), true);
+    assert.equal(store.get(easel.id).items.length, 0);
   }));
 
 test('invalid stored easels and items are dropped on load', () =>

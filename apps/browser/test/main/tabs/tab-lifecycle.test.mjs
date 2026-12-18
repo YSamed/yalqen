@@ -51,6 +51,7 @@ function createView() {
   };
   contents.isLoadingMainFrame = () => false;
   contents.executeJavaScriptInIsolatedWorld = async () => true;
+  contents.mainFrame = { framesInSubtree: [] };
   contents.allowUnload = false;
   contents.isDestroyed = () => destroyed;
   contents.close = (options) => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import media from '../../../dist/main/tabs/media.js';
 
-const { parsePageMedia, mediaSeekScript, mediaSkipScript, pipSwitch } = media;
+const { parsePageMedia, pickFrameMedia, mediaSeekScript, mediaSkipScript, pipSwitch } = media;
 
 test('page media keeps the trimmed title, the times and the track actions', () => {
   assert.deepEqual(
@@ -67,4 +67,15 @@ test('the video stays put when the setting is off, nothing plays, or the tab alr
 
 test('a floating video still comes home after the setting is turned off', () => {
   assert.equal(pipSwitch(false, undefined, { id: 'a', playingMedia: 1, pip: true }).exit, true);
+});
+
+test('the player follows the frame with sound, then the frame it last followed', () => {
+  const clip = { frame: 'page', raw: { position: 3, duration: 5, paused: false, audible: false } };
+  const video = { frame: 'player', raw: { position: 60, duration: 240, paused: false, audible: true } };
+  const empty = { frame: 'ad', raw: null };
+  assert.equal(pickFrameMedia([clip, empty, video], null), video);
+  const paused = { ...video, raw: { ...video.raw, paused: true } };
+  const other = { ...paused, frame: 'other' };
+  assert.equal(pickFrameMedia([clip, other, paused], 'player'), paused);
+  assert.equal(pickFrameMedia([], null), null);
 });

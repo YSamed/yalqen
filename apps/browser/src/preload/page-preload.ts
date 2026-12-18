@@ -132,7 +132,10 @@ if (location.href.startsWith(EASELS_URL) && window === window.top) {
     remove: (id) => ipcRenderer.invoke(EaselChannel.remove, id),
     add: (id, item) => ipcRenderer.invoke(EaselChannel.add, id, item),
     patch: (id, itemId, patch) => ipcRenderer.invoke(EaselChannel.patch, id, itemId, patch),
-    removeItem: (id, itemId) => ipcRenderer.invoke(EaselChannel.removeItem, id, itemId),
+    moveItems: (id, itemIds, dx, dy) => ipcRenderer.invoke(EaselChannel.moveItems, id, itemIds, dx, dy),
+    removeItems: (id, itemIds) => ipcRenderer.invoke(EaselChannel.removeItems, id, itemIds),
+    undo: (id) => ipcRenderer.invoke(EaselChannel.undo, id),
+    redo: (id) => ipcRenderer.invoke(EaselChannel.redo, id),
     onChange: (listener) => subscribe(EaselChannel.changed, listener),
   };
   contextBridge.exposeInMainWorld('yalqenEasels', api);

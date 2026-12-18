@@ -412,9 +412,6 @@ const HANDLERS: ActionHandlers = {
       }),
     );
   },
-  'install-update': (w) => {
-    w.app.installUpdate();
-  },
   'open-extensions-menu': (w, action) => {
     w.openExtensionsMenu(sanitizeAnchor(action.anchor));
   },

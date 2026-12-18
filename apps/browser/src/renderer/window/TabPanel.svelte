@@ -56,7 +56,6 @@
     pageRect,
     onSplitDrop,
     agents = { waiting: 0, working: 0 },
-    updateReady = false,
     downloads = { active: 0, progress: null, started: 0 },
     footerItems = [],
     tabOf,
@@ -83,7 +82,6 @@
     pageRect?: () => DOMRect | undefined;
     onSplitDrop?: (side: SplitSide | null) => void;
     agents?: { waiting: number; working: number };
-    updateReady?: boolean;
     downloads?: DownloadsSummary;
     footerItems?: SidebarFooterItem[];
     /** Looks a tab up through a signal of its own, so a change to one tab re-renders only its row. */
@@ -683,16 +681,6 @@
       </button>
     {/if}
 
-    {#if updateReady}
-      <div class="update-card">
-        <Icon name="download" size={16} />
-        <span class="update-label">{t('tabPanel.updateReady')}</span>
-        <button type="button" class="update-restart" onclick={() => send({ type: 'install-update' })}>
-          {t('tabPanel.restart')}
-        </button>
-      </div>
-    {/if}
-
     {#if spaces.length > 0}
       <SidebarFooter
         {profile}
@@ -1153,45 +1141,6 @@
     border-radius: var(--radius-round);
     background: radial-gradient(circle at 35% 30%, var(--orb-light), var(--orb-dark) 75%);
     mask: radial-gradient(circle, #000 0.85px, transparent 1.1px) 0 0 / 2.4px 2.4px;
-  }
-
-  .update-card {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 10px;
-    height: 32px;
-    margin-top: 5px;
-    padding: 0 4px 0 11px;
-    border-radius: var(--radius-2xl);
-    background: var(--card-tile);
-    color: var(--text-muted);
-  }
-
-  .update-label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text);
-    font-size: var(--text-lg);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .update-restart {
-    flex: none;
-    height: 24px;
-    padding: 0 11px;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: light-dark(#1d1d22, #f4f4f5);
-    color: light-dark(#ffffff, #18181b);
-    font-size: var(--text-md);
-    font-weight: var(--weight-medium);
-  }
-
-  .update-restart:hover {
-    background: light-dark(#34343b, #ffffff);
   }
 
   .panel.card .row.split:not(.active) {

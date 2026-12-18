@@ -210,7 +210,7 @@ test('damaged saved splits are skipped and bad sizes fall back to equal panes', 
 test('a full-screen pane takes the whole page while the split stays', () => {
   const manager = fixture();
   manager.split(['a', 'b']);
-  manager.fullScreenId = 'a';
+  manager.find('a').fullScreen = true;
   assert.deepEqual(manager.visibleIds(), ['a']);
   assert.equal(manager.slotOf(manager.find('a')), null);
   assert.deepEqual(manager.splitTabIds, ['a', 'b']);
@@ -327,7 +327,7 @@ test('closing a background pane widens the focused one', () => {
 test('full screen hides the partner, and switching to it then shows it again', () => {
   const { manager, attached, width } = liveFixture();
   manager.split(['a', 'b']);
-  manager.fullScreenId = 'a';
+  manager.find('a').fullScreen = true;
   manager.showVisible();
   assert.deepEqual(attached(), ['a']);
   assert.equal(width('a'), 1006);
@@ -336,7 +336,7 @@ test('full screen hides the partner, and switching to it then shows it again', (
   assert.deepEqual(attached(), ['a', 'b']);
   assert.equal(width('b'), 500);
 
-  manager.fullScreenId = null;
+  manager.find('a').fullScreen = false;
   manager.showVisible();
   assert.deepEqual(attached(), ['a', 'b']);
 });

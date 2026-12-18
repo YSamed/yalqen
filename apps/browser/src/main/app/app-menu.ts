@@ -17,6 +17,7 @@ export interface AppMenuHost {
   updater: Updater;
   toggleBookmark(url: string, title: string, space: string): void;
   saveReadingPage(window: YalqenWindow): void;
+  showWhatsNew(window: YalqenWindow): void;
   hideElement(window: YalqenWindow): void;
   clipToEasel(window: YalqenWindow): void;
   installWebApp(window: YalqenWindow): void;
@@ -119,6 +120,7 @@ export function installAppMenu(host: AppMenuHost): void {
                 updater.check();
                 window.tabs.openSettings();
               }),
+        showWhatsNew: inWindow((window) => host.showWhatsNew(window)),
         toggleBookmark: () => {
           const tabs = current()?.tabs;
           const page = tabs?.activePage();
