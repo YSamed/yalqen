@@ -14,6 +14,7 @@ export function preloadPath(
     | 'autofill-picker-preload'
     | 'import-preload'
     | 'peek-preload'
+    | 'whats-new-preload'
     | 'extension-apis'
     | 'google-sign-in'
     | 'media-permissions'

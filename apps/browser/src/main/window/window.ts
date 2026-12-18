@@ -58,6 +58,7 @@ import type { CommandBar, CommandBarHost } from '../address-bar/command-bar.js';
 import type { ConfirmDialog } from './confirm-dialog.js';
 import type { AutofillPicker } from './autofill-picker.js';
 import type { ImportScreen } from './import-screen.js';
+import type { WhatsNewCard } from './whats-new-card.js';
 import { contextMenuTemplate } from './context-menu.js';
 import { autoReloadSeconds, isDevCommandInput, matchDevCommands, overridePatch } from '../devtools/dev-commands.js';
 import { isZoomCommand } from '../../shared/sidebar-menu.js';
@@ -215,6 +216,7 @@ export interface AppContext {
   sitePrompts: SitePrompts;
   autofillPicker: AutofillPicker;
   importScreen: ImportScreen;
+  whatsNew: WhatsNewCard;
   // The history, bookmarks and reading list of a space's profile; a space without one reads the shared pool.
   library(space: string): ProfileData;
   spaceProfile(space: string): string | null;
@@ -559,6 +561,7 @@ export class YalqenWindow {
           this.endFind();
         }
         this.peek.closeUnless(this.peekOwner());
+        app.whatsNew.keepOnTop(this.window);
         this.floatingChat.keepOnTop();
         this.peek.keepOnTop();
         this.findBar.keepOnTop(this.window);
@@ -2779,7 +2782,7 @@ export class YalqenWindow {
       : 'opaque';
   }
 
-  private isPageFullScreen(): boolean {
+  isPageFullScreen(): boolean {
     return this.htmlFullScreenTabId !== null && this.htmlFullScreenTabId === this.tabs.activeTabId;
   }
 
@@ -2847,6 +2850,7 @@ export class YalqenWindow {
     this.pageArea = bounds;
     this.commandBar.updateArea(this.window, bounds);
     this.app.importScreen.updateArea(this.window);
+    this.app.whatsNew.relayout(this.window);
     this.placeFloatingChat();
     this.findBar.relayout(this.window);
     this.peek.relayout();

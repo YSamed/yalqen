@@ -68,6 +68,9 @@ import { importBookmarksWithDialog, importHistoryWithDialog } from './window/imp
 import { ConfirmDialog } from './window/confirm-dialog.js';
 import { AutofillPicker } from './window/autofill-picker.js';
 import { ImportScreen } from './window/import-screen.js';
+import { WhatsNewCard } from './window/whats-new-card.js';
+import { WhatsNewLog } from './app/whats-new-log.js';
+import { WHATS_NEW, releaseToAnnounce } from '../shared/whats-new.js';
 import { registerWindowIpc } from './window/window-ipc.js';
 import { registerAgentPanelIpc } from './window/agent-panel-ipc.js';
 import { setPageAccent } from './pages/responses.js';
@@ -194,6 +197,7 @@ if (process.platform === 'linux' && app.commandLine.hasSwitch('no-sandbox')) {
 }
 
 const COMMAND_BAR_PREWARM_MS = 5000;
+const WHATS_NEW_DELAY_MS = 1500;
 
 bench?.mark('modules-loaded');
 if (bench) prepareBenchApp();
@@ -1052,6 +1056,17 @@ function startBrowser(): void {
     },
     pageArea: (base) => windows.find((window) => window.window === base)?.pageBounds ?? null,
   });
+  const whatsNew = new WhatsNewCard({
+    preload: preloadPath('whats-new-preload'),
+    page: rendererPath('whats-new.html'),
+    pageArea: (base) => {
+      const owner = windows.find((window) => window.window === base);
+      return owner && !owner.isPageFullScreen() ? owner.pageBounds : null;
+    },
+    accent: () => accentHex(settings.get().accentColor),
+    tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
+  });
+  const whatsNewLog = new WhatsNewLog(userData);
   setPageAccent(accentHex(settings.get().accentColor));
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
@@ -1212,6 +1227,7 @@ function startBrowser(): void {
     sitePrompts,
     autofillPicker,
     importScreen,
+    whatsNew,
     library: libraryForSpace,
     spaceProfile: (space) => workspaces.profile(space),
     repoPrompt,
@@ -1459,6 +1475,8 @@ function startBrowser(): void {
     updateSettings,
     updater,
     toggleBookmark: context.toggleBookmark,
+    showWhatsNew: (window) =>
+      void whatsNew.openFocused(window.window, WHATS_NEW[0].version, window.tabs.activeContents()),
     installWebApp: (window) => {
       const contents = window.tabs.activeContents();
       if (
@@ -1640,6 +1658,7 @@ function startBrowser(): void {
     confirmDialog.destroy();
     autofillPicker.destroy();
     importScreen.destroy();
+    whatsNew.destroy();
     extensionPopup.close();
     extensions.stopUpdates();
     extensions.saveNow();
@@ -1671,10 +1690,18 @@ function startBrowser(): void {
     setTimeout(warm, COMMAND_BAR_PREWARM_MS);
   };
 
+  const announceRelease = async () => {
+    const release = releaseToAnnounce(app.getVersion(), whatsNewLog.seen(), process.platform);
+    const window = mainWindow();
+    if (release && window && (await whatsNew.open(window.window, release.version)))
+      whatsNewLog.markSeen(release.version);
+  };
+
   const openInitialWindows = () => {
     started = true;
     if (!bench) threatLists.start();
-    const firstLaunch = !bench && selectedProfile.profile.id === 'default' && store.isFirstLaunch();
+    const newProfile = store.isFirstLaunch();
+    const firstLaunch = !bench && selectedProfile.profile.id === 'default' && newProfile;
     const saved = store.load();
     const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
     const savedWindows = saved?.windows ?? [];
@@ -1757,6 +1784,9 @@ function startBrowser(): void {
         void importScreen.open(window.window, browsers, window.tabs.activeContents());
       }
     }
+    if (bench) return;
+    if (newProfile) whatsNewLog.markSeen(app.getVersion());
+    else setTimeout(() => void announceRelease(), WHATS_NEW_DELAY_MS);
   };
 
   void extensions.loadAll().then(() => {
