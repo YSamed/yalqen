@@ -7,14 +7,11 @@ import { SEARCH_ENGINES, type SearchEngineId } from '../address-bar/search.js';
 
 const NEW_TAB_SEARCH_URL = `${NEW_TAB_URL}search`;
 const NEW_TAB_REPO_URL = `${NEW_TAB_URL}repo`;
-const NEW_TAB_UPDATE_URL = `${NEW_TAB_URL}update`;
 const NEW_TAB_DEFAULT_URL = `${NEW_TAB_URL}default-browser`;
-const UPDATE_ACTIONS = new Set<string>(['install', 'close'] satisfies UpdateCardAction[]);
 const DEFAULT_BROWSER_ACTIONS = new Set<string>(['make', 'close'] satisfies DefaultBrowserCardAction[]);
 const REPO_ACTIONS = new Set<string>(['star', 'later', 'close'] satisfies RepoPromptAction[]);
 const COMMAND_PAGES = new Set<string>(['downloads', 'bookmarks'] satisfies CommandPage[]);
 
-export type UpdateCardAction = 'install' | 'close';
 export type DefaultBrowserCardAction = 'make' | 'close';
 
 export type InternalNavigation =
@@ -27,7 +24,6 @@ export type InternalNavigation =
   | { type: 'archive-restore'; id: string }
   | { type: 'new-tab-search'; query: string; engine?: SearchEngineId }
   | { type: 'new-tab-repo'; action: RepoPromptAction }
-  | { type: 'new-tab-update'; action: UpdateCardAction }
   | { type: 'new-tab-default-browser'; action: DefaultBrowserCardAction };
 
 function pageCommand(url: string): InternalNavigation | null {
@@ -66,10 +62,6 @@ export function internalNavigation(url: string): InternalNavigation | null {
     const action = param(url, 'action');
     return REPO_ACTIONS.has(action) ? { type: 'new-tab-repo', action: action as RepoPromptAction } : null;
   }
-  if (url.startsWith(`${NEW_TAB_UPDATE_URL}?`)) {
-    const action = param(url, 'action');
-    return UPDATE_ACTIONS.has(action) ? { type: 'new-tab-update', action: action as UpdateCardAction } : null;
-  }
   if (url.startsWith(`${NEW_TAB_DEFAULT_URL}?`)) {
     const action = param(url, 'action');
     return DEFAULT_BROWSER_ACTIONS.has(action)
@@ -94,7 +86,6 @@ export function isAllowedFrom(navigation: InternalNavigation, currentUrl: string
       return currentUrl.startsWith(ARCHIVE_URL);
     case 'new-tab-search':
     case 'new-tab-repo':
-    case 'new-tab-update':
     case 'new-tab-default-browser':
       return currentUrl === NEW_TAB_URL;
   }

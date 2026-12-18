@@ -222,9 +222,6 @@ export interface AppContext {
   library(space: string): ProfileData;
   spaceProfile(space: string): string | null;
   repoPrompt: RepoPrompt;
-  dismissUpdate: () => void;
-  installUpdate: () => void;
-  updateReady: () => boolean;
   defaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
   chatPreferences: ChatPreferenceStore;
   downloads: DownloadStore;
@@ -339,7 +336,7 @@ export class YalqenWindow {
   private revealed = false;
   private openPopups = 0;
   private revealPending = false;
-  private htmlFullScreenTabId: string | null = null;
+  private pageFullScreen = false;
   private pushQueued = false;
   private lastPushedState = '';
   private findTarget: { tabId: string; url: string } | null = null;
@@ -553,10 +550,7 @@ export class YalqenWindow {
         this.syncAgentProjectWithTab();
         this.syncExtensionSidePanel();
         app.extensionBridge.tabsChanged(this.window.id, this.tabs.activeContents());
-        if (this.htmlFullScreenTabId && this.htmlFullScreenTabId !== this.tabs.activeTabId) {
-          this.htmlFullScreenTabId = null;
-          this.syncPageFullScreen();
-        }
+        this.syncPageFullScreen();
         const target = this.findTarget;
         if (target && (target.tabId !== this.tabs.activeTabId || target.url !== withoutHash(this.tabs.activeUrl))) {
           this.endFind();
@@ -580,21 +574,8 @@ export class YalqenWindow {
         else this.openInput(query, engine ? resolveSearchEngine(engine, null) : null);
       },
       onRepoPrompt: (action) => app.repoPrompt.respond(action),
-      onUpdateCard: (action) => {
-        if (action === 'install') app.installUpdate();
-        else app.dismissUpdate();
-      },
       onDefaultBrowserCard: (action) => app.defaultBrowserCard(action),
-      onHtmlFullScreenChange: (tabId, fullScreen) => {
-        if (fullScreen) {
-          if (tabId !== this.tabs.activeTabId || this.htmlFullScreenTabId === tabId) return;
-          this.htmlFullScreenTabId = tabId;
-        } else {
-          if (this.htmlFullScreenTabId !== tabId) return;
-          this.htmlFullScreenTabId = null;
-        }
-        this.syncPageFullScreen();
-      },
+      onHtmlFullScreenChange: () => this.syncPageFullScreen(),
       onVisit: (url, title, space) => app.library(space).history.visit(url, title),
       onVisitTitle: (id, title, space) => app.library(space).history.setTitle(id, title),
       onVisitFavicon: (id, faviconUrl, space) => app.library(space).history.setFavicon(id, faviconUrl),
@@ -917,7 +898,6 @@ export class YalqenWindow {
       agentProjectId: this.activeProjectId,
       agentConversationId: this.agentProject.conversationId,
       agentBackgroundChats: this.agentProject.backgroundChats(),
-      updateReady: this.app.updateReady(),
     };
   }
 
@@ -2449,7 +2429,7 @@ export class YalqenWindow {
     return this.isPrivate || this.webApp ? [] : this.app.workspaces.spaces();
   }
 
-  private accent(spaceId = this.tabs.activeSpaceId): string {
+  accent(spaceId = this.tabs.activeSpaceId): string {
     const space = this.spaces().find(({ id }) => id === spaceId);
     return space?.theme?.colors[0] ?? accentHex(this.app.settings.get().accentColor);
   }
@@ -2785,7 +2765,7 @@ export class YalqenWindow {
   }
 
   isPageFullScreen(): boolean {
-    return this.htmlFullScreenTabId !== null && this.htmlFullScreenTabId === this.tabs.activeTabId;
+    return this.tabs.activePageFullScreen;
   }
 
   private peekOwner(): PeekOwner {
@@ -2799,7 +2779,9 @@ export class YalqenWindow {
   }
 
   private syncPageFullScreen(): void {
-    if (this.isPageFullScreen()) {
+    if (this.pageFullScreen === this.isPageFullScreen()) return;
+    this.pageFullScreen = !this.pageFullScreen;
+    if (this.pageFullScreen) {
       this.commandBar.close(this.window);
       this.peek.close();
       this.endFind();

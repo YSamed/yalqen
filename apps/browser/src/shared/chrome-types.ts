@@ -124,7 +124,6 @@ export interface BrowserState {
   agentProjectId: string;
   agentConversationId: string;
   agentBackgroundChats: AgentBackgroundChat[];
-  updateReady?: boolean;
 }
 
 export type ProfileKind = 'personal' | 'developer' | 'private';

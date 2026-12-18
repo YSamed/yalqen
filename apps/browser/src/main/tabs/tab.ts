@@ -58,6 +58,8 @@ export interface Tab {
   devTools: WebContentsView | null;
   devToolsShown: boolean;
   unread: number | null;
+  // The page fills the screen; it stays that way while another tab is shown.
+  fullScreen: boolean;
 }
 
 function restoredInactiveSince(saved: unknown): number {
@@ -112,6 +114,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     devTools: null,
     devToolsShown: false,
     unread: null,
+    fullScreen: false,
   };
 }
 

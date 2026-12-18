@@ -105,6 +105,7 @@ import { chromeUserAgent } from './app/page-preferences.js';
 import { FindBar } from './window/find-bar.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
 import { miniWindowUrl } from './app/launch.js';
+import { installAppBadge } from './app/app-badge.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
@@ -256,6 +257,7 @@ function startBrowser(): void {
   app.on('session-created', (created) => proxy.addSession(created));
   app.on('web-contents-created', (_event, contents) => proxy.addContents(contents));
   serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
+  installAppBadge();
   const sessions = openBrowsingSessions();
   const { daily, privateBrowsing, developer } = sessions;
   const threatLists = new LocalThreatLists(
@@ -1078,10 +1080,24 @@ function startBrowser(): void {
       const owner = windows.find((window) => window.window === base);
       return owner && !owner.isPageFullScreen() ? owner.pageBounds : null;
     },
-    accent: () => accentHex(settings.get().accentColor),
-    tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
+    colors: (base) => {
+      const owner = windows.find((window) => window.window === base);
+      return { accent: owner?.accent() ?? accentHex(settings.get().accentColor), tint: owner?.menuTint() ?? null };
+    },
+    onClosed: (kind) => {
+      const status = updater.status();
+      if (kind === 'update' && status.state === 'ready') settings.update({ dismissedUpdate: status.version });
+      announceUpdate();
+    },
+    onInstall: () => void updater.install(),
   });
   const whatsNewLog = new WhatsNewLog(userData);
+  const announceUpdate = () => {
+    const status = updater.status();
+    const window = mainWindow();
+    if (status.state !== 'ready' || settings.get().dismissedUpdate === status.version) return;
+    if (window && !whatsNew.isOpen) void whatsNew.open(window.window, 'update', status.version);
+  };
   setPageAccent(accentHex(settings.get().accentColor));
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
@@ -1117,6 +1133,7 @@ function startBrowser(): void {
     onChange: () => {
       broadcastSettings(settingsView());
       pushState();
+      announceUpdate();
     },
     beforeInstall: () => quit.prepareUpdate(),
   });
@@ -1248,12 +1265,6 @@ function startBrowser(): void {
     library: libraryForSpace,
     spaceProfile: (space) => workspaces.profile(space),
     repoPrompt,
-    dismissUpdate: () => {
-      const status = updater.status();
-      if (status.state === 'ready') settings.update({ dismissedUpdate: status.version });
-    },
-    installUpdate: () => updater.install(),
-    updateReady: () => updater.status().state === 'ready',
     defaultBrowserCard: async (action) => {
       // macOS confirms the change in its own dialog after this returns, so the card cannot wait for the answer.
       settings.update({ defaultBrowserPromptDismissed: true });
@@ -1441,12 +1452,6 @@ function startBrowser(): void {
         folders: library().bookmarks.folders(),
         bookmarks: library().bookmarks.bookmarks(query),
       }),
-      readyUpdate: () => {
-        const status = updater.status();
-        return !isPrivate && status.state === 'ready' && settings.get().dismissedUpdate !== status.version
-          ? status.version
-          : null;
-      },
       showDefaultBrowserPrompt: () =>
         !isPrivate && !isDefaultBrowser() && !settings.get().defaultBrowserPromptDismissed,
       showRepoPrompt: () => !isPrivate && repoPrompt.take(),
@@ -1711,7 +1716,7 @@ function startBrowser(): void {
   const announceRelease = async () => {
     const release = releaseToAnnounce(app.getVersion(), whatsNewLog.seen(), process.platform);
     const window = mainWindow();
-    if (release && window && (await whatsNew.open(window.window, release.version)))
+    if (release && window && (await whatsNew.open(window.window, 'news', release.version)))
       whatsNewLog.markSeen(release.version);
   };
 
