@@ -113,6 +113,8 @@ app
     const song = {
       tabId: 'b',
       title: 'Midnight City',
+      site: 'b.example',
+      faviconUrl: null,
       duration: 240,
       position: 60,
       playing: true,
@@ -124,7 +126,7 @@ app
       window.webContents.executeJavaScript(`(() => {
         document.getAnimations().forEach((animation) => animation.finish());
         const track = document.querySelector('.player .track');
-        const rect = document.querySelector('.player .pill').getBoundingClientRect();
+        const rect = track.getBoundingClientRect();
         const at = (type, fraction) =>
           track.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: rect.left + rect.width * fraction, clientY: rect.top + 2 }));
         const [from, to] = ${JSON.stringify([from, to])};
@@ -139,7 +141,11 @@ app
       await window.webContents.executeJavaScript("document.querySelector('.player .time').textContent.trim()"),
       '1:00',
     );
-    assert.equal(await window.webContents.executeJavaScript("!!document.querySelector('.player .actions')"), false);
+    assert.equal(await window.webContents.executeJavaScript("!!document.querySelector('.player .skip')"), false);
+    assert.equal(
+      await window.webContents.executeJavaScript("document.querySelector('.player .site').textContent"),
+      'b.example',
+    );
     assert.equal(
       await window.webContents.executeJavaScript(
         "document.querySelector('.player .track').getAttribute('aria-valuenow')",
@@ -154,11 +160,11 @@ app
     await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Pause'");
 
     const seeksBefore = actions.filter((action) => action.type === 'seek-media').length;
-    await drag(['pointerdown', 'pointerup'], 0.5);
+    await click('.player .open');
     assert.deepEqual(actions.at(-1), { type: 'activate-tab', id: 'b' });
 
     await drag(['pointerdown', 'pointermove'], 0.25, 0.75);
-    await eventually("document.querySelector('.player .time')?.textContent.trim() === '3:00 / 4:00'");
+    await eventually("document.querySelector('.player .time')?.textContent.trim() === '3:00'");
     assert.equal(actions.filter((action) => action.type === 'seek-media').length, seeksBefore);
     push({ media: { ...song, updatedAt: Date.now() } });
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -172,13 +178,13 @@ app
     await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Play'");
 
     push({ media: { ...song, canNext: true, updatedAt: Date.now() } });
-    await eventually("document.querySelectorAll('.player .actions button').length === 1");
-    await click('.player .actions button');
+    await eventually("document.querySelectorAll('.player .skip').length === 1");
+    await click('.player .skip');
     assert.deepEqual(actions.at(-1), { type: 'skip-media', id: 'b', direction: 'next' });
 
     push({ media: { ...song, duration: null, position: null, updatedAt: Date.now() } });
     await eventually("!document.querySelector('.player .fill') && !!document.querySelector('.player .play')");
-    await click('.player button.track');
+    await click('.player .open');
     assert.deepEqual(actions.at(-1), { type: 'activate-tab', id: 'b' });
 
     push({ panelCollapsed: true, media: null });

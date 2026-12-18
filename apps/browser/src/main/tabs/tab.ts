@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { tabGroupName } from '../../shared/tab-groups.js';
 import { parseOpenedBy, type OpenedBy } from '../../shared/tab-organize.js';
 import { DEFAULT_SPACE_ID } from '../../shared/workspaces.js';
-import type { WebContentsView } from 'electron';
+import type { WebContentsView, WebFrameMain } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { PageOverrides, TabId, TranslationStatus } from '../../shared/types.js';
 import type { TabRuntime } from '../agent-bridge/runtime-buffer.js';
@@ -43,6 +43,7 @@ export interface Tab {
   loadingSince: number | null;
   frozen: boolean;
   playingMedia: number;
+  mediaFrame: WebFrameMain | null;
   pip: boolean;
   soundAt: number;
   history: SavedHistory | null;
@@ -99,6 +100,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     loadingSince: null,
     frozen: false,
     playingMedia: 0,
+    mediaFrame: null,
     pip: false,
     soundAt: 0,
     history: saved.history ?? null,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { MediaInfo, MediaSkip } from '../../shared/sidebar-widgets';
   import { t } from '../../shared/i18n';
+  import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { cubicOut } from 'svelte/easing';
   import { prefersReducedMotion } from 'svelte/motion';
@@ -9,8 +10,6 @@
   let { media }: { media: MediaInfo } = $props();
 
   const send = window.yalqen.send;
-
-  const DRAG_THRESHOLD = 4;
 
   let pressed = $state<{ playing: boolean; since: number } | null>(null);
   const playing = $derived(pressed && pressed.since >= media.updatedAt ? pressed.playing : media.playing);
@@ -38,8 +37,10 @@
     return Math.min(media.duration, media.position + elapsed);
   });
 
-  let pill: HTMLElement | undefined = $state();
-  let scrub = $state<{ startX: number; fraction: number; moved: boolean } | null>(null);
+  let brokenIcon = $state<string | null>(null);
+
+  const timed = $derived(position !== null && media.duration !== null);
+  let scrub = $state<number | null>(null);
   let target = $state<{ seconds: number; since: number } | null>(null);
   $effect(() => {
     if (!target) return;
@@ -47,7 +48,7 @@
     return () => window.clearTimeout(timer);
   });
   const shown = $derived(target && target.since >= media.updatedAt ? target.seconds : position);
-  const scrubbed = $derived(scrub?.moved && media.duration !== null ? scrub.fraction * media.duration : null);
+  const scrubbed = $derived(scrub !== null && media.duration !== null ? scrub * media.duration : null);
   const progress = $derived.by(() => {
     if (!media.duration) return 0;
     return (scrubbed ?? shown ?? 0) / media.duration;
@@ -76,29 +77,25 @@
   }
 
   function fractionAt(event: PointerEvent): number {
-    const rect = pill?.getBoundingClientRect();
-    return rect && rect.width > 0 ? Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) : 0;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return rect.width > 0 ? Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) : 0;
   }
 
   function pointerDown(event: PointerEvent): void {
     if (event.button !== 0) return;
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-    scrub = { startX: event.clientX, fraction: fractionAt(event), moved: false };
+    scrub = fractionAt(event);
   }
 
   function pointerMove(event: PointerEvent): void {
-    if (!scrub) return;
-    const moved = scrub.moved || Math.abs(event.clientX - scrub.startX) >= DRAG_THRESHOLD;
-    scrub = { ...scrub, fraction: fractionAt(event), moved };
+    if (scrub !== null) scrub = fractionAt(event);
   }
 
-  function pointerUp(event: PointerEvent): void {
-    if (!scrub) return;
-    const { moved } = scrub;
+  function pointerUp(): void {
+    if (scrub === null) return;
+    const fraction = scrub;
     scrub = null;
-    if (!moved) showTab();
-    else if (position !== null && media.duration !== null)
-      seek(Math.round(fractionAt(event) * media.duration - position));
+    if (position !== null && media.duration !== null) seek(Math.round(fraction * media.duration - position));
   }
 
   function seekByKey(event: KeyboardEvent): void {
@@ -108,7 +105,6 @@
     else if (event.key === 'End' && position !== null && media.duration !== null)
       seek(Math.floor(media.duration - position));
     else if (event.key === ' ' || event.key === 'k') toggle();
-    else if (event.key === 'Enter') showTab();
     else return;
     event.preventDefault();
   }
@@ -119,169 +115,210 @@
 </script>
 
 <section class="player" aria-label={t('widgets.media')} in:appear>
-  <div
-    class="pill"
-    class:scrubbing={scrubbed !== null}
-    class:skippable={media.canPrevious || media.canNext}
-    bind:this={pill}
-  >
+  <div class="head">
+    <button
+      class="open"
+      title={t('widgets.showTab', { title: media.title })}
+      aria-label={t('widgets.showTab', { title: media.title })}
+      onclick={showTab}
+    >
+      <span class="site-icon">
+        {#if media.faviconUrl && media.faviconUrl !== brokenIcon}
+          <img
+            src={media.faviconUrl}
+            alt=""
+            draggable="false"
+            width="16"
+            height="16"
+            onerror={() => (brokenIcon = media.faviconUrl)}
+          />
+        {:else}
+          <Icon name="globe" size={16} />
+        {/if}
+      </span>
+      <span class="text">
+        <span class="title">{media.title}</span>
+        {#if media.site}<span class="site">{media.site}</span>{/if}
+      </span>
+    </button>
     <IconButton
       size="sm"
-      variant="tonal"
       class="play"
       icon={playing ? 'pause' : 'play'}
       label={playing ? t('widgets.pause') : t('widgets.play')}
       onclick={toggle}
     />
-    {#if position !== null && media.duration !== null}
-      <span class="fill" style:width="{progress * 100}%"></span>
-      <div
-        class="track"
-        role="slider"
-        tabindex="0"
-        title={t('widgets.showTab', { title: media.title })}
-        aria-label={media.title}
-        aria-valuemin={0}
-        aria-valuemax={Math.round(media.duration)}
-        aria-valuenow={Math.round(shown ?? position)}
-        aria-valuetext={t('widgets.elapsed', { elapsed: clock(shown ?? position), duration: clock(media.duration) })}
-        onpointerdown={pointerDown}
-        onpointermove={pointerMove}
-        onpointerup={pointerUp}
-        onpointercancel={() => (scrub = null)}
-        onkeydown={seekByKey}
-      >
-        <span class="title">{media.title}</span>
-        <span class="time">
-          {scrubbed !== null ? `${clock(scrubbed)} / ${clock(media.duration)}` : clock(shown ?? position)}
-        </span>
-      </div>
-    {:else}
-      <button class="track" aria-label={t('widgets.showTab', { title: media.title })} onclick={showTab}>
-        <span class="title">{media.title}</span>
-      </button>
-    {/if}
-    {#if media.canPrevious || media.canNext}
-      <span class="actions">
-        {#if media.canPrevious}
-          <IconButton
-            size="sm"
-            tone="muted"
-            icon="skip-back"
-            label={t('widgets.previous')}
-            onclick={() => skip('previous')}
-          />
-        {/if}
-        {#if media.canNext}
-          <IconButton
-            size="sm"
-            tone="muted"
-            icon="skip-forward"
-            label={t('widgets.next')}
-            onclick={() => skip('next')}
-          />
-        {/if}
-      </span>
-    {/if}
   </div>
+  {#if timed || media.canPrevious || media.canNext}
+    <div class="timeline" class:timed class:scrubbing={scrubbed !== null}>
+      {#if media.canPrevious}
+        <IconButton
+          size="sm"
+          tone="muted"
+          class="skip"
+          icon="skip-back"
+          label={t('widgets.previous')}
+          onclick={() => skip('previous')}
+        />
+      {/if}
+      {#if position !== null && media.duration !== null}
+        <span class="time" class:swaps={media.canPrevious}>{clock(scrubbed ?? shown ?? position)}</span>
+        <div
+          class="track"
+          role="slider"
+          tabindex="0"
+          aria-label={media.title}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(media.duration)}
+          aria-valuenow={Math.round(shown ?? position)}
+          aria-valuetext={t('widgets.elapsed', { elapsed: clock(shown ?? position), duration: clock(media.duration) })}
+          onpointerdown={pointerDown}
+          onpointermove={pointerMove}
+          onpointerup={pointerUp}
+          onpointercancel={() => (scrub = null)}
+          onkeydown={seekByKey}
+        >
+          <span class="line"><span class="fill" style:width="{progress * 100}%"></span></span>
+        </div>
+        <span class="time" class:swaps={media.canNext}>{clock(media.duration)}</span>
+      {/if}
+      {#if media.canNext}
+        <IconButton
+          size="sm"
+          tone="muted"
+          class="skip"
+          icon="skip-forward"
+          label={t('widgets.next')}
+          onclick={() => skip('next')}
+        />
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
   .player {
     flex: none;
     margin-top: auto;
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--card-tile);
     color: var(--text);
   }
 
-  .pill {
-    position: relative;
+  .head {
     display: flex;
     align-items: center;
-    gap: 2px;
-    min-width: 0;
-    height: 40px;
-    padding-left: 6px;
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    background: var(--card-tile);
-    transition: background var(--transition);
+    gap: var(--space-2);
   }
 
-  .pill:hover {
-    background: var(--surface-hover);
-  }
-
-  .pill :global(.play) {
-    flex: none;
-    border-radius: var(--radius-round);
-  }
-
-  .fill {
-    position: absolute;
-    inset: auto auto 0 0;
-    height: 2px;
-    border-radius: 0 2px 2px 0;
-    background: var(--accent);
-    pointer-events: none;
-    transition: width 1s linear;
-  }
-
-  .pill.scrubbing .fill {
-    transition: none;
-  }
-
-  .track {
-    position: relative;
+  .open {
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-4);
     min-width: 0;
-    height: 100%;
-    padding: 0 10px 0 6px;
+    padding: 0;
     border: 0;
     border-radius: var(--radius-md);
-    color: inherit;
-    font: inherit;
-    font-size: var(--font-size);
-    text-align: start;
     background: transparent;
-    cursor: pointer;
-    touch-action: none;
+    text-align: start;
   }
 
-  .track:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+  .site-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--icon-md);
+    height: var(--icon-md);
+    color: var(--text-muted);
   }
 
-  .title {
+  .site-icon img {
+    border-radius: var(--radius-xs);
+  }
+
+  .text {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    line-height: var(--leading-tight);
+  }
+
+  .title,
+  .site {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .title {
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+  }
+
+  .site {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
   .time {
     flex: none;
     color: var(--text-muted);
-    font-size: var(--font-size-small);
+    font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
   }
 
-  .actions {
-    position: relative;
+  .player :global(.play),
+  .player :global(.play:hover:not(:disabled)) {
+    background-color: var(--text);
+    color: var(--page);
+  }
+
+  .timeline {
     display: flex;
-    padding-right: 4px;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    height: var(--space-8);
+    margin-top: var(--space-1);
   }
 
-  .pill:not(:hover, :focus-within) .actions,
-  .pill.scrubbing .actions {
+  .player:not(:hover, :focus-within) .timeline.timed :global(.skip),
+  .timeline.scrubbing :global(.skip),
+  .player:is(:hover, :focus-within) .timeline:not(.scrubbing) .swaps {
     display: none;
   }
 
-  .pill.skippable:is(:hover, :focus-within):not(.scrubbing) .time {
-    display: none;
+  .track {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .line {
+    flex: 1;
+    height: 3px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+
+  .fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--text);
+    transition: width 1s linear;
+  }
+
+  .timeline.scrubbing .fill {
+    transition: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
