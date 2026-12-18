@@ -222,6 +222,8 @@ test('all window fields and nested summaries remain current while tabs are reuse
       {
         tabId: 'a',
         title: 'Song',
+        site: 'song.example',
+        faviconUrl: null,
         duration: 200,
         position: 12,
         playing: true,

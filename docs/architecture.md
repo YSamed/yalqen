@@ -49,13 +49,14 @@ Modules depend on interfaces they are handed rather than on `main.ts`, for examp
 | `command-bar/`     | Address bar overlay                                                                    |
 | `find-bar/`        | Find-in-page overlay                                                                   |
 | `import-screen/`   | Overlay that imports another browser’s data                                            |
+| `whats-new/`       | Card that shows a new version’s features once after an update                          |
 | `autofill-picker/` | Autofill suggestions shown over a form field                                           |
 | `confirm/`         | In-app confirmation dialog                                                             |
 | `peek/`            | Peek Link preview of a link without leaving the page                                   |
 | `prompt/`          | Site permission prompts and card menus shown over a page                               |
 | `public/`          | Templates and scripts for the internal pages served by the main process                |
 
-Vite builds ten renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `confirm.html`, `prompt.html`, `autofill-picker.html`, `import.html` and `peek.html`. The main process serves them, except the settings page, from `yalqen://interface` on the default session, which no web page uses. Docked and floating chat views share each conversation’s in-memory draft through the main process.
+Vite builds eleven renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `confirm.html`, `prompt.html`, `autofill-picker.html`, `import.html`, `peek.html` and `whats-new.html`. The main process serves them, except the settings page, from `yalqen://interface` on the default session, which no web page uses. Docked and floating chat views share each conversation’s in-memory draft through the main process.
 
 ## Tests and benchmarks
 

@@ -12,10 +12,12 @@ const PRELOADS = [
   'autofill-picker-preload',
   'import-preload',
   'peek-preload',
+  'whats-new-preload',
   'page-preload',
   'extension-apis',
   'google-sign-in',
   'media-permissions',
+  'app-badge',
   'adblock-scriptlets',
 ];
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

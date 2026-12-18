@@ -35,6 +35,7 @@ export const MEDIA_READ_SCRIPT = `(() => {${FIND_MEDIA}
     duration: main ? main.duration : null,
     position: main ? main.currentTime : null,
     paused: main ? main.paused : true,
+    audible: main ? audible.includes(main) : false,
   };
 })()`;
 
@@ -105,6 +106,27 @@ export interface PageMedia {
   paused: boolean;
   canPrevious: boolean;
   canNext: boolean;
+}
+
+interface FrameMedia<Frame> {
+  frame: Frame;
+  raw: unknown;
+}
+
+// Video sites often put the player in an inner frame, so the page itself may hold no media or only a silent clip.
+export function pickFrameMedia<Frame>(found: FrameMedia<Frame>[], followed: Frame | null): FrameMedia<Frame> | null {
+  const score = ({ frame, raw }: FrameMedia<Frame>): number => {
+    const media = parsePageMedia(raw);
+    if (!media || media.position === null) return 0;
+    const audible = (raw as { audible?: unknown }).audible === true;
+    if (audible && !media.paused) return 4;
+    if (frame === followed) return 3;
+    return audible ? 2 : 1;
+  };
+  return found.reduce<FrameMedia<Frame> | null>(
+    (best, item) => (!best || score(item) > score(best) ? item : best),
+    null,
+  );
 }
 
 const MAX_TEXT = 300;

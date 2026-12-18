@@ -68,6 +68,9 @@ import { importBookmarksWithDialog, importHistoryWithDialog } from './window/imp
 import { ConfirmDialog } from './window/confirm-dialog.js';
 import { AutofillPicker } from './window/autofill-picker.js';
 import { ImportScreen } from './window/import-screen.js';
+import { WhatsNewCard } from './window/whats-new-card.js';
+import { WhatsNewLog } from './app/whats-new-log.js';
+import { WHATS_NEW, releaseToAnnounce } from '../shared/whats-new.js';
 import { registerWindowIpc } from './window/window-ipc.js';
 import { registerAgentPanelIpc } from './window/agent-panel-ipc.js';
 import { setPageAccent } from './pages/responses.js';
@@ -95,11 +98,14 @@ import { PhoneLink } from './library/phone-link.js';
 import { HistoryStore, isWebUrl } from './library/history.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
+import { ProxyControl, ProxySwitch, webRtcPolicy } from './privacy/proxy.js';
+import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
 import { FindBar } from './window/find-bar.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
 import { miniWindowUrl } from './app/launch.js';
+import { installAppBadge } from './app/app-badge.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
@@ -194,6 +200,7 @@ if (process.platform === 'linux' && app.commandLine.hasSwitch('no-sandbox')) {
 }
 
 const COMMAND_BAR_PREWARM_MS = 5000;
+const WHATS_NEW_DELAY_MS = 1500;
 
 bench?.mark('modules-loaded');
 if (bench) prepareBenchApp();
@@ -225,6 +232,9 @@ const externalUrls = new ExternalUrlInbox(primary);
 if (primary && !bench) startCrashLog();
 
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
+// Before the app is ready, so the default session and every one after it start on the proxy.
+const proxySwitch = new ProxySwitch(app.commandLine);
+proxySwitch.set(activeProxyServer(launchSettings.proxy));
 const chosenLanguage = launchSettings.interfaceLanguage;
 if (chosenLanguage !== 'system')
   app.commandLine.appendSwitch('lang', chosenLanguage === 'pt' ? 'pt-BR' : chosenLanguage);
@@ -236,10 +246,20 @@ function startBrowser(): void {
   const userData = app.getPath('userData');
   initializeLocalPages(userData);
   app.userAgentFallback = chromeUserAgent(app.userAgentFallback);
+  const settings = new SettingsStore(userData);
+  const proxy = new ProxyControl(settings.get().proxy, {
+    contents: () => webContents.getAllWebContents(),
+    proxySwitch,
+    onStatus: () => broadcastSettings(settingsView()),
+  });
+  proxy.addSession(app);
+  proxy.addSession(session.defaultSession);
+  app.on('session-created', (created) => proxy.addSession(created));
+  app.on('web-contents-created', (_event, contents) => proxy.addContents(contents));
   serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
+  installAppBadge();
   const sessions = openBrowsingSessions();
   const { daily, privateBrowsing, developer } = sessions;
-  const settings = new SettingsStore(userData);
   const threatLists = new LocalThreatLists(
     userData,
     () => settings.get().threatProtection,
@@ -903,6 +923,7 @@ function startBrowser(): void {
       if (value === null && current?.extensionId !== id) return;
       updateSettings({ privacyOverrides: value === null ? rest : { ...rest, [service]: { extensionId: id, value } } });
     },
+    webRtcPolicy: () => webRtcPolicy(settings.get().proxy),
   });
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
@@ -1052,6 +1073,31 @@ function startBrowser(): void {
     },
     pageArea: (base) => windows.find((window) => window.window === base)?.pageBounds ?? null,
   });
+  const whatsNew = new WhatsNewCard({
+    preload: preloadPath('whats-new-preload'),
+    page: rendererPath('whats-new.html'),
+    pageArea: (base) => {
+      const owner = windows.find((window) => window.window === base);
+      return owner && !owner.isPageFullScreen() ? owner.pageBounds : null;
+    },
+    colors: (base) => {
+      const owner = windows.find((window) => window.window === base);
+      return { accent: owner?.accent() ?? accentHex(settings.get().accentColor), tint: owner?.menuTint() ?? null };
+    },
+    onClosed: (kind) => {
+      const status = updater.status();
+      if (kind === 'update' && status.state === 'ready') settings.update({ dismissedUpdate: status.version });
+      announceUpdate();
+    },
+    onInstall: () => void updater.install(),
+  });
+  const whatsNewLog = new WhatsNewLog(userData);
+  const announceUpdate = () => {
+    const status = updater.status();
+    const window = mainWindow();
+    if (status.state !== 'ready' || settings.get().dismissedUpdate === status.version) return;
+    if (window && !whatsNew.isOpen) void whatsNew.open(window.window, 'update', status.version);
+  };
   setPageAccent(accentHex(settings.get().accentColor));
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
@@ -1077,6 +1123,7 @@ function startBrowser(): void {
       spaces: [{ id: DEFAULT_SPACE_ID, name: t('spaces.default'), icon: null }, ...workspaces.spaces()],
       spaceShares: workspaces.profiles(),
       privacyControllers: privacyControllers(values.privacyOverrides),
+      proxyStatus: proxy.status(),
     };
   };
   const updater = new Updater({
@@ -1086,6 +1133,7 @@ function startBrowser(): void {
     onChange: () => {
       broadcastSettings(settingsView());
       pushState();
+      announceUpdate();
     },
     beforeInstall: () => quit.prepareUpdate(),
   });
@@ -1098,6 +1146,7 @@ function startBrowser(): void {
     if (next.threatProtection && !previous.threatProtection) void threatLists.update();
     if (next.defaultZoom !== previous.defaultZoom) eachWindow((window) => window.tabs.applyDefaultZoom());
     if (next.secureDns !== previous.secureDns) app.configureHostResolver(hostResolverOptions(next.secureDns));
+    proxy.apply(next.proxy);
     nativeTheme.themeSource = next.theme;
     if (next.darkSites !== previous.darkSites) refreshAppMenu();
     if (
@@ -1212,15 +1261,10 @@ function startBrowser(): void {
     sitePrompts,
     autofillPicker,
     importScreen,
+    whatsNew,
     library: libraryForSpace,
     spaceProfile: (space) => workspaces.profile(space),
     repoPrompt,
-    dismissUpdate: () => {
-      const status = updater.status();
-      if (status.state === 'ready') settings.update({ dismissedUpdate: status.version });
-    },
-    installUpdate: () => updater.install(),
-    updateReady: () => updater.status().state === 'ready',
     defaultBrowserCard: async (action) => {
       // macOS confirms the change in its own dialog after this returns, so the card cannot wait for the answer.
       settings.update({ defaultBrowserPromptDismissed: true });
@@ -1408,12 +1452,6 @@ function startBrowser(): void {
         folders: library().bookmarks.folders(),
         bookmarks: library().bookmarks.bookmarks(query),
       }),
-      readyUpdate: () => {
-        const status = updater.status();
-        return !isPrivate && status.state === 'ready' && settings.get().dismissedUpdate !== status.version
-          ? status.version
-          : null;
-      },
       showDefaultBrowserPrompt: () =>
         !isPrivate && !isDefaultBrowser() && !settings.get().defaultBrowserPromptDismissed,
       showRepoPrompt: () => !isPrivate && repoPrompt.take(),
@@ -1459,6 +1497,8 @@ function startBrowser(): void {
     updateSettings,
     updater,
     toggleBookmark: context.toggleBookmark,
+    showWhatsNew: (window) =>
+      void whatsNew.openFocused(window.window, WHATS_NEW[0].version, window.tabs.activeContents()),
     installWebApp: (window) => {
       const contents = window.tabs.activeContents();
       if (
@@ -1578,6 +1618,7 @@ function startBrowser(): void {
     });
   registerSettingsIpc({
     view: settingsView,
+    checkProxy: () => proxy.check(),
     profiles: persistentProfiles,
     update: updateSettings,
     clearData,
@@ -1640,6 +1681,7 @@ function startBrowser(): void {
     confirmDialog.destroy();
     autofillPicker.destroy();
     importScreen.destroy();
+    whatsNew.destroy();
     extensionPopup.close();
     extensions.stopUpdates();
     extensions.saveNow();
@@ -1671,10 +1713,18 @@ function startBrowser(): void {
     setTimeout(warm, COMMAND_BAR_PREWARM_MS);
   };
 
+  const announceRelease = async () => {
+    const release = releaseToAnnounce(app.getVersion(), whatsNewLog.seen(), process.platform);
+    const window = mainWindow();
+    if (release && window && (await whatsNew.open(window.window, 'news', release.version)))
+      whatsNewLog.markSeen(release.version);
+  };
+
   const openInitialWindows = () => {
     started = true;
     if (!bench) threatLists.start();
-    const firstLaunch = !bench && selectedProfile.profile.id === 'default' && store.isFirstLaunch();
+    const newProfile = store.isFirstLaunch();
+    const firstLaunch = !bench && selectedProfile.profile.id === 'default' && newProfile;
     const saved = store.load();
     const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
     const savedWindows = saved?.windows ?? [];
@@ -1757,6 +1807,9 @@ function startBrowser(): void {
         void importScreen.open(window.window, browsers, window.tabs.activeContents());
       }
     }
+    if (bench) return;
+    if (newProfile) whatsNewLog.markSeen(app.getVersion());
+    else setTimeout(() => void announceRelease(), WHATS_NEW_DELAY_MS);
   };
 
   void extensions.loadAll().then(() => {

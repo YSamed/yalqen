@@ -38,7 +38,6 @@ function serve(sources, settings = path.resolve('src/renderer/settings.html')) {
     phone: () => null,
     downloads: { list: () => [], changes: new changeFeed.ChangeFeed() },
     bookmarks: () => ({ folders: [], bookmarks: [] }),
-    readyUpdate: () => null,
     showRepoPrompt: () => false,
     suggestions: () => [],
     ...sources,
@@ -82,15 +81,6 @@ test('the repo prompt is only rendered when it is due', async () => {
   assert.doesNotMatch(await body({}), /class="repo-prompt"/);
   assert.match(await body({ showRepoPrompt: () => true }), /yalqen:\/\/newtab\/repo\?action=star/);
   assert.doesNotMatch(await body({ showRepoPrompt: () => true }), /welcome|tips|announcement|feedback/);
-});
-
-test('the update card shows the ready version and replaces the repo prompt', async () => {
-  const body = async (sources) => (await serve(sources)(new Request('yalqen://newtab/'))).text();
-  assert.doesNotMatch(await body({}), /newtab\/update\?action/);
-  const shown = await body({ readyUpdate: () => '1.2.3', showRepoPrompt: () => true });
-  assert.match(shown, /yalqen:\/\/newtab\/update\?action=install/);
-  assert.match(shown, /1\.2\.3/);
-  assert.doesNotMatch(shown, /repo\?action=star/);
 });
 
 test('the downloads page updates itself when the list changes', async () => {

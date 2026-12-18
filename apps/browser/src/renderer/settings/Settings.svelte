@@ -224,7 +224,13 @@
     <AboutPane {view} {update} />
   {:else}
     <Profiles />
-    <PrivacyPane section="advanced" values={view.values} threatLists={view.threatLists} {update} />
+    <PrivacyPane
+      section="advanced"
+      values={view.values}
+      threatLists={view.threatLists}
+      proxyStatus={view.proxyStatus}
+      {update}
+    />
     <AgentBridge values={view.values} {update} />
     <RequestRules />
   {/if}

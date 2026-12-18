@@ -5,6 +5,7 @@ import { serveLocalPages } from '../pages/local-pages.js';
 import { protectLocalFiles } from '../privacy/local-files.js';
 import { setThirdPartyCookieBlocking } from '../privacy/third-party-cookies.js';
 import { acceptLanguages, spellCheckerLanguages } from './page-preferences.js';
+import { routeAppBadges } from './app-badge.js';
 import { preloadPath } from './paths.js';
 
 interface BrowsingSessions {
@@ -43,6 +44,7 @@ function prepareSession(browsing: Session): void {
     matches: ['https://accounts.google.com/*'],
   });
   browsing.registerPreloadScript({ type: 'frame', filePath: preloadPath('media-permissions') });
+  routeAppBadges(browsing);
 }
 
 export function eachSession({ daily, privateBrowsing, developer, spaces }: BrowsingSessions): Session[] {

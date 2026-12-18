@@ -1,0 +1,68 @@
+import type { MessageKey } from './i18n.js';
+
+export type WhatsNewArt =
+  'split' | 'sidebar' | 'profiles' | 'subtitles' | 'history' | 'translate' | 'proxy' | 'player' | 'update';
+
+interface WhatsNewItem {
+  art: WhatsNewArt;
+  title: MessageKey;
+  body: MessageKey;
+  platform?: string;
+}
+
+export interface WhatsNewRelease {
+  version: string;
+  items: WhatsNewItem[];
+}
+
+/** Newest first. A release without an entry shows no card. */
+export const WHATS_NEW: readonly WhatsNewRelease[] = [
+  {
+    version: '0.5.30',
+    items: [
+      { art: 'proxy', title: 'whatsNew.proxyTitle', body: 'whatsNew.proxyBody' },
+      { art: 'player', title: 'whatsNew.playerTitle', body: 'whatsNew.playerBody' },
+      { art: 'translate', title: 'whatsNew.translateTitle', body: 'whatsNew.translateBody' },
+      { art: 'split', title: 'whatsNew.splitTitle', body: 'whatsNew.splitBody' },
+      { art: 'subtitles', title: 'whatsNew.subtitlesTitle', body: 'whatsNew.subtitlesBody' },
+    ],
+  },
+];
+
+export const WhatsNewChannel = {
+  close: 'yalqen-whats-new:close',
+  install: 'yalqen-whats-new:install',
+  colors: 'yalqen-whats-new:colors',
+} as const;
+
+/** The colors of the active space. */
+export interface WhatsNewColors {
+  accent: string;
+  tint: string | null;
+}
+
+export interface WhatsNewApi {
+  onColors(listener: (colors: WhatsNewColors) => void): void;
+  close(): void;
+  installUpdate(): void;
+}
+
+export function itemsFor(release: WhatsNewRelease | undefined, platform: string): WhatsNewItem[] {
+  return release?.items.filter((item) => !item.platform || item.platform === platform) ?? [];
+}
+
+function isNewer(version: string, than: string): boolean {
+  return version.localeCompare(than, 'en', { numeric: true }) > 0;
+}
+
+/** `seen` is null for a profile that has never recorded a version, such as one from before this card existed. */
+export function releaseToAnnounce(
+  version: string,
+  seen: string | null,
+  platform: string,
+  releases: readonly WhatsNewRelease[] = WHATS_NEW,
+): WhatsNewRelease | null {
+  if (seen !== null && !isNewer(version, seen)) return null;
+  const release = releases.find((entry) => entry.version === version);
+  return release && itemsFor(release, platform).length > 0 ? release : null;
+}
