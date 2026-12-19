@@ -43,7 +43,7 @@ brew install --cask YSamed/yalqen/yalqen
 - `x86_64`：下载 `Yalqen-<version>-x64.AppImage`。
 - `aarch64`：下载 `Yalqen-<version>-arm64.AppImage`。
 
-打开前，请使用 `chmod +x` 为下载的 AppImage 添加执行权限。旧版本可能没有 Linux 安装包。
+打开前，请使用 `chmod +x` 为下载的 AppImage 添加执行权限。
 
 也可以在 Linux 上使用 Node.js 24 和 Git 构建：
 

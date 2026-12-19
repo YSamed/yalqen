@@ -43,7 +43,7 @@ Open the [latest release](https://github.com/YSamed/yalqen/releases/latest) and 
 - `x86_64`: download `Yalqen-<version>-x64.AppImage`.
 - `aarch64`: download `Yalqen-<version>-arm64.AppImage`.
 
-Make the downloaded AppImage executable with `chmod +x` before opening it. Older releases may not include Linux assets.
+Make the downloaded AppImage executable with `chmod +x` before opening it.
 
 Or build on Linux with Node.js 24 and Git:
 
