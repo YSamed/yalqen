@@ -1117,7 +1117,7 @@ export const pt: Record<MessageKey, string> = {
     'Voltar, avançar, recarregar e o endereço vão para o topo da barra lateral, e a barra de ferramentas acima da página some. Com a barra lateral oculta, a barra de ferramentas continua sendo usada, e na visualização dividida o endereço acompanha o painel em foco. Os botões da janela também vão para lá, e a mudança vale para as janelas abertas depois dela.',
   'settings.sidebarHoverOpen': 'Abrir a barra lateral oculta ao passar o mouse',
   'settings.sidebarHoverOpenHint':
-    'Deixe o ponteiro na borda esquerda da janela para a barra lateral oculta deslizar para fora. Ela volta quando o ponteiro sai dela.',
+    'Deixe o ponteiro na borda esquerda da janela para a barra lateral oculta deslizar para fora. Ela volta quando o ponteiro sai dela. Se você a ocultar pelo botão, ela fica oculta; clique duas vezes no espaço vazio dela para usar o ponteiro.',
   'settings.sameTabsEveryWindow': 'As mesmas abas em todas as janelas',
   'settings.sameTabsEveryWindowHint':
     'Abrir, fechar, mover e fixar abas em um espaço aparece em todas as janelas comuns. Uma página já aberta em outra janela fica onde está, e uma nova cópia carrega quando você clica nela. Janelas privadas e de desenvolvedor mantêm as próprias abas.',

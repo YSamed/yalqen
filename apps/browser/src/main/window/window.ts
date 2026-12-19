@@ -867,7 +867,7 @@ export class YalqenWindow {
       windowMenu: !IS_MAC,
       panelCollapsed: this.app.settings.get().panelCollapsed,
       addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
-      sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen,
+      sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,

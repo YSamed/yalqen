@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import settings from '../../../dist/main/app/settings.js';
 
-const { SettingsStore, sanitizeSettings, settingsFileText, parseSettingsFile } = settings;
+const { SettingsStore, sanitizeSettings, settingsFileText, parseSettingsFile, toggledPanel } = settings;
 
 test('unknown or mistyped fields fall back', () => {
   assert.deepEqual(
@@ -46,6 +46,7 @@ test('unknown or mistyped fields fall back', () => {
       startupUrls: [],
       spaceRules: [],
       panelCollapsed: false,
+      panelOpensOnHover: true,
       addressInSidebar: false,
       sidebarHoverOpen: true,
       pinnedTabsStayHome: true,
@@ -397,4 +398,11 @@ test('settings files carry portable values and leave local ones out', () => {
   assert.equal(parseSettingsFile('{"settings":{"theme":"light"}}'), null);
   assert.equal(parseSettingsFile('not json'), null);
   assert.equal(parseSettingsFile('{"format":"yalqen-settings","settings":[]}'), null);
+});
+
+test('only a double-click leaves a hidden sidebar open to the hover peek', () => {
+  const shown = sanitizeSettings({});
+  assert.deepEqual(toggledPanel(shown), { panelCollapsed: true, panelOpensOnHover: false });
+  assert.deepEqual(toggledPanel(shown, true), { panelCollapsed: true, panelOpensOnHover: true });
+  assert.equal(toggledPanel({ ...shown, panelCollapsed: true }).panelCollapsed, false);
 });

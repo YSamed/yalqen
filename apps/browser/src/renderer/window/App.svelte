@@ -328,14 +328,14 @@
     if (!canPeek) sidebarPeek.close();
   });
 
-  // A double-click on empty sidebar space works like the sidebar button: it keeps a peeked sidebar, and it hands a
-  // kept sidebar back to the hover peek, which stays open until the pointer leaves.
+  // A double-click on empty sidebar space keeps a peeked sidebar, and it hands a kept sidebar back to the hover peek,
+  // which stays open until the pointer leaves. The sidebar button instead hides the sidebar with no hover peek.
   function toggleSidebarByDoubleClick(event: MouseEvent): void {
     if (!sidebarVisible || tooNarrowForPanel || pageFullScreen || event.clientX >= shownWidth) return;
     if ((event.target as Element | null)?.closest('.row, button, a, input, textarea, [contenteditable="true"]')) return;
     if (tucked) return;
     if (!collapsed) sidebarPeek.hold();
-    window.yalqen.send({ type: 'toggle-panel' });
+    window.yalqen.send({ type: 'toggle-panel', opensOnHover: true });
   }
 
   onMount(() => {
