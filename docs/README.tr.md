@@ -28,7 +28,7 @@ Ya da DMG dosyasını [Releases](https://github.com/YSamed/yalqen/releases/lates
 
 ### Windows önizlemesi
 
-Windows `.exe` kurucusu yayımlandığında [Sürümler](https://github.com/YSamed/yalqen/releases) sayfasından indirin. Kurucu yalnız geçerli kullanıcıya ya da bütün kullanıcılara kurulum yapar.
+[En son sürümü](https://github.com/YSamed/yalqen/releases/latest) açın, **Assets** bölümünü genişletin ve `Yalqen-<version>-x64.exe` dosyasını indirin. Kurucuda yalnız geçerli kullanıcıya ya da bütün kullanıcılara kurulum yapmayı seçebilirsiniz.
 
 Bilinen sınırlar:
 
@@ -38,7 +38,12 @@ Bilinen sınırlar:
 
 ### Linux önizlemesi
 
-[Sürümler](https://github.com/YSamed/yalqen/releases) altında sunulduğunda `Yalqen-<version>-x64.AppImage` dosyasını, ARM64 cihazda `Yalqen-<version>-arm64.AppImage` dosyasını indirin ve `chmod +x` ile çalıştırma izni verin. Eski sürümlerde Linux paketi bulunmayabilir.
+[En son sürümü](https://github.com/YSamed/yalqen/releases/latest) açın ve **Assets** bölümünü genişletin. Hangi AppImage dosyasını indireceğinizden emin değilseniz `uname -m` komutunu çalıştırın:
+
+- `x86_64`: `Yalqen-<version>-x64.AppImage` dosyasını indirin.
+- `aarch64`: `Yalqen-<version>-arm64.AppImage` dosyasını indirin.
+
+İndirdiğiniz AppImage dosyasını açmadan önce `chmod +x` ile dosyaya çalıştırma izni verin.
 
 Ya da Linux üzerinde Node.js 24 ve Git ile derleyin:
 

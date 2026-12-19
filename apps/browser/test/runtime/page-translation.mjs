@@ -12,7 +12,7 @@ app.setPath('userData', profile);
 const deadline = setTimeout(() => app.exit(1), 30_000);
 void run();
 
-const reply = (text) => ({ ok: true, json: async () => [[[text, 'original']], null, 'en'] });
+const reply = (text) => ({ ok: true, json: async () => [[text, 'en']] });
 
 function engine() {
   const requests = [];

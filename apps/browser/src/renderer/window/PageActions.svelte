@@ -3,6 +3,7 @@
   import { t } from '../../shared/i18n';
   import IconButton from '../ui/IconButton.svelte';
   import { anchorRect } from './anchor';
+  import TranslateButton from './TranslateButton.svelte';
 
   let { tab }: { tab: TabSnapshot } = $props();
 
@@ -54,6 +55,7 @@
       label={t('toolbar.siteSettings')}
       onclick={(event) => send({ type: 'open-site-info', anchor: anchorRect(event.currentTarget) })}
     />
+    <TranslateButton {tab} />
   </span>
 {/if}
 

@@ -19,7 +19,7 @@ const {
 
 const reply = (lines, source = 'en') => ({
   ok: true,
-  json: async () => [[[lines.join('\n'), 'original', null, null, 1]], null, source],
+  json: async () => [[lines.join('\n'), source]],
 });
 
 test('texts are grouped by size and count', () => {
@@ -33,23 +33,12 @@ test('texts are grouped by size and count', () => {
   assert.deepEqual(chunkTexts([]), []);
 });
 
-test('engine responses are joined and their source language read', () => {
-  assert.deepEqual(
-    parseTranslation([
-      [
-        ['Merhaba ', 'Hello '],
-        ['dünya', 'world'],
-      ],
-      null,
-      'en',
-    ]),
-    {
-      text: 'Merhaba dünya',
-      source: 'en',
-    },
-  );
+test('engine responses are read with their source language', () => {
+  assert.deepEqual(parseTranslation([['Merhaba\ndünya', 'en']]), { text: 'Merhaba\ndünya', source: 'en' });
+  assert.deepEqual(parseTranslation(['Merhaba']), { text: 'Merhaba', source: null });
   assert.equal(parseTranslation('nope'), null);
   assert.equal(parseTranslation([]), null);
+  assert.equal(parseTranslation([[1, 'en']]), null);
   assert.equal(normalizeLanguage('EN'), null);
   assert.equal(normalizeLanguage('en'), 'en');
   assert.equal(normalizeLanguage(null), null);
