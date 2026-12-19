@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.31](https://github.com/YSamed/yalqen/compare/v0.5.30...v0.5.31) (2026-12-19)
+
+
+### Bug Fixes
+
+* translate long pages and show the translate button on hover ([#730](https://github.com/YSamed/yalqen/issues/730)) ([e9899f0](https://github.com/YSamed/yalqen/commit/e9899f018f32227e7c2efcb0d7dc18944bd3327b))
+
 ## [0.5.30](https://github.com/YSamed/yalqen/compare/v0.5.29...v0.5.30) (2026-12-18)
 
 
