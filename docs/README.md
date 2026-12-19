@@ -28,7 +28,7 @@ Or download the DMG from [Releases](https://github.com/YSamed/yalqen/releases/la
 
 ### Windows preview
 
-Download the Windows `.exe` installer when it appears under [Releases](https://github.com/YSamed/yalqen/releases). It installs for the current user or for all users.
+Open the [latest release](https://github.com/YSamed/yalqen/releases/latest), expand **Assets**, and download `Yalqen-<version>-x64.exe`. The installer lets you choose between installing for the current user and for all users.
 
 Known limitations:
 
@@ -38,7 +38,12 @@ Known limitations:
 
 ### Linux preview
 
-Download `Yalqen-<version>-x64.AppImage`, or `Yalqen-<version>-arm64.AppImage` on ARM64, when it appears under [Releases](https://github.com/YSamed/yalqen/releases), then make it executable with `chmod +x`. Older releases may not include Linux assets.
+Open the [latest release](https://github.com/YSamed/yalqen/releases/latest) and expand **Assets**. Run `uname -m` if you are not sure which AppImage to choose:
+
+- `x86_64`: download `Yalqen-<version>-x64.AppImage`.
+- `aarch64`: download `Yalqen-<version>-arm64.AppImage`.
+
+Make the downloaded AppImage executable with `chmod +x` before opening it. Older releases may not include Linux assets.
 
 Or build on Linux with Node.js 24 and Git:
 
