@@ -20,6 +20,8 @@ const DEVICE = /^[0-9a-f-]{36}$/;
 export interface LinkedTab {
   url: string;
   title: string;
+  // The tab in front in the window used last, so the phone can offer to continue it.
+  active?: true;
 }
 
 interface SavedLink {
