@@ -157,6 +157,14 @@
     padding-right: 34px;
   }
 
+  .slot :global(.translate) {
+    transition: opacity var(--transition);
+  }
+
+  .address-row:not(:hover, :focus-within) .slot :global(.translate) {
+    opacity: 0;
+  }
+
   .slot {
     position: absolute;
     display: flex;
