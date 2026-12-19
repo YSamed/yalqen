@@ -16,7 +16,8 @@ finish(
 
     show('idle');
     await label('Translate Page');
-    assert.equal(await ui.run(`!!document.querySelector('.translate').closest('.page-actions')`), false);
+    assert.equal(await ui.run(`!!document.querySelector('.translate').closest('.page-actions')`), true);
+    assert.equal(await ui.run(`getComputedStyle(document.querySelector('.toolbar .page-actions')).opacity`), '0');
     await ui.click('.toolbar .translate');
     assert.deepEqual(ui.actions.at(-1), { type: 'toggle-translation' });
 
@@ -27,7 +28,7 @@ finish(
     await label('Show Original Page');
     show('failed');
     await label("Couldn\\'t translate the page. Try again");
-    console.log('PASS: the toolbar button follows the translation and stays visible without the pointer');
+    console.log('PASS: the toolbar button follows the translation and shows with the other page actions');
 
     show('idle', { splitTabIds: ['a', 'b'], splitGroups: [['a', 'b']] });
     await ui.center('.pane-pill .translate');
@@ -35,6 +36,7 @@ finish(
     console.log('PASS: a split shows the button in the focused pane');
 
     show('idle', { addressInSidebar: true });
+    assert.equal(await ui.run(`getComputedStyle(document.querySelector('.panel .translate')).opacity`), '0');
     const button = await ui.center('.panel .translate');
     const field = await ui.center('.panel .address');
     assert.ok(button.right <= field.right && Math.abs(button.y - field.y) <= 1);
