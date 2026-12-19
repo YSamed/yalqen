@@ -18,7 +18,7 @@ function engine() {
     const lines = decodeURIComponent(init.body.slice(2)).split('\n');
     requests.push(lines);
     const text = lines.map((line) => `TR ${line}`).join('\n');
-    return { ok: true, json: async () => [[[text, 'original']], null, 'en'] };
+    return { ok: true, json: async () => [[text, 'en']] };
   };
   return { requests, fetchLike };
 }
