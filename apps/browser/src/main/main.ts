@@ -1195,19 +1195,24 @@ function startBrowser(): void {
   };
 
   // shortcut: only the first regular window's pins sync; a per-window pin set would need its own sync key.
-  const syncWindow = () =>
-    windows.find((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null) ?? null;
+  const isSharedWindow = (window: YalqenWindow) => !window.isPrivate && !window.isDeveloper && window.webApp === null;
+  const syncWindow = () => windows.find(isSharedWindow) ?? null;
   const phoneLink: PhoneLink = new PhoneLink({
     directory: userData,
     cipher: safeStorageCipher,
     folder: () => syncFolder(),
     visits: (after, until, limit) => history.between(after, until, limit),
-    tabs: () =>
-      windows
-        .filter((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null)
-        .flatMap((window) => window.tabs.toSavedWindow().tabs)
-        .filter((tab) => isWebUrl(tab.url))
-        .map(({ url, title }) => ({ url, title })),
+    tabs: () => {
+      const front = focusedFirst().find(isSharedWindow) ?? null;
+      return windows.filter(isSharedWindow).flatMap((window) => {
+        const saved = window.tabs.toSavedWindow();
+        return saved.tabs
+          .filter((tab) => isWebUrl(tab.url))
+          .map(({ id, url, title }) =>
+            window === front && id === saved.activeTabId ? { url, title, active: true as const } : { url, title },
+          );
+      });
+    },
     importVisits: (visits) => {
       if (history.importVisits(visits) > 0) reloadPages(HISTORY_URL);
     },
