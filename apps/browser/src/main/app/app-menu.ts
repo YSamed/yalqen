@@ -6,7 +6,7 @@ import { DEVICES } from '../devtools/devices.js';
 import type { WindowOptions, YalqenWindow } from '../window/window.js';
 import { showCrashLog } from './crash-log.js';
 import { buildMenu } from './menu.js';
-import type { SettingsStore } from './settings.js';
+import { toggledPanel, type SettingsStore } from './settings.js';
 import type { Updater } from './updater.js';
 
 export interface AppMenuHost {
@@ -96,7 +96,7 @@ export function installAppMenu(host: AppMenuHost): void {
         darkSites: settings.get().darkSites,
         toggleDarkSites: () => updateSettings({ darkSites: !settings.get().darkSites }),
         zoom: (direction) => current()?.tabs.zoom(direction),
-        togglePanel: () => updateSettings({ panelCollapsed: !settings.get().panelCollapsed }),
+        togglePanel: () => updateSettings(toggledPanel(settings.get())),
         showCrashLog,
         toggleFullScreen: () => current()?.toggleFullScreen(),
         toggleAgentPanel: () => current()?.toggleAgentPanel(),

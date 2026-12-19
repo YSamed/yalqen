@@ -51,7 +51,7 @@ finish(
       ui.window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F24' });
     });
     assert.equal(ui.actions.filter((action) => action.type === 'toggle-panel').length, 1);
-    console.log('PASS: a double-click on the peeked sidebar keeps it open like the sidebar button');
+    console.log('PASS: a double-click on the peeked sidebar keeps it open');
 
     ui.push({ ...state, panelCollapsed: false });
     await hover(700, 400);
@@ -80,6 +80,7 @@ finish(
     assert.equal(toggles(), before, 'a double-click on a tab row leaves the sidebar alone');
     await doubleClick(100, 700);
     assert.equal(toggles(), before + 1);
+    assert.equal(ui.actions.findLast((action) => action.type === 'toggle-panel').opensOnHover, true);
     ui.push(state);
     // On the macOS CI runner the pointer counts as gone after the layout change, so place it on the sidebar again.
     await hover(100, 400);
@@ -88,6 +89,18 @@ finish(
     await hover(700, 400);
     await ui.eventually(hidden);
     console.log('PASS: a double-click on a kept sidebar hands it back to the hover peek');
+
+    ui.push(kept);
+    await ui.eventually(`document.querySelector('${panel}')?.getBoundingClientRect().right > 150`);
+    await ui.run(`document.querySelector('.panel-toggle').click()`);
+    assert.deepEqual(
+      ui.actions.findLast((action) => action.type === 'toggle-panel'),
+      { type: 'toggle-panel' },
+    );
+    ui.push({ ...state, sidebarHoverOpen: false });
+    await ui.eventually(hidden);
+    console.log('PASS: the sidebar button hides the sidebar without the hover peek');
+    ui.push(state);
 
     const split = {
       ...state,

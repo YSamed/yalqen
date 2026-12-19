@@ -43,6 +43,7 @@ const DEFAULTS: Settings = {
   startupUrls: [],
   spaceRules: [],
   panelCollapsed: false,
+  panelOpensOnHover: true,
   addressInSidebar: false,
   sidebarHoverOpen: true,
   pinnedTabsStayHome: true,
@@ -137,6 +138,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     startupUrls,
     spaceRules,
     panelCollapsed,
+    panelOpensOnHover,
     addressInSidebar,
     sidebarHoverOpen,
     pinnedTabsStayHome,
@@ -216,6 +218,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     startupUrls: Array.isArray(startupUrls) ? sanitizeStartupUrls(startupUrls) : base.startupUrls,
     spaceRules: Array.isArray(spaceRules) ? sanitizeSpaceRules(spaceRules) : base.spaceRules,
     panelCollapsed: typeof panelCollapsed === 'boolean' ? panelCollapsed : base.panelCollapsed,
+    panelOpensOnHover: typeof panelOpensOnHover === 'boolean' ? panelOpensOnHover : base.panelOpensOnHover,
     addressInSidebar: typeof addressInSidebar === 'boolean' ? addressInSidebar : base.addressInSidebar,
     sidebarHoverOpen: typeof sidebarHoverOpen === 'boolean' ? sidebarHoverOpen : base.sidebarHoverOpen,
     pinnedTabsStayHome: typeof pinnedTabsStayHome === 'boolean' ? pinnedTabsStayHome : base.pinnedTabsStayHome,
@@ -392,4 +395,12 @@ export class SettingsStore {
     const saved = readSaved<object>(this.file, (data) => !Array.isArray(data));
     return saved ? sanitizeSettings(saved, defaults) : defaults;
   }
+}
+
+// The sidebar button, menu and shortcut hide the sidebar fully; only a double-click on it leaves the hover peek on.
+export function toggledPanel(
+  settings: Settings,
+  opensOnHover = false,
+): Pick<Settings, 'panelCollapsed' | 'panelOpensOnHover'> {
+  return { panelCollapsed: !settings.panelCollapsed, panelOpensOnHover: opensOnHover };
 }
