@@ -22,7 +22,7 @@
 
 <p align="center">
   <sub>
-    <a href="docs/README.md">Documentation</a> · <a href=".github/CONTRIBUTING.md">Contribute</a> · <a href="apps/browser/CHANGELOG.md">Changelog</a><br>
+    <a href="docs/README.md">Documentation</a> · <a href="docs/architecture.md">Project map</a> · <a href=".github/CONTRIBUTING.md">Contribute</a> · <a href="apps/browser/CHANGELOG.md">Changelog</a><br>
     <a href="README.tr.md">Türkçe</a> · <a href="README.zh-CN.md">简体中文</a>
   </sub>
 </p>

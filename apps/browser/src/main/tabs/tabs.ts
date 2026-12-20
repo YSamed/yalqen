@@ -1,14 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 import {
   WebContentsView,
-  type BaseWindow,
-  type ContextMenuParams,
   type HandlerDetails,
   type Rectangle,
   type Session,
   type WebContents,
-  type WebFrameMain,
   type WebPreferences,
   type WindowOpenHandlerResponse,
 } from 'electron';
@@ -20,48 +16,24 @@ import {
   NEW_TAB_URL,
   PageChannel,
   type BrowserState,
-  type CommandPage,
   type DeviceId,
-  type FindResult,
-  type PageLanguage,
-  type SearchEngineId,
   type PageOverrides,
   type RequestRule,
   type TabId,
-  type SitePromptBadge,
   type TabSnapshot,
 } from '../../shared/types.js';
 import { withoutHash } from '../address-bar/url.js';
-import { leavesFavoriteSite, leavesPinnedSite } from './pinned-home.js';
-import { previewKind } from '../../shared/previews.js';
-import { PREVIEW_WORLD_ID, type PreviewTab } from './previews.js';
-import { REPO_URL, type RepoPromptAction } from '../app/repo-prompt.js';
-import {
-  applyDeviceMetrics,
-  resizeEmulation,
-  rotateEmulation,
-  scaleEmulation,
-  type Emulation,
-} from '../devtools/devices.js';
-import { attachDebugger, captureFullPage } from '../devtools/page-debugger.js';
+import type { PreviewTab } from './previews.js';
 import { canViewSource } from '../devtools/page-export.js';
-import { NO_OVERRIDES, hasOverrides } from '../devtools/page-overrides.js';
-import type { HeaderValue, PausedRequest } from '../devtools/request-rules.js';
-import { newTraceparent } from '../agent-bridge/tracing.js';
-import { type ThreatGuard } from '../privacy/threat-guard.js';
-import { type DefaultBrowserCardAction, type InternalNavigation } from '../pages/internal-navigation.js';
-import { MEASURE_STORAGE_SCRIPT, parseStorageUsage, type StorageUsage } from '../privacy/site-data.js';
-import { securityState } from '../privacy/site-info.js';
-import { shouldArchive } from './auto-archive.js';
+import { NO_OVERRIDES } from '../devtools/page-overrides.js';
+import type { StorageUsage } from '../privacy/site-data.js';
 import { AutoReloader } from './auto-reload.js';
-import { shouldDiscard, type DiscardCandidate } from './memory-saver.js';
-import { PagePlacement, devToolsSizeAt, type PaneSlot } from './page-placement.js';
-import { DOCK_SIDE_HOOK, dockSideFromMessage } from './devtools-dock.js';
-import { resizeWeights, validWeights } from '../../shared/split-layout.js';
-import { organizeTabs, type OpenedBy, type OrganizeGroup, type OrganizeMotion } from '../../shared/tab-organize.js';
+import type { DiscardCandidate } from './memory-saver.js';
+import { PagePlacement, type PaneSlot } from './page-placement.js';
+import type { OpenedBy, OrganizeGroup, OrganizeMotion } from '../../shared/tab-organize.js';
 import { CoUse } from './co-use.js';
-import type { PersistChange, SavedGroups, SavedSplit, SavedTab, SavedWindow } from './persistence.js';
-import { captureHistory, createTab, liveContents, savedTab, type Tab } from './tab.js';
+import type { PersistChange, SavedTab, SavedWindow } from './persistence.js';
+import { captureHistory, createTab, liveContents, type Tab } from './tab.js';
 import { createPageView } from './page-view.js';
 import {
   answerWindowOpen,
@@ -70,173 +42,55 @@ import {
   type Listen,
   type TabListenerContext,
 } from './tab-listeners.js';
-import { mirrorOrder, type MirrorChange, type MirrorState, type MirrorTab } from './shared-tabs.js';
-import { edgeColor } from './page-color.js';
-import { checkBeforeUnload } from './before-unload.js';
-import { keepsPlaying, TabFreezer } from './tab-freezer.js';
-import { needsDebugger, pushOverrides, releaseDebugger } from './tab-overrides.js';
-import { observeTab, unobserveTab } from './tab-agent.js';
-import { captureReference, captureSelection, highlightSelector, startPicking, type PickSession } from './tab-picker.js';
-import type { ReferenceCapture } from '../agent-bridge/reference.js';
-import { hostOf, isDevelopmentHost } from '../../shared/hosts.js';
-import type { ElementSelection } from '../agent-bridge/selection.js';
-import { episodePreview } from '../agent-bridge/timeline.js';
-import { PAGE_TEXT_SCRIPT, PAGE_TEXT_WORLD_ID, parsePageText, type PageText } from '../agent-bridge/page-text.js';
-import { playwrightTest } from '../agent-bridge/playwright.js';
+import type { MirrorChange, MirrorState } from './shared-tabs.js';
+import { TabFreezer } from './tab-freezer.js';
+import { needsDebugger } from './tab-overrides.js';
+import { hostOf, isDevelopmentUrl } from '../../shared/hosts.js';
+import type { PageText } from '../agent-bridge/page-text.js';
 import { cycleRecentTabs, tabForShortcut, tabListOrder, type TabCycle } from './tab-shortcuts.js';
 import { READING_LIST_URL } from '../../shared/reading-list.js';
 import type { MediaInfo, MediaSkip } from '../../shared/sidebar-widgets.js';
-import {
-  MEDIA_READ_SCRIPT,
-  MEDIA_TOGGLE_SCRIPT,
-  MEDIA_WORLD_ID,
-  pipEnterScript,
-  PIP_EXIT_SCRIPT,
-  pipSwitch,
-  mediaSeekScript,
-  mediaSkipScript,
-  parsePageMedia,
-  pickFrameMedia,
-  type PageMedia,
-} from './media.js';
-import {
-  canNestGroup,
-  groupAncestors,
-  groupOrder,
-  MAX_TAB_GROUPS,
-  parseGroupParents,
-  pruneGroupParents,
-  tabGroupName,
-  type TabGroup,
-} from '../../shared/tab-groups.js';
-import { DEFAULT_SPACE_ID, WORKSPACES_URL } from '../../shared/workspaces.js';
+import { groupAncestors, type TabGroup } from '../../shared/tab-groups.js';
+import { WORKSPACES_URL } from '../../shared/workspaces.js';
 import { BOOSTS_URL, DARK_BACKGROUND } from '../../shared/boosts.js';
 import { EASELS_URL } from '../../shared/easels.js';
 import { boostOrigin } from '../library/boosts.js';
 import { webAppContains } from '../../shared/web-apps.js';
-import { bulkCloseTargets, type BulkCloseMode } from './bulk-tabs.js';
+import type { BulkCloseMode } from './bulk-tabs.js';
 import { selectTabIds, moveTabSelection, type TabSelectionMode } from '../../shared/tab-selection.js';
 import { TabTranslation } from './tab-translation.js';
 import { certificateChainFor, type CertificateDetails } from '../privacy/certificate-details.js';
-import { pageScriptPath } from '../app/paths.js';
 import { stepZoom } from './zoom.js';
-import { MAX_CLOSED_TABS } from './closed-tabs.js';
 import { modeFlags, modeOf, type TabMode } from '../../shared/tab-modes.js';
 import { tabForBookmark } from '../../shared/bookmarks-panel.js';
-
-const STORAGE_WORLD_ID = 1001;
-// Lets the page paint its top edge before the toolbar samples it.
-const PAGE_COLOR_DELAYS_MS = [300, 1500];
-
-let miniPlayerScript: string | undefined;
-
-interface TabManagerOptions {
-  newTabOverride?: () => string | null;
-  window: BaseWindow;
-  pagePreload: string;
-  pageTheme: string;
-  newTabMarkColor?: (space: string) => string;
-  closed: SavedTab[];
-  onClosedChanged?: () => void;
-  openSettings: (pane?: string) => void;
-  privateWindow: boolean;
-  session: Session;
-  privateSession: Session;
-  developerSession?: Session;
-  developerWindow?: boolean;
-  tabModes?: () => boolean;
-  autoDeveloperMode?: () => boolean;
-  onPrivateEnded: () => void;
-  onAppLink?: (contents: WebContents, url: string, isPrivate: boolean) => void;
-  onPagePress?: () => void;
-  mayFocusPage?: () => boolean;
-  onDeveloperEnded?: () => void;
-  freezeBackground: () => boolean;
-  keepAwake?: (url: string) => boolean;
-  pinnedTabsStayHome?: () => boolean;
-  linkPeek?: () => boolean;
-  isFavorite?: (url: string) => boolean;
-  pictureInPicture?: () => boolean;
-  onChange: (persist: PersistChange) => void;
-  sharedActivity?: (link: string) => number | null;
-  spaceIds?: () => string[];
-  spaceSeed?: (id: string) => SavedWindow | null;
-  spaceSession?: (space: string) => Session | null;
-  onPageSwipe: (direction: 'back' | 'forward') => void;
-  onNewTabSearch: (query: string, engine?: SearchEngineId) => void;
-  onRepoPrompt: (action: RepoPromptAction) => void;
-  onDefaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
-  onHtmlFullScreenChange: () => void;
-  // space: the tab's space, whose profile keeps the history and bookmarks.
-  onVisit: (url: string, title: string, space: string) => string | null;
-  onVisitTitle: (id: string | null, title: string, space: string) => void;
-  onVisitFavicon: (id: string | null, faviconUrl: string, space: string) => void;
-  onHistoryDelete: (id: string, space: string) => void;
-  onHistoryClear: (space: string) => void;
-  onFindResult: (result: FindResult) => void;
-  zoomFor: (url: string, isPrivate: boolean) => number;
-  defaultZoom: () => number;
-  hasOwnZoom: (url: string, isPrivate: boolean) => boolean;
-  onZoom: (url: string, factor: number, isPrivate: boolean) => void;
-  hasCertificateException: (url: string) => boolean;
-  certificateToken: (url: string) => string | null;
-  onCertificateProceed: (token: string, url: string) => boolean;
-  popupsAllowed: (url: string, isPrivate: boolean, browsing: Session) => boolean;
-  onPageCommand: (page: CommandPage, command: string, params: URLSearchParams, contents: WebContents) => void;
-  isBookmarked: (url: string, space: string) => boolean;
-  // Whether new page views ask for the dark theme synchronously before their first paint.
-  darkStart?: () => boolean;
-  siteDark?: (url: string) => boolean;
-  sitePrompt?: (contents: WebContents | null) => SitePromptBadge | null;
-  upgradeHttp: (url: string) => string | null;
-  httpsOnlyWarning: (https: string, http: string) => string;
-  /** Whether Yalqen's own proxy setting is on, so a proxy error page can say which proxy failed. */
-  proxyOn?: () => boolean;
-  onProceedHttp: (token: string, currentUrl: string) => string | null;
-  confirmHttpRedirect: (url: string, contents: WebContents) => Promise<boolean>;
-  onContextMenu: (contents: WebContents, params: ContextMenuParams) => void;
-  onPeek: (url: string, isPrivate: boolean, developer: boolean) => void;
-  requestRules: () => readonly RequestRule[];
-  translation: () => { enabled: boolean; language: PageLanguage };
-  agentScope: (tab: { url: string; isPrivate: boolean }) => boolean;
-  agentTracing: () => boolean;
-  confirmUnload: (tab: Tab) => boolean;
-  confirmUnresponsive?: UnresponsivePage;
-  threatGuard?: ThreatGuard;
-  webAppScope?: string;
-  onAppExternal?(url: string): void;
-}
+import type { TabManagerOptions, UnresponsivePage } from './tab-manager-options.js';
+import { TabFolders } from './tab-folders.js';
+import { TabMedia } from './tab-media.js';
+import { PageColorSampler } from './page-color-sampler.js';
+import { PagePicker, type PageReader, type PagePick, type PickOutcome } from './page-picker.js';
+import { approveExtensionReload } from './extension-reload.js';
+import { TabDevTools } from './tab-devtools.js';
+import { tabSnapshot } from './tab-snapshot.js';
+import { TabSplits } from './tab-splits.js';
+import { TabSessions } from './tab-sessions.js';
+import { TabClosing, confirmTabClose, type CloseApproval } from './tab-closing.js';
+import { TabEmulation } from './tab-emulation.js';
+import { TabPageReads } from './tab-page-reads.js';
+import { TabObservation } from './tab-observation.js';
+import { TabInactivity } from './tab-inactivity.js';
+import { TabPins } from './tab-pins.js';
+import { TabMirroring } from './tab-mirroring.js';
+import { TabExtensionControl } from './tab-extension-control.js';
 
 export type DetachedTab = Tab;
 
 export { DARK_START_ARG, createPageView } from './page-view.js';
 export { focusNewTabSearch } from './tab-listeners.js';
 
-interface GroupState {
-  collapsed: Set<string>;
-  parents: Map<string, string>;
-}
-
-export const MAX_SPLIT_PANES = 4;
-export type SplitSide = 'left' | 'right';
-export type CloseApproval = () => boolean;
-// Asked when a page gives no answer to the close check; true discards the page.
-export type UnresponsivePage = (title: string) => Promise<boolean>;
-
-function askOnce(ask: UnresponsivePage | undefined): UnresponsivePage | undefined {
-  let answer: Promise<boolean> | undefined;
-  return ask && ((title) => (answer ??= ask(title)));
-}
-
-export type PageReader<T> = (contents: WebContents, backendNodeId: number, view: Rectangle) => Promise<T>;
-
-export type PagePick<T> =
-  { status: 'picked'; url: string; value: T } | { status: 'cancelled' | 'failed' | 'unavailable' };
-
-type PickOutcome =
-  | { status: 'picked'; selection: ElementSelection }
-  | { status: 'referenced'; tabId: TabId; reference: ReferenceCapture }
-  | { status: 'cancelled' | 'failed' | 'agent-off' | 'not-local' };
+export { MAX_SPLIT_PANES, type SplitSide } from './tab-splits.js';
+export type { CloseApproval } from './tab-closing.js';
+export type { PageReader, PagePick } from './page-picker.js';
+export type { UnresponsivePage } from './tab-manager-options.js';
 
 export class TabManager {
   private readonly tabs: Tab[] = [];
@@ -248,34 +102,56 @@ export class TabManager {
   // and once more when its window gains focus if the window was still hidden at that point.
   private readonly searchFocusPending = new Map<TabId, 'loading' | 'ready'>();
   private readonly favoriteTabs = new Map<string, TabId>();
-  private space = DEFAULT_SPACE_ID;
-  private readonly seeded = new Set([DEFAULT_SPACE_ID]);
-  private readonly spaceActive = new Map<string, TabId>();
-  private readonly groupStates = new Map<string, GroupState>();
+  private readonly sessions: TabSessions;
   private readonly placement = new PagePlacement((tab) => this.slotOf(tab));
-  private readonly splits: TabId[][] = [];
+  private readonly colors = new PageColorSampler(
+    () => this.placement.bounds.width,
+    () => this.changed('lazy'),
+  );
+  private readonly panes: TabSplits;
   private shown: Tab[] = [];
-  private splitPreview: SplitSide | null = null;
-  private readonly splitWeights = new WeakMap<TabId[], number[]>();
   private readonly autoReloader = new AutoReloader(() => this.tabs);
   private readonly freezer: TabFreezer;
   private readonly translation: TabTranslation;
-  private picking: PickSession | null = null;
+  private readonly picker = new PagePicker(() => this.active());
+  private readonly devTools: TabDevTools;
   private readonly closing = new Set<TabId>();
-  private media: { tabId: TabId; info: PageMedia | null; updatedAt: number } | null = null;
+  private readonly tabClosing: TabClosing;
+  private readonly playback = new TabMedia({
+    find: (id) => this.find(id),
+    unfreeze: (tab) => this.freezer.unfreeze(tab),
+    pictureInPicture: () => this.options.pictureInPicture?.() ?? false,
+    changed: () => this.changed(),
+  });
   private readonly navigations = new WeakMap<Tab, number>();
   private selected = new Set<TabId>();
   private selectionAnchor: TabId | null = null;
   private listeners: TabListenerContext | null = null;
   private readonly coUse = new CoUse();
   private shownSince = 0;
-  private organizeUndo: Map<TabId, string> | null = null;
+  private readonly folders = new TabFolders({
+    tabs: this.tabs,
+    space: () => this.space,
+    here: () => this.here,
+    selected: () => this.selected,
+    favorites: () => this.favoriteTabs.values(),
+    together: (a, b) => this.coUse.weight(a, b),
+    find: (id) => this.find(id),
+    changed: () => this.changed(true),
+  });
+  private readonly emulation: TabEmulation;
+  private readonly reads: TabPageReads;
+  private readonly observation: TabObservation;
+  private readonly inactivity: TabInactivity;
+  private readonly pins: TabPins;
+  private readonly mirroring: TabMirroring;
+  private readonly extensions: TabExtensionControl;
 
   constructor(private readonly options: TabManagerOptions) {
     this.freezer = new TabFreezer({
       enabled: () => options.freezeBackground(),
       isActive: (tab) => this.isVisible(tab),
-      keepsAwake: (tab) => this.keepsAwake(tab),
+      keepsAwake: (tab) => this.inactivity.keepsAwake(tab),
       hasLiveChild: (tab) => this.tabs.some((item) => item.openerId === tab.id && item.view),
       needsDebugger,
       changed: () => this.changed(),
@@ -284,6 +160,113 @@ export class TabManager {
       settings: () => options.translation(),
       changed: () => this.changed(),
     });
+    this.devTools = new TabDevTools({
+      window: options.window,
+      placement: this.placement,
+      shown: () => this.shown,
+      maybeFreeze: (tab) => this.freezer.maybeFreeze(tab),
+      changed: () => this.changed(),
+    });
+
+    const views = {
+      find: (id: TabId) => this.find(id),
+      listOrder: () => this.listOrder(),
+      showVisible: () => this.showVisible(),
+      changed: (persist: PersistChange = false) => this.changed(persist),
+    };
+    const lifecycle = {
+      ...views,
+      tabs: this.tabs,
+      openedPinned: this.openedPinned,
+      createRecord: (saved: Partial<SavedTab> & { url: string }) => this.createRecord(saved),
+      destroyView: (tab: Tab) => this.destroyView(tab),
+      clearActive: () => {
+        this.activeId = null;
+      },
+    };
+    this.panes = new TabSplits(this, {
+      ...views,
+      focusSearch: (id) => this.searchFocusPending.set(id, 'loading'),
+      clearSelection: () => this.selected.clear(),
+      bounds: () => this.placement.bounds,
+      relayout: () => {
+        for (const tab of this.shown) if (tab.view) void this.placement.place(tab, tab.view, true);
+      },
+    });
+    this.tabClosing = new TabClosing(this, options, {
+      ...lifecycle,
+      closing: this.closing,
+      navigations: this.navigations,
+      coUse: this.coUse,
+      autoReloader: this.autoReloader,
+      freezer: this.freezer,
+      selected: () => this.selected,
+      selectionOrder: () => this.selectionOrder(),
+      deselect: (id) => {
+        this.selected.delete(id);
+        if (this.selectionAnchor === id) this.selectionAnchor = null;
+      },
+      leaveSplit: (id) => this.panes.leaveSplit(id),
+      confirmClose: (tab, ask) => this.confirmClose(tab, ask),
+      unloadPinned: (tab, url, next) => this.pins.unloadPinned(tab, url, next),
+      reanchorOpenedPinned: (id) => this.pins.reanchorOpenedPinned(id),
+      insertAfterActive: (tab) => this.insertAfterActive(tab),
+      endMode: (mode) => this.endMode(mode),
+    });
+    this.sessions = new TabSessions(this, options, this.panes, {
+      ...lifecycle,
+      folders: this.folders,
+      resetSelection: () => {
+        this.selected.clear();
+        this.selectionAnchor = null;
+      },
+      closeTabs: (tabs) => this.tabClosing.closeTabs(tabs),
+      isVisible: (tab) => this.isVisible(tab),
+    });
+
+    const pages = {
+      tabs: this.tabs,
+      find: views.find,
+      changed: views.changed,
+      active: () => this.active(),
+    };
+    this.emulation = new TabEmulation(options, { ...pages, placement: this.placement });
+    this.reads = new TabPageReads({ ...pages, activeContents: () => this.activeContents(), freezer: this.freezer });
+    this.observation = new TabObservation(options, {
+      ...pages,
+      activate: (id) => this.activate(id),
+      applyOverrides: (tab, contents) => this.emulation.applyOverrides(tab, contents),
+    });
+    this.inactivity = new TabInactivity(options, {
+      ...pages,
+      freezer: this.freezer,
+      isVisible: (tab) => this.isVisible(tab),
+      destroyView: lifecycle.destroyView,
+      closeApproved: (id) => this.closeApproved(id),
+    });
+    this.pins = new TabPins(this, options, {
+      ...pages,
+      openedPinned: this.openedPinned,
+      favoriteTabs: this.favoriteTabs,
+      here: () => this.here,
+      freezer: this.freezer,
+      dropForeignView: (tab) => this.sessions.dropForeignView(tab),
+      destroyView: lifecycle.destroyView,
+      showVisible: views.showVisible,
+    });
+    this.mirroring = new TabMirroring({
+      tabs: this.tabs,
+      openedPinned: this.openedPinned,
+      favoriteTabs: this.favoriteTabs,
+      folders: this.folders,
+      sessions: this.sessions,
+      isVisible: (tab) => this.isVisible(tab),
+      createRecord: lifecycle.createRecord,
+      leaveSplit: (id) => this.panes.leaveSplit(id),
+      listNeighbor: (id) => this.tabClosing.listNeighbor(id),
+      dropMirrored: (tab) => this.dropMirrored(tab),
+    });
+    this.extensions = new TabExtensionControl(this, { ...pages, here: () => this.here, folders: this.folders });
   }
 
   get activeTabId(): TabId | null {
@@ -318,96 +301,28 @@ export class TabManager {
     return this.tabs.filter((tab) => tab.space === this.space);
   }
 
-  private get groups(): GroupState {
-    let state = this.groupStates.get(this.space);
-    if (!state) this.groupStates.set(this.space, (state = { collapsed: new Set(), parents: new Map() }));
-    return state;
-  }
-
-  private get collapsedGroups(): Set<string> {
-    return this.groups.collapsed;
-  }
-
   private get groupParents(): Map<string, string> {
-    return this.groups.parents;
-  }
-
-  private set groupParents(parents: Map<string, string>) {
-    this.groups.parents = parents;
+    return this.folders.liveParents();
   }
 
   get activeSpaceId(): string {
     return this.space;
   }
 
-  private spaceIds(): string[] {
-    return [DEFAULT_SPACE_ID, ...(this.options.spaceIds?.() ?? [])];
+  private get space(): string {
+    return this.sessions.activeSpaceId;
   }
 
   switchSpace(id: string): void {
-    if (id === this.space || !this.spaceIds().includes(id)) return;
-    this.enterSpace(id);
-    const remembered = this.spaceActive.get(id);
-    const target = this.here.find((tab) => tab.id === remembered) ?? this.listOrder()[0];
-    if (target) {
-      this.activate(target.id);
-    } else {
-      this.activeId = null;
-      this.open();
-    }
+    this.sessions.switchSpace(id);
   }
 
   switchSpaceByIndex(index: number): void {
-    const id = this.spaceIds()[index];
-    if (id !== undefined) this.switchSpace(id);
+    this.sessions.switchSpaceByIndex(index);
   }
 
-  // A deleted space takes all its tabs, pinned ones too; they stay in recently closed.
   syncSpaces(): void {
-    const ids = this.spaceIds();
-    const gone = this.tabs.filter((tab) => !ids.includes(tab.space));
-    const lostActive = gone.some((tab) => tab.id === this.activeId);
-    this.closeTabs(gone);
-    if (!ids.includes(this.space)) this.space = DEFAULT_SPACE_ID;
-    for (const state of [this.groupStates, this.spaceActive])
-      for (const id of state.keys()) if (!ids.includes(id)) state.delete(id);
-    for (const id of this.seeded) if (!ids.includes(id)) this.seeded.delete(id);
-    this.realignSessions();
-    if (lostActive) this.activateFirstOrOpen();
-    this.changed(true);
-  }
-
-  private closeTabs(list: Tab[]): void {
-    for (const tab of list) {
-      this.leaveSplit(tab.id);
-      this.openedPinned.delete(tab.id);
-      this.selected.delete(tab.id);
-      this.coUse.forget(tab.id);
-      this.destroyView(tab);
-      this.tabs.splice(this.tabs.indexOf(tab), 1);
-      if (tab.isPrivate) continue;
-      this.options.closed.push({ ...savedTab(tab), closedAt: Date.now() });
-      if (this.options.closed.length > MAX_CLOSED_TABS) this.options.closed.shift();
-    }
-    if (!list.length) return;
-    this.options.onClosedChanged?.();
-    this.autoReloader.sync();
-  }
-
-  private activateFirstOrOpen(): void {
-    this.activeId = null;
-    const target = this.listOrder()[0];
-    if (target) this.activate(target.id);
-    else this.open();
-  }
-
-  // A restored tab whose space is missing may only mean the spaces did not load, so it is kept, but its pin
-  // belonged to that space and must not join the main space's pins.
-  private moveToMainSpace(tab: Tab): void {
-    tab.space = DEFAULT_SPACE_ID;
-    if (!tab.pinnedUrl) return;
-    tab.pinnedUrl = null;
-    this.openedPinned.delete(tab.id);
+    this.sessions.syncSpaces();
   }
 
   syncNewTabMarkColors(): void {
@@ -419,47 +334,6 @@ export class TabManager {
     if (!contents || withoutHash(contents.getURL()) !== NEW_TAB_URL) return;
     const color = this.options.newTabMarkColor?.(tab.space);
     if (color) contents.send(PageChannel.newTabMarkColor, color);
-  }
-
-  private realignSessions(): void {
-    let visible = false;
-    for (const tab of this.tabs) if (this.dropForeignView(tab)) visible ||= this.visibleIds().includes(tab.id);
-    if (visible) this.showVisible();
-  }
-
-  private dropForeignView(tab: Tab): boolean {
-    const contents = liveContents(tab);
-    if (!contents || contents.session === this.sessionFor(tab)) return false;
-    tab.history = captureHistory(tab);
-    this.destroyView(tab);
-    return true;
-  }
-
-  private enterSpace(id: string): void {
-    if (id === this.space) return;
-    if (this.activeId) this.spaceActive.set(this.space, this.activeId);
-    this.space = id;
-    this.selected.clear();
-    this.selectionAnchor = null;
-    if (this.seeded.has(id)) return;
-    this.seeded.add(id);
-    const seed = this.options.spaceSeed?.(id);
-    if (!seed?.tabs.length) return;
-    this.loadGroups(id, seed);
-    const added = seed.tabs.map((saved) => this.createRecord({ ...saved, space: id }));
-    this.tabs.push(...added);
-    const first = added.find((tab) => tab.id === seed.activeTabId) ?? added[0];
-    this.spaceActive.set(id, first.id);
-  }
-
-  private loadGroups(space: string, saved: SavedGroups): void {
-    const collapsed = new Set<string>();
-    if (Array.isArray(saved.collapsedGroups))
-      for (const name of saved.collapsedGroups.slice(0, 50)) {
-        const valid = tabGroupName(name);
-        if (valid) collapsed.add(valid);
-      }
-    this.groupStates.set(space, { collapsed, parents: parseGroupParents(saved.groupParents) });
   }
 
   state(): Pick<
@@ -482,7 +356,7 @@ export class TabManager {
       activeSpaceId: this.space,
       tabs: this.here.map((tab) => this.snapshot(tab)),
       listOrder: this.listOrder().map((tab) => tab.id),
-      organizableTabs: this.organizeCandidates().length,
+      organizableTabs: this.folders.organizeCandidates().length,
       activeTabId: this.activeId,
       selectedTabIds: this.selectedTabIds,
       splitTabIds: this.splits.flat(),
@@ -493,6 +367,10 @@ export class TabManager {
       devToolsDivider: this.devToolsDivider,
       zoom: contents ? contents.getZoomFactor() : 1,
     };
+  }
+
+  private snapshot(tab: Tab): TabSnapshot {
+    return tabSnapshot(tab, this.options, this.translation);
   }
 
   snapshotFor(id: TabId | null = this.activeId): TabSnapshot | null {
@@ -525,38 +403,27 @@ export class TabManager {
   }
 
   toggleEmulation(deviceId: DeviceId): void {
-    const tab = this.active();
-    if (!tab) return;
-    this.setEmulation(tab, tab.emulation ? null : { deviceId, landscape: false });
+    this.emulation.toggleEmulation(deviceId);
   }
 
   toggleResponsive(): void {
-    const tab = this.active();
-    if (!tab) return;
-    const responsive = tab.emulation?.deviceId === 'responsive';
-    this.setEmulation(tab, responsive ? null : { deviceId: 'responsive', landscape: false });
+    this.emulation.toggleResponsive();
   }
 
   selectDevice(deviceId: DeviceId): void {
-    const tab = this.active();
-    if (!tab) return;
-    this.setEmulation(tab, { deviceId, landscape: tab.emulation?.landscape ?? false });
+    this.emulation.selectDevice(deviceId);
   }
 
   rotateDevice(): void {
-    const tab = this.active();
-    if (!tab?.emulation) return;
-    this.setEmulation(tab, rotateEmulation(tab.emulation));
+    this.emulation.rotateDevice();
   }
 
   resizeDevice(size: { width: number; height: number }): void {
-    const tab = this.active();
-    if (tab?.emulation) this.updateDeviceMetrics(tab, resizeEmulation(tab.emulation, size));
+    this.emulation.resizeDevice(size);
   }
 
   setDeviceScaleFactor(scaleFactor: number): void {
-    const tab = this.active();
-    if (tab?.emulation) this.updateDeviceMetrics(tab, scaleEmulation(tab.emulation, scaleFactor));
+    this.emulation.setDeviceScaleFactor(scaleFactor);
   }
 
   open(
@@ -586,7 +453,7 @@ export class TabManager {
       isPrivate ?? this.options.privateWindow,
       developer ?? (windowMode && ((this.options.developerWindow ?? false) || this.opensInDeveloper(upgraded ?? url))),
     );
-    tab.space = this.spaceIds().includes(space) ? space : this.space;
+    tab.space = this.sessions.spaceIds().includes(space) ? space : this.space;
     tab.group = tab.space === this.space ? (this.active()?.group ?? null) : null;
     tab.openedBy = openedBy;
     if (upgraded) tab.upgrade = { https: upgraded, http: url };
@@ -603,9 +470,9 @@ export class TabManager {
   activate(id: TabId, animate = false): void {
     const next = this.find(id);
     if (!next) return;
-    if (!this.spaceIds().includes(next.space)) this.moveToMainSpace(next);
-    this.enterSpace(next.space);
-    if (next.group) this.expandGroup(next.group);
+    if (!this.sessions.spaceIds().includes(next.space)) this.sessions.moveToMainSpace(next);
+    this.sessions.enterSpace(next.space);
+    if (next.group) this.folders.expandGroup(next.group);
     this.selected.clear();
     this.selectionAnchor = id;
 
@@ -615,7 +482,7 @@ export class TabManager {
       this.coUse.switched(previous.id, next.id, Date.now() - this.shownSince);
     }
     if (previous !== next) this.shownSince = Date.now();
-    if (next.view && next.pageColor === null) this.samplePageColor(next, next.view);
+    if (next.view && next.pageColor === null) this.colors.samplePageColor(next, next.view);
     if (previous === next && next.view) {
       if (next.url !== 'about:blank') next.view.webContents.focus();
       this.changed();
@@ -629,7 +496,7 @@ export class TabManager {
     }
 
     this.activeId = id;
-    this.switchPip(previous, next);
+    this.playback.switchPip(previous, next);
     if (next.pinnedUrl && !this.openedPinned.has(id)) {
       this.openedPinned.set(id, this.here.findLast((tab) => !tab.pinnedUrl)?.id ?? null);
     }
@@ -642,6 +509,14 @@ export class TabManager {
     this.changed(true);
   }
 
+  private get splits(): TabId[][] {
+    return this.panes.splits;
+  }
+
+  private get splitWeights(): WeakMap<TabId[], number[]> {
+    return this.panes.splitWeights;
+  }
+
   get splitTabIds(): TabId[] {
     return this.splits.flat();
   }
@@ -651,49 +526,27 @@ export class TabManager {
   }
 
   get canSplitActive(): boolean {
-    return this.activeId !== null && (this.splitOf(this.activeId)?.length ?? 1) < MAX_SPLIT_PANES;
+    return this.panes.canSplitActive;
   }
 
   canSplitWithActive(id: TabId): boolean {
-    const active = this.activeId;
-    if (!active || active === id || !this.find(id)) return false;
-    const split = this.splitOf(active) ?? [active];
-    return !split.includes(id) && split.length < MAX_SPLIT_PANES;
+    return this.panes.canSplitWithActive(id);
   }
 
   splitWithActive(id: TabId, side: unknown = 'right'): void {
-    if (!this.activeId || !this.canSplitWithActive(id)) return;
-    const current = this.splitOf(this.activeId) ?? [this.activeId];
-    this.splitPreview = null;
-    this.split(side === 'left' ? [id, ...current] : [...current, id], true);
+    this.panes.splitWithActive(id, side);
   }
 
   splitInto(id: TabId, target: TabId): void {
-    if (id === target || !this.find(id) || !this.find(target)) return;
-    const current = this.splitOf(target) ?? [target];
-    if (current.includes(id) || current.length >= MAX_SPLIT_PANES) return;
-    this.splitPreview = null;
-    this.split([...current, id], true);
+    this.panes.splitInto(id, target);
   }
 
   splitWithNewTab(): void {
-    const active = this.activeId;
-    if (!active) return;
-    if (this.splitOf(active)) {
-      this.unsplit(active);
-      return;
-    }
-    const id = this.open(NEW_TAB_URL, { activate: false });
-    this.splitWithActive(id);
-    this.searchFocusPending.set(id, 'loading');
-    this.activate(id);
+    this.panes.splitWithNewTab();
   }
 
   previewSplit(id: TabId | null, side: unknown): void {
-    const next = id && this.canSplitWithActive(id) ? (side === 'left' ? 'left' : 'right') : null;
-    if (next === this.splitPreview) return;
-    this.splitPreview = next;
-    for (const tab of this.shown) if (tab.view) void this.placement.place(tab, tab.view, true);
+    this.panes.previewSplit(id, side);
   }
 
   splitSelected(): void {
@@ -701,49 +554,19 @@ export class TabManager {
   }
 
   split(ids: readonly TabId[], keepOrder = false): void {
-    const members = new Set(ids.filter((id) => this.find(id)));
-    if (members.size < 2 || members.size > MAX_SPLIT_PANES) return;
-    for (const id of members) this.leaveSplit(id);
-    const ordered = keepOrder
-      ? [...members]
-      : this.listOrder()
-          .map((tab) => tab.id)
-          .filter((id) => members.has(id));
-    this.splits.push(ordered);
-    if (this.activeId && members.has(this.activeId)) {
-      this.selected.clear();
-      this.showVisible();
-      this.changed(true);
-    } else {
-      this.activate(ordered[0]);
-    }
+    this.panes.split(ids, keepOrder);
   }
 
   unsplit(id: TabId): void {
-    const split = this.splitOf(id);
-    if (!split) return;
-    this.splits.splice(this.splits.indexOf(split), 1);
-    this.showVisible();
-    this.changed(true);
+    this.panes.unsplit(id);
   }
 
   splitOf(id: TabId | null): TabId[] | undefined {
-    return id ? this.splits.find((split) => split.includes(id)) : undefined;
-  }
-
-  private leaveSplit(id: TabId): TabId | null {
-    const split = this.splitOf(id);
-    if (!split) return null;
-    split.splice(split.indexOf(id), 1);
-    if (split.length < 2) this.splits.splice(this.splits.indexOf(split), 1);
-    return split[0] ?? null;
+    return this.panes.splitOf(id);
   }
 
   private visibleIds(): TabId[] {
-    const active = this.activeId;
-    if (!active) return [];
-    const split = this.splitOf(active);
-    return split && !this.activePageFullScreen ? split : [active];
+    return this.panes.visibleIds();
   }
 
   private isVisible(tab: Tab): boolean {
@@ -751,14 +574,7 @@ export class TabManager {
   }
 
   private slotOf(tab: Tab): PaneSlot | null {
-    const visible = this.visibleIds();
-    const index = visible.indexOf(tab.id);
-    const preview = this.splitPreview;
-    const count = visible.length + (preview ? 1 : 0);
-    const weights = preview ? undefined : this.splitWeights.get(visible);
-    if (count < 2 || index < 0) return null;
-    const slot = { index: index + (preview === 'left' ? 1 : 0), count };
-    return weights ? { ...slot, weights } : slot;
+    return this.panes.slotOf(tab);
   }
 
   private showVisible(): void {
@@ -794,17 +610,7 @@ export class TabManager {
   }
 
   close(id: TabId): void {
-    const tab = this.find(id);
-    if (!tab || this.closing.has(id)) return;
-    if (!liveContents(tab)) {
-      this.closeApproved(id);
-      return;
-    }
-    this.closing.add(id);
-    void this.confirmClose(tab, this.options.confirmUnresponsive).then((allowed) => {
-      this.closing.delete(id);
-      if (allowed && this.find(id) === tab) this.closeApproved(id);
-    });
+    this.tabClosing.close(id);
   }
 
   get selectedTabIds(): TabId[] {
@@ -851,124 +657,30 @@ export class TabManager {
   }
 
   private listOrder(): Tab[] {
-    return tabListOrder(this.here, this.openedPinned, this.liveParents());
-  }
-
-  private liveParents(): Map<string, string> {
-    this.groupParents = pruneGroupParents(this.groupParents, this.usedGroups());
-    return this.groupParents;
-  }
-
-  private usedGroups(tabs: readonly Tab[] = this.here): string[] {
-    return tabs.flatMap((tab) => (tab.group ? [tab.group] : []));
-  }
-
-  private hasGroup(name: string): boolean {
-    return groupOrder(this.usedGroups(), this.liveParents()).includes(name);
-  }
-
-  private expandGroup(name: string): void {
-    for (const group of [name, ...groupAncestors(this.groupParents, name)]) this.collapsedGroups.delete(group);
+    return tabListOrder(this.here, this.openedPinned, this.groupParents);
   }
 
   groupView(): TabGroup[] {
-    const counts = new Map<string, number>();
-    for (const name of this.usedGroups()) counts.set(name, (counts.get(name) ?? 0) + 1);
-    const parents = this.liveParents();
-    return groupOrder(counts.keys(), parents).map((name) => ({
-      name,
-      count: counts.get(name) ?? 0,
-      collapsed: this.collapsedGroups.has(name),
-      parent: parents.get(name) ?? null,
-    }));
+    return this.folders.groupView();
   }
 
   setTabGroup(id: TabId, value: unknown): boolean {
-    const ids = this.selected.has(id) ? this.selected : new Set([id]);
-    const name = value === null ? null : tabGroupName(value);
-    if (value !== null && !name) return false;
-    if (name && !this.hasGroup(name) && this.groupView().length >= MAX_TAB_GROUPS) return false;
-    const parents = this.liveParents();
-    const folder = name
-      ? this.here.filter((tab) => tab.group && [tab.group, ...groupAncestors(parents, tab.group)].includes(name))
-      : [];
-    const joining = this.tabs.filter((tab) => ids.has(tab.id) && tab.group !== name);
-    let changed = false;
-    for (const tab of this.tabs)
-      if (ids.has(tab.id)) {
-        tab.group = name;
-        changed = true;
-      }
-    if (!changed) return false;
-    // A folder sits where its first tab is, so tabs filed into it join its end instead of moving it up the list.
-    const last = folder.filter((tab) => !joining.includes(tab)).at(-1);
-    if (last && joining.length) {
-      const kept = this.tabs.filter((tab) => !joining.includes(tab));
-      kept.splice(kept.indexOf(last) + 1, 0, ...joining);
-      this.tabs.splice(0, this.tabs.length, ...kept);
-    }
-    if (name) this.expandGroup(name);
-    this.changed(true);
-    return true;
+    return this.folders.setTabGroup(id, value);
   }
 
-  newGroupName(base: string, taken = new Set(this.groupView().map((group) => group.name))): string {
-    for (let n = 1; ; n++) {
-      const name = n === 1 ? base : `${base} ${n}`;
-      if (!taken.has(name)) return name;
-    }
-  }
-
-  private organizeCandidates(): Tab[] {
-    const favorites = new Set(this.favoriteTabs.values());
-    return this.here.filter(
-      (tab) =>
-        !tab.group &&
-        !tab.pinnedUrl &&
-        !tab.isPrivate &&
-        !tab.developer &&
-        !favorites.has(tab.id) &&
-        /^https?:/i.test(tab.url),
-    );
+  newGroupName(base: string, taken?: Set<string>): string {
+    return this.folders.newGroupName(base, taken);
   }
 
   organizeSuggestions(fallbackName: string): (OrganizeGroup & { name: string })[] {
-    const existing = this.groupView();
-    const taken = new Set(existing.map((group) => group.name));
-    const openers = new Map(this.tabs.map((tab) => [tab.id, { title: tab.title, url: tab.url }]));
-    const tabs = this.organizeCandidates().map(({ id, title, url, openedBy }) => ({ id, title, url, openedBy }));
-    return organizeTabs({ tabs, openers, together: (a, b) => this.coUse.weight(a, b) })
-      .slice(0, Math.max(0, MAX_TAB_GROUPS - existing.length))
-      .map((group) => {
-        const name = this.newGroupName(tabGroupName(group.name) ?? fallbackName, taken);
-        taken.add(name);
-        return { ...group, name };
-      });
+    return this.folders.organizeSuggestions(fallbackName);
   }
 
   applyOrganize(
     groups: readonly Pick<OrganizeGroup, 'name' | 'tabIds' | 'reason'>[],
     announce?: (motion: OrganizeMotion) => void,
   ): number {
-    const candidates = new Set(this.organizeCandidates().map((tab) => tab.id));
-    const applied = new Map<TabId, string>();
-    const motion: OrganizeMotion = { undo: false, groups: [] };
-    for (const group of groups) {
-      if (this.groupView().length >= MAX_TAB_GROUPS) break;
-      const name = tabGroupName(group.name);
-      if (!name || this.hasGroup(name)) continue;
-      const tabIds = group.tabIds.filter((id) => candidates.has(id) && !applied.has(id) && this.find(id));
-      for (const id of tabIds) {
-        this.find(id)!.group = name;
-        applied.set(id, name);
-      }
-      if (tabIds.length) motion.groups.push({ name, reason: group.reason, tabIds });
-    }
-    if (applied.size === 0) return 0;
-    this.organizeUndo = applied;
-    announce?.(motion);
-    this.changed(true);
-    return new Set(applied.values()).size;
+    return this.folders.applyOrganize(groups, announce);
   }
 
   faviconsOf(ids: TabId[]): string[] {
@@ -976,108 +688,35 @@ export class TabManager {
   }
 
   get canUndoOrganize(): boolean {
-    return [...(this.organizeUndo ?? [])].some(([id, name]) => this.find(id)?.group === name);
+    return this.folders.canUndoOrganize;
   }
 
-  // Only tabs still in the folder they were filed into go back; later moves and renames by the user stay.
   undoOrganize(announce?: (motion: OrganizeMotion) => void): boolean {
-    const applied = this.organizeUndo;
-    this.organizeUndo = null;
-    const returned: TabId[] = [];
-    for (const [id, name] of applied ?? []) {
-      const tab = this.find(id);
-      if (tab?.group !== name) continue;
-      tab.group = null;
-      returned.push(id);
-    }
-    if (returned.length === 0) return false;
-    announce?.({ undo: true, groups: [{ name: '', reason: null, tabIds: returned }] });
-    this.changed(true);
-    return true;
+    return this.folders.undoOrganize(announce);
   }
 
   groupTargets(name: string): string[] {
-    const parents = this.liveParents();
-    return this.groupView().flatMap((group) =>
-      group.name !== name && group.name !== parents.get(name) && canNestGroup(parents, name, group.name)
-        ? [group.name]
-        : [],
-    );
+    return this.folders.groupTargets(name);
   }
 
   moveGroup(value: unknown, parentValue: unknown): boolean {
-    const name = tabGroupName(value),
-      parent = parentValue === null ? null : tabGroupName(parentValue);
-    if (!name || !this.hasGroup(name) || (parentValue !== null && !(parent && this.hasGroup(parent)))) return false;
-    if (!canNestGroup(this.groupParents, name, parent)) return false;
-    if (parent === null) this.groupParents.delete(name);
-    else {
-      this.groupParents.set(name, parent);
-      this.expandGroup(parent);
-    }
-    this.changed(true);
-    return true;
+    return this.folders.moveGroup(value, parentValue);
   }
 
-  // Folder order follows tab order, so the parent's tab slots are refilled in the new sibling order.
   reorderGroup(value: unknown, targetValue: unknown, after: unknown): boolean {
-    const name = tabGroupName(value),
-      target = tabGroupName(targetValue);
-    if (!name || !target || name === target || !this.hasGroup(name) || !this.hasGroup(target)) return false;
-    const parents = this.liveParents();
-    const parent = parents.get(target) ?? null;
-    if (!canNestGroup(parents, name, parent)) return false;
-    if (parent === null) parents.delete(name);
-    else parents.set(name, parent);
-    const siblings = groupOrder(this.usedGroups(), parents).filter(
-      (group) => group !== name && (parents.get(group) ?? null) === parent,
-    );
-    siblings.splice(siblings.indexOf(target) + (after === true ? 1 : 0), 0, name);
-    const within = (root: string, group: string) => group === root || groupAncestors(parents, group).includes(root);
-    const scope = this.here.filter((tab) => tab.group && (parent === null || within(parent, tab.group)));
-    const block = [
-      ...scope.filter((tab) => tab.group === parent),
-      ...siblings.flatMap((sibling) => scope.filter((tab) => within(sibling, tab.group!))),
-    ];
-    const slots = scope.map((tab) => this.tabs.indexOf(tab));
-    slots.forEach((slot, index) => (this.tabs[slot] = block[index]));
-    if (parent) this.expandGroup(parent);
-    this.changed(true);
-    return true;
+    return this.folders.reorderGroup(value, targetValue, after);
   }
 
   renameGroup(value: unknown, nextValue: unknown): boolean {
-    const name = tabGroupName(value),
-      next = tabGroupName(nextValue);
-    if (!name || !next || !this.hasGroup(name) || (name !== next && this.hasGroup(next))) return false;
-    for (const tab of this.here) if (tab.group === name) tab.group = next;
-    const rename = (group: string) => (group === name ? next : group);
-    this.groupParents = new Map([...this.groupParents].map(([child, parent]) => [rename(child), rename(parent)]));
-    if (this.collapsedGroups.delete(name)) this.collapsedGroups.add(next);
-    this.changed(true);
-    return true;
+    return this.folders.renameGroup(value, nextValue);
   }
 
   toggleGroup(value: unknown): void {
-    const name = tabGroupName(value);
-    if (!name || !this.hasGroup(name)) return;
-    if (!this.collapsedGroups.delete(name)) this.collapsedGroups.add(name);
-    this.changed(true);
+    this.folders.toggleGroup(value);
   }
 
   removeGroup(value: unknown): void {
-    const name = tabGroupName(value);
-    if (!name) return;
-    const parent = this.liveParents().get(name) ?? null;
-    for (const tab of this.here) if (tab.group === name) tab.group = parent;
-    this.groupParents.delete(name);
-    for (const [child, owner] of this.groupParents)
-      if (owner === name) {
-        if (parent) this.groupParents.set(child, parent);
-        else this.groupParents.delete(child);
-      }
-    this.collapsedGroups.delete(name);
-    this.changed(true);
+    this.folders.removeGroup(value);
   }
 
   discardSelected(): void {
@@ -1093,28 +732,12 @@ export class TabManager {
     }
   }
 
-  async closeSelected(): Promise<boolean> {
-    const targets = this.selectionOrder().filter((tab) => this.selected.has(tab.id));
-    return this.closeGroup(targets, undefined, () => {
-      const current = this.selectionOrder().filter((tab) => this.selected.has(tab.id));
-      return current.length === targets.length && current.every((tab, index) => tab === targets[index]);
-    });
+  closeSelected(): Promise<boolean> {
+    return this.tabClosing.closeSelected();
   }
 
-  private cleanableTabs(): Tab[] {
-    const visible = this.activeId ? (this.splitOf(this.activeId) ?? [this.activeId]) : [];
-    return this.listOrder().filter(
-      (tab) =>
-        !tab.pinnedUrl && !tab.isPrivate && !visible.includes(tab.id) && !liveContents(tab)?.isCurrentlyAudible(),
-    );
-  }
-
-  async cleanTabs(): Promise<boolean> {
-    const targets = this.cleanableTabs();
-    return this.closeGroup(targets, undefined, () => {
-      const current = this.cleanableTabs();
-      return current.length === targets.length && current.every((tab, index) => tab === targets[index]);
-    });
+  cleanTabs(): Promise<boolean> {
+    return this.tabClosing.cleanTabs();
   }
 
   duplicate(id: TabId): TabId | null {
@@ -1138,257 +761,44 @@ export class TabManager {
     return copy.id;
   }
 
-  private bulkTargets(id: TabId, mode: BulkCloseMode): Tab[] {
-    const ordered = this.listOrder();
-    const source = this.find(id);
-    if (source?.pinnedUrl && !ordered.includes(source)) ordered.unshift(source);
-    return bulkCloseTargets(ordered, id, mode);
-  }
-
   canCloseRelated(id: TabId, mode: BulkCloseMode): boolean {
-    return this.bulkTargets(id, mode).length > 0;
+    return this.tabClosing.canCloseRelated(id, mode);
   }
 
-  async closeRelated(id: TabId, mode: BulkCloseMode): Promise<boolean> {
-    const source = this.find(id);
-    const targets = this.bulkTargets(id, mode);
-    if (!source) return false;
-    return this.closeGroup(targets, id, () => {
-      const current = this.bulkTargets(id, mode);
-      return (
-        this.find(id) === source &&
-        current.length === targets.length &&
-        current.every((tab, index) => tab === targets[index])
-      );
-    });
+  closeRelated(id: TabId, mode: BulkCloseMode): Promise<boolean> {
+    return this.tabClosing.closeRelated(id, mode);
   }
 
-  private async closeGroup(targets: Tab[], keepId: TabId | undefined, unchanged: () => boolean): Promise<boolean> {
-    if ((keepId && this.closing.has(keepId)) || !targets.length || targets.some((tab) => this.closing.has(tab.id)))
-      return false;
-    const pagesUnchanged = this.watchClosingPages(targets);
-    const unresponsive = askOnce(this.options.confirmUnresponsive);
-    if (keepId) this.closing.add(keepId);
-    for (const tab of targets) this.closing.add(tab.id);
-    try {
-      for (const tab of targets) if (!(await this.confirmClose(tab, unresponsive))) return false;
-      if (!unchanged() || !pagesUnchanged()) return false;
-      if (targets.some((tab) => tab.id === this.activeId)) {
-        const retained = keepId ? this.find(keepId) : this.listOrder().find((tab) => !targets.includes(tab));
-        if (retained) this.activate(retained.id);
-        else this.activeId = null;
-      }
-      for (const tab of targets.toReversed()) this.closeApproved(tab.id);
-      if (this.activeId === null) this.open();
-      return true;
-    } finally {
-      if (keepId) this.closing.delete(keepId);
-      for (const tab of targets) this.closing.delete(tab.id);
-    }
+  confirmCloseAll(unresponsive: UnresponsivePage | undefined = undefined): Promise<CloseApproval | null> {
+    return this.tabClosing.confirmCloseAll(unresponsive);
   }
 
-  private watchClosingPages(tabs: readonly Tab[]): CloseApproval {
-    const pages = tabs.map((tab) => {
-      const contents = liveContents(tab);
-      return { tab, contents, url: contents?.getURL() ?? tab.url, navigation: this.navigations.get(tab) ?? 0 };
-    });
-    // A tab that closed during the check has nothing left to lose. A pinned tab closes by unloading its page.
-    return () =>
-      pages.every(
-        ({ tab, contents, url, navigation }) =>
-          !this.tabs.includes(tab) ||
-          (tab.pinnedUrl !== null && !liveContents(tab)) ||
-          (liveContents(tab) === contents &&
-            (contents?.getURL() ?? tab.url) === url &&
-            (this.navigations.get(tab) ?? 0) === navigation),
-      );
-  }
-
-  // Null means a page refused. An approval that is already false means the pages changed during the check.
-  async confirmCloseAll(unresponsive = askOnce(this.options.confirmUnresponsive)): Promise<CloseApproval | null> {
-    const tabs = [...this.tabs];
-    const pagesUnchanged = this.watchClosingPages(tabs);
-    for (const tab of tabs) {
-      if (!(await this.confirmClose(tab, unresponsive))) return null;
-    }
-    return () => this.tabs.every((tab) => tabs.includes(tab)) && pagesUnchanged();
-  }
-
-  private async confirmClose(tab: Tab, unresponsive?: UnresponsivePage): Promise<boolean> {
-    const contents = liveContents(tab);
-    if (!contents) return true;
-    // Without a gesture since its last navigation a page cannot hold the close (see will-prevent-unload),
-    // so asking it only costs two page round trips, or 15 s when the page is busy.
-    if (!tab.interacted) return true;
-    // A frozen page runs no script, so the check waits until the page is active again.
-    const frozen = tab.frozen;
-    const resumed = this.freezer.unfreeze(tab);
-    if (frozen) await resumed;
-    const answer = await checkBeforeUnload(contents);
-    this.freezer.maybeFreeze(tab);
-    const allowed = answer ?? (await unresponsive?.(tab.title || tab.url)) ?? false;
-    return allowed && (!tab.view || tab.view.webContents === contents);
+  private confirmClose(tab: Tab, unresponsive?: UnresponsivePage): Promise<boolean> {
+    return confirmTabClose(this.freezer, tab, unresponsive);
   }
 
   private closeApproved(id: TabId): void {
-    const index = this.indexOf(id);
-    if (index < 0) return;
-    this.selected.delete(id);
-    if (this.selectionAnchor === id) this.selectionAnchor = null;
-    const { pinnedUrl } = this.tabs[index];
-    const partner = this.leaveSplit(id);
-    const neighbor = this.listNeighbor(id);
-    if (pinnedUrl) {
-      this.openedPinned.delete(id);
-      this.unloadPinned(this.tabs[index], pinnedUrl, partner ?? neighbor);
-      return;
-    }
-    this.reanchorOpenedPinned(id);
-    const [tab] = this.tabs.splice(index, 1);
-    this.coUse.forget(tab.id);
-
-    if (!tab.isPrivate) {
-      this.options.closed.push({ ...savedTab(tab), closedAt: Date.now() });
-      if (this.options.closed.length > MAX_CLOSED_TABS) this.options.closed.shift();
-      this.options.onClosedChanged?.();
-    }
-    this.destroyView(tab);
-    this.autoReloader.sync();
-    this.endMode(modeOf(tab));
-
-    const opener = tab.openerId ? this.find(tab.openerId) : undefined;
-    if (this.activeId === id) {
-      this.activeId = null;
-      const next = partner ?? opener?.id ?? neighbor;
-      if (next) this.activate(next);
-      else this.open();
-      return;
-    }
-    if (opener) this.freezer.maybeFreeze(opener);
-    if (partner) this.showVisible();
-    this.changed(true);
-  }
-
-  private listNeighbor(id: TabId): TabId | null {
-    const order = this.listOrder();
-    const position = order.findIndex((tab) => tab.id === id);
-    if (position < 0) return null;
-    return (order[position + 1] ?? order[position - 1])?.id ?? null;
+    this.tabClosing.closeApproved(id);
   }
 
   reopenClosed(id?: string): void {
-    if (this.options.privateWindow || this.activeIsPrivate) return;
-    const { closed } = this.options;
-    const index = id === undefined ? closed.length - 1 : closed.findIndex((tab) => tab.id === id);
-    if (index < 0) return;
-    const [saved] = closed.splice(index, 1);
-    this.options.onClosedChanged?.();
-    const tab = this.createRecord({ ...saved, id: undefined, space: this.space });
-    this.insertAfterActive(tab);
-    this.activate(tab.id);
+    this.tabClosing.reopenClosed(id);
   }
 
   toggleMedia(id: TabId): void {
-    this.runMedia(id, MEDIA_TOGGLE_SCRIPT);
+    this.playback.toggleMedia(id);
   }
 
   seekMedia(id: TabId, seconds: number): void {
-    if (!Number.isFinite(seconds)) return;
-    this.runMedia(id, mediaSeekScript(Math.max(-3600, Math.min(3600, Math.round(seconds)))));
+    this.playback.seekMedia(id, seconds);
   }
 
   skipMedia(id: TabId, direction: MediaSkip): void {
-    if (direction === 'previous' || direction === 'next') this.runMedia(id, mediaSkipScript(direction));
+    this.playback.skipMedia(id, direction);
   }
 
   mediaState(): MediaInfo | null {
-    const tab = this.media ? this.find(this.media.tabId) : undefined;
-    const contents = liveContents(tab);
-    if (!this.media || !tab || !contents) return null;
-    const info = this.media.info;
-    const audible = contents.isCurrentlyAudible();
-    const host = URL.canParse(tab.url) ? new URL(tab.url).hostname.replace(/^www\./, '') : '';
-    return {
-      tabId: tab.id,
-      title: info?.title || tab.title || host,
-      site: host,
-      faviconUrl: tab.faviconUrl,
-      duration: info?.duration ?? null,
-      position: info?.position ?? null,
-      playing: info && info.position !== null ? !info.paused : audible,
-      canPrevious: info?.canPrevious ?? false,
-      canNext: info?.canNext ?? false,
-      updatedAt: this.media.updatedAt,
-    };
-  }
-
-  private switchPip(previous: Tab | undefined, next: Tab): void {
-    const { enter, exit } = pipSwitch(this.options.pictureInPicture?.() ?? false, previous, next);
-    if (exit) {
-      next.pip = false;
-      void liveContents(next)
-        ?.executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code: PIP_EXIT_SCRIPT }], false)
-        .catch(() => {});
-    }
-    const contents = enter ? liveContents(previous) : undefined;
-    if (!previous || !contents) return;
-    miniPlayerScript ??= fs.readFileSync(pageScriptPath('mini-player'), 'utf8');
-    previous.pip = true;
-    void contents
-      .executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code: pipEnterScript(miniPlayerScript) }], true)
-      .then((entered) => {
-        if (entered !== true) previous.pip = false;
-      })
-      .catch(() => {
-        previous.pip = false;
-      });
-  }
-
-  private runMedia(id: TabId, code: string): void {
-    const tab = this.find(id);
-    const contents = liveContents(tab);
-    if (!tab || !contents) return;
-    void this.freezer
-      .unfreeze(tab)
-      .then(() => this.runInMediaFrame(contents, tab.mediaFrame, code, true))
-      .then(() => setTimeout(() => void this.refreshMedia(id), 150))
-      .catch(() => {});
-  }
-
-  private runInMediaFrame(
-    contents: WebContents,
-    frame: WebFrameMain | null,
-    code: string,
-    userGesture: boolean,
-  ): Promise<unknown> {
-    if (frame && !frame.isDestroyed() && frame !== contents.mainFrame)
-      return frame.executeJavaScript(code, userGesture);
-    return contents.executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code }], userGesture);
-  }
-
-  private refreshMedia(id: TabId): Promise<void> {
-    const tab = this.find(id);
-    const contents = liveContents(tab);
-    if (!tab || !contents || this.media?.tabId !== id) return Promise.resolve();
-    const read = async (frame: WebFrameMain) => ({
-      frame,
-      // A frame that blocks scripts or is going away may never answer.
-      raw: await Promise.race([
-        this.runInMediaFrame(contents, frame, MEDIA_READ_SCRIPT, false).catch(() => null),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
-      ]),
-    });
-    return Promise.all(contents.mainFrame.framesInSubtree.map(read))
-      .then((found) => {
-        if (this.media?.tabId !== id || contents.isDestroyed()) return;
-        const picked = pickFrameMedia(found, tab.mediaFrame);
-        const info = parsePageMedia(picked?.raw);
-        tab.mediaFrame = info && info.position !== null ? (picked?.frame ?? null) : null;
-        if (info && info.position === null && info.paused && !contents.isCurrentlyAudible()) this.media = null;
-        else this.media = { tabId: id, info, updatedAt: Date.now() };
-        this.changed();
-      })
-      .catch(() => {});
+    return this.playback.mediaState();
   }
 
   move(id: TabId, toIndex: number): void {
@@ -1432,147 +842,23 @@ export class TabManager {
   }
 
   discard(id: TabId): boolean {
-    const tab = this.find(id);
-    if (!tab?.view || this.isVisible(tab)) return false;
-    tab.history = captureHistory(tab);
-    this.destroyView(tab);
-    this.changed(true);
-    return true;
+    return this.inactivity.discard(id);
   }
 
   discardCandidates(): (DiscardCandidate & { id: TabId })[] {
-    const candidates: (DiscardCandidate & { id: TabId })[] = [];
-    for (const tab of this.tabs) {
-      const contents = liveContents(tab);
-      if (!contents) continue;
-      candidates.push({
-        id: tab.id,
-        live: true,
-        active: this.isVisible(tab),
-        pinned: tab.pinnedUrl !== null,
-        loading: tab.loading,
-        audible: contents.isCurrentlyAudible() || keepsPlaying(tab),
-        devToolsOpen: tab.devToolsShown,
-        edited: tab.edited,
-        keepAwake: this.keepsAwake(tab),
-        inactiveSince: tab.inactiveSince,
-      });
-    }
-    return candidates;
+    return this.inactivity.discardCandidates();
   }
 
   discardInactive(now: number, afterMinutes: number): number {
-    let count = 0;
-    for (const candidate of this.discardCandidates()) {
-      if (shouldDiscard(candidate, now, afterMinutes) && this.discard(candidate.id)) count++;
-    }
-    return count;
+    return this.inactivity.discardInactive(now, afterMinutes);
   }
 
   archiveInactive(now: number, hours: number): number {
-    let count = 0;
-    for (const tab of [...this.tabs]) {
-      const contents = liveContents(tab);
-      const candidate = {
-        active: this.isVisible(tab),
-        pinned: tab.pinnedUrl !== null,
-        private: tab.isPrivate,
-        loading: tab.loading,
-        playing: !!contents?.isCurrentlyAudible() || keepsPlaying(tab) || tab.playingMedia > 0,
-        devToolsOpen: tab.devToolsShown,
-        edited: tab.edited,
-        autoReload: tab.autoReload !== null,
-        hasLiveChild: this.tabs.some((item) => item.openerId === tab.id && !!item.view),
-        inactiveSince: Math.max(tab.inactiveSince, this.options.sharedActivity?.(tab.link) ?? 0),
-      };
-      if (!shouldArchive(candidate, now, hours)) continue;
-      this.closeApproved(tab.id);
-      count++;
-    }
-    return count;
+    return this.inactivity.archiveInactive(now, hours);
   }
 
   togglePin(id: TabId): void {
-    const tab = this.find(id);
-    if (!tab) return;
-    if (tab.pinnedUrl) {
-      tab.pinnedUrl = null;
-      this.openedPinned.delete(id);
-      this.freezer.maybeFreeze(tab);
-    } else {
-      if (tab.isPrivate || !/^https?:/.test(tab.url)) return;
-      this.reanchorOpenedPinned(id);
-      this.openedPinned.set(id, this.previousUnpinnedId(id));
-      tab.pinnedUrl = tab.url;
-      this.freezer.unfreeze(tab);
-    }
-    this.changed(true);
-  }
-
-  private previousUnpinnedId(id: TabId): TabId | null {
-    const space = this.find(id)?.space;
-    const mates = this.tabs.filter((tab) => tab.space === space);
-    return (
-      mates
-        .slice(
-          0,
-          mates.findIndex((tab) => tab.id === id),
-        )
-        .findLast((tab) => !tab.pinnedUrl)?.id ?? null
-    );
-  }
-
-  private reanchorOpenedPinned(id: TabId): void {
-    const anchor = this.previousUnpinnedId(id);
-    for (const [pinnedId, current] of this.openedPinned) {
-      if (current === id) this.openedPinned.set(pinnedId, anchor);
-    }
-  }
-
-  private keepsPinnedHome(tab: Tab, url: string): boolean {
-    return (
-      tab.pinnedUrl !== null && this.options.pinnedTabsStayHome?.() === true && leavesPinnedSite(tab.pinnedUrl, url)
-    );
-  }
-
-  private openFromPinned(pinned: Tab, url: string): void {
-    const opened = this.find(
-      this.open(url, { activate: true, isPrivate: false, openedBy: { id: pinned.id, kind: 'pinned' } }),
-    );
-    if (opened && opened !== pinned) opened.openerId = pinned.id;
-  }
-
-  private peeksLinks(tab: Tab): boolean {
-    return tab.id === this.activeId && this.options.linkPeek?.() !== false;
-  }
-
-  private peeksFromFavorite(tab: Tab, url: string): boolean {
-    if (tab.pinnedUrl !== null || !this.peeksLinks(tab)) return false;
-    for (const [favorite, id] of this.favoriteTabs) {
-      if (id === tab.id && this.options.isFavorite?.(favorite)) return leavesFavoriteSite(favorite, tab.url, url);
-    }
-    return false;
-  }
-
-  private leavePinned(pinned: Tab, url: string): void {
-    if (this.peeksLinks(pinned)) this.options.onPeek(url, pinned.isPrivate, pinned.developer);
-    else this.openFromPinned(pinned, url);
-  }
-
-  private unloadPinned(tab: Tab, pinnedUrl: string, neighbor: TabId | null): void {
-    this.destroyView(tab);
-    tab.url = pinnedUrl;
-    tab.history = null;
-    tab.failed = false;
-    tab.upgrade = null;
-    tab.blockedPopups = [];
-    if (this.activeId !== tab.id) {
-      this.showVisible();
-      this.changed(true);
-      return;
-    }
-    if (neighbor) this.activate(neighbor);
-    else this.open();
+    this.pins.togglePin(id);
   }
 
   blockedPopups(): string[] {
@@ -1604,8 +890,8 @@ export class TabManager {
   navigate(url: string): void {
     const tab = this.active();
     if (!tab) return;
-    if (this.keepsPinnedHome(tab, url)) {
-      this.openFromPinned(tab, url);
+    if (this.pins.keepsPinnedHome(tab, url)) {
+      this.pins.openFromPinned(tab, url);
       return;
     }
     if (this.routeAppNavigation(tab, url)) return;
@@ -1640,6 +926,7 @@ export class TabManager {
   openBookmarks(): void {
     this.openSingle(BOOKMARKS_URL);
   }
+
   openReadingList(): void {
     this.openSingle(READING_LIST_URL);
   }
@@ -1676,15 +963,8 @@ export class TabManager {
     return liveContents(this.active());
   }
 
-  async restoreViewport(tabId: TabId, contents: WebContents): Promise<void> {
-    if (contents.isDestroyed() || !contents.debugger.isAttached()) return;
-    const tab = this.tabs.find((entry) => entry.id === tabId);
-    if (tab && liveContents(tab) === contents && tab.emulation) {
-      const frame = this.placement.deviceFrame(tab)!;
-      await applyDeviceMetrics(contents, tab.emulation, frame.scale);
-    } else {
-      await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride');
-    }
+  restoreViewport(tabId: TabId, contents: WebContents): Promise<void> {
+    return this.emulation.restoreViewport(tabId, contents);
   }
 
   viewSource(): void {
@@ -1708,15 +988,7 @@ export class TabManager {
   }
 
   openOrActivate(url: string): void {
-    const remembered = this.favoriteTabs.get(url);
-    const existing =
-      (remembered && this.find(remembered)) || this.here.find((tab) => tab.url === url && !tab.isPrivate);
-    if (existing) {
-      existing.space = this.space;
-      this.dropForeignView(existing);
-      this.favoriteTabs.set(url, existing.id);
-      this.activate(existing.id);
-    } else this.favoriteTabs.set(url, this.open(url));
+    this.pins.openOrActivate(url);
   }
 
   private openSingle(url: string): void {
@@ -1743,66 +1015,16 @@ export class TabManager {
     liveContents(this.active())?.reload();
   }
 
-  async approveExtensionReload(
-    contents: WebContents,
-  ): Promise<{ current(): boolean; reload(): Promise<boolean> } | null> {
-    const tab = this.tabs.find((item) => liveContents(item) === contents);
-    if (!tab) return null;
-    const navigation = this.navigations.get(tab) ?? 0;
-    const input = tab.activatedAt;
-    const url = contents.getURL();
-    const valid = (reloading = false) =>
-      !contents.isDestroyed() &&
-      liveContents(tab) === contents &&
-      this.tabs.includes(tab) &&
-      contents.getURL() === url &&
-      tab.activatedAt === input &&
-      ((this.navigations.get(tab) ?? 0) === navigation ||
-        (reloading && (this.navigations.get(tab) ?? 0) === navigation + 1));
-    if (!(await this.confirmClose(tab)) || !valid()) return null;
-    let used = false;
-    return {
-      current: () => !used && valid(),
-      reload: () => {
-        if (used || !valid()) return Promise.resolve(false);
-        used = true;
-        this.freezer.unfreeze(tab);
-        return new Promise((resolve) => {
-          let done = false;
-          const finish = (success: boolean) => {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            if (!contents.isDestroyed()) {
-              contents.off('will-prevent-unload', authorize);
-              contents.off('did-finish-load', loaded);
-              contents.off('did-fail-load', failed);
-              contents.off('destroyed', destroyed);
-              this.freezer.maybeFreeze(tab);
-            }
-            resolve(success);
-          };
-          const authorize = (event: Electron.Event) => {
-            if (valid(true)) event.preventDefault();
-          };
-          const loaded = () => finish(valid(true));
-          const failed = (_event: unknown, code: number, _description: string, _url: string, main: boolean) => {
-            if (main && code !== -3) finish(false);
-          };
-          const destroyed = () => finish(false);
-          const timer = setTimeout(() => finish(false), 15_000);
-          contents.prependListener('will-prevent-unload', authorize);
-          contents.on('did-finish-load', loaded);
-          contents.on('did-fail-load', failed);
-          contents.on('destroyed', destroyed);
-          try {
-            contents.reload();
-          } catch {
-            finish(false);
-          }
-        });
+  approveExtensionReload(contents: WebContents): Promise<{ current(): boolean; reload(): Promise<boolean> } | null> {
+    return approveExtensionReload(
+      {
+        tabs: this.tabs,
+        navigations: this.navigations,
+        freezer: this.freezer,
+        confirmClose: (tab) => this.confirmClose(tab),
       },
-    };
+      contents,
+    );
   }
 
   reloadIgnoringCache(): void {
@@ -1810,95 +1032,31 @@ export class TabManager {
   }
 
   activeOverrides(): PageOverrides {
-    return this.active()?.overrides ?? NO_OVERRIDES;
+    return this.emulation.activeOverrides();
   }
 
   updateOverrides(patch: Partial<PageOverrides>): void {
-    const tab = this.active();
-    const contents = liveContents(tab);
-    if (!tab || !contents) return;
-    const previous = tab.overrides;
-    const next = { ...previous, ...patch };
-    if ((Object.keys(next) as (keyof PageOverrides)[]).every((key) => next[key] === previous[key])) return;
-    tab.overrides = next;
-    this.changed();
-    this.applyOverrides(tab, contents)
-      .then(() => {
-        const userAgentChanged = next.userAgent !== previous.userAgent;
-        if (userAgentChanged && tab.overrides === next && !contents.isDestroyed() && contents.getURL() !== '') {
-          contents.reload();
-        }
-      })
-      .catch((error: unknown) => {
-        console.warn('[overrides] could not apply page overrides:', error);
-        if (tab.overrides !== next) return;
-        tab.overrides = previous;
-        this.changed();
-        this.applyOverrides(tab, contents).catch(() => undefined);
-      });
+    this.emulation.updateOverrides(patch);
   }
 
   previewTab(id: TabId | null, url: string): PreviewTab | null {
-    const kind = previewKind(url);
-    if (!id && !kind) return null;
-    const tab = id
-      ? this.find(id)
-      : this.tabs.find(
-          (candidate) => previewKind(candidate.url) === kind && new URL(candidate.url).host === new URL(url).host,
-        );
-    if (tab?.isPrivate || (id && !tab)) return null;
-    return tab ? { id: tab.id, url: tab.url, contents: liveContents(tab) } : { id: null, url, contents: null };
+    return this.reads.previewTab(id, url);
   }
 
-  async readForPreview(contents: WebContents, code: string): Promise<unknown> {
-    const tab = this.tabs.find((candidate) => liveContents(candidate) === contents);
-    if (!tab || contents.isDestroyed()) return null;
-    const wasFrozen = tab.frozen;
-    this.freezer.unfreeze(tab);
-    try {
-      return await contents.executeJavaScriptInIsolatedWorld(PREVIEW_WORLD_ID, [{ code }]);
-    } finally {
-      if (wasFrozen) this.freezer.maybeFreeze(tab);
-    }
+  readForPreview(contents: WebContents, code: string): Promise<unknown> {
+    return this.reads.readForPreview(contents, code);
   }
 
-  async pageText(id: TabId, timeoutMs = 2000): Promise<PageText | null> {
-    const tab = this.find(id);
-    const contents = tab?.view?.webContents;
-    if (!tab || !contents || contents.isDestroyed()) return null;
-    const wasFrozen = tab.frozen;
-    this.freezer.unfreeze(tab);
-    const read = contents
-      .executeJavaScriptInIsolatedWorld(PAGE_TEXT_WORLD_ID, [{ code: PAGE_TEXT_SCRIPT }])
-      .then(parsePageText, () => null);
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
-    const text = await Promise.race([read, timeout]);
-    if (wasFrozen) this.freezer.maybeFreeze(tab);
-    return text;
+  pageText(id: TabId, timeoutMs = 2000): Promise<PageText | null> {
+    return this.reads.pageText(id, timeoutMs);
   }
 
-  async measureActiveStorage(timeoutMs = 500): Promise<StorageUsage | null> {
-    const contents = this.activeContents();
-    if (!contents) return null;
-    const measured = contents
-      .executeJavaScriptInIsolatedWorld(STORAGE_WORLD_ID, [{ code: MEASURE_STORAGE_SCRIPT }])
-      .then(parseStorageUsage, () => null);
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
-    return Promise.race([measured, timeout]);
+  measureActiveStorage(timeoutMs = 500): Promise<StorageUsage | null> {
+    return this.reads.measureActiveStorage(timeoutMs);
   }
 
   refreshRequestRules(): void {
-    for (const tab of this.tabs) {
-      const contents = liveContents(tab);
-      if ((!tab.overrides.requestRules && !tab.agent) || !contents) continue;
-      this.applyOverrides(tab, contents).catch((error: unknown) => {
-        console.warn('[request-rules] could not refresh interception:', error);
-      });
-    }
-  }
-
-  private applyOverrides(tab: Tab, contents: WebContents): Promise<void> {
-    return pushOverrides(tab, contents, this.options.requestRules(), this.options.agentTracing());
+    this.emulation.refreshRequestRules();
   }
 
   toggleTranslation(): void {
@@ -1927,17 +1085,8 @@ export class TabManager {
     this.changed();
   }
 
-  async captureActive(fullPage: boolean): Promise<{ png: Buffer; title: string; url: string } | null> {
-    const tab = this.active();
-    const contents = liveContents(tab);
-    if (!tab || !contents) return null;
-    const { title, url } = tab;
-    try {
-      const png = fullPage ? await captureFullPage(contents) : (await contents.capturePage()).toPNG();
-      return { png, title, url };
-    } finally {
-      if (fullPage) releaseDebugger(tab, contents);
-    }
+  captureActive(fullPage: boolean): Promise<{ png: Buffer; title: string; url: string } | null> {
+    return this.reads.captureActive(fullPage);
   }
 
   stop(): void {
@@ -1945,133 +1094,47 @@ export class TabManager {
   }
 
   syncAgent(): void {
-    for (const tab of this.tabs) this.syncAgentFor(tab, tab.url);
+    this.observation.syncAgent();
   }
 
   observedTabs(): Tab[] {
-    return this.tabs.filter((tab) => tab.agent && liveContents(tab));
+    return this.observation.observedTabs();
   }
 
   observedTab(id: TabId): { tab: Tab; contents: WebContents } | null {
-    const tab = this.find(id);
-    const contents = liveContents(tab);
-    return tab?.agent && contents ? { tab, contents } : null;
+    return this.observation.observedTab(id);
   }
 
   get isPicking(): boolean {
-    return this.picking !== null;
+    return this.picker.isPicking;
   }
 
   cancelPicking(): void {
-    this.picking?.cancel();
+    this.picker.cancelPicking();
   }
 
-  async pickElement(agentOn: boolean): Promise<PickOutcome> {
-    const tab = this.active();
-    const contents = liveContents(tab);
-    if (!tab || !contents) return { status: 'cancelled' };
-    if (!tab.agent) {
-      if (!agentOn && isDevelopmentUrl(tab.url)) return { status: 'agent-off' };
-      return this.pickReference(tab, contents);
-    }
-    this.picking?.cancel();
-    const session = startPicking(contents);
-    this.picking = session;
-    contents.focus();
-    const backendNodeId = await session.result;
-    if (this.picking === session) this.picking = null;
-    const runtime = tab.agent;
-    if (backendNodeId === null || !runtime || contents.isDestroyed()) return { status: 'cancelled' };
-    try {
-      const selection = await captureSelection(contents, backendNodeId, tab);
-      runtime.selections.push(selection);
-      return { status: 'picked', selection };
-    } catch (error) {
-      console.warn(`[picker] could not read the element: ${(error as Error).message}`);
-      return { status: 'failed' };
-    }
+  pickElement(agentOn: boolean): Promise<PickOutcome> {
+    return this.picker.pickElement(agentOn);
   }
 
-  private async pickReference(tab: Tab, contents: WebContents): Promise<PickOutcome> {
-    if (tab.isPrivate || !/^https?:/.test(tab.url)) return { status: 'not-local' };
-    return this.pickOnPage(tab, contents, 'reference', async (backendNodeId) => ({
-      status: 'referenced',
-      tabId: tab.id,
-      reference: await captureReference(contents, backendNodeId, { url: tab.url, title: tab.title }),
-    }));
+  pickPage<T>(read: PageReader<T>): Promise<PagePick<T>> {
+    return this.picker.pickPage(read);
   }
 
-  async pickPage<T>(read: PageReader<T>): Promise<PagePick<T>> {
-    const tab = this.active();
-    const contents = liveContents(tab);
-    if (!tab?.view || !contents) return { status: 'cancelled' };
-    if (tab.isPrivate || !/^https?:/.test(tab.url)) return { status: 'unavailable' };
-    return this.pickOnPage(tab, contents, 'page', async (backendNodeId) => ({
-      status: 'picked',
-      url: tab.url,
-      value: await read(contents, backendNodeId, (tab.view as WebContentsView).getBounds()),
-    }));
+  highlightSelection(selectionId: string): Promise<boolean> {
+    return this.observation.highlightSelection(selectionId);
   }
 
-  // Lets the user pick an element with the page's debugger attached, then reads it while the debugger is still held.
-  private async pickOnPage<R>(
-    tab: Tab,
-    contents: WebContents,
-    what: string,
-    read: (backendNodeId: number) => Promise<R>,
-  ): Promise<R | { status: 'cancelled' | 'failed' }> {
-    this.picking?.cancel();
-    try {
-      attachDebugger(contents);
-    } catch {
-      return { status: 'failed' };
-    }
-    const session = startPicking(contents);
-    this.picking = session;
-    contents.focus();
-    try {
-      const backendNodeId = await session.result;
-      if (backendNodeId === null || contents.isDestroyed()) return { status: 'cancelled' };
-      return await read(backendNodeId);
-    } catch (error) {
-      console.warn(`[picker] could not read the ${what}: ${(error as Error).message}`);
-      return { status: 'failed' };
-    } finally {
-      if (this.picking === session) this.picking = null;
-      if (!contents.isDestroyed()) releaseDebugger(tab, contents);
-    }
-  }
-
-  async highlightSelection(selectionId: string): Promise<boolean> {
-    for (const tab of this.observedTabs()) {
-      const selection = [...(tab.agent?.selections.values() ?? [])].find((item) => item.id === selectionId);
-      const contents = liveContents(tab);
-      if (!selection || !contents) continue;
-      this.activate(tab.id);
-      return highlightSelector(contents, selection.selector);
-    }
-    return false;
-  }
-
-  async setAgentRules(id: TabId, rules: RequestRule[]): Promise<void> {
-    const found = this.observedTab(id);
-    if (!found?.tab.agent) return;
-    found.tab.agent.rules = rules;
-    await this.applyOverrides(found.tab, found.contents);
-    this.changed();
+  setAgentRules(id: TabId, rules: RequestRule[]): Promise<void> {
+    return this.observation.setAgentRules(id, rules);
   }
 
   agentPlaywrightTest(episodeId: string): string | null {
-    const tab = this.active();
-    const episode = tab?.agent?.timeline.episodes.values().find((item) => item.id === episodeId);
-    return tab && episode ? playwrightTest(episode, tab.url) : null;
+    return this.observation.agentPlaywrightTest(episodeId);
   }
 
   markAgentRead(id: TabId): void {
-    const tab = this.find(id);
-    if (!tab) return;
-    tab.agentReadAt = Date.now();
-    this.changed();
+    this.observation.markAgentRead(id);
   }
 
   reloadTab(id: TabId, ignoreCache: boolean): void {
@@ -2081,25 +1144,6 @@ export class TabManager {
     this.freezer.unfreeze(tab);
     if (ignoreCache) contents.reloadIgnoringCache();
     else contents.reload();
-  }
-
-  private traceHeaders(tab: Tab, paused: PausedRequest): HeaderValue[] {
-    if (!tab.agent || !this.options.agentTracing()) return [];
-    if (paused.resourceType !== 'Fetch' && paused.resourceType !== 'XHR') return [];
-    if (!isSameOrigin(paused.request.url, tab.url)) return [];
-    const { traceId, header } = newTraceparent();
-    tab.agent.traceRequest(traceId, paused.networkId ?? paused.requestId);
-    return [{ name: 'traceparent', value: header }];
-  }
-
-  private syncAgentFor(tab: Tab, url: string): void {
-    const contents = liveContents(tab);
-    if (!contents) return;
-    const inScope = this.options.agentScope({ url, isPrivate: tab.isPrivate && !tab.developer });
-    if (inScope === (tab.agent !== null)) return;
-    const done = inScope ? observeTab(tab, contents) : unobserveTab(tab, contents);
-    this.changed();
-    void done.then(() => this.changed());
   }
 
   applyDefaultZoom(): void {
@@ -2132,15 +1176,7 @@ export class TabManager {
   }
 
   applyFreezeSetting(): void {
-    for (const tab of this.tabs) {
-      if (this.options.freezeBackground() && !this.keepsAwake(tab)) this.freezer.maybeFreeze(tab);
-      else this.freezer.unfreeze(tab);
-    }
-    this.changed();
-  }
-
-  private keepsAwake(tab: Tab): boolean {
-    return this.options.keepAwake?.(tab.url) ?? false;
+    this.inactivity.applyFreezeSetting();
   }
 
   toggleDevTools(): void {
@@ -2150,35 +1186,11 @@ export class TabManager {
   }
 
   openDevTools(tab = this.active()): void {
-    const contents = liveContents(tab);
-    if (!tab || !contents) return;
-    if (!tab.devTools) {
-      const tools = new WebContentsView();
-      tab.devTools = tools;
-      contents.setDevToolsWebContents(tools.webContents);
-      const gone = () => {
-        if (tab.devTools === tools) this.devToolsEnded(tab);
-      };
-      tools.webContents.once('destroyed', gone);
-      tools.webContents.on('render-process-gone', gone);
-      tools.webContents.on(
-        'did-finish-load',
-        () => void tools.webContents.executeJavaScript(DOCK_SIDE_HOOK).catch(() => undefined),
-      );
-      tools.webContents.on('console-message', (event) => this.devToolsDockChanged(event.message));
-    }
-    if (tab.devToolsShown) return;
-    tab.devToolsShown = true;
-    contents.openDevTools({ mode: this.placement.devToolsSide, activate: false });
-    this.showDevTools(tab);
-    this.changed();
+    this.devTools.open(tab);
   }
 
   closeDevTools(tab: Tab | undefined = this.active()): void {
-    if (!tab?.devToolsShown) return;
-    liveContents(tab)?.closeDevTools();
-    // A closed frontend stays detached: reopening it shows empty panels, so the next open needs a new view.
-    this.devToolsEnded(tab);
+    this.devTools.close(tab);
   }
 
   inspect(contents: WebContents, x: number, y: number): void {
@@ -2188,31 +1200,11 @@ export class TabManager {
   }
 
   resizeSplit(index: number, x: number): void {
-    const split = this.splitOf(this.activeId);
-    if (!split || !Number.isInteger(index) || index < 0 || index >= split.length - 1 || !Number.isFinite(x)) return;
-    this.splitWeights.set(
-      split,
-      resizeWeights(this.placement.bounds, this.splitWeights.get(split), split.length, index, x),
-    );
-    for (const shown of this.shown) if (shown.view) void this.placement.place(shown, shown.view, true);
-    this.changed('lazy');
+    this.panes.resizeSplit(index, x);
   }
 
   resizeDevTools(position: number): void {
-    const tab = this.active();
-    if (!tab?.devToolsShown || !Number.isFinite(position)) return;
-    const side = this.placement.devToolsSide;
-    this.placement.devToolsSizes[side] = devToolsSizeAt(this.placement.area(tab), side, position);
-    for (const shown of this.shown) if (shown.view) void this.placement.place(shown, shown.view, true);
-    this.changed();
-  }
-
-  private devToolsDockChanged(message: string): void {
-    const side = dockSideFromMessage(message);
-    if (!side || side === this.placement.devToolsSide) return;
-    this.placement.devToolsSide = side;
-    for (const shown of this.shown) if (shown.view) void this.placement.place(shown, shown.view, true);
-    this.changed();
+    this.devTools.resize(this.active(), position);
   }
 
   get devToolsDivider(): ReturnType<PagePlacement['devToolsDivider']> {
@@ -2220,32 +1212,11 @@ export class TabManager {
     return tab && this.isVisible(tab) ? this.placement.devToolsDivider(tab) : null;
   }
 
-  private devToolsEnded(tab: Tab): void {
-    const tools = tab.devTools;
-    if (!tools) return;
-    const wasShown = tab.devToolsShown;
-    tab.devTools = null;
-    tab.devToolsShown = false;
-    if (this.options.window.isDestroyed()) return;
-    this.options.window.contentView.removeChildView(tools);
-    const contents = tools.webContents as WebContents | undefined;
-    if (contents && !contents.isDestroyed()) contents.close();
-    if (!wasShown) return;
-    if (tab.view) void this.placement.place(tab, tab.view, true);
-    this.freezer.maybeFreeze(tab);
-    this.changed();
-  }
-
-  private showDevTools(tab: Tab): void {
-    if (!tab.devTools || !tab.view || !this.shown.includes(tab)) return;
-    void this.placement.place(tab, tab.view, true);
-    this.options.window.contentView.addChildView(tab.devTools);
-  }
-
   selectByIndex(index: number): void {
-    const parents = this.liveParents();
+    const parents = this.groupParents;
     const shown = (tab: Tab) =>
-      !tab.group || ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.collapsedGroups.has(name));
+      !tab.group ||
+      ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.folders.collapsedGroups.has(name));
     const tab = tabForShortcut(this.listOrder().filter(shown), index);
     if (tab) this.activate(tab.id);
   }
@@ -2270,151 +1241,30 @@ export class TabManager {
   }
 
   restore(session: SavedWindow, url?: string, space?: string): void {
-    const ids = this.spaceIds();
-    this.loadGroups(DEFAULT_SPACE_ID, session);
-    for (const [id, saved] of Object.entries(session.spaceGroups ?? {}).slice(0, 50))
-      if (ids.includes(id)) this.loadGroups(id, saved);
-    for (const id of session.seededSpaces ?? []) if (ids.includes(id)) this.seeded.add(id);
-    for (const saved of session.tabs) {
-      const tab = this.createRecord(saved);
-      if (!ids.includes(tab.space)) this.moveToMainSpace(tab);
-      this.tabs.push(tab);
-    }
-    for (const tab of this.tabs) if (tab.openedBy && !this.find(tab.openedBy.id)) tab.openedBy = null;
-    this.restoreSplits(session.splits);
-    const active = session.activeTabId ? this.find(session.activeTabId) : undefined;
-    if (active) {
-      this.activate(active.id);
-    } else {
-      this.open(url, { space });
-    }
-  }
-
-  private restoreSplits(saved: unknown): void {
-    if (!Array.isArray(saved)) return;
-    for (const entry of saved as (Partial<SavedSplit> | null)[]) {
-      if (!Array.isArray(entry?.tabs)) continue;
-      const tabs = [...new Set(entry.tabs)].flatMap((id) => this.find(id) ?? []);
-      if (tabs.length < 2 || tabs.length > MAX_SPLIT_PANES) continue;
-      if (tabs.some((tab) => tab.space !== tabs[0].space || this.splitOf(tab.id))) continue;
-      const split = tabs.map((tab) => tab.id);
-      this.splits.push(split);
-      if (validWeights(entry.weights, split.length)) this.splitWeights.set(split, entry.weights);
-    }
-  }
-
-  private savedSplits(kept: readonly Tab[]): SavedSplit[] {
-    const ids = new Set(kept.map((tab) => tab.id));
-    return this.splits.flatMap((split) => {
-      const tabs = split.filter((id) => ids.has(id));
-      if (tabs.length < 2) return [];
-      const weights = this.splitWeights.get(split);
-      return [{ tabs, ...(weights?.length === tabs.length && { weights }) }];
-    });
+    this.sessions.restore(session, url, space);
   }
 
   importIntoSpace(saved: SavedWindow, space: string, keepLinks = false): void {
-    let state = this.groupStates.get(space);
-    if (!state) this.groupStates.set(space, (state = { collapsed: new Set(), parents: new Map() }));
-    const existing = new Set(
-      groupOrder(this.usedGroups(this.tabs.filter((tab) => tab.space === space)), state.parents),
-    );
-    for (const [name, parent] of parseGroupParents(saved.groupParents))
-      if (!state.parents.has(name) && canNestGroup(state.parents, name, parent)) state.parents.set(name, parent);
-    for (const name of saved.collapsedGroups ?? []) if (!existing.has(name)) state.collapsed.add(name);
-    this.tabs.push(
-      ...saved.tabs.map((tab) => this.createRecord({ ...tab, link: keepLinks ? tab.link : randomUUID(), space })),
-    );
-    this.changed(true);
+    this.sessions.importIntoSpace(saved, space, keepLinks);
   }
 
   replacePins(saved: SavedWindow, space: string): void {
-    const pinned = this.tabs.filter((tab) => tab.space === space && tab.pinnedUrl);
-    const lostActive = pinned.some((tab) => tab.id === this.activeId);
-    this.closeTabs(pinned);
-    if (pinned.some((tab) => tab.id === this.spaceActive.get(space))) this.spaceActive.delete(space);
-    this.importIntoSpace({ ...saved, tabs: saved.tabs.filter((tab) => tab.pinnedUrl) }, space, true);
-    if (lostActive) this.activateFirstOrOpen();
+    this.sessions.replacePins(saved, space);
   }
 
   mirrorState(): MirrorState {
-    const favorites = new Set(this.favoriteTabs.values());
-    const tabs: MirrorTab[] = this.tabs
-      .filter(
-        (tab) => this.mirrors(tab) && !favorites.has(tab.id) && (tab.pinnedUrl !== null || tab.url !== NEW_TAB_URL),
-      )
-      .map((tab) => ({
-        link: tab.link,
-        url: tab.url,
-        title: tab.title,
-        faviconUrl: tab.faviconUrl,
-        pinnedUrl: tab.pinnedUrl,
-        group: tab.group,
-        space: tab.space,
-        inactiveSince: this.isVisible(tab) ? Date.now() : tab.inactiveSince,
-      }));
-    const groupParents = Object.fromEntries(
-      [...this.groupStates].map(([space, state]) => [space, Object.fromEntries(state.parents)]),
-    );
-    return { tabs, groupParents };
+    return this.mirroring.mirrorState();
   }
 
   activityOf(link: string): number | null {
-    const tab = this.tabs.find((item) => item.link === link && this.mirrors(item));
-    if (!tab) return null;
-    return this.isVisible(tab) ? Date.now() : tab.inactiveSince;
+    return this.mirroring.activityOf(link);
   }
 
-  applyMirror({ state, added, removed }: MirrorChange): void {
-    const spaces = this.spaceIds();
-    const byLink = new Map(this.tabs.filter((tab) => this.mirrors(tab)).map((tab) => [tab.link, tab]));
-    let next: TabId | null | undefined;
-    let changed = false;
+  applyMirror(change: MirrorChange): void {
     const visible = this.visibleIds().join();
-    for (const link of removed) {
-      const tab = byLink.get(link);
-      // A copy with unsaved input stays here; closing it elsewhere must not lose what was typed.
-      if (!tab || (tab.edited && liveContents(tab))) continue;
-      if (tab.id === this.activeId) next = this.leaveSplit(tab.id) ?? this.listNeighbor(tab.id);
-      this.dropMirrored(tab);
-      byLink.delete(link);
-      changed = true;
-    }
-    for (const source of state.tabs) {
-      if (!spaces.includes(source.space)) continue;
-      const tab = byLink.get(source.link);
-      if (tab) {
-        changed = this.updateMirrored(tab, source) || changed;
-        continue;
-      }
-      if (!added.has(source.link)) continue;
-      const copy = this.createRecord({ ...source, id: undefined });
-      this.tabs.push(copy);
-      byLink.set(source.link, copy);
-      this.seeded.add(source.space);
-      changed = true;
-    }
-    const slots = this.tabs.flatMap((tab, index) => (this.mirrors(tab) ? [index] : []));
-    const ordered = mirrorOrder(
-      slots.map((slot) => this.tabs[slot]),
-      (tab) => tab.link,
-      state.tabs.map((tab) => tab.link),
-    );
-    slots.forEach((slot, index) => {
-      if (this.tabs[slot] === ordered[index]) return;
-      this.tabs[slot] = ordered[index];
-      changed = true;
-    });
-    for (const [space, parents] of Object.entries(state.groupParents)) {
-      if (
-        !spaces.includes(space) ||
-        JSON.stringify(Object.fromEntries(this.groupParentsOf(space))) === JSON.stringify(parents)
-      )
-        continue;
-      this.setGroupParentsOf(space, parseGroupParents(parents));
-      changed = true;
-    }
-    if (!changed) return;
+    const result = this.mirroring.applyMirror(change, this.activeId);
+    if (!result) return;
+    const { next } = result;
     this.autoReloader.sync();
     const active = this.active();
     if (next !== undefined || !active || active.space !== this.space) {
@@ -2428,166 +1278,46 @@ export class TabManager {
     this.changed(true);
   }
 
-  private mirrors(tab: Tab): boolean {
-    return !tab.isPrivate && !tab.developer;
-  }
-
-  private updateMirrored(tab: Tab, source: MirrorTab): boolean {
-    let changed = false;
-    if (tab.pinnedUrl !== source.pinnedUrl) {
-      tab.pinnedUrl = source.pinnedUrl;
-      if (!tab.pinnedUrl) this.openedPinned.delete(tab.id);
-      changed = true;
-    }
-    if (tab.group !== source.group) {
-      tab.group = source.group;
-      changed = true;
-    }
-    if (tab.space !== source.space) {
-      this.leaveSplit(tab.id);
-      tab.space = source.space;
-      this.seeded.add(source.space);
-      changed = true;
-    }
-    if (!tab.view && tab.url !== source.url) {
-      tab.url = source.url;
-      tab.title = source.title;
-      tab.faviconUrl = source.faviconUrl;
-      tab.history = null;
-      changed = true;
-    }
-    if (source.inactiveSince > tab.inactiveSince && !this.isVisible(tab)) tab.inactiveSince = source.inactiveSince;
-    return changed;
-  }
-
   private dropMirrored(tab: Tab): void {
-    this.leaveSplit(tab.id);
-    this.reanchorOpenedPinned(tab.id);
+    this.panes.leaveSplit(tab.id);
+    this.pins.reanchorOpenedPinned(tab.id);
     this.openedPinned.delete(tab.id);
     this.selected.delete(tab.id);
     if (this.selectionAnchor === tab.id) this.selectionAnchor = null;
     tab.fullScreen = false;
-    if (this.spaceActive.get(tab.space) === tab.id) this.spaceActive.delete(tab.space);
+    this.sessions.forgetActive(tab);
     this.shown = this.shown.filter((item) => item !== tab);
     this.destroyView(tab);
     this.tabs.splice(this.tabs.indexOf(tab), 1);
     this.endMode(modeOf(tab));
   }
 
-  private groupParentsOf(space: string): Map<string, string> {
-    return this.groupStates.get(space)?.parents ?? new Map();
-  }
-
-  private setGroupParentsOf(space: string, parents: Map<string, string>): void {
-    const state = this.groupStates.get(space);
-    if (state) state.parents = parents;
-    else this.groupStates.set(space, { collapsed: new Set(), parents });
-  }
-
   toSavedWindow(only?: string): SavedWindow {
-    const kept = this.tabs.filter((tab) => !tab.isPrivate && (only === undefined || tab.space === only));
-    const groupsOf = (space: string): SavedGroups => {
-      const used = this.usedGroups(kept.filter((tab) => tab.space === space));
-      const state = this.groupStates.get(space);
-      const parents = pruneGroupParents(state?.parents ?? new Map(), used);
-      const names = new Set(groupOrder(used, parents));
-      return {
-        ...(state?.collapsed.size && {
-          collapsedGroups: Array.from(state.collapsed).filter((name) => names.has(name)),
-        }),
-        ...(parents.size && { groupParents: Object.fromEntries(parents) }),
-      };
-    };
-    const active = only === undefined || only === this.space ? this.activeId : this.spaceActive.get(only);
-    const spaceGroups = Object.fromEntries(
-      [...new Set(kept.map((tab) => tab.space))]
-        .filter((space) => space !== DEFAULT_SPACE_ID)
-        .map((space) => [space, groupsOf(space)]),
-    );
-    const seeded = [...this.seeded].filter((id) => id !== DEFAULT_SPACE_ID);
-    const splits = only === undefined ? this.savedSplits(kept) : [];
-    return {
-      activeTabId: kept.some((tab) => tab.id === active) ? active! : (kept[0]?.id ?? null),
-      tabs: kept.map((tab) => ({
-        ...savedTab(tab),
-        link: tab.link,
-        inactiveSince: this.isVisible(tab) ? Date.now() : tab.inactiveSince,
-      })),
-      ...groupsOf(only ?? DEFAULT_SPACE_ID),
-      ...(only === undefined && Object.keys(spaceGroups).length && { spaceGroups }),
-      ...(only === undefined && seeded.length && { seededSpaces: seeded }),
-      ...(splits.length && { splits }),
-    };
+    return this.sessions.toSavedWindow(only);
   }
 
   hasContents(contents: WebContents): boolean {
-    return this.tabs.some((tab) => tab.view?.webContents === contents);
+    return this.extensions.hasContents(contents);
   }
 
   openContents(url: string | null, activate: boolean): WebContents | null {
-    const previous = this.activeId;
-    const id = this.open(url ?? undefined, { activate, isPrivate: false });
-    if (id === previous) return null;
-    const tab = this.find(id);
-    if (tab && activate && previous) tab.openerId = previous;
-    if (tab && previous) tab.openedBy = { id: previous, kind: 'active' };
-    return liveContents(tab) ?? null;
+    return this.extensions.openContents(url, activate);
   }
 
   closeContents(contents: WebContents): boolean {
-    const tab = this.tabs.find((candidate) => candidate.view?.webContents === contents);
-    if (tab) this.close(tab.id);
-    return tab !== undefined;
+    return this.extensions.closeContents(contents);
   }
 
   isActiveContents(contents: WebContents): boolean {
-    return this.activeContents() === contents;
+    return this.extensions.isActiveContents(contents);
   }
 
   extensionControl(contents: WebContents) {
-    const tab = this.tabs.find((candidate) => candidate.view?.webContents === contents);
-    if (!tab) return null;
-    const { id } = tab;
-    return {
-      index: this.here.findIndex((candidate) => candidate.id === id),
-      pinned: tab.pinnedUrl !== null,
-      muted: tab.muted,
-      activate: () => this.activate(id),
-      move: (index: number) => this.move(id, index),
-      duplicate: () => {
-        const copy = this.duplicate(id);
-        return copy ? liveContents(this.find(copy)) : null;
-      },
-      discard: () => this.discard(id),
-      setPinned: (pinned: boolean) => {
-        if ((tab.pinnedUrl !== null) !== pinned) this.togglePin(id);
-      },
-      setMuted: (muted: boolean) => {
-        if (tab.muted !== muted) this.toggleMute(id);
-      },
-      group: tab.group,
-      setGroup: (value: string | null) => {
-        const name = value === null ? null : tabGroupName(value);
-        if (value !== null && !name) return false;
-        if (name && !this.hasGroup(name) && this.groupView().length >= MAX_TAB_GROUPS) return false;
-        if (tab.group === name) return true;
-        tab.group = name;
-        if (name) this.expandGroup(name);
-        this.changed(true);
-        return true;
-      },
-    };
+    return this.extensions.extensionControl(contents);
   }
 
   extensionGroups() {
-    return {
-      list: () => this.groupView(),
-      newName: (base: string) => this.newGroupName(base),
-      rename: (name: string, next: string) => name === next || this.renameGroup(name, next),
-      setCollapsed: (name: string, collapsed: boolean) => {
-        if (this.collapsedGroups.has(name) !== collapsed) this.toggleGroup(name);
-      },
-    };
+    return this.extensions.extensionGroups();
   }
 
   suggestionTabs(): { id: TabId; title: string; url: string }[] {
@@ -2638,7 +1368,7 @@ export class TabManager {
   openChatLink(url: string): void {
     const tab = this.active();
     const switchesMode = tab && modeOf(tab) === 'normal' && this.opensInDeveloper(url);
-    if (tab && !switchesMode && this.peeksLinks(tab)) this.options.onPeek(url, tab.isPrivate, tab.developer);
+    if (tab && !switchesMode && this.pins.peeksLinks(tab)) this.options.onPeek(url, tab.isPrivate, tab.developer);
     else this.openInActiveMode(url);
   }
 
@@ -2660,17 +1390,11 @@ export class TabManager {
   }
 
   activeSession(): Session {
-    const tab = this.active();
-    return this.sessionFor({
-      isPrivate: tab?.isPrivate ?? this.options.privateWindow,
-      developer: tab?.developer ?? this.options.developerWindow ?? false,
-      space: tab?.space ?? this.space,
-    });
+    return this.sessions.activeSession();
   }
 
   tabSession(id: TabId): Session | null {
-    const tab = this.find(id);
-    return tab ? this.sessionFor(tab) : null;
+    return this.sessions.tabSession(id);
   }
 
   async setMode(id: TabId, mode: TabMode, target?: string): Promise<boolean> {
@@ -2705,12 +1429,12 @@ export class TabManager {
     const tab = this.tabs[index];
     if (!tab || this.tabs.length < 2) return null;
     const position = this.here.indexOf(tab);
-    const partner = this.leaveSplit(id);
+    const partner = this.panes.leaveSplit(id);
     this.shown = this.shown.filter((item) => item !== tab);
     tab.fullScreen = false;
     this.selected.delete(id);
     if (this.selectionAnchor === id) this.selectionAnchor = null;
-    this.reanchorOpenedPinned(id);
+    this.pins.reanchorOpenedPinned(id);
     this.openedPinned.delete(id);
     this.tabs.splice(index, 1);
     this.freezer.unfreeze(tab);
@@ -2738,7 +1462,7 @@ export class TabManager {
     tab.link = randomUUID();
     tab.space = this.space;
     this.insertAfterActive(tab);
-    this.dropForeignView(tab);
+    this.sessions.dropForeignView(tab);
     if (tab.view) this.attachListeners(tab, tab.view);
     this.autoReloader.sync();
     this.activate(tab.id);
@@ -2796,24 +1520,9 @@ export class TabManager {
   createPageView(isPrivate: boolean, developer = false, space = this.space): WebContentsView {
     return createPageView(
       this.options.pagePreload,
-      this.sessionFor({ isPrivate, developer, space }),
+      this.sessions.sessionFor({ isPrivate, developer, space }),
       this.options.darkStart?.() ?? false,
     );
-  }
-
-  private openDevToolsWhenReady(tab: Tab, view: WebContentsView): void {
-    tab.devToolsOnLoad = false;
-    const open = () => {
-      if (tab.view === view) this.openDevTools(tab);
-    };
-    if (view.webContents.getURL()) setImmediate(open);
-    else view.webContents.once('dom-ready', open);
-  }
-
-  private sessionFor({ isPrivate, developer, space }: Pick<Tab, 'isPrivate' | 'developer' | 'space'>): Session {
-    if (developer) return this.options.developerSession ?? this.options.privateSession;
-    if (isPrivate) return this.options.privateSession;
-    return this.options.spaceSession?.(space) ?? this.options.session;
   }
 
   adoptView(
@@ -2844,7 +1553,7 @@ export class TabManager {
     tab.visitId = page.isPrivate ? null : this.options.onVisit(page.url, page.title, tab.space);
     this.insertAfterActive(tab);
     this.mount(tab, view);
-    this.dropForeignView(tab);
+    this.sessions.dropForeignView(tab);
     this.activate(tab.id);
     return tab.id;
   }
@@ -2866,8 +1575,8 @@ export class TabManager {
     if (tab.muted) view.webContents.setAudioMuted(true);
     tab.view = view;
     this.attachListeners(tab, view);
-    if (tab.devToolsOnLoad) this.openDevToolsWhenReady(tab, view);
-    this.syncAgentFor(tab, tab.url);
+    if (tab.devToolsOnLoad) this.devTools.openWhenReady(tab, view);
+    this.observation.syncAgentFor(tab, tab.url);
     return this.placement.place(tab, view);
   }
 
@@ -2918,72 +1627,12 @@ export class TabManager {
     this.changed();
   }
 
-  private updateDeviceMetrics(tab: Tab, emulation: Emulation): void {
-    if (emulation === tab.emulation) return;
-    tab.emulation = emulation;
-    if (tab.view) void this.placement.place(tab, tab.view, true);
-    this.changed();
-  }
-
-  private setEmulation(tab: Tab, emulation: Emulation | null): void {
-    const wasEmulated = tab.emulation !== null;
-    tab.emulation = emulation;
-    const view = tab.view;
-    if (view) {
-      const applied = emulation ? this.placement.place(tab, view) : this.placement.clearDevice(tab, view);
-      void (applied ?? Promise.resolve()).then(async () => {
-        const contents = view.webContents;
-        if (hasOverrides(tab.overrides) && tab.view === view && !contents.isDestroyed()) {
-          await this.applyOverrides(tab, contents).catch((error: unknown) => {
-            console.warn('[overrides] could not restore page overrides:', error);
-          });
-        }
-        if (wasEmulated !== (emulation !== null) && !contents.isDestroyed() && contents.getURL() !== '') {
-          contents.reload();
-        }
-      });
-    }
-    this.changed();
-  }
-
   // Pages can repaint without navigating when the theme changes; hidden tabs are sampled again once activated.
   refreshPageColors(): void {
     for (const tab of this.tabs) {
       if (tab.id !== this.activeId) tab.pageColor = null;
-      else if (tab.view) this.samplePageColor(tab, tab.view);
+      else if (tab.view) this.colors.samplePageColor(tab, tab.view);
     }
-  }
-
-  private samplePageColor(tab: Tab, view: WebContentsView): void {
-    for (const delay of PAGE_COLOR_DELAYS_MS) this.samplePageColorAfter(tab, view, delay);
-  }
-
-  private samplePageColorAfter(tab: Tab, view: WebContentsView, delay: number): void {
-    setTimeout(() => void this.capturePageColor(tab, view), delay);
-  }
-
-  private async capturePageColor(tab: Tab, view: WebContentsView): Promise<void> {
-    const color = await this.readPageColor(tab, view);
-    if (color !== undefined) this.setPageColor(tab, color);
-  }
-
-  private async readPageColor(tab: Tab, view: WebContentsView): Promise<string | null | undefined> {
-    const contents = view.webContents;
-    if (tab.view !== view || contents.isDestroyed() || tab.url === NEW_TAB_URL) return undefined;
-    const { width } = this.placement.bounds;
-    if (width <= 0) return undefined;
-    const image = await contents.capturePage({ x: 0, y: 0, width, height: 4 }).catch(() => null);
-    if (!image || image.isEmpty() || tab.view !== view) return undefined;
-    const size = image.getSize();
-    const bitmap = image.toBitmap();
-    const scale = Math.sqrt(bitmap.length / 4 / (size.width * size.height)) || 1;
-    return edgeColor(bitmap, Math.round(size.width * scale), Math.round(size.height * scale));
-  }
-
-  private setPageColor(tab: Tab, color: string | null): void {
-    if (color === tab.pageColor) return;
-    tab.pageColor = color;
-    this.changed('lazy');
   }
 
   private attachListeners(tab: Tab, view: WebContentsView): void {
@@ -3020,19 +1669,13 @@ export class TabManager {
       changed: (...args) => manager.changed(...args),
       close: (...args) => manager.close(...args),
       destroyView: (...args) => manager.destroyView(...args),
-      devToolsEnded: (...args) => manager.devToolsEnded(...args),
+      devToolsEnded: (tab) => this.devTools.ended(tab),
       find: (...args) => manager.find(...args),
       get freezer() {
         return manager.freezer;
       },
-      keepsPinnedHome: (...args) => manager.keepsPinnedHome(...args),
-      leavePinned: (...args) => manager.leavePinned(...args),
-      get media() {
-        return manager.media;
-      },
-      set media(value) {
-        manager.media = value;
-      },
+      pins: this.pins,
+      playback: this.playback,
       get navigations() {
         return manager.navigations;
       },
@@ -3042,16 +1685,12 @@ export class TabManager {
         return manager.options;
       },
       pageBackground: (...args) => manager.pageBackground(...args),
-      peeksFromFavorite: (...args) => manager.peeksFromFavorite(...args),
-      peeksLinks: (...args) => manager.peeksLinks(...args),
       get placement() {
         return manager.placement;
       },
-      readPageColor: (...args) => manager.readPageColor(...args),
-      refreshMedia: (...args) => manager.refreshMedia(...args),
+      colors: this.colors,
       routeAppNavigation: (...args) => manager.routeAppNavigation(...args),
-      runInternalNavigation: (...args) => manager.runInternalNavigation(...args),
-      samplePageColor: (...args) => manager.samplePageColor(...args),
+      reopenClosed: (id) => this.reopenClosed(id),
       get searchFocusPending() {
         return manager.searchFocusPending;
       },
@@ -3061,67 +1700,18 @@ export class TabManager {
       set selectionAnchor(value) {
         manager.selectionAnchor = value;
       },
-      setPageColor: (...args) => manager.setPageColor(...args),
       showVisible: (...args) => manager.showVisible(...args),
       get shown() {
         return manager.shown;
       },
-      syncAgentFor: (...args) => manager.syncAgentFor(...args),
+      observation: this.observation,
       syncNewTabMarkColor: (...args) => manager.syncNewTabMarkColor(...args),
-      traceHeaders: (...args) => manager.traceHeaders(...args),
       get translation() {
         return manager.translation;
       },
       zoomView: (...args) => manager.zoomView(...args),
     };
     return this.listeners;
-  }
-  private runInternalNavigation(tab: Tab, contents: WebContents, navigation: InternalNavigation): void {
-    switch (navigation.type) {
-      case 'proceed-threat': {
-        const url = this.options.threatGuard?.proceed(contents, navigation.token, contents.getURL());
-        if (url) void contents.loadURL(url);
-        return;
-      }
-      case 'proceed-http': {
-        const http = this.options.onProceedHttp(navigation.token, contents.getURL());
-        if (!http) return;
-        tab.upgrade = null;
-        void contents.loadURL(http);
-        return;
-      }
-      case 'proceed-certificate':
-        if (this.options.onCertificateProceed(navigation.token, contents.getURL())) contents.reload();
-        return;
-      case 'page-command':
-        this.options.onPageCommand(navigation.page, navigation.name, navigation.params, contents);
-        return;
-      case 'history-delete':
-        this.options.onHistoryDelete(navigation.id, tab.space);
-        contents.reload();
-        return;
-      case 'archive-restore':
-        this.reopenClosed(navigation.id);
-        contents.reload();
-        return;
-      case 'history-clear':
-        this.options.onHistoryClear(tab.space);
-        void contents.loadURL(HISTORY_URL);
-        return;
-      case 'new-tab-search':
-        this.options.onNewTabSearch(navigation.query, navigation.engine);
-        return;
-      case 'new-tab-repo':
-        this.options.onRepoPrompt(navigation.action);
-        if (navigation.action === 'star') void contents.loadURL(REPO_URL);
-        else contents.reload();
-        return;
-      case 'new-tab-default-browser':
-        void this.options.onDefaultBrowserCard(navigation.action).then(() => {
-          if (!contents.isDestroyed()) contents.reload();
-        });
-        return;
-    }
   }
 
   private destroyView(tab: Tab): void {
@@ -3130,7 +1720,7 @@ export class TabManager {
     if (!view) return;
     this.shown = this.shown.filter((item) => item !== tab);
     tab.fullScreen = false;
-    if (this.media?.tabId === tab.id) this.media = null;
+    this.playback.forget(tab.id);
     tab.detachListeners?.();
     tab.detachListeners = null;
     this.options.onHtmlFullScreenChange();
@@ -3145,52 +1735,9 @@ export class TabManager {
     tab.agent = null;
     this.translation.reset(tab);
     this.options.window.contentView.removeChildView(view);
-    const tools = tab.devTools;
-    tab.devTools = null;
-    tab.devToolsShown = false;
-    if (tools) {
-      this.options.window.contentView.removeChildView(tools);
-      const toolsContents = tools.webContents as WebContents | undefined;
-      if (toolsContents && !toolsContents.isDestroyed()) toolsContents.close();
-    }
+    this.devTools.destroy(tab);
     const contents = view.webContents as WebContents | undefined;
     if (contents && !contents.isDestroyed()) contents.close();
-  }
-
-  private snapshot(tab: Tab): TabSnapshot {
-    const history = liveContents(tab)?.navigationHistory;
-    return {
-      id: tab.id,
-      title: tab.title,
-      url: tab.url,
-      faviconUrl: tab.faviconUrl,
-      pageColor: tab.pageColor,
-      live: tab.view !== null,
-      frozen: tab.frozen,
-      loading: tab.loading,
-      loadingSince: tab.loadingSince,
-      pinned: tab.pinnedUrl !== null,
-      group: tab.group,
-      isPrivate: tab.isPrivate,
-      developer: tab.developer,
-      bookmarked: this.options.isBookmarked(tab.url, tab.space),
-      dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : this.options.siteDark?.(tab.url),
-      security: tab.failed ? 'local' : securityState(tab.url, this.options.hasCertificateException(tab.url)),
-      blockedPopups: tab.blockedPopups.length,
-      prompt: this.options.sitePrompt?.(liveContents(tab)) ?? null,
-      overrides: tab.overrides,
-      translation: { status: tab.translation, available: this.translation.available(tab) },
-      autoReloadSeconds: tab.autoReload?.seconds ?? null,
-      audible: liveContents(tab)?.isCurrentlyAudible() ?? false,
-      muted: tab.muted,
-      unread: tab.view !== null && (tab.unread ?? 0) > 0,
-      canGoBack: history?.canGoBack() ?? false,
-      canGoForward: history?.canGoForward() ?? false,
-      agentObserved: tab.agent !== null,
-      agentReadAt: tab.agentReadAt,
-      agentEpisode: episodePreview(tab.agent?.timeline.latestEpisode ?? null),
-      agentRules: tab.agent?.rules.length ?? 0,
-    };
   }
 
   private active(): Tab | undefined {
@@ -3213,21 +1760,5 @@ export class TabManager {
 
   private changed(persist: PersistChange = false): void {
     this.options.onChange(persist);
-  }
-}
-
-function isSameOrigin(url: string, pageUrl: string): boolean {
-  try {
-    return new URL(url).origin === new URL(pageUrl).origin;
-  } catch {
-    return false;
-  }
-}
-
-function isDevelopmentUrl(url: string): boolean {
-  try {
-    return isDevelopmentHost(new URL(url).hostname);
-  } catch {
-    return false;
   }
 }

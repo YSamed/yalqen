@@ -447,7 +447,7 @@ Bu bulgular statik okumayla başladı ve 2026-12-04 tarihinde ölçüldü. "Hipo
 | Fikir | Küçük `data:` katmanlarını (ipucu, gezinti ipucu, sayfa bildirimi) tek görünümde birleştirmek veya boşta kapatmak |
 | Risk | Katmanlar sayfa görünümlerinin üstünde çizilmek zorunda. Bu yüzden ayrı görünümdür. |
 | Ölçüm | Açılıştan sonra 7 süreç, ~751 MB çalışma kümesi. Her `data:` katmanı ayrı bir süreçtir (~16 MB footprint). İpucu gösterimi: sıcak görünümle ~7 ms, yeni görünümle ~65 ms. |
-| Sonuç | İpucu, gezinti ipucu, sayfa bildirimi ve üzerine gelme önizlemesi gizlendikten 60 sn sonra kapanır (`overlay-view.ts` → `closeWhenIdle`). Sonraki gösterim yeni görünüm yükler. `test/runtime/tooltips.mjs` sürecin kapandığını ve ipucunun yeniden açıldığını doğrular. Üzerine gelme önizlemesi boşta kapanırken `hide()` çağırmaz, bu yüzden `begin()` ile başlamış bir bilet geçerli kalır. Tek görünümde birleştirme seçilmedi: katmanların boyut ve konum mantığı farklıdır. |
+| Sonuç | İpucu, gezinti ipucu, sayfa bildirimi ve üzerine gelme önizlemesi gizlendikten 60 sn sonra kapanır (`overlay-view.ts` → `closeWhenIdle`). Sonraki gösterim yeni görünüm yükler. `test/runtime/window/tooltips.mjs` sürecin kapandığını ve ipucunun yeniden açıldığını doğrular. Üzerine gelme önizlemesi boşta kapanırken `hide()` çağırmaz, bu yüzden `begin()` ile başlamış bir bilet geçerli kalır. Tek görünümde birleştirme seçilmedi: katmanların boyut ve konum mantığı farklıdır. |
 | Risk (kalan) | 60 sn'den uzun aradan sonraki ilk ipucu ~60 ms geç görünür. Komut çubuğu ön ısıtması (~93 MB) ve yedek renderer bu değişikliğin dışındadır. |
 | Durum | Uygulandı |
 
@@ -761,7 +761,7 @@ Arka plandaki sekme 10 sn boşta kalınca dondurulur (CPU durur, bellek kalır),
 - **Ne değişti:** Sabitlenmiş sekmeler yine dondurulmaz ve 30 dk zamanlayıcısıyla atılmaz. Bellek baskısında (`pressureVictim`) artık atılabilirler, ama yalnızca boşaltılacak başka sabitlenmemiş sekme kalmadığında; aralarında en uzun süredir bakılmayan önce gider. Firefox'un sekme boşaltıcısı da sabitlenmişleri en sona bırakır.
 - **Uyanık tutulan siteler:** Ayarlarda `keepAwakeSites` listesi. Listedeki bir sitenin (aynı kayıtlı alan adı, ör. `mail.example.com` ve `example.com`) sekmeleri hiç dondurulmaz, ne zamanlayıcıyla ne bellek baskısında atılır. Adres çubuğundaki site menüsünden "Bu site arka planda çalışmaya devam etsin" ile açılıp kapanır; Ayarlar > Siteler'de görünür ve kapatılabilir. Liste değişince açık pencerelerde hemen uygulanır. Gizli ve geliştirici pencerelerinde menüde yoktur.
 - **Bedel:** Bellek azaldığında sabitlenmiş bir sekme boşaltılırsa, tıklanınca yeniden yüklenir ve o sırada bildirim alamaz. Bunu istemeyen siteyi listeye ekler.
-- **Testler:** `memory-saver.test.mjs` (sıra ve liste), `keep-awake.test.mjs` (site eşleşmesi), `tab-freezer.test.mjs`, `site-info.test.mjs`, gerçek Chromium sekmeleriyle `test/runtime/keep-awake.mjs`.
+- **Testler:** `memory-saver.test.mjs` (sıra ve liste), `keep-awake.test.mjs` (site eşleşmesi), `tab-freezer.test.mjs`, `site-info.test.mjs`, gerçek Chromium sekmeleriyle `test/runtime/tabs/keep-awake.mjs`.
 
 #### CI: `page-files.mjs` takılması
 
@@ -800,7 +800,7 @@ Linux CI'da `page-files.mjs` iki kez 30 sn sınırına takıldı. Yükte 8 kopya
 | Alan | Değer |
 | --- | --- |
 | Değişiklik | Chromium'un `KillSpareRenderOnMemoryPressure` özelliği açıldı: bellek uyarısı gelince bekleyen yedek oluşturucu (~60 MB) kapanır; Chromium bellek düşükken zaten yenisini açmaz. macOS ve Windows'ta uyarıyı Chromium kendisi üretir. Linux'ta Chromium belleği izlemediği için Yalqen 15 sn'de bir kullanılabilir belleği okur ve her daralmada (`normal`→`uyarı`→`kritik`) arayüz sayfası üzerinden `Memory.simulatePressureNotification` gönderir (`app/memory-pressure-relay.ts`). Komut çubuğu ön ısıtması değişmedi. |
-| Doğrulama | Gerçek Chromium ile `test/runtime/spare-renderer.mjs`: sayfa + yedek = 2 oluşturucu, uyarıdan sonra 1. Özellik kapalıyken yedek kalıyor. Birim testi uyarının yalnız daralmada ve bir kez gittiğini sınar. |
+| Doğrulama | Gerçek Chromium ile `test/runtime/app/spare-renderer.mjs`: sayfa + yedek = 2 oluşturucu, uyarıdan sonra 1. Özellik kapalıyken yedek kalıyor. Birim testi uyarının yalnız daralmada ve bir kez gittiğini sınar. |
 | Bedel | Bellek azken açılan yeni sayfa yedek süreç olmadan, biraz daha geç açılır. Linux'ta uyarı tüm süreçlere gider, onlar da önbelleklerini boşaltır (macOS ve Windows'ta Chromium zaten böyle yapıyor). |
 | Durum | Uygulandı (Samed'in seçimi) |
 
@@ -845,7 +845,7 @@ Denenip alınmayanlar (yerel, çok çöp üreten bir sayfa; çöp toplandıktan 
 | Kanıt | Arka plandaki sekme 10 sn sonra `Page.setWebLifecycleState` ile dondurulur. Gizli bir sayfada V8 çöpü kendiliğinden ~20-30 sn sonra toplar; donmuş sayfada da sonunda topluyor, ama o zamana kadar çöp bellekte kalıyor. |
 | Değişiklik | Dondurma bittikten sonra aynı hata ayıklama oturumundan `HeapProfiler.collectGarbage` gönderilir, sonra oturum bırakılır. Sekme bu arada geri açıldıysa gönderilmez. |
 | Ölçüm | Çok çöp üreten 8 yerel sayfa, toplam PSS: 15. sn'de 1859 → 1021 MB, 20. sn'de 1726 → 1020 MB; 30. sn'den sonra ikisi de ~870 MB. Tek sayfada 261 → 79 MB, eskiden ~30. sn'de, şimdi dondurulduğu anda. Kalıcı bellek değişmez; değişen, çöpün ~15-20 sn erken bırakılması. |
-| Test | `test/runtime/freeze-garbage.mjs`: değişiklik olmadan düşer (27 MB → 27 MB), değişiklikle geçer (27 MB → 1 MB). |
+| Test | `test/runtime/tabs/freeze-garbage.mjs`: değişiklik olmadan düşer (27 MB → 27 MB), değişiklikle geçer (27 MB → 1 MB). |
 
 #### Ele alınmayanlar
 

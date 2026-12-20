@@ -9,6 +9,8 @@ export class TransientOverlay {
   private idle: NodeJS.Timeout | null = null;
   private timer: NodeJS.Timeout | null = null;
   private shown = false;
+  private running = false;
+  private next: unknown = null;
 
   constructor(
     private readonly window: BaseWindow,
@@ -18,18 +20,29 @@ export class TransientOverlay {
     private readonly createView: () => WebContentsView = () => createOverlayView(),
   ) {}
 
-  show(bounds: Rectangle, argument: unknown): void {
-    const view = this.ensureView();
-    view.setBounds(bounds);
-    this.window.contentView.addChildView(view);
-    this.shown = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.hide(), this.visibleMs + 50);
+  show(bounds: Rectangle, argument: unknown, visibleMs = this.visibleMs): void {
+    const view = this.place(bounds);
+    this.next = null;
+    this.timer = setTimeout(() => this.hide(), visibleMs + 50);
     void this.loaded.then(() => {
       if (this.shown && this.view === view && !view.webContents.isDestroyed()) {
         void view.webContents.executeJavaScript(`window.show(${JSON.stringify(argument)})`).catch(() => {});
       }
     });
+  }
+
+  /** Stays until the next show(). Calls that come faster than the page draws skip to the latest. */
+  hold(bounds: Rectangle, argument: unknown): void {
+    if (!this.shown || this.timer) this.place(bounds);
+    this.next = argument;
+    void this.runNext();
+  }
+
+  /** Loads the page ahead of a likely hold(), which would otherwise miss its first frames. */
+  warm(): void {
+    if (this.shown) return;
+    this.ensureView();
+    this.idle = closeWhenIdle(this.idle, () => this.destroy());
   }
 
   destroy(): void {
@@ -38,6 +51,28 @@ export class TransientOverlay {
     this.idle = null;
     if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
     this.view = null;
+  }
+
+  private place(bounds: Rectangle): WebContentsView {
+    const view = this.ensureView();
+    view.setBounds(bounds);
+    this.window.contentView.addChildView(view);
+    this.shown = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    return view;
+  }
+
+  private async runNext(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    await this.loaded;
+    while (this.next !== null && this.shown && this.view && !this.view.webContents.isDestroyed()) {
+      const argument = this.next;
+      this.next = null;
+      await this.view.webContents.executeJavaScript(`window.show(${JSON.stringify(argument)})`).catch(() => {});
+    }
+    this.running = false;
   }
 
   private hide(): void {

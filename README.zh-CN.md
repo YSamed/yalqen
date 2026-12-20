@@ -22,7 +22,7 @@
 
 <p align="center">
   <sub>
-    <a href="docs/README.zh-CN.md">文档</a> · <a href=".github/CONTRIBUTING.md">参与贡献</a> · <a href="apps/browser/CHANGELOG.md">更新日志</a><br>
+    <a href="docs/README.zh-CN.md">文档</a> · <a href="docs/architecture.md">项目结构</a> · <a href=".github/CONTRIBUTING.md">参与贡献</a> · <a href="apps/browser/CHANGELOG.md">更新日志</a><br>
     <a href="README.md">English</a> · <a href="README.tr.md">Türkçe</a>
   </sub>
 </p>

@@ -4,7 +4,7 @@ import { NEW_TAB_URL, PageChannel } from '../../shared/types.js';
 import { unreadCount } from '../../shared/unread.js';
 import { withoutHash } from '../address-bar/url.js';
 import { NO_OVERRIDES } from '../devtools/page-overrides.js';
-import { type PausedRequest } from '../devtools/request-rules.js';
+import type { PausedRequest } from '../devtools/request-rules.js';
 import { isSameVisit } from '../library/history.js';
 import { describeError, ERR_ABORTED, errorPageScript, isCertificateError, isProxyError } from '../pages/error-page.js';
 import { internalNavigation, isAllowedFrom } from '../pages/internal-navigation.js';
@@ -16,6 +16,12 @@ import { isActivation, mayOpenWindow, opensInPlace, opensPeek, recordBlocked } f
 import { answerPausedRequest, needsDebugger, rulesFor } from './tab-overrides.js';
 import { pageWebPreferences } from './page-view.js';
 import { captureHistory, liveContents, type Tab } from './tab.js';
+import type { TabManagerOptions } from './tab-manager-options.js';
+import type { TabMedia } from './tab-media.js';
+import type { PageColorSampler } from './page-color-sampler.js';
+import { runInternalNavigation } from './tab-navigation.js';
+import type { TabPins } from './tab-pins.js';
+import type { TabObservation } from './tab-observation.js';
 import type { TabManager } from './tabs.js';
 
 export type Listen = WebContents['on'];
@@ -41,33 +47,26 @@ export interface TabListenerContext {
   readonly changed: TabManager['changed'];
   readonly close: TabManager['close'];
   readonly destroyView: TabManager['destroyView'];
-  readonly devToolsEnded: TabManager['devToolsEnded'];
+  devToolsEnded(tab: Tab): void;
   readonly find: TabManager['find'];
   readonly freezer: TabManager['freezer'];
-  readonly keepsPinnedHome: TabManager['keepsPinnedHome'];
-  readonly leavePinned: TabManager['leavePinned'];
-  media: TabManager['media'];
+  readonly pins: Pick<TabPins, 'keepsPinnedHome' | 'leavePinned' | 'peeksFromFavorite' | 'peeksLinks'>;
+  readonly playback: TabMedia;
+  readonly colors: PageColorSampler;
   readonly navigations: TabManager['navigations'];
   readonly open: TabManager['open'];
   readonly openChild: TabManager['openChild'];
-  readonly options: TabManager['options'];
+  readonly options: TabManagerOptions;
   readonly pageBackground: TabManager['pageBackground'];
-  readonly peeksFromFavorite: TabManager['peeksFromFavorite'];
-  readonly peeksLinks: TabManager['peeksLinks'];
   readonly placement: TabManager['placement'];
-  readonly readPageColor: TabManager['readPageColor'];
-  readonly refreshMedia: TabManager['refreshMedia'];
   readonly routeAppNavigation: TabManager['routeAppNavigation'];
-  readonly runInternalNavigation: TabManager['runInternalNavigation'];
-  readonly samplePageColor: TabManager['samplePageColor'];
+  reopenClosed(id: string): void;
   readonly searchFocusPending: TabManager['searchFocusPending'];
   selectionAnchor: TabManager['selectionAnchor'];
-  readonly setPageColor: TabManager['setPageColor'];
   readonly showVisible: TabManager['showVisible'];
   readonly shown: TabManager['shown'];
-  readonly syncAgentFor: TabManager['syncAgentFor'];
+  readonly observation: Pick<TabObservation, 'syncAgentFor' | 'traceHeaders'>;
   readonly syncNewTabMarkColor: TabManager['syncNewTabMarkColor'];
-  readonly traceHeaders: TabManager['traceHeaders'];
   readonly translation: TabManager['translation'];
   readonly zoomView: TabManager['zoomView'];
 }
@@ -100,11 +99,11 @@ function scrollColorSampler(c: TabListenerContext, tab: Tab, view: WebContentsVi
     }
     capturing = true;
     lastCapture = Date.now();
-    void c
+    void c.colors
       .readPageColor(tab, view)
       .then((color) => {
         if (color === undefined) return;
-        if (settled || color === candidate) c.setPageColor(tab, color);
+        if (settled || color === candidate) c.colors.setPageColor(tab, color);
         candidate = color === tab.pageColor ? undefined : color;
       })
       .finally(() => (capturing = false));
@@ -143,11 +142,11 @@ function listenForInput(c: TabListenerContext, tab: Tab, view: WebContentsView, 
   };
   listen('focus', activatePane);
 
-  listen('ipc-message', (event, channel, direction) => {
+  listen('ipc-message', (event, channel, distance) => {
     // A pane that already holds focus fires no focus event, so a press must activate it too.
     if (channel === PageChannel.pointerDown) return activatePane();
     if (channel !== PageChannel.swipe || event.senderFrame !== contents.mainFrame || tab.id !== c.activeId) return;
-    if (direction === 'back' || direction === 'forward') c.options.onPageSwipe(direction);
+    if (typeof distance === 'number' && Number.isFinite(distance)) c.options.onPageSwipe(distance);
   });
 
   listen('zoom-changed', (_event, direction) => c.zoomView(tab, view, direction === 'in' ? 1 : -1));
@@ -211,13 +210,13 @@ function listenForWindowRequests(c: TabListenerContext, tab: Tab, contents: WebC
       event.preventDefault();
       return;
     }
-    if (c.keepsPinnedHome(tab, event.url)) {
+    if (c.pins.keepsPinnedHome(tab, event.url)) {
       event.preventDefault();
-      c.leavePinned(tab, event.url);
+      c.pins.leavePinned(tab, event.url);
       return;
     }
     // Only a click peeks: a favorite that sends itself to a login page must load it in place.
-    if (mayOpenWindow(tab.activatedAt, Date.now(), false) && c.peeksFromFavorite(tab, event.url)) {
+    if (mayOpenWindow(tab.activatedAt, Date.now(), false) && c.pins.peeksFromFavorite(tab, event.url)) {
       event.preventDefault();
       c.options.onPeek(event.url, tab.isPrivate, tab.developer);
       return;
@@ -225,7 +224,8 @@ function listenForWindowRequests(c: TabListenerContext, tab: Tab, contents: WebC
     const navigation = internalNavigation(event.url);
     if (navigation) {
       event.preventDefault();
-      if (isAllowedFrom(navigation, contents.getURL())) c.runInternalNavigation(tab, contents, navigation);
+      if (isAllowedFrom(navigation, contents.getURL()))
+        runInternalNavigation(c.options, c.reopenClosed, tab, contents, navigation);
       return;
     }
     const upgraded = c.options.upgradeHttp(event.url);
@@ -266,7 +266,7 @@ export function answerWindowOpen(
     const leavesHome =
       disposition === 'foreground-tab' &&
       features === '' &&
-      ((c.keepsPinnedHome(tab, url) && c.peeksLinks(tab)) || c.peeksFromFavorite(tab, url));
+      ((c.pins.keepsPinnedHome(tab, url) && c.pins.peeksLinks(tab)) || c.pins.peeksFromFavorite(tab, url));
     if (opensPeek(disposition, features, url) || leavesHome) {
       c.options.onPeek(url, tab.isPrivate, tab.developer);
       return { action: 'deny' };
@@ -302,7 +302,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
   });
   listen('page-title-updated', (_event, title) => {
     if (tab.url === contents.getURL()) c.options.onVisitTitle(tab.visitId, title, tab.visitSpace);
-    if (c.media?.tabId === tab.id) void c.refreshMedia(tab.id);
+    void c.playback.refreshIfCurrent(tab.id);
     const unread = unreadCount(contents.getURL(), title, tab.unread);
     if (tab.title === title && tab.unread === unread) return;
     tab.title = title;
@@ -324,15 +324,14 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
   listen('did-stop-loading', () => {
     tab.loading = false;
     tab.loadingSince = null;
-    c.syncAgentFor(tab, tab.url);
+    c.observation.syncAgentFor(tab, tab.url);
     c.options.onVisitTitle(tab.visitId, contents.getTitle(), tab.visitSpace);
     c.freezer.maybeFreeze(tab);
     c.changed();
   });
   listen('audio-state-changed', ({ audible }) => {
     if (audible || tab.soundAt) tab.soundAt = Date.now();
-    if (audible) c.media = { tabId: tab.id, info: null, updatedAt: Date.now() };
-    const read = c.media?.tabId === tab.id ? c.refreshMedia(tab.id) : Promise.resolve();
+    const read = c.playback.audioChanged(tab.id, audible);
     if (!audible) void read.then(() => c.freezer.freezeAfterGap(tab));
     c.changed();
   });
@@ -357,7 +356,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
     if (isMainFrame) c.options.threatGuard?.navigating(contents, url);
     if (!isMainFrame || isSameDocument) return;
     c.navigations.set(tab, (c.navigations.get(tab) ?? 0) + 1);
-    c.syncAgentFor(tab, url);
+    c.observation.syncAgentFor(tab, url);
     const hadTranslationState = tab.translation !== 'idle' || tab.pageLanguage !== null;
     c.translation.reset(tab);
     if (tab.blockedPopups.length === 0 && !hadTranslationState) return;
@@ -380,9 +379,9 @@ function listenForLoads(
       event.preventDefault();
       return;
     }
-    if (c.keepsPinnedHome(tab, event.url)) {
+    if (c.pins.keepsPinnedHome(tab, event.url)) {
       event.preventDefault();
-      c.leavePinned(tab, event.url);
+      c.pins.leavePinned(tab, event.url);
       return;
     }
     if (!c.options.upgradeHttp(event.url)) return;
@@ -425,16 +424,21 @@ function listenForLoads(
     tab.agent?.handle(method, params);
     if (method !== 'Fetch.requestPaused' || contents.isDestroyed()) return;
     const paused = params as PausedRequest;
-    answerPausedRequest(contents, rulesFor(tab, c.options.requestRules()), paused, c.traceHeaders(tab, paused));
+    answerPausedRequest(
+      contents,
+      rulesFor(tab, c.options.requestRules()),
+      paused,
+      c.observation.traceHeaders(tab, paused),
+    );
   };
   contents.debugger.on('message', onDebuggerMessage);
   disposers.push(() => contents.debugger.off('message', onDebuggerMessage));
   listen('did-redirect-navigation', ({ url, isMainFrame }) => {
-    if (isMainFrame) c.syncAgentFor(tab, url);
+    if (isMainFrame) c.observation.syncAgentFor(tab, url);
   });
   listen('did-navigate', () => {
     updateUrl(true);
-    c.syncAgentFor(tab, tab.url);
+    c.observation.syncAgentFor(tab, tab.url);
     tab.agent?.timeline.navigation(tab.url);
   });
   let failure: string | null = null;
@@ -475,7 +479,7 @@ function listenForLoads(
     c.changed(true);
   });
   listen('did-finish-load', () => {
-    c.samplePageColor(tab, view);
+    c.colors.samplePageColor(tab, view);
     c.translation.detectLanguage(tab, contents);
     if (!failure) return;
     const script = failure;
@@ -484,7 +488,7 @@ function listenForLoads(
   });
   listen('did-navigate-in-page', (_event, url, isMainFrame) => {
     if (isMainFrame) updateUrl(!isSameVisit(tab.url, url));
-    if (isMainFrame) c.samplePageColor(tab, view);
+    if (isMainFrame) c.colors.samplePageColor(tab, view);
   });
   listen('render-process-gone', () => {
     tab.history = captureHistory(tab);

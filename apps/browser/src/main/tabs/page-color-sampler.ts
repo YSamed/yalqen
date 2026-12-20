@@ -1,0 +1,46 @@
+import type { WebContentsView } from 'electron';
+import { NEW_TAB_URL } from '../../shared/types.js';
+import type { Tab } from './tab.js';
+import { edgeColor } from './page-color.js';
+
+// Lets the page paint its top edge before the toolbar samples it.
+const PAGE_COLOR_DELAYS_MS = [300, 1500];
+
+export class PageColorSampler {
+  constructor(
+    private readonly width: () => number,
+    private readonly changed: () => void,
+  ) {}
+
+  samplePageColor(tab: Tab, view: WebContentsView): void {
+    for (const delay of PAGE_COLOR_DELAYS_MS) this.samplePageColorAfter(tab, view, delay);
+  }
+
+  private samplePageColorAfter(tab: Tab, view: WebContentsView, delay: number): void {
+    setTimeout(() => void this.capturePageColor(tab, view), delay);
+  }
+
+  private async capturePageColor(tab: Tab, view: WebContentsView): Promise<void> {
+    const color = await this.readPageColor(tab, view);
+    if (color !== undefined) this.setPageColor(tab, color);
+  }
+
+  async readPageColor(tab: Tab, view: WebContentsView): Promise<string | null | undefined> {
+    const contents = view.webContents;
+    if (tab.view !== view || contents.isDestroyed() || tab.url === NEW_TAB_URL) return undefined;
+    const width = this.width();
+    if (width <= 0) return undefined;
+    const image = await contents.capturePage({ x: 0, y: 0, width, height: 4 }).catch(() => null);
+    if (!image || image.isEmpty() || tab.view !== view) return undefined;
+    const size = image.getSize();
+    const bitmap = image.toBitmap();
+    const scale = Math.sqrt(bitmap.length / 4 / (size.width * size.height)) || 1;
+    return edgeColor(bitmap, Math.round(size.width * scale), Math.round(size.height * scale));
+  }
+
+  setPageColor(tab: Tab, color: string | null): void {
+    if (color === tab.pageColor) return;
+    tab.pageColor = color;
+    this.changed();
+  }
+}

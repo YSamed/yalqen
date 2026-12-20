@@ -141,7 +141,6 @@ if (location.href.startsWith(EASELS_URL) && window === window.top) {
   contextBridge.exposeInMainWorld('yalqenEasels', api);
 }
 
-const THRESHOLD = 90;
 if (location.href.startsWith(WORKSPACES_URL) && window === window.top) {
   const api: WorkspaceApi = {
     list: () => ipcRenderer.invoke(WorkspaceChannel.list),
@@ -154,25 +153,48 @@ if (location.href.startsWith(WORKSPACES_URL) && window === window.top) {
   contextBridge.exposeInMainWorld('yalqenWorkspaces', api);
 }
 const GAP_MS = 350;
-const COOLDOWN_MS = 650;
-
-let distance = 0;
-let lastAt = 0;
-let navigatedAt = 0;
+let swiping = false;
 let gestureAt = -Infinity;
 let gestureInScroller = false;
+let gestureDirection = 0;
 
-function hasHorizontalScroller(event: WheelEvent): boolean {
+// Like Chromium, a scroller that is already at its end leaves the swipe to the browser.
+function scrollsSideways(element: Element, direction: number): boolean {
+  const room = element.scrollWidth - element.clientWidth;
+  if (room <= 1) return false;
+  const rightToLeft = getComputedStyle(element).direction === 'rtl';
+  const left = element.scrollLeft + (rightToLeft ? room : 0);
+  return direction < 0 ? left > 1 : left < room - 1;
+}
+
+// The page scrolls by the overflow of its root, or of its body while the root leaves it at visible.
+function pageHidesOverflow(): boolean {
+  const root = getComputedStyle(document.documentElement).overflowX;
+  const overflow = root === 'visible' && document.body ? getComputedStyle(document.body).overflowX : root;
+  return overflow === 'hidden' || overflow === 'clip';
+}
+
+function pageKeepsSwipe(event: WheelEvent): boolean {
+  const direction = Math.sign(event.deltaX);
   for (const target of event.composedPath()) {
     if (!(target instanceof Element)) continue;
-    const style = getComputedStyle(target);
-    if (!['auto', 'scroll', 'overlay'].includes(style.overflowX)) continue;
-    if (target.scrollWidth > target.clientWidth + 1) return true;
+    const { overflowX, overscrollBehaviorX } = getComputedStyle(target);
+    const root = target === document.documentElement || target === document.body;
+    if (root && ['none', 'contain'].includes(overscrollBehaviorX)) return true;
+    if (!['auto', 'scroll', 'overlay'].includes(overflowX)) continue;
+    if (scrollsSideways(target, direction)) return true;
+    if (target.scrollWidth > target.clientWidth + 1 && ['none', 'contain'].includes(overscrollBehaviorX)) return true;
   }
-  return (
-    document.scrollingElement !== null &&
-    document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1
-  );
+  const page = document.scrollingElement;
+  return page !== null && !pageHidesOverflow() && scrollsSideways(page, direction);
+}
+
+// Momentum joins quick swipes into one stream of events, so the answer to one swipe must not stick to the next.
+ipcRenderer.on(PageChannel.swipeStart, () => (gestureAt = -Infinity));
+
+function reportSwipe(distance: number): void {
+  swiping = distance !== 0;
+  ipcRenderer.send(PageChannel.swipe, distance);
 }
 
 window.addEventListener(
@@ -191,26 +213,23 @@ window.addEventListener(
     const notches = (event as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX ?? 0;
     if (process.platform !== 'darwin' && notches !== 0 && notches % 120 === 0) return;
     if (Math.abs(event.deltaX) < Math.abs(event.deltaY) * 1.25) {
-      distance = 0;
+      if (swiping) reportSwipe(0);
       return;
     }
+    if (event.deltaX === 0) return;
 
     const now = performance.now();
-    if (now - gestureAt > GAP_MS) gestureInScroller = hasHorizontalScroller(event);
+    const direction = Math.sign(event.deltaX);
+    if (now - gestureAt > GAP_MS) gestureInScroller = pageKeepsSwipe(event);
+    else if (direction !== gestureDirection) gestureInScroller ||= pageKeepsSwipe(event);
+    gestureDirection = direction;
     gestureAt = now;
-    if (gestureInScroller) {
-      distance = 0;
-      return;
-    }
-    if (now - navigatedAt < COOLDOWN_MS) return;
-    if (now - lastAt > GAP_MS || Math.sign(event.deltaX) !== Math.sign(distance)) distance = 0;
-    lastAt = now;
-    distance += event.deltaX;
-    if (Math.abs(distance) < THRESHOLD) return;
-
-    ipcRenderer.send(PageChannel.swipe, distance < 0 ? 'back' : 'forward');
-    navigatedAt = now;
-    distance = 0;
+    if (gestureInScroller) return;
+    // The page handles the event after this listener, so its answer is known one task later.
+    setTimeout(() => {
+      if (event.defaultPrevented) gestureInScroller = true;
+      else if (!gestureInScroller) reportSwipe(event.deltaX);
+    });
   },
   { capture: true, passive: true },
 );
