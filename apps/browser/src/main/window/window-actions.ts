@@ -221,6 +221,10 @@ const HANDLERS: ActionHandlers = {
   'split-into': (w, action) => {
     w.tabs.splitInto(action.id, action.target);
   },
+  'move-tab-to-new-window': (w, action) => {
+    const at = Number.isFinite(action.x) && Number.isFinite(action.y) ? { x: action.x!, y: action.y! } : undefined;
+    w.owner.moveTabToNewWindow(action.id, at);
+  },
   navigate: (w, action) => {
     w.openInput(action.input);
   },

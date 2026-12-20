@@ -284,6 +284,7 @@ export interface WindowOptions {
   space?: string;
   tab?: DetachedTab;
   from?: YalqenWindow;
+  at?: { x: number; y: number };
 }
 
 export class YalqenWindow {
@@ -381,7 +382,11 @@ export class YalqenWindow {
     this.window = new BaseWindow({
       width: from?.width ?? 1280,
       height: from?.height ?? 820,
-      ...(from ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET } : {}),
+      ...(options.at
+        ? { x: Math.round(options.at.x), y: Math.round(options.at.y) }
+        : from
+          ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
+          : {}),
       minWidth: 640,
       minHeight: 400,
       title: `${this.isDeveloper ? t('window.titleDeveloper') : this.isPrivate ? t('window.titlePrivate') : 'Yalqen'} · ${app.persistentProfiles.currentName()}`,
@@ -2059,8 +2064,13 @@ export class YalqenWindow {
 
   moveActiveTabToNewWindow(): void {
     const id = this.tabs.activeTabId;
-    const tab = id ? this.tabs.detach(id) : null;
-    if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this });
+    if (id) this.moveTabToNewWindow(id);
+  }
+
+  // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
+  moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
+    const tab = this.tabs.detach(id);
+    if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
   }
 
   close(): void {
@@ -2410,6 +2420,7 @@ export class YalqenWindow {
           splitSelected: () => tabs.splitSelected(),
           moveToFolder: (name) => tabs.setTabGroup(id, name),
           moveToNewFolder: () => tabs.setTabGroup(id, tabs.newGroupName(t('window.newFolderName'))),
+          moveToNewWindow: tabs.tabIds.size > 1 ? () => this.moveTabToNewWindow(id) : undefined,
         },
         {
           favorite: !this.isPrivate && this.app.favorites.has(tab.url),
