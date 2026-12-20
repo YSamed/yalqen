@@ -29,11 +29,11 @@ import { sanitizePrivacyOverrides } from '../../shared/privacy-services.js';
 import { DEFAULT_PROXY, sanitizeProxy } from '../../shared/proxy.js';
 
 export interface Settings extends SettingsValues {
-  version: 1;
+  version: 2;
 }
 
 const DEFAULTS: Settings = {
-  version: 1,
+  version: 2,
   searchEngine: DEFAULT_SEARCH_ENGINE,
   customSearchTemplate: null,
   theme: 'dark',
@@ -199,7 +199,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     shortcuts,
   } = input;
   return {
-    version: 1,
+    version: 2,
     searchEngine:
       typeof searchEngine === 'string' && ENGINE_IDS.has(searchEngine)
         ? (searchEngine as Settings['searchEngine'])
@@ -392,8 +392,11 @@ export class SettingsStore {
   }
 
   private load(defaults: Settings): Settings {
-    const saved = readSaved<object>(this.file, (data) => !Array.isArray(data));
-    return saved ? sanitizeSettings(saved, defaults) : defaults;
+    const saved = readSaved<Record<string, unknown>>(this.file, (data) => !Array.isArray(data));
+    if (!saved) return defaults;
+    // Version 1 files saved every setting, so Touch ID passkeys stayed off after 0.5.30 turned them on by default
+    // for anyone who had changed any setting before. They get the new default once; choices saved since are kept.
+    return sanitizeSettings(saved.version === 1 ? { ...saved, touchIdPasskeys: undefined } : saved, defaults);
   }
 }
 

@@ -36,7 +36,7 @@ test('unknown or mistyped fields fall back', () => {
       agentFloating: 'yes',
     }),
     {
-      version: 1,
+      version: 2,
       searchEngine: 'google',
       customSearchTemplate: null,
       theme: 'dark',
@@ -161,6 +161,22 @@ test('Touch ID passkeys are on by default and stay off once turned off', () => {
   assert.equal(sanitizeSettings(null).touchIdPasskeys, true);
   assert.equal(sanitizeSettings({ touchIdPasskeys: false }).touchIdPasskeys, false);
   assert.equal(sanitizeSettings({ touchIdPasskeys: 1 }).touchIdPasskeys, true);
+});
+
+test('Touch ID passkeys turn on once for settings saved before they were on by default', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-passkey-settings-'));
+  try {
+    const file = path.join(dir, 'settings.json');
+    fs.writeFileSync(file, JSON.stringify({ version: 1, touchIdPasskeys: false, theme: 'light' }));
+    const store = new SettingsStore(dir);
+    assert.equal(store.get().touchIdPasskeys, true);
+    assert.equal(store.get().theme, 'light');
+    store.update({ touchIdPasskeys: false });
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).version, 2);
+    assert.equal(new SettingsStore(dir).get().touchIdPasskeys, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('tab modes are off by default and kept once turned on', () => {
