@@ -1,3 +1,4 @@
+import { tearsOff } from '../../shared/tab-tear-off';
 import type { TabId, TabSnapshot, UiAction } from '../../shared/types';
 
 export type DragGroup = 'pinned' | 'listed';
@@ -143,7 +144,10 @@ export class TabDrag {
     if (!press || !event.isPrimary) return;
     if (press.dragging) {
       suppressNextClick();
-      if (!press.cancelled && outsideWindow(event)) {
+      if (
+        !press.cancelled &&
+        tearsOff({ x: event.clientX, y: event.clientY }, { width: innerWidth, height: innerHeight })
+      ) {
         this.#host.send({ type: 'move-tab-to-new-window', id: press.id, x: event.screenX, y: event.screenY });
         this.end();
         return;
@@ -434,11 +438,6 @@ export class TabDrag {
     cancelAnimationFrame(this.#scrollFrame);
     this.#scrollFrame = 0;
   }
-}
-
-// Dropped past the window's edge: the tab tears off into its own window.
-function outsideWindow(event: PointerEvent): boolean {
-  return event.clientX < 0 || event.clientY < 0 || event.clientX >= innerWidth || event.clientY >= innerHeight;
 }
 
 function inMiddle(fraction: number): boolean {

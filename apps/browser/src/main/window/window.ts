@@ -65,6 +65,7 @@ import type { WebAppInfo } from '../../shared/web-apps.js';
 import { accentHex, PRIVATE_ACCENT } from '../../shared/accent.js';
 import { IS_MAC } from '../platform.js';
 import { FloatingChat } from '../agent-bridge/floating-chat.js';
+import { fitWindowToArea } from '../../shared/tab-tear-off.js';
 import { hideFullScreenTitlebar } from './fullscreen-titlebar.js';
 import type { AppContext, WindowOptions } from './window-context.js';
 import { windowTabOptions } from './window-tabs.js';
@@ -191,11 +192,11 @@ export class YalqenWindow {
     void loadRenderer(this.uiContents, rendererPath('index.html'), { lang: getLocale() });
 
     const from = options.from?.window.getBounds();
+    const size = { width: from?.width ?? 1280, height: from?.height ?? 820 };
     this.window = new BaseWindow({
-      width: from?.width ?? 1280,
-      height: from?.height ?? 820,
+      ...size,
       ...(options.at
-        ? { x: Math.round(options.at.x), y: Math.round(options.at.y) }
+        ? fitWindowToArea(options.at, size, screen.getDisplayNearestPoint(options.at).workArea)
         : from
           ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
           : {}),
