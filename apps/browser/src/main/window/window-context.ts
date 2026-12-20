@@ -116,4 +116,5 @@ export interface WindowOptions {
   space?: string;
   tab?: DetachedTab;
   from?: YalqenWindow;
+  at?: { x: number; y: number };
 }

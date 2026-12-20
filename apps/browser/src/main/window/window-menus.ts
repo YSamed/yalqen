@@ -28,6 +28,7 @@ interface TabMenuActions {
   splitSelected?(): void;
   moveToFolder?(name: string | null): void;
   moveToNewFolder?(): void;
+  moveToNewWindow?(): void;
   muteSelected?(): void;
   pinSelected?(): void;
   discardSelected?(): void;
@@ -78,6 +79,7 @@ export function tabMenuTemplate(
 ): MenuItemConstructorOptions[] {
   const template: MenuItemConstructorOptions[] = [];
   template.push({ label: t('window.duplicateTab'), click: actions.duplicate });
+  if (actions.moveToNewWindow) template.push({ label: t('menu.moveTabToNewWindow'), click: actions.moveToNewWindow });
   if (tab.pinned || (!tab.isPrivate && /^https?:/.test(tab.url))) {
     template.push({ label: tab.pinned ? t('window.unpinTab') : t('window.pinTab'), click: actions.togglePin });
   }

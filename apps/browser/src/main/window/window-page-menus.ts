@@ -92,6 +92,7 @@ export class WindowPageMenus {
           splitSelected: () => tabs.splitSelected(),
           moveToFolder: (name) => tabs.setTabGroup(id, name),
           moveToNewFolder: () => tabs.setTabGroup(id, tabs.newGroupName(t('window.newFolderName'))),
+          moveToNewWindow: tabs.tabIds.size > 1 ? () => this.owner.moveTabToNewWindow(id) : undefined,
         },
         {
           favorite: !this.owner.isPrivate && this.app.favorites.has(tab.url),

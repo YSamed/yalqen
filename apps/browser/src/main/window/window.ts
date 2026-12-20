@@ -24,6 +24,7 @@ import {
   type DevCommandId,
   type ProfileKind,
   type SidebarMenuKind,
+  type TabId,
   type UiAction,
   type WindowMaterial,
 } from '../../shared/types.js';
@@ -193,7 +194,11 @@ export class YalqenWindow {
     this.window = new BaseWindow({
       width: from?.width ?? 1280,
       height: from?.height ?? 820,
-      ...(from ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET } : {}),
+      ...(options.at
+        ? { x: Math.round(options.at.x), y: Math.round(options.at.y) }
+        : from
+          ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
+          : {}),
       minWidth: 640,
       minHeight: 400,
       title: `${this.isDeveloper ? t('window.titleDeveloper') : this.isPrivate ? t('window.titlePrivate') : 'Yalqen'} · ${app.persistentProfiles.currentName()}`,
@@ -881,8 +886,13 @@ export class YalqenWindow {
 
   moveActiveTabToNewWindow(): void {
     const id = this.tabs.activeTabId;
-    const tab = id ? this.tabs.detach(id) : null;
-    if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this });
+    if (id) this.moveTabToNewWindow(id);
+  }
+
+  // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
+  moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
+    const tab = this.tabs.detach(id);
+    if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
   }
 
   close(): void {

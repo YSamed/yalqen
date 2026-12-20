@@ -114,3 +114,14 @@ test('organizing lists each new folder with its site icons in the notice', async
   });
   assert.equal(lines.length, 3);
 });
+
+test('a tab dragged out of the window opens in a new window at the drop point', () => {
+  const { context, calls } = fakeContext();
+  context.owner.moveTabToNewWindow = (...args) => calls.push(['moveTabToNewWindow', ...args]);
+  runWindowAction(context, { type: 'move-tab-to-new-window', id: 'tab-2', x: 300, y: 200 });
+  runWindowAction(context, { type: 'move-tab-to-new-window', id: 'tab-3', x: 'bad', y: 1 });
+  assert.deepEqual(calls, [
+    ['moveTabToNewWindow', 'tab-2', { x: 300, y: 200 }],
+    ['moveTabToNewWindow', 'tab-3', undefined],
+  ]);
+});

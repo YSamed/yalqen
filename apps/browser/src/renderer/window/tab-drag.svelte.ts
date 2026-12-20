@@ -143,6 +143,11 @@ export class TabDrag {
     if (!press || !event.isPrimary) return;
     if (press.dragging) {
       suppressNextClick();
+      if (!press.cancelled && outsideWindow(event)) {
+        this.#host.send({ type: 'move-tab-to-new-window', id: press.id, x: event.screenX, y: event.screenY });
+        this.end();
+        return;
+      }
       if (!press.cancelled && this.#splitSide) {
         this.#host.send({ type: 'split-tab', id: press.id, side: this.#splitSide });
         this.#splitSide = null;
@@ -429,6 +434,11 @@ export class TabDrag {
     cancelAnimationFrame(this.#scrollFrame);
     this.#scrollFrame = 0;
   }
+}
+
+// Dropped past the window's edge: the tab tears off into its own window.
+function outsideWindow(event: PointerEvent): boolean {
+  return event.clientX < 0 || event.clientY < 0 || event.clientX >= innerWidth || event.clientY >= innerHeight;
 }
 
 function inMiddle(fraction: number): boolean {
