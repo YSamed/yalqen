@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.31](https://github.com/YSamed/yalqen/compare/v0.5.30...v0.5.31) (2026-12-20)
+
+
+### Features
+
+* add trackpad history swipe and split window and tab modules ([#741](https://github.com/YSamed/yalqen/issues/741)) ([3a33a67](https://github.com/YSamed/yalqen/commit/3a33a6789f765c2b555a64b37a3f1028b0cb1789))
+* keep the sidebar hidden after the sidebar button ([#738](https://github.com/YSamed/yalqen/issues/738)) ([a00a81d](https://github.com/YSamed/yalqen/commit/a00a81d5c9d51cf84865b9f64539e88139283184))
+* mark the front tab in tabs sent to the phone ([#732](https://github.com/YSamed/yalqen/issues/732)) ([4e7c542](https://github.com/YSamed/yalqen/commit/4e7c5424cd57c023e6e7ad700cea273346e60042))
+* tear a tab off into its own window ([#740](https://github.com/YSamed/yalqen/issues/740)) ([f5da1a8](https://github.com/YSamed/yalqen/commit/f5da1a8025153dd16034173e672b1a892675bb08))
+
+
+### Bug Fixes
+
+* keep tab tear-off from firing on small overshoots and off screen ([#742](https://github.com/YSamed/yalqen/issues/742)) ([d8d03c6](https://github.com/YSamed/yalqen/commit/d8d03c6465b592559d77ec95e5bf017d40334fd8))
+* translate long pages and show the translate button on hover ([#730](https://github.com/YSamed/yalqen/issues/730)) ([e9899f0](https://github.com/YSamed/yalqen/commit/e9899f018f32227e7c2efcb0d7dc18944bd3327b))
+* turn on touch id passkeys for settings saved before 0.5.30 ([#739](https://github.com/YSamed/yalqen/issues/739)) ([2998def](https://github.com/YSamed/yalqen/commit/2998def6590de7d6d31a3a7b0ecaba74242f7a64)), closes [#693](https://github.com/YSamed/yalqen/issues/693)
+
 ## [0.5.30](https://github.com/YSamed/yalqen/compare/v0.5.29...v0.5.30) (2026-12-18)
 
 
