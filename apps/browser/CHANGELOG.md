@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.30](https://github.com/YSamed/yalqen/compare/v0.5.29...v0.5.30) (2026-12-18)
+
+
+### Features
+
+* add a proxy server setting, with fixes for turning it off and open connections ([#720](https://github.com/YSamed/yalqen/issues/720)) ([dbf0640](https://github.com/YSamed/yalqen/commit/dbf0640280b5d6d5532cca97c820954d42113336))
+* grow easels into a fuller canvas ([#722](https://github.com/YSamed/yalqen/issues/722)) ([bbac2af](https://github.com/YSamed/yalqen/commit/bbac2afe7f59b3d72040747f4cd14540697d3d67))
+* list the 0.5.30 features in the what's new card ([#728](https://github.com/YSamed/yalqen/issues/728)) ([2ea6f8d](https://github.com/YSamed/yalqen/commit/2ea6f8df3e20fc9bd0d940b66fe908ae6803630c))
+* redesign the sidebar player and control media in inner frames ([#726](https://github.com/YSamed/yalqen/issues/726)) ([832c06e](https://github.com/YSamed/yalqen/commit/832c06eea7bb96a72459d9a0cf5a9b175d2cde96))
+* restore split view after a restart and turn on touch id passkeys by default ([#716](https://github.com/YSamed/yalqen/issues/716)) ([7bbd877](https://github.com/YSamed/yalqen/commit/7bbd8774890d2a7c3bcfade497cf078dd02d7bed))
+* show a translate button in the address bar ([#727](https://github.com/YSamed/yalqen/issues/727)) ([99d7ede](https://github.com/YSamed/yalqen/commit/99d7edef391994a46be429e7fd2cb35d284b9a40))
+* show a what's new card after an update ([#724](https://github.com/YSamed/yalqen/issues/724)) ([a214a7d](https://github.com/YSamed/yalqen/commit/a214a7d692c314a8897a9030e50621ec2bb0b106))
+* show active subtitles in the floating mini player ([#718](https://github.com/YSamed/yalqen/issues/718)) ([8508c85](https://github.com/YSamed/yalqen/commit/8508c859e704d2452304d289c8f8b7c801057b87))
+
+
+### Bug Fixes
+
+* clear stale app badges, keep videos full screen and move the update card ([#725](https://github.com/YSamed/yalqen/issues/725)) ([7890338](https://github.com/YSamed/yalqen/commit/7890338353b60305cf61e2d1aceeb2ad71dc8932))
+* **devtools:** wait for the root split before hiding the page area ([#721](https://github.com/YSamed/yalqen/issues/721)) ([8ace94f](https://github.com/YSamed/yalqen/commit/8ace94fa20b307ccad048b35b868d4f90e929763))
+
 ## [0.5.29](https://github.com/YSamed/yalqen/compare/v0.5.28...v0.5.29) (2026-12-17)
 
 

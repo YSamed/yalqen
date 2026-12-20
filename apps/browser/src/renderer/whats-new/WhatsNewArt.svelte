@@ -115,6 +115,69 @@
           <path class="caption-text" d="M28 66.5H62M69 66.5H100" />
         </g>
       </g>
+    {:else if name === 'translate'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        <rect class="line" x="44" y="6" width="150" height="11" rx="5.5" />
+        <rect class="tint" x="176" y="8" width="16" height="7" rx="3.5" />
+        <circle class="dot" cx="12" cy="11" r="3" />
+        <circle class="dot" cx="23" cy="11" r="3" />
+        <circle class="dot" cx="34" cy="11" r="3" />
+        <path class="line" d="M0 22H206" />
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(228, 50, 92, 92, 18, 9)}
+        <g transform={plane(228, 50)}>
+          <rect class="tint" x="8" y="8" width="76" height="76" rx="12" />
+          <rect class="glow" x="8" y="8" width="76" height="76" rx="12" />
+          <path class="line hands" d="M18 62 31 28 44 62M23 50H39" />
+          <path class="line hands" d="M51 40H77M64 32V36M56 44Q62 60 77 66M72 44Q66 60 51 66" />
+        </g>
+      </g>
+    {:else if name === 'proxy'}
+      {@render slab(92, 82, 150, 112, 12, 9)}
+      <g transform={plane(92, 82)}>
+        <path class="line" d="M0 22H150" />
+        <circle class="dot" cx="12" cy="11" r="3" />
+        <circle class="dot" cx="23" cy="11" r="3" />
+        <circle class="dot" cx="34" cy="11" r="3" />
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84" />
+      </g>
+      <path class="route" d="M200 140C228 130 242 104 246 76" />
+      <path class="line soft blocked" d="M210 160C250 172 292 168 332 150M284 158 298 172M298 158 284 172" />
+      <g class="float">
+        {@render slab(232, 30, 80, 46, 8, 7)}
+        <g transform={plane(232, 30)}>
+          <rect class="glow" width="80" height="46" rx="8" />
+          <path class="line soft" d="M12 14H48M12 30H40" />
+          <circle class="tint" cx="64" cy="23" r="7" />
+          <circle class="line" cx="64" cy="23" r="3" />
+        </g>
+      </g>
+    {:else if name === 'player'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        <path class="line" d="M0 22H206" />
+        <circle class="dot" cx="12" cy="11" r="3" />
+        <circle class="dot" cx="23" cy="11" r="3" />
+        <circle class="dot" cx="34" cy="11" r="3" />
+        <rect class="ghost" x="20" y="34" width="166" height="88" rx="6" />
+        <rect class="ghost" x="98" y="56" width="70" height="46" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(92, 40, 156, 64, 10, 6)}
+        <g transform={plane(92, 40)}>
+          <rect class="glow" width="156" height="64" rx="10" />
+          <rect class="tint" x="12" y="10" width="20" height="20" rx="5" />
+          <path class="line soft" d="M42 16H104M42 26H78" />
+          <path class="tint" d="M134 13V27L146 20Z" />
+          <path class="line" d="M134 13V27L146 20Z" />
+          <path class="line soft" d="M12 48H144" />
+          <path class="line hands" d="M12 48H86" />
+          <circle class="caption" cx="86" cy="48" r="4.5" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
@@ -255,6 +318,19 @@
 
   .caption {
     fill: var(--glow);
+  }
+
+  .route {
+    fill: none;
+    stroke: var(--glow);
+    stroke-dasharray: 6 5;
+    stroke-linecap: round;
+    stroke-width: 2.6;
+    filter: drop-shadow(0 0 3px var(--glow));
+  }
+
+  .blocked {
+    stroke-dasharray: 3 5;
   }
 
   .caption-text {

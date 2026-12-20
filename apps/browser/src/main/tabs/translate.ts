@@ -3,7 +3,8 @@ import type { PageLanguage } from '../../shared/types.js';
 const TRANSLATE_WORLD_ID = 1002;
 
 export const TRANSLATE_ORIGIN = 'https://translate.googleapis.com';
-const ENDPOINT = `${TRANSLATE_ORIGIN}/translate_a/single`;
+// translate_a/single answers HTTP 429 to Chromium's network stack after a few requests; translate_a/t does not.
+const ENDPOINT = `${TRANSLATE_ORIGIN}/translate_a/t`;
 // Each request costs about the same round trip whatever its size, so a chunk is filled up to the
 // character limit instead of stopping at a handful of short texts.
 const MAX_CHUNK_CHARS = 4000;
@@ -223,14 +224,13 @@ export function chunkTexts(texts: readonly string[]): number[][] {
   return chunks;
 }
 
+/** With sl=auto the engine answers [[text, source]]; without a detected source, [text]. */
 export function parseTranslation(raw: unknown): { text: string; source: string | null } | null {
-  if (!Array.isArray(raw) || !Array.isArray(raw[0])) return null;
-  let text = '';
-  for (const segment of raw[0] as unknown[]) {
-    if (!Array.isArray(segment)) continue;
-    if (typeof segment[0] === 'string') text += segment[0];
-  }
-  return { text, source: normalizeLanguage(raw[2]) };
+  if (!Array.isArray(raw)) return null;
+  const [first] = raw as unknown[];
+  if (typeof first === 'string') return { text: first, source: null };
+  if (!Array.isArray(first) || typeof first[0] !== 'string') return null;
+  return { text: first[0], source: normalizeLanguage(first[1]) };
 }
 
 async function translateChunk(
@@ -238,7 +238,7 @@ async function translateChunk(
   text: string,
   target: PageLanguage,
 ): Promise<{ text: string; source: string | null }> {
-  const url = `${ENDPOINT}?client=gtx&sl=auto&tl=${target}&dt=t`;
+  const url = `${ENDPOINT}?client=gtx&sl=auto&tl=${target}`;
   const response = await fetchLike(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },

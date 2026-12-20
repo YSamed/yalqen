@@ -875,6 +875,8 @@ export const en = {
   'toolbar.splitWithTab': 'Split with new tab',
   'toolbar.copyLink': 'Copy link',
   'toolbar.siteSettings': 'Site settings',
+  'toolbar.translating': 'Translating page…',
+  'toolbar.translateFailed': "Couldn't translate the page. Try again",
   'toolbar.siteDarkOn': 'Use dark appearance on this site',
   'toolbar.siteDarkOff': 'Turn off dark appearance on this site',
   'toolbar.close': 'Close',
@@ -972,6 +974,14 @@ export const en = {
   'whatsNew.historyBody': 'The 5,000-visit limit is gone. Choose how long to keep history in Settings › Privacy.',
   'whatsNew.subtitlesTitle': 'Subtitles in the mini player',
   'whatsNew.subtitlesBody': 'Subtitles stay with the video when it floats. Turn on Mini player in Settings › General.',
+  'whatsNew.proxyTitle': 'A proxy server for every tab',
+  'whatsNew.proxyBody':
+    'Set one in Settings › Advanced › Network. If it goes down, pages fail instead of going direct.',
+  'whatsNew.playerTitle': 'A new sidebar player',
+  'whatsNew.playerBody': 'A compact card with a seek bar. It now also plays videos that a site puts in a frame.',
+  'whatsNew.translateTitle': 'Translate from the address bar',
+  'whatsNew.translateBody':
+    'Pages in another language show a translate button in the address bar. Click again for the original.',
   'importScreen.brings': 'Yalqen brings {name}’s bookmarks and history.',
   'importScreen.bringsSpaces': 'Yalqen brings {name}’s spaces, bookmarks and history.',
   'importScreen.unchanged': 'Nothing in {name} will change.',

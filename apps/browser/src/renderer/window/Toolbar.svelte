@@ -404,7 +404,9 @@
               {/if}
             </button>
             {#if tab.id === activeTab?.id && tab.prompt}<PromptChip badge={tab.prompt} />{/if}
-            {#if tab.id === activeTab?.id}<PageActions {tab} />{/if}
+            {#if tab.id === activeTab?.id}
+              <PageActions {tab} />
+            {/if}
           </div>
           <IconButton
             size="lg"

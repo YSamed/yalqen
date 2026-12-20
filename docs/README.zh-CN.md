@@ -28,7 +28,7 @@ brew install --cask YSamed/yalqen/yalqen
 
 ### Windows 预览版
 
-Windows `.exe` 安装程序发布后，可从 [Releases](https://github.com/YSamed/yalqen/releases) 下载。可以只为当前用户安装，也可以为所有用户安装。
+打开[最新版本](https://github.com/YSamed/yalqen/releases/latest)，展开 **Assets**，下载 `Yalqen-<version>-x64.exe`。安装时可选择仅为当前用户安装，或为所有用户安装。
 
 已知限制：
 
@@ -38,7 +38,12 @@ Windows `.exe` 安装程序发布后，可从 [Releases](https://github.com/YSam
 
 ### Linux 预览版
 
-[Releases](https://github.com/YSamed/yalqen/releases) 中提供 `Yalqen-<version>-x64.AppImage`（ARM64 设备使用 `Yalqen-<version>-arm64.AppImage`）时，可下载并通过 `chmod +x` 添加可执行权限。旧版本可能没有 Linux 安装包。
+打开[最新版本](https://github.com/YSamed/yalqen/releases/latest)，展开 **Assets**。如果不确定应下载哪个 AppImage，请运行 `uname -m`：
+
+- `x86_64`：下载 `Yalqen-<version>-x64.AppImage`。
+- `aarch64`：下载 `Yalqen-<version>-arm64.AppImage`。
+
+打开前，请使用 `chmod +x` 为下载的 AppImage 添加执行权限。
 
 也可以在 Linux 上使用 Node.js 24 和 Git 构建：
 
