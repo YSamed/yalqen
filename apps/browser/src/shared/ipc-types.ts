@@ -87,7 +87,7 @@ export type UiAction =
   | { type: 'edit-bookmark'; id: string; title: string; url: string }
   | { type: 'rename-bookmark-folder'; id: string; title: string }
   | { type: 'open-bookmarks-page' }
-  | { type: 'toggle-panel' }
+  | { type: 'toggle-panel'; opensOnHover?: boolean }
   | { type: 'toggle-agent-panel' }
   | { type: 'set-agent-floating'; floating: boolean }
   | { type: 'move-floating-chat'; dx: number; dy: number }
@@ -109,6 +109,7 @@ export const PageChannel = {
   appBadge: 'yalqen:app-badge',
   tabTransition: 'yalqen:tab-transition',
   swipe: 'yalqen:page-swipe',
+  swipeStart: 'yalqen:page-swipe-start',
   pointerDown: 'yalqen:page-pointer-down',
   credentialSubmitted: 'yalqen:credential-submitted',
   credentialAccepted: 'yalqen:credential-accepted',

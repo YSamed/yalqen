@@ -95,6 +95,7 @@ Git hook'ları, commit mesajları ve pull request'ler için [CONTRIBUTING.md](..
 
 ## Daha fazlası
 
+- [Proje haritası](project-structure.tr.md)
 - [Mimari](architecture.md)
 - [Güvenlik politikası](../.github/SECURITY.md)
 

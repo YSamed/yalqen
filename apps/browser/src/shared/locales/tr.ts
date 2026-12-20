@@ -1100,7 +1100,7 @@ export const tr: Record<MessageKey, string> = {
     'Geri, ileri, yenile ve adres kenar çubuğunun üstüne taşınır, sayfanın üstündeki araç çubuğu kalkar. Gizli kenar çubuğu araç çubuğunu kullanmaya devam eder. Bölünmüş görünümde adres, seçili bölmeyi gösterir. Pencere düğmeleri de oraya taşınır ve değişiklik bundan sonra açılan pencerelerde geçerli olur.',
   'settings.sidebarHoverOpen': 'Gizli kenar çubuğunu fareyle aç',
   'settings.sidebarHoverOpenHint':
-    'İşaretçiyi pencerenin sol kenarında tutunca gizli kenar çubuğu kayarak açılır. İşaretçi ayrılınca geri kapanır.',
+    'İşaretçiyi pencerenin sol kenarında tutunca gizli kenar çubuğu kayarak açılır. İşaretçi ayrılınca geri kapanır. Kenar çubuğu düğmesiyle gizlenen çubuk kapalı kalır; fareyle açılması için çubuğun boş alanına çift tıkla.',
   'settings.sameTabsEveryWindow': 'Her pencerede aynı sekmeler',
   'settings.sameTabsEveryWindowHint':
     "Bir Space'te sekme açma, kapatma, taşıma ve sabitleme her normal pencerede görünür. Başka pencerede açık olan sayfa yerinde kalır, yeni gelen kopya tıklayınca yüklenir. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.",

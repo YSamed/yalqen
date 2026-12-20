@@ -2,6 +2,12 @@
 
 Yalqen is an Electron app in `apps/browser`. This page maps the source tree so a change can start in the right module.
 
+## Repository layout
+
+Run the desktop app from `apps/browser/`. Its `package.json` owns build, test and packaging commands. The root package installs Git hooks from `.husky/` and uses `scripts/` for commit checks. CI and release workflows live in `.github/workflows/`. The [packaging directory](../packaging/) holds Linux distribution recipes. See the [Turkish project map](project-structure.tr.md) for common changes.
+
+Inside the app, `native/` holds macOS modules and `vendor/` holds the node-gyp compatibility shim. Keep compiled files in `dist/` and packaged releases in `build/release/`. The rest of `build/` contains versioned inputs.
+
 ## Processes
 
 | Process          | Code                                                | Role                                                                                         |
@@ -56,11 +62,15 @@ Modules depend on interfaces they are handed rather than on `main.ts`, for examp
 | `prompt/`          | Site permission prompts and card menus shown over a page                               |
 | `public/`          | Templates and scripts for the internal pages served by the main process                |
 
+Keep HTML entries at the root of `src/renderer/` so their public URLs stay stable. Each loads `main.ts` from its component folder. Most folders match the HTML name. The exceptions are `index → window`, `chat → agent`, `command → command-bar`, `find → find-bar` and `import → import-screen`.
+
 Vite builds eleven renderer entry points: `index.html`, `settings.html`, `command.html`, `chat.html`, `find.html`, `confirm.html`, `prompt.html`, `autofill-picker.html`, `import.html`, `peek.html` and `whats-new.html`. The main process serves them, except the settings page, from `yalqen://interface` on the default session, which no web page uses. Docked and floating chat views share each conversation’s in-memory draft through the main process.
 
 ## Tests and benchmarks
 
-Tests in `apps/browser/test` mirror the source tree (`test/main/library/history.test.mjs` covers `src/main/library/history.ts`) and import the compiled modules from `dist/`, so `npm test` builds the main process and preloads first. `npm run test:runtime` runs each file in `test/runtime` in its own Electron process; `test/helpers/interface-harness.mjs` opens the built window interface in a hidden window with a fixed state, answers its IPC requests, records the actions it sends and drives it with real mouse and keyboard events. Benchmarks in `apps/browser/scripts` read their page list from `apps/browser/bench/pages.txt`, write results to the ignored `bench/results/`, and accept `--module-dir` or `--renderer-dir` to compare a preserved baseline build; `scripts/main-module.mjs` also resolves builds from before the domain folders existed.
+Tests in `apps/browser/test` mirror the source tree (`test/main/library/history.test.mjs` covers `src/main/library/history.ts`) and import the compiled modules from `dist/`, so `npm test` builds the main process and preloads first. `npm run test:runtime` runs each scenario in its own Electron process. Group scenarios in `test/runtime/<domain>/` and keep the shared `openInterface` scenarios at the runtime root. The runner descends into subdirectories and skips `fixtures/` at every level.
+
+`test/helpers/interface-harness.mjs` opens the built window interface in a hidden window with a fixed state, answers its IPC requests, records the actions it sends and drives it with real mouse and keyboard events. Benchmarks in `apps/browser/scripts` read their page list from `apps/browser/bench/pages.txt`, write results to the ignored `bench/results/`, and accept `--module-dir` or `--renderer-dir` to compare a preserved baseline build; `scripts/main-module.mjs` also resolves builds from before the domain folders existed.
 
 ## Shared styles
 

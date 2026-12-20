@@ -22,7 +22,7 @@
 
 <p align="center">
   <sub>
-    <a href="docs/README.tr.md">Dokümantasyon</a> · <a href=".github/CONTRIBUTING.md">Katkıda bulun</a> · <a href="apps/browser/CHANGELOG.md">Değişiklik günlüğü</a><br>
+    <a href="docs/README.tr.md">Dokümantasyon</a> · <a href="docs/project-structure.tr.md">Proje haritası</a> · <a href=".github/CONTRIBUTING.md">Katkıda bulun</a> · <a href="apps/browser/CHANGELOG.md">Değişiklik günlüğü</a><br>
     <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
   </sub>
 </p>

@@ -2,22 +2,29 @@ import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const executable = require('electron');
-const directory = new URL('../test/runtime/', import.meta.url);
-const tests = readdirSync(directory, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name.endsWith('.mjs'))
-  .map((entry) => entry.name)
-  .sort();
+const directory = fileURLToPath(new URL('../test/runtime/', import.meta.url));
+
+function findTests(folder) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory() && entry.name !== 'fixtures') return findTests(file);
+    return entry.isFile() && entry.name.endsWith('.mjs') ? [path.relative(directory, file)] : [];
+  });
+}
+
+const tests = findTests(directory).sort();
 if (!tests.length) throw new Error('No Electron runtime tests found');
 const jobs = Math.max(1, Number(process.env.RUNTIME_TEST_JOBS) || Math.min(4, availableParallelism()));
 
 function run(test) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(executable, [fileURLToPath(new URL(test, directory))], {
+    const child = spawn(executable, [path.join(directory, test)], {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined },
     });

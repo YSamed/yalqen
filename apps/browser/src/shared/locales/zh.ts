@@ -1043,7 +1043,8 @@ export const zh = {
   'settings.addressInSidebarHintNewWindows':
     '后退、前进、重新加载和地址栏会移到侧边栏顶部，页面上方的工具栏将隐藏。侧边栏隐藏时仍使用工具栏；分割视图中，地址栏跟随当前窗格。窗口按钮也会移到侧边栏，此更改仅对之后打开的窗口生效。',
   'settings.sidebarHoverOpen': '悬停时打开隐藏的侧边栏',
-  'settings.sidebarHoverOpenHint': '将指针停在窗口左边缘，隐藏的侧边栏会滑出；指针离开后它会收回。',
+  'settings.sidebarHoverOpenHint':
+    '将指针停在窗口左边缘，隐藏的侧边栏会滑出；指针离开后它会收回。用侧边栏按钮隐藏后它会保持隐藏；双击侧边栏空白处可改用悬停打开。',
   'settings.sameTabsEveryWindow': '每个窗口显示相同标签页',
   'settings.sameTabsEveryWindowHint':
     '在空间中打开、关闭、移动或固定标签页，会同步到每个普通窗口。已在其他窗口打开的页面会留在原处，点击时再加载新副本。隐私窗口和开发者窗口保留各自的标签页。',

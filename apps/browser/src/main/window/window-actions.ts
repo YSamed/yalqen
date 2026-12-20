@@ -12,6 +12,7 @@ import {
   type UiAction,
 } from '../../shared/types.js';
 import { DEFAULT_SPACE_ID } from '../../shared/workspaces.js';
+import { toggledPanel } from '../app/settings.js';
 import { isDevCommandId } from '../devtools/dev-commands.js';
 import { devMenuTemplate } from '../devtools/dev-menu.js';
 import { sanitizeAnchor } from '../extensions/extension-popup.js';
@@ -30,7 +31,7 @@ import {
   importHistoryWithDialog,
   importSpaceWithDialog,
 } from './import-dialogs.js';
-import type { HistoryDirection } from './navigation-hint.js';
+import type { HistoryDirection } from './history-swipe.js';
 import type { PageNotice } from './page-notice.js';
 import type { TooltipOverlay } from './tooltip-overlay.js';
 import type { AppContext, YalqenWindow } from './window.js';
@@ -287,8 +288,8 @@ const HANDLERS: ActionHandlers = {
   'open-site-info': (w, action) => {
     void w.openSiteInfo(action.anchor ? sanitizeAnchor(action.anchor) : null);
   },
-  'toggle-panel': (w) => {
-    w.app.updateSettings({ panelCollapsed: !w.app.settings.get().panelCollapsed });
+  'toggle-panel': (w, action) => {
+    w.app.updateSettings(toggledPanel(w.app.settings.get(), action.opensOnHover === true));
   },
   'toggle-agent-panel': (w) => {
     w.owner.toggleAgentPanel();
