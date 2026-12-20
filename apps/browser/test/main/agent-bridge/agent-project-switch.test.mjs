@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import windowModule from '../../../dist/main/window/window.js';
-import linksModule from '../../../dist/main/agent-bridge/agent-project-tabs.js';
+import projectsModule from '../../../dist/main/window/window-agent-projects.js';
+import messagesModule from '../../../dist/main/window/window-agent-messages.js';
 
 const { YalqenWindow } = windowModule;
-const { AgentProjectTabs } = linksModule;
+const { WindowAgentProjects } = projectsModule;
+const { WindowAgentMessages } = messagesModule;
 
 function fixture() {
   const sent = [];
@@ -16,11 +18,6 @@ function fixture() {
   Object.assign(host, {
     isPrivate: false,
     isDeveloper: false,
-    activeProjectId: 'shop',
-    projectTabs: new AgentProjectTabs(),
-    projectElements: new Map(),
-    pickedElements: [],
-    references: new Map(),
     visualComparisons: new Map(),
     responsiveScans: new Map([
       ['shop', { cancel: () => cancelled.push('shop'), clear: () => {} }],
@@ -32,7 +29,15 @@ function fixture() {
     floatingChat: { contents: null },
     pushState: () => {},
   });
-  host.agentProjects = ['shop', 'admin', 'loose'].map((id) => ({
+  host.messages = new WindowAgentMessages(host, () => {});
+  host.projects = new WindowAgentProjects(host, host.app, {
+    panelContents: () => host.agentPanelContents(),
+    forgetMessages: (id) => host.messages.forgetProject(id),
+    visualComparisons: host.visualComparisons,
+    responsiveScans: host.responsiveScans,
+  });
+  host.projects.activeProjectId = 'shop';
+  host.projects.agentProjects = ['shop', 'admin', 'loose'].map((id) => ({
     id,
     directory: id === 'loose' ? null : `/code/${id}`,
     origins: new Set(),
@@ -55,12 +60,12 @@ function fixture() {
       const id = `tab-${tabs.size}`;
       tabs.set(id, { id, url, isPrivate: false });
       if (activate !== false) host.tabs.activate(id);
-      else host.syncAgentProjectWithTab();
+      else host.projects.syncAgentProjectWithTab();
       return id;
     },
     activate: (id) => {
       activeTabId = id;
-      host.syncAgentProjectWithTab();
+      host.projects.syncAgentProjectWithTab();
     },
   };
   const open = (id, isPrivate = false) => {
@@ -74,20 +79,20 @@ test('browser tab switches restore the selected chat and picked elements without
   const { host, open, sent, disposed, cancelled } = fixture();
   open('shop-tab');
   assert.equal(host.selectAgentProject('shop'), true);
-  host.setPickedElements([{ id: 'shop-element' }]);
+  host.messages.setPickedElements([{ id: 'shop-element' }]);
   open('admin-tab');
   assert.equal(host.selectAgentProject('admin'), true);
-  assert.deepEqual(host.pickedElements, []);
-  host.setPickedElements([{ id: 'admin-element' }]);
-  host.agentProjects[1].busy = true;
+  assert.deepEqual(host.messages.pickedElements, []);
+  host.messages.setPickedElements([{ id: 'admin-element' }]);
+  host.projects.agentProjects[1].busy = true;
 
   host.tabs.activate('shop-tab');
   assert.equal(host.agentProject.id, 'shop');
-  assert.deepEqual(host.pickedElements, [{ id: 'shop-element' }]);
+  assert.deepEqual(host.messages.pickedElements, [{ id: 'shop-element' }]);
   assert.equal(JSON.parse(sent.at(-1).data).messages[0].text, 'shop conversation');
   host.tabs.activate('admin-tab');
   assert.equal(host.agentProject.id, 'admin');
-  assert.deepEqual(host.pickedElements, [{ id: 'admin-element' }]);
+  assert.deepEqual(host.messages.pickedElements, [{ id: 'admin-element' }]);
   assert.equal(JSON.parse(sent.at(-1).data).messages[0].text, 'admin conversation');
   assert.deepEqual(disposed, []);
   assert.deepEqual(cancelled, ['shop', 'loose', 'shop', 'loose', 'admin', 'shop']);
@@ -116,8 +121,8 @@ test('a dev server tab is bound to its own project before activation, including 
   const { host, open } = fixture();
   open('shop-tab');
   host.selectAgentProject('shop');
-  host.agentProjects[0].origins.add('http://localhost:3000');
-  const project = host.addProject();
+  host.projects.agentProjects[0].origins.add('http://localhost:3000');
+  const project = host.projects.addProject();
   project.claim('http://localhost:3000');
   project.options.onUrl(project, 'http://localhost:3000/');
   assert.equal(host.agentProject, project);
@@ -133,62 +138,65 @@ test('closing a project releases its tab links and captured references', () => {
   const { host, open, disposed } = fixture();
   open('shop-tab');
   host.selectAgentProject('shop');
-  host.references.set('shop-reference', { id: 'shop-reference' });
-  host.setPickedElements([{ id: 'shop-reference' }]);
+  host.messages.references.set('shop-reference', { id: 'shop-reference' });
+  host.messages.setPickedElements([{ id: 'shop-reference' }]);
   open('admin-tab');
   host.selectAgentProject('admin');
-  host.references.set('admin-reference', { id: 'admin-reference' });
-  host.setPickedElements([{ id: 'admin-reference' }]);
-  assert.equal(host.references.size, 2);
+  host.messages.references.set('admin-reference', { id: 'admin-reference' });
+  host.messages.setPickedElements([{ id: 'admin-reference' }]);
+  assert.equal(host.messages.references.size, 2);
   assert.equal(host.closeAgentProject('shop'), true);
   assert.deepEqual(disposed, ['shop']);
-  assert.equal(host.references.has('shop-reference'), false);
-  assert.equal(host.references.has('admin-reference'), true);
-  assert.equal(host.projectTabs.projectFor(host.tabs.snapshotFor('shop-tab'), host.agentProjects), null);
+  assert.equal(host.messages.references.has('shop-reference'), false);
+  assert.equal(host.messages.references.has('admin-reference'), true);
+  assert.equal(
+    host.projects.projectTabs.projectFor(host.tabs.snapshotFor('shop-tab'), host.projects.agentProjects),
+    null,
+  );
 });
 
 test('finishing a send after a tab switch clears only the sending project attachments', async () => {
   const { host, open, tabs } = fixture();
   host.state = () => ({ tabs: [...tabs.values()] });
   let finishSend;
-  host.agentProjects[0].chat.send = () => new Promise((resolve) => (finishSend = resolve));
+  host.projects.agentProjects[0].chat.send = () => new Promise((resolve) => (finishSend = resolve));
   open('shop-tab');
   host.selectAgentProject('shop');
-  host.setPickedElements([{ id: 'shop-element' }]);
+  host.messages.setPickedElements([{ id: 'shop-element' }]);
   const sending = host.sendAgentChat('shop', 'Fix this', []);
   await new Promise((resolve) => setImmediate(resolve));
   open('admin-tab');
   host.selectAgentProject('admin');
-  host.setPickedElements([{ id: 'admin-element' }]);
+  host.messages.setPickedElements([{ id: 'admin-element' }]);
   finishSend(true);
   assert.equal(await sending, true);
-  assert.deepEqual(host.pickedElements, [{ id: 'admin-element' }]);
+  assert.deepEqual(host.messages.pickedElements, [{ id: 'admin-element' }]);
   host.tabs.activate('shop-tab');
-  assert.deepEqual(host.pickedElements, []);
+  assert.deepEqual(host.messages.pickedElements, []);
 });
 
 test('choosing another folder moves the tab to that folder project instead of changing a shared one', () => {
-  const host = Object.create(YalqenWindow.prototype);
+  const projects = new WindowAgentProjects({}, {}, {});
   const created = [];
   const project = (id, directory, busy = false) => ({ id, directory, busy });
   const shop = project('shop', '/code/shop', true);
   const admin = project('admin', '/code/admin');
   const fresh = project('fresh', null);
-  host.agentProjects = [shop, admin, fresh];
-  host.addProject = () => {
+  projects.agentProjects = [shop, admin, fresh];
+  projects.addProject = () => {
     const next = project(`new-${created.length}`, null);
     created.push(next);
-    host.agentProjects.push(next);
+    projects.agentProjects.push(next);
     return next;
   };
-  assert.equal(host.projectForDirectory(shop, '/code/shop'), shop);
-  assert.equal(host.projectForDirectory(shop, '/code/admin'), admin);
-  assert.equal(host.projectForDirectory(fresh, '/code/admin'), admin);
-  const blog = host.projectForDirectory(fresh, '/code/blog');
+  assert.equal(projects.projectForDirectory(shop, '/code/shop'), shop);
+  assert.equal(projects.projectForDirectory(shop, '/code/admin'), admin);
+  assert.equal(projects.projectForDirectory(fresh, '/code/admin'), admin);
+  const blog = projects.projectForDirectory(fresh, '/code/blog');
   assert.notEqual(blog, fresh);
   assert.deepEqual(created, [blog]);
-  while (host.agentProjects.length < 6) host.addProject();
-  assert.equal(host.projectForDirectory(shop, '/code/other'), null);
+  while (projects.agentProjects.length < 6) projects.addProject();
+  assert.equal(projects.projectForDirectory(shop, '/code/other'), null);
 });
 
 test('a project with a folder closes with its last tab, and the folderless one stays', () => {
@@ -199,14 +207,49 @@ test('a project with a folder closes with its last tab, and the folderless one s
   host.selectAgentProject('shop');
   open('other-tab');
   tabs.delete('shop-tab');
-  host.syncAgentProjectWithTab();
+  host.projects.syncAgentProjectWithTab();
   assert.deepEqual(disposed, []);
   tabs.delete('shop-docs');
-  host.syncAgentProjectWithTab();
+  host.projects.syncAgentProjectWithTab();
   assert.deepEqual(disposed, ['shop']);
   assert.deepEqual(
-    host.agentProjects.map((project) => project.id),
+    host.projects.agentProjects.map((project) => project.id),
     ['admin', 'loose'],
   );
   assert.equal(host.agentProject.id, 'loose');
+});
+
+test('switching projects during page capture cancels the send and leaves the original attachments intact', async () => {
+  const { host, tabs, open } = fixture();
+  open('shop-tab');
+  host.selectAgentProject('shop');
+  host.messages.setPickedElements([{ id: 'shop-element' }]);
+  tabs.get('shop-tab').url = 'https://shop.example/';
+  host.state = () => ({ tabs: [...tabs.values()] });
+  const capture = Promise.withResolvers();
+  host.tabs.pageText = () => capture.promise;
+  host.agentChat.send = () => assert.fail('the project changed during capture');
+  const sending = host.sendAgentChat('shop', 'Describe this page', ['shop-tab']);
+  open('admin-tab');
+  host.selectAgentProject('admin');
+  capture.resolve({ text: 'Shop' });
+  assert.equal(await sending, false);
+  assert.deepEqual(host.messages.pickedElements, []);
+  host.tabs.activate('shop-tab');
+  assert.deepEqual(host.messages.pickedElements, [{ id: 'shop-element' }]);
+});
+
+test('a busy project stays open and window disposal releases each remaining connection once', () => {
+  const { host, open, disposed } = fixture();
+  const released = [];
+  host.app.releaseAgentConnection = (project) => released.push(project.id);
+  open('shop-tab');
+  host.selectAgentProject('shop');
+  host.agentProject.busy = true;
+  assert.equal(host.closeAgentProject('shop'), false);
+  assert.deepEqual(disposed, []);
+  assert.equal(host.closeAgentProject('admin'), true);
+  host.projects.dispose();
+  assert.deepEqual(disposed, ['admin', 'shop', 'loose']);
+  assert.deepEqual(released, disposed);
 });

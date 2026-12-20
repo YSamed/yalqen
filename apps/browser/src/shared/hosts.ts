@@ -20,3 +20,11 @@ export function isDevelopmentHost(hostname: string): boolean {
     ['.localhost', '.test', '.local'].some((suffix) => host.endsWith(suffix))
   );
 }
+
+export function isDevelopmentUrl(url: string): boolean {
+  try {
+    return isDevelopmentHost(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}

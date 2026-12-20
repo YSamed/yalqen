@@ -109,6 +109,7 @@ export const PageChannel = {
   appBadge: 'yalqen:app-badge',
   tabTransition: 'yalqen:tab-transition',
   swipe: 'yalqen:page-swipe',
+  swipeStart: 'yalqen:page-swipe-start',
   pointerDown: 'yalqen:page-pointer-down',
   credentialSubmitted: 'yalqen:credential-submitted',
   credentialAccepted: 'yalqen:credential-accepted',

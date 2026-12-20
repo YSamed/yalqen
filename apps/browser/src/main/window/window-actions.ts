@@ -31,7 +31,7 @@ import {
   importHistoryWithDialog,
   importSpaceWithDialog,
 } from './import-dialogs.js';
-import type { HistoryDirection } from './navigation-hint.js';
+import type { HistoryDirection } from './history-swipe.js';
 import type { PageNotice } from './page-notice.js';
 import type { TooltipOverlay } from './tooltip-overlay.js';
 import type { AppContext, YalqenWindow } from './window.js';

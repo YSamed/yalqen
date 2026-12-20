@@ -373,3 +373,40 @@ test('dragging over the page makes room on the hovered side and clears on drop',
   assert.equal(manager.find('b').view.bounds.x, 0);
   assert.equal(manager.find('a').view.bounds.x, 506);
 });
+
+test('closing a restored pane keeps its partner active and drops obsolete widths from the next session', () => {
+  const original = fixture(['a', 'b', 'c']);
+  original.split(['a', 'b', 'c']);
+  original.placement.bounds = { x: 0, y: 0, width: 1006, height: 500 };
+  original.resizeSplit(0, 250);
+  const saved = original.toSavedWindow();
+  assert.equal(saved.splits[0].weights.length, 3);
+
+  const restored = fixture([]);
+  restored.restore(saved);
+  restored.close('a');
+  assert.equal(restored.activeTabId, 'b');
+  assert.deepEqual(restored.toSavedWindow().splits, [{ tabs: ['b', 'c'] }]);
+  assert.deepEqual(
+    restored.options.closed.map((tab) => tab.id),
+    ['a'],
+  );
+  restored.reopenClosed('a');
+  assert.equal(restored.activeUrl, 'https://a.example/');
+  assert.deepEqual(restored.splitTabIds, ['b', 'c']);
+  assert.equal(restored.options.closed.length, 0);
+});
+
+test('a workspace import invalidates a pending window close without changing existing panes', async () => {
+  const manager = fixture(['a', 'b']);
+  manager.split(['a', 'b']);
+  const approval = await manager.confirmCloseAll();
+  assert.equal(approval(), true);
+  manager.importIntoSpace(fixture(['c']).toSavedWindow(), manager.activeSpaceId);
+  assert.equal(approval(), false);
+  assert.deepEqual(manager.splitTabIds, ['a', 'b']);
+  assert.deepEqual(
+    manager.toSavedWindow().tabs.map((tab) => tab.id),
+    ['a', 'b', 'c'],
+  );
+});
