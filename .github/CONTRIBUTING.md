@@ -11,7 +11,7 @@ Thanks for your interest in improving Yalqen.
 
 ## Development setup
 
-Requires Node.js 24 and Git on macOS, Linux or Windows. Linux support is experimental; initial testing covers Ubuntu with GNOME Wayland. Windows support is in development; see [Testing Windows](#testing-windows).
+Requires Node.js 24 and Git on macOS, Linux or Windows. Linux support is experimental; initial testing covers Ubuntu with GNOME Wayland. Windows support is in preview for x64 Windows 10 or later; see [Testing Windows](#testing-windows).
 
 ```bash
 npm install
@@ -42,7 +42,7 @@ Share platform test results in the [Linux preview discussion](https://github.com
 
 Install Node.js 24 and [Git for Windows](https://git-scm.com/download/win). Yalqen runs terminal commands and coding agents through the Git Bash that Git for Windows installs; the WSL `bash.exe` in `System32` is not used. Run the setup commands above in PowerShell or Git Bash.
 
-In `apps/browser`, run `npm run test:windows` for the unit tests and `npm run test:runtime` for the Electron tests. `npm run package:win -- --publish never` builds an unsigned installer in `build/release/`, which the Windows CI job also uploads. Signing and auto-update are tracked in [#192](https://github.com/YSamed/yalqen/issues/192).
+In `apps/browser`, run `npm run test:windows` for the unit tests and `npm run test:runtime` for the Electron tests. `npm run package:win -- --publish never` builds an unsigned installer in `build/release/`, which the Windows CI job also uploads. See the [known limitations](../docs/README.md#windows-preview) before you report an issue.
 
 When reporting a Windows issue, include your Windows version and build, CPU architecture, Yalqen commit, and steps to reproduce. Do not include credentials or private browsing data in logs.
 
