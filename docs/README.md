@@ -8,11 +8,14 @@
 
 [README](../README.md) · English · [Türkçe](README.tr.md) · [简体中文](README.zh-CN.md)
 
+How to install, update and remove Yalqen, what it stores and connects to, and how to build it. For features and screenshots, see [yalqen.com](https://yalqen.com).
+
 ## Requirements
 
 - **macOS:** macOS 13 Ventura or later on Apple Silicon. Intel Macs are not supported.
 - **Linux:** experimental x64 and arm64 AppImages, or build from source with Node.js 24. Initial testing covers Ubuntu with GNOME Wayland; Chromium sandboxing requires working unprivileged user namespaces.
 - **Windows:** preview NSIS installer for x64 Windows 10 or later. There is no arm64 package. See [known limitations](#windows-preview).
+- **iPhone and iPad:** a separate beta app for iOS 26 or later, [through TestFlight](https://yalqen.com/ios). It connects to Yalqen on your computer over the local network. Its source is not in this repository.
 
 ## Install
 
@@ -51,12 +54,85 @@ Or build on Linux with Node.js 24 and Git:
 git clone https://github.com/YSamed/yalqen.git
 cd yalqen/apps/browser
 npm ci
-npm run package:linux
+npm run package:linux -- --publish never
 ```
 
 The AppImage is written to `apps/browser/build/release/`. Make it executable before opening it. Chromium sandboxing requires working unprivileged user namespaces; Yalqen refuses to run with `--no-sandbox`.
 
+## Updates
+
+On Linux, the AppImage checks for updates, downloads them in the background and installs them when you restart from the update button or quit Yalqen. Restarting to update was tested with the x64 AppImage on Ubuntu 24.04 with X11; the arm64 AppImage, installing on an ordinary quit and Wayland are not yet verified. Versions up to 0.5.13 may not reopen after the update; open the AppImage again in that case. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
+
+On Windows, Yalqen checks for updates, downloads them in the background and installs them when you restart from the update button or quit. A volunteer confirmed the update prompt and restart for per-user and all-users installs; updating from 0.5.26 to 0.5.27 kept tabs and settings.
+
+On macOS, Yalqen checks for updates in the background and installs them on restart. To update through Homebrew instead:
+
+```bash
+brew upgrade --cask yalqen
+```
+
+## Uninstall
+
+Removing the app keeps [your data](#your-data), so a later installation finds it again. To remove the data as well, delete its folder.
+
+- **macOS:** run `brew uninstall --cask yalqen`, or quit Yalqen and move it to the Trash. `brew uninstall --zap --cask yalqen` also moves the data to the Trash.
+- **Windows:** open Settings › Apps › Installed apps, find Yalqen and choose **Uninstall**.
+- **Linux:** delete the AppImage.
+
+## Your data
+
+Yalqen has no account and no server of its own. It keeps your data in one folder on your computer:
+
+| System  | Folder                                                    |
+| ------- | --------------------------------------------------------- |
+| macOS   | `~/Library/Application Support/yalqen-electron-prototype` |
+| Windows | `%APPDATA%\yalqen-electron-prototype`                     |
+| Linux   | `~/.config/yalqen-electron-prototype`                     |
+
+| What                                       | File                                                    | Encrypted                                    |
+| ------------------------------------------ | ------------------------------------------------------- | -------------------------------------------- |
+| Settings, open tabs, spaces                | `settings.json`, `tabs.json`, `workspaces.json`         | No                                           |
+| History                                    | `history.db` (SQLite)                                   | No                                           |
+| Bookmarks, reading list, list of downloads | `bookmarks.json`, `reading-list.json`, `downloads.json` | No                                           |
+| Site permissions                           | `permissions.json`                                      | No                                           |
+| Passwords                                  | `passwords.json`                                        | The password; the site and user name are not |
+| Saved addresses and cards                  | `autofill.json`                                         | Yes                                          |
+| Cookies                                    | in `Partitions/`                                        | Yes                                          |
+
+- **Encryption:** the key is in the macOS Keychain, Windows DPAPI or the Linux keyring. A copy of the folder does not open the encrypted parts on another computer. Without a keyring on Linux, Yalqen does not save passwords.
+- **Moving to another computer:** use **Settings › General › Settings file** or **Sync folder**, **Export CSV…** in **Settings › Passwords**, and **Export Bookmarks as HTML…** on the bookmarks page. The CSV file holds readable passwords; delete it after the import.
+- **Sync folder:** Yalqen writes spaces, pinned tabs and settings as readable JSON to `Yalqen Sync` in the folder you choose. History, passwords, open tabs, agent access and the proxy stay on the computer.
+- **Profiles:** a persistent profile has its own copy of these files in `profiles/`. A space with its own profile keeps its history, bookmarks, reading list, passwords and permissions in `space-data/`; they are deleted with the space.
+- **Private and developer windows:** visits are not added to the history. Cookies and site data stay in memory and are gone when the last such tab or window closes.
+- **Damaged files:** Yalqen restores settings, tabs, spaces, bookmarks, passwords and autofill data from the `.bak` copy of the last good start, and keeps the damaged file as `.corrupt`.
+- **Crashes:** nothing is uploaded. **View › Show Crash Log** shows `crash-log.txt`, which names no sites. The `.dmp` files in `Crashpad/` can contain page content, so do not share them.
+
+## Network connections
+
+Yalqen collects no usage data. Besides the sites you open and what they and your extensions load, it connects to:
+
+| Service                                           | When                                                                                                                                                                                    | How to turn it off                                                                         |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Your search engine, or the site you are typing    | A connection opens early, when you open the address bar or type. The search engine gets your text only when you press Enter; suggestions come from your own tabs, bookmarks and history | Choose the search engine in **General**                                                    |
+| DNS                                               | For every site name. **Automatic** uses your system's DNS provider, encrypted if it supports that                                                                                       | **Advanced › Secure DNS** (Cloudflare, Google, Quad9 or off)                               |
+| `raw.githubusercontent.com`, `filters.adtidy.org` | Ad blocker lists, when they are more than 7 days old                                                                                                                                    | **Privacy › Ad blocker**                                                                   |
+| `hole.cert.pl`, `raw.githubusercontent.com`       | Lists of phishing sites, every 5 minutes, and of harmful files, every day. Pages and files are checked on your computer                                                                 | **Privacy › Phishing and malicious download protection**                                   |
+| GitHub Releases                                   | App updates, 30 seconds after launch and every 6 hours. The update library sends a random installation ID, which Yalqen does not use                                                    | **About › Check for updates automatically**                                                |
+| `clients2.google.com`                             | Updates of store extensions, 60 seconds after launch and every 6 hours                                                                                                                  | **Extensions › Automatically update store extensions**                                     |
+| Google's component server                         | The Widevine module for protected video, on the first launch, and its updates                                                                                                           | Set **Privacy › Default permissions › Protected content (DRM)** to **Block**, then restart |
+| Google's download server                          | Spell check dictionaries, once per language. Windows and Linux only                                                                                                                     | —                                                                                          |
+| `translate.googleapis.com`                        | The text, when you translate a page or a selection. The connection opens when you right-click a selection                                                                               | **General › Page translation**                                                             |
+| `mail.google.com`                                 | Unread mail, when you rest the pointer on a Gmail tab or favorite                                                                                                                       | —                                                                                          |
+| `api.frankfurter.dev`                             | Exchange rates, when you type a currency conversion in the address bar. The amount is not sent                                                                                          | —                                                                                          |
+| The source of each live folder                    | 15 seconds after launch and every 30 minutes                                                                                                                                            | Remove the live folder                                                                     |
+| Anthropic, OpenAI or Google                       | When you use the AI panel. See [what is sent](../.github/SECURITY.md#agent-connection)                                                                                                  | Do not use the panel                                                                       |
+| Your iPhone                                       | On the local network, after you connect it. See [how it is protected](../.github/SECURITY.md#iphone-link)                                                                               | **General › iPhone › Disconnect**                                                          |
+
+**Advanced › Proxy server** covers pages, extensions and these connections, except the AI panel and the iPhone.
+
 ## Chrome Web Store compatibility
+
+Extensions work in regular windows. They do not run in private or developer windows, or in spaces with their own profile.
 
 These workflows passed in an isolated macOS Apple silicon profile on November 26, 2026, using the Yalqen 0.5.0 app bundle code with castLabs Electron 45.2.1+wvcus (Chromium 156.0.8078.75). The test used the original Chrome Web Store packages and Yalqen’s store installer.
 
@@ -81,33 +157,15 @@ On November 26, 2026, a production VMP-signed copy of the 0.5.0 macOS Apple sili
 | Encrypted playback            | Shaka Player 4 played the Widevine-encrypted [Angel One](https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/dash.mpd) DASH stream with a license from Shaka's test proxy: 12 s of playback, 303 decoded frames, no media error. |
 | Spotify                       | A Spotify Free account played a track in the [Spotify web player](https://open.spotify.com/). The `widevine-license/v1/application-certificate` and `widevine-license/v1/audio/license` requests both returned HTTP 200.                         |
 
-Netflix and Disney+ were not tested. Services that reserve HD or 4K for hardware DRM cap the resolution. Windows and Linux were untested.
+Netflix and Disney+ were not tested. Services that reserve HD or 4K for hardware DRM cap the resolution. Windows and Linux were untested. Widevine has no module for Linux on arm64, so protected video does not play there.
 
-## Updates
+## Passkeys on macOS
 
-On Linux, the AppImage checks for updates, downloads them in the background and installs them when you restart from the update button or quit Yalqen. Restarting to update was tested with the x64 AppImage on Ubuntu 24.04 with X11; the arm64 AppImage, installing on an ordinary quit and Wayland are not yet verified. Versions up to 0.5.13 may not reopen after the update; open the AppImage again in that case. To update manually instead, turn off **Settings › About › Check for updates automatically**, then download the newer AppImage, or update your checkout and rebuild it.
-
-On Windows, Yalqen checks for updates, downloads them in the background and installs them when you restart from the update button or quit. A volunteer confirmed the update prompt and restart for per-user and all-users installs; updating from 0.5.26 to 0.5.27 kept tabs and settings.
-
-On macOS, Yalqen checks for updates in the background and installs them on restart. To update through Homebrew instead:
-
-```bash
-brew upgrade --cask yalqen
-```
-
-## Uninstall (macOS)
-
-To uninstall and remove its data with Homebrew:
-
-```bash
-brew uninstall --zap --cask yalqen
-```
-
-Without Homebrew, quit Yalqen and move it to the Trash. Its profile data lives in `~/Library/Application Support/yalqen-electron-prototype`.
+Yalqen can create passkeys and unlock them with Touch ID (**Settings › Privacy › Touch ID passkeys**). They stay on this Mac. Passkeys from iCloud Keychain, password managers or a phone do not work yet, because Apple has to allow that for each browser ([#745](https://github.com/YSamed/yalqen/issues/745)).
 
 ## Development
 
-The app lives in `apps/browser`. Use Node.js 24 on macOS or Linux to match the contribution setup and CI.
+The app lives in `apps/browser`. Use Node.js 24 on macOS, Linux or Windows; Windows also needs [Git for Windows](../.github/CONTRIBUTING.md#testing-windows).
 
 ```bash
 cd apps/browser
@@ -115,23 +173,34 @@ npm ci
 npm start
 ```
 
-| Command                 | What it does                            |
-| ----------------------- | --------------------------------------- |
-| `npm run check`         | Lint, format check, typecheck and tests |
-| `npm test`              | Tests only                              |
-| `npm run bench`         | Startup, page load and idle benchmarks  |
-| `npm run package:mac`   | Build the macOS app bundle              |
-| `npm run package:linux` | Build the experimental Linux AppImage   |
+| Command                                               | What it does                                                      |
+| ----------------------------------------------------- | ----------------------------------------------------------------- |
+| `npm start`                                           | Build and open the app                                            |
+| `npm run dev`                                         | Open the app with live reload for the interface in `src/renderer` |
+| `npm run check:static`                                | Lint, format check and typecheck                                  |
+| `npm run test:macos`, `test:windows`, `test:linux`    | Shared unit tests and the ones for that system                    |
+| `npm run check`                                       | `check:static` and all unit tests; passes only on macOS           |
+| `npm run test:runtime`                                | Build the app and test it in Electron                             |
+| `npm run check:tab-organize`                          | Build the app and test the **Organize tabs** command, end to end  |
+| `npm run format`                                      | Format all files                                                  |
+| `npm run bench`                                       | Measure startup, page loads, the command bar and idle use         |
+| `npm run bench:backend`, `bench:interface`            | Measure only the main process code or only the interface          |
+| `npm run package:mac`, `package:win`, `package:linux` | Build a package into `build/release/`; add `-- --publish never`   |
 
 Read [CONTRIBUTING.md](../.github/CONTRIBUTING.md) for Git hooks, commit messages and pull requests.
 
 ## Further reading
 
-- [Architecture](architecture.md)
-- [Security policy](../.github/SECURITY.md)
+- [Architecture](architecture.md): processes, windows, sessions, folders and where to start in the code
+- [Design system](design-system.md): colors, type, spacing and motion of the interface
+- [Contributing](../.github/CONTRIBUTING.md): setup, tests, commits and pull requests
+- [Releasing](../apps/browser/RELEASING.md): release steps, signing and update tests
+- [Linux packages](../packaging/README.md): AUR and Flathub
+- [Security policy](../.github/SECURITY.md): reporting a problem, the agent connection and the iPhone link
+- In Turkish: [project map](project-structure.tr.md) and [performance analysis of December 2026](optimization-analysis.md)
 
 ## License
 
 - Yalqen is released under the [MIT License](../LICENSE).
-- Bundled filter lists keep their own licenses, see [THIRD_PARTY_NOTICES.md](../apps/browser/THIRD_PARTY_NOTICES.md).
+- Bundled libraries and downloaded filter lists keep their own licenses, see [THIRD_PARTY_NOTICES.md](../apps/browser/THIRD_PARTY_NOTICES.md).
 - The Yalqen name and logo are not covered by the MIT License.
