@@ -140,7 +140,12 @@ export function watchAccountChoices(browsing: Session, pickFor: (contents: WebCo
       answered = true;
       callback(credentialId);
     };
-    const contents = details.frame ? (webContents.fromFrame(details.frame) ?? null) : null;
-    void chooseAccount(details.relyingPartyId, details.accounts, pickFor(contents)).then(answer, () => answer());
+    // Inside the chain, so a frame that cannot be resolved still cancels instead of leaving the request pending.
+    void Promise.resolve()
+      .then(() => {
+        const contents = details.frame ? (webContents.fromFrame(details.frame) ?? null) : null;
+        return chooseAccount(details.relyingPartyId, details.accounts, pickFor(contents));
+      })
+      .then(answer, () => answer());
   });
 }

@@ -7,6 +7,7 @@
   import Switch from '../ui/Switch.svelte';
   import TextField from '../ui/TextField.svelte';
   import SettingRow from './SettingRow.svelte';
+  import { IS_MAC } from '../platform';
 
   let {
     values,
@@ -141,13 +142,15 @@
       onchange={(checked) => update({ stripTrackingOnCopy: checked })}
     />
   </SettingRow>
-  <SettingRow title={t('settings.touchIdPasskeys')} hint={t('settings.touchIdPasskeysHint')}>
-    <Switch
-      label={t('settings.touchIdPasskeys')}
-      checked={values.touchIdPasskeys}
-      onchange={(checked) => update({ touchIdPasskeys: checked })}
-    />
-  </SettingRow>
+  {#if IS_MAC}
+    <SettingRow title={t('settings.touchIdPasskeys')} hint={t('settings.touchIdPasskeysHint')}>
+      <Switch
+        label={t('settings.touchIdPasskeys')}
+        checked={values.touchIdPasskeys}
+        onchange={(checked) => update({ touchIdPasskeys: checked })}
+      />
+    </SettingRow>
+  {/if}
   <SettingRow title={t('settings.blockThirdPartyCookies')} hint={t('settings.blockThirdPartyCookiesHint')}>
     <Switch
       label={t('settings.blockThirdPartyCookies')}

@@ -29,7 +29,7 @@ app
       if (reply === 'throw') throw new Error('prompt failed');
       return reply;
     });
-    const request = () =>
+    const request = (frame = null) =>
       new Promise((resolve) => {
         const calls = [];
         browsing.emit(
@@ -37,7 +37,7 @@ app
           { preventDefault() {} },
           {
             relyingPartyId: 'example.com',
-            frame: null,
+            frame,
             accounts: [
               { credentialId: 'one', name: 'ana@example.com', displayName: 'Ana' },
               { credentialId: 'two', name: 'bo@example.com' },
@@ -60,6 +60,9 @@ app
     assert.deepEqual(await request(), [undefined]);
     reply = 'throw';
     assert.deepEqual(await request(), [undefined]);
+    // A frame Electron cannot resolve still answers once, with a cancel, instead of leaving the page waiting.
+    reply = 1;
+    assert.deepEqual(await request({}), [undefined]);
     console.log(
       'PASS: passkey account requests ask the user once and cancel on Cancel or failure; unsigned builds stay off',
     );
