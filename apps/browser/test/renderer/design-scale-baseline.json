@@ -129,13 +129,20 @@
   "window/PromptChip.svelte": {
     "border-radius: 7px": 1
   },
-  "window/TabPanel.svelte": {
-    "border-radius: 1px": 2,
-    "z-index: 1": 2,
+  "window/TabFolder.svelte": {
+    "z-index: 1": 1,
     "animation: organize-ring 3.6s ease-in-out forwards": 1,
     "animation: organize-spin 1.4s linear infinite": 1,
     "animation: organize-write 520ms 180ms ease-out both": 1,
     "animation: organize-write 420ms 520ms ease-out both": 1,
+    "border-radius: 1px": 1
+  },
+  "window/TabModeSwitch.svelte": {
+    "transition: transform 220ms var(--ease-out), box-shadow var(--transition)": 1
+  },
+  "window/TabPanel.svelte": {
+    "border-radius: 1px": 1,
+    "z-index: 1": 1,
     "transition: transform 200ms var(--ease-out)": 1
   },
   "window/Toolbar.svelte": {
@@ -143,7 +150,6 @@
     "border-radius: min(10px, calc(var(--bar-card-left) * 2)) 10px 0 0": 1,
     "transition: background-color 180ms ease-out": 1,
     "border-radius: 10px 10px 0 0": 1,
-    "transition: transform 220ms var(--ease-out), box-shadow var(--transition)": 1,
     "transition: stroke-dasharray 0.25s linear": 1,
     "animation: spin 1s linear infinite": 1,
     "animation: drop-x 0.55s cubic-bezier(0.45, 0, 0.55, 1) both": 1,

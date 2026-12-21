@@ -47,17 +47,17 @@ import { TabFreezer } from './tab-freezer.js';
 import { needsDebugger } from './tab-overrides.js';
 import { hostOf, isDevelopmentUrl } from '../../shared/hosts.js';
 import type { PageText } from '../agent-bridge/page-text.js';
-import { cycleRecentTabs, tabForShortcut, tabListOrder, type TabCycle } from './tab-shortcuts.js';
+import { TabOrder } from './tab-order.js';
 import { READING_LIST_URL } from '../../shared/reading-list.js';
 import type { MediaInfo, MediaSkip } from '../../shared/sidebar-widgets.js';
-import { groupAncestors, type TabGroup } from '../../shared/tab-groups.js';
+import type { TabGroup } from '../../shared/tab-groups.js';
 import { WORKSPACES_URL } from '../../shared/workspaces.js';
 import { BOOSTS_URL, DARK_BACKGROUND } from '../../shared/boosts.js';
 import { EASELS_URL } from '../../shared/easels.js';
 import { boostOrigin } from '../library/boosts.js';
 import { webAppContains } from '../../shared/web-apps.js';
 import type { BulkCloseMode } from './bulk-tabs.js';
-import { selectTabIds, moveTabSelection, type TabSelectionMode } from '../../shared/tab-selection.js';
+import { selectTabIds, type TabSelectionMode } from '../../shared/tab-selection.js';
 import { TabTranslation } from './tab-translation.js';
 import { certificateChainFor, type CertificateDetails } from '../privacy/certificate-details.js';
 import { stepZoom } from './zoom.js';
@@ -95,8 +95,7 @@ export type { UnresponsivePage } from './tab-manager-options.js';
 export class TabManager {
   private readonly tabs: Tab[] = [];
   private activeId: TabId | null = null;
-  private recentCycle: TabCycle | null = null;
-  private readonly lastShown = new WeakMap<Tab, number>();
+  private readonly order: TabOrder;
   private readonly openedPinned = new Map<TabId, TabId | null>();
   // focus() on a page whose renderer has not started yet is lost, so a fresh new tab asks again once its DOM exists,
   // and once more when its window gains focus if the window was still hidden at that point.
@@ -184,6 +183,17 @@ export class TabManager {
         this.activeId = null;
       },
     };
+    this.order = new TabOrder(this, {
+      tabs: this.tabs,
+      openedPinned: this.openedPinned,
+      here: () => this.here,
+      visibleIds: () => this.visibleIds(),
+      groupParents: () => this.groupParents,
+      collapsedGroups: () => this.folders.collapsedGroups,
+      selected: () => this.selected,
+      find: views.find,
+      changed: views.changed,
+    });
     this.panes = new TabSplits(this, {
       ...views,
       focusSearch: (id) => this.searchFocusPending.set(id, 'loading'),
@@ -201,7 +211,7 @@ export class TabManager {
       autoReloader: this.autoReloader,
       freezer: this.freezer,
       selected: () => this.selected,
-      selectionOrder: () => this.selectionOrder(),
+      selectionOrder: () => this.order.selectionOrder(),
       deselect: (id) => {
         this.selected.delete(id);
         if (this.selectionAnchor === id) this.selectionAnchor = null;
@@ -585,7 +595,7 @@ export class TabManager {
       this.options.window.contentView.removeChildView(tab.view);
       if (tab.devTools) this.options.window.contentView.removeChildView(tab.devTools);
       tab.inactiveSince = Date.now();
-      this.lastShown.set(tab, tab.inactiveSince);
+      this.order.remember(tab);
       this.freezer.maybeFreeze(tab);
     }
     for (const tab of next) {
@@ -614,21 +624,13 @@ export class TabManager {
   }
 
   get selectedTabIds(): TabId[] {
-    return this.selectionOrder()
-      .filter((tab) => this.selected.has(tab.id))
-      .map((tab) => tab.id);
-  }
-
-  private selectionOrder(): Tab[] {
-    const ordered = this.listOrder();
-    const seen = new Set(ordered.map((tab) => tab.id));
-    return [...this.here.filter((tab) => tab.pinnedUrl && !seen.has(tab.id)), ...ordered];
+    return this.order.selectedTabIds;
   }
 
   selectTab(id: TabId, mode: TabSelectionMode): void {
     if (!this.find(id) || !['toggle', 'range'].includes(mode)) return;
     const next = selectTabIds(
-      this.selectionOrder().map((tab) => tab.id),
+      this.order.selectionOrder().map((tab) => tab.id),
       this.selectedTabIds,
       this.selectionAnchor,
       this.activeId,
@@ -657,7 +659,7 @@ export class TabManager {
   }
 
   private listOrder(): Tab[] {
-    return tabListOrder(this.here, this.openedPinned, this.groupParents);
+    return this.order.listOrder();
   }
 
   groupView(): TabGroup[] {
@@ -802,43 +804,11 @@ export class TabManager {
   }
 
   move(id: TabId, toIndex: number): void {
-    const here = this.here;
-    const from = here.findIndex((tab) => tab.id === id);
-    if (from < 0) return;
-    const selected = this.selectedTabIds;
-    if (
-      selected.includes(id) &&
-      here.some((tab) => this.selected.has(tab.id) && !!tab.pinnedUrl !== !!here[from].pinnedUrl)
-    )
-      return;
-    const ordered = moveTabSelection(here, selected, id, toIndex);
-    const slots = this.tabs.flatMap((tab, index) => (tab.space === this.space ? [index] : []));
-    slots.forEach((slot, index) => (this.tabs[slot] = ordered[index]));
-    this.changed(true);
+    this.order.move(id, toIndex);
   }
 
-  // Sidebar rows mix plain tabs and opened favorites, which sit after an anchor tab instead of at an index.
   moveRow(id: TabId, target: TabId, after: boolean): void {
-    const order = this.listOrder().map((tab) => tab.id);
-    const selected = this.selectedTabIds;
-    const moving = new Set(selected.includes(id) ? selected.filter((item) => order.includes(item)) : [id]);
-    if (!order.includes(id) || !order.includes(target) || moving.has(target)) return;
-    const rest = order.filter((item) => !moving.has(item));
-    rest.splice(rest.indexOf(target) + (after ? 1 : 0), 0, ...order.filter((item) => moving.has(item)));
-    const rank = new Map(rest.map((item, index) => [item, index]));
-    const slots = this.tabs.flatMap((tab, index) => ((!tab.pinnedUrl || tab.group) && rank.has(tab.id) ? [index] : []));
-    const sorted = slots.map((slot) => this.tabs[slot]).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
-    slots.forEach((slot, index) => (this.tabs[slot] = sorted[index]));
-    const anchors: [TabId, TabId | null][] = [];
-    let anchor: TabId | null = null;
-    for (const item of rest) {
-      const tab = this.find(item);
-      if (!tab?.pinnedUrl) anchor = item;
-      else if (!tab.group && this.openedPinned.has(item)) anchors.push([item, anchor]);
-    }
-    for (const [item] of anchors) this.openedPinned.delete(item);
-    for (const [item, value] of anchors) this.openedPinned.set(item, value);
-    this.changed(true);
+    this.order.moveRow(id, target, after);
   }
 
   discard(id: TabId): boolean {
@@ -1213,31 +1183,15 @@ export class TabManager {
   }
 
   selectByIndex(index: number): void {
-    const parents = this.groupParents;
-    const shown = (tab: Tab) =>
-      !tab.group ||
-      ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.folders.collapsedGroups.has(name));
-    const tab = tabForShortcut(this.listOrder().filter(shown), index);
-    if (tab) this.activate(tab.id);
+    this.order.selectByIndex(index);
   }
 
   selectRelative(offset: number): void {
-    const here = this.here;
-    if (here.length < 2 || !this.activeId) return;
-    const count = here.length;
-    const index = (((here.findIndex((tab) => tab.id === this.activeId) + offset) % count) + count) % count;
-    this.activate(here[index].id);
+    this.order.selectRelative(offset);
   }
 
   selectRecent(offset: number): void {
-    if (!this.activeId) return;
-    const visible = this.visibleIds();
-    const tabs = this.listOrder().map((tab) => ({
-      id: tab.id,
-      usedAt: visible.includes(tab.id) ? Infinity : (this.lastShown.get(tab) ?? 0),
-    }));
-    this.recentCycle = cycleRecentTabs(tabs, this.activeId, offset, Date.now(), this.recentCycle);
-    if (this.recentCycle) this.activate(this.recentCycle.ids[this.recentCycle.index]);
+    this.order.selectRecent(offset);
   }
 
   restore(session: SavedWindow, url?: string, space?: string): void {

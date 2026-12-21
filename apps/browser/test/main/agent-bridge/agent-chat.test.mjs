@@ -267,6 +267,26 @@ test('holds tool approval for the current request and allows it once without cha
   assert.equal(chat.state().status, 'thinking');
 });
 
+test('cancelling one tool request keeps the other approval pending', async (t) => {
+  const { chat, calls } = fixture(t);
+  await chat.send(null, 'Edit two files');
+  const { canUseTool } = calls.queries[0].params.options;
+  const controller = new AbortController();
+  const first = canUseTool('Write', { file_path: 'first.ts' }, { signal: controller.signal });
+  const input = { file_path: 'second.ts' };
+  const second = canUseTool('Write', input, { signal: new AbortController().signal });
+  const [cancelled, pending] = chat.snapshot().permissions;
+
+  controller.abort();
+  assert.equal((await first).behavior, 'deny');
+  chat.respond(chat.state().id, cancelled.id, true, {});
+  assert.deepEqual(chat.snapshot().permissions, [pending]);
+  assert.equal(chat.state().status, 'approval');
+  chat.respond(chat.state().id, pending.id, true, {});
+  assert.deepEqual(await second, { behavior: 'allow', updatedInput: input });
+  assert.equal(chat.state().status, 'thinking');
+});
+
 test('collects answers to Claude questions and rejects incomplete answers', async (t) => {
   const { chat, calls } = fixture(t);
   await chat.send(null, 'Choose a database');

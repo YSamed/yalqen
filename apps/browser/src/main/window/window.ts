@@ -28,10 +28,7 @@ import {
   type UiAction,
   type WindowMaterial,
 } from '../../shared/types.js';
-import type { BookmarkStore } from '../library/bookmarks.js';
-import type { ProfileData } from '../privacy/profile-stores.js';
-import { storageDomain } from '../privacy/site-storage.js';
-import type { BookmarksPanelView } from '../../shared/bookmarks-panel.js';
+import { BookmarksPanel } from './bookmarks-panel.js';
 import type { SpaceView } from '../../shared/workspaces.js';
 import type { CommandBar } from '../address-bar/command-bar.js';
 import { ExtensionSidePanel } from '../extensions/extension-side-panel.js';
@@ -130,7 +127,7 @@ export class YalqenWindow {
   private readonly messages: WindowAgentMessages;
   private agentPanelOpen = false;
   private bookmarksPanelOpen = false;
-  private bookmarksPanelCache: { store: BookmarkStore; revision: number; view: BookmarksPanelView } | null = null;
+  private readonly bookmarksPanel = new BookmarksPanel();
   private readonly agentActions: WindowAgentActions;
   private readonly checks = new WindowChecks(this);
   private readonly ui: WebContentsView;
@@ -541,7 +538,9 @@ export class YalqenWindow {
       sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
-      bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,
+      bookmarksPanel: this.bookmarksPanelVisible
+        ? this.bookmarksPanel.view(this.app.library(this.tabs.activeSpaceId))
+        : null,
       modeSwitch: this.tabs.canSwitchMode,
       favorites: this.webApp ? [] : this.app.favorites.list(),
       liveFolders: this.webApp || this.isPrivate ? [] : this.app.liveFolders.view(),
@@ -578,37 +577,6 @@ export class YalqenWindow {
     this.bookmarksPanelOpen = !this.bookmarksPanelVisible;
     if (this.bookmarksPanelOpen && this.agentPanelOpen) this.agentPanelOpen = false;
     this.pushState();
-  }
-
-  private get library(): ProfileData {
-    return this.app.library(this.tabs.activeSpaceId);
-  }
-
-  private bookmarksPanelView(): BookmarksPanelView {
-    const { bookmarks, history } = this.library;
-    const cache = this.bookmarksPanelCache;
-    if (cache?.store === bookmarks && cache.revision === bookmarks.revision) return cache.view;
-    const list = bookmarks.bookmarks();
-    const domainOf = (url: string) => {
-      try {
-        return storageDomain(new URL(url).hostname);
-      } catch {
-        return '';
-      }
-    };
-    const icons = history.siteIcons([...new Set(list.map((bookmark) => domainOf(bookmark.url)))]);
-    const view: BookmarksPanelView = {
-      folders: bookmarks.folders().map(({ id, title, parentId }) => ({ id, title, parentId })),
-      bookmarks: list.map(({ id, title, url, folderId }) => ({
-        id,
-        title,
-        url,
-        folderId,
-        icon: icons[domainOf(url)] ?? null,
-      })),
-    };
-    this.bookmarksPanelCache = { store: bookmarks, revision: bookmarks.revision, view };
-    return view;
   }
 
   dismissPeek(): boolean {
