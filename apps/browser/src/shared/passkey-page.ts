@@ -17,7 +17,7 @@ export interface PasskeyBridge {
   cancel(): void;
   // Passkey autofill, only in the tab's own frame: conditional() lists the passkeys for the request, and pick()
   // shows them beside a field and answers with the chosen credential ID, '' for another device, or null.
-  conditional?(options: unknown): Promise<PasskeyReply | { count: number }>;
+  conditional?(options: unknown): Promise<PasskeyReply | { ready: true }>;
   pick?(anchor: PasskeyAnchor): Promise<string | null>;
 }
 
@@ -257,8 +257,10 @@ export function framePasskeyBridge(): PasskeyBridge {
   window.addEventListener('message', (event) => {
     const data = event.data as { yalqenPasskeyReply?: unknown; reply?: PasskeyReply } | null;
     if (event.source !== top || typeof data?.yalqenPasskeyReply !== 'string' || !data.reply) return;
-    pending.get(data.yalqenPasskeyReply)?.(data.reply);
+    const resolve = pending.get(data.yalqenPasskeyReply);
+    if (typeof resolve !== 'function') return;
     pending.delete(data.yalqenPasskeyReply);
+    resolve(data.reply);
   });
   let sequence = 0;
   const call = (kind: 'create' | 'get', options: unknown) =>

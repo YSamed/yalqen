@@ -119,12 +119,14 @@ test('sign-in requests keep only public-key credentials and reject bad ids', () 
   assert.equal(nativeRequest('delete', { challenge: b64('c') }, 'https://a.com').name, 'TypeError');
 });
 
-test('a frame on another site is checked against its own origin and names the tab as top origin', () => {
+test('a same-site frame on another origin names the tab as top origin; a frame on another site is refused', () => {
   assert.deepEqual(requestOrigins('https://shop.com', [], undefined), { origin: 'https://shop.com' });
-  assert.deepEqual(requestOrigins('https://shop.com', ['https://pay.com'], 'https://pay.com'), {
-    origin: 'https://pay.com',
+  assert.deepEqual(requestOrigins('https://shop.com', ['https://pay.shop.com'], 'https://pay.shop.com'), {
+    origin: 'https://pay.shop.com',
     topOrigin: 'https://shop.com',
   });
+  assert.equal(requestOrigins('https://shop.com', ['https://pay.com'], 'https://pay.com'), null);
+  assert.equal(requestOrigins('https://a.github.io', ['https://b.github.io'], 'https://b.github.io'), null);
   assert.deepEqual(requestOrigins('https://shop.com', ['https://shop.com'], 'https://shop.com'), {
     origin: 'https://shop.com',
   });

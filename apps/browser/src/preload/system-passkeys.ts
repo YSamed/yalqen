@@ -19,7 +19,7 @@ if (window === window.top) {
         get: (options: unknown) => ipcRenderer.invoke(PageChannel.passkeyGet, options) as Promise<PasskeyReply>,
         cancel: () => ipcRenderer.send(PageChannel.passkeyCancel),
         conditional: (options: unknown) =>
-          ipcRenderer.invoke(PageChannel.passkeyConditional, options) as Promise<PasskeyReply | { count: number }>,
+          ipcRenderer.invoke(PageChannel.passkeyConditional, options) as Promise<PasskeyReply | { ready: true }>,
         pick: (anchor: PasskeyAnchor) => ipcRenderer.invoke(PageChannel.passkeyPick, anchor) as Promise<string | null>,
       } satisfies PasskeyBridge,
     ],

@@ -363,8 +363,15 @@ interface SystemPasskeysHost {
   ) => Promise<string | null>;
 }
 
+function siteOf(origin: string): string | null {
+  const host = URL.parse(origin)?.hostname;
+  return host ? (getDomain(host, { allowPrivateDomains: true }) ?? host) : null;
+}
+
 // The origin a request is made for: the tab's own frame, or one of its iframes when the tab's preload relays for
-// it. topOrigin is set when that iframe is on another site.
+// it. topOrigin is set when that iframe is on another origin.
+// shortcut: same-site iframes only, because a frame's request and reply pass through the tab's page world, where an
+// embedding site on another site could read the challenge and credential IDs; cross-site needs a subframe preload.
 export function requestOrigins(
   mainOrigin: string,
   childOrigins: readonly string[],
@@ -372,7 +379,9 @@ export function requestOrigins(
 ): { origin: string; topOrigin?: string } | null {
   if (frameOrigin === undefined) return { origin: mainOrigin };
   if (typeof frameOrigin !== 'string' || !childOrigins.includes(frameOrigin)) return null;
-  return frameOrigin === mainOrigin ? { origin: mainOrigin } : { origin: frameOrigin, topOrigin: mainOrigin };
+  if (frameOrigin === mainOrigin) return { origin: mainOrigin };
+  const site = siteOf(frameOrigin);
+  return site && site === siteOf(mainOrigin) ? { origin: frameOrigin, topOrigin: mainOrigin } : null;
 }
 
 // The page side for frames, as source text; routePasskeys and framePasskeyBridge only use what their bodies define.
@@ -443,7 +452,7 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
   ipcMain.handle(
     PageChannel.passkeyConditional,
     (event, options: unknown) =>
-      new Promise<PasskeyReply | { count: number }>((resolve) => {
+      new Promise<PasskeyReply | { ready: true }>((resolve) => {
         const origins = originsOf(event, undefined);
         if (!origins) return resolve({ error: notAllowed('Not allowed in this frame.') });
         const request = nativeRequest('get', options, origins.origin);
@@ -453,7 +462,8 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
           const allowed = request.allow ?? [];
           const usable = allowed.length ? list.filter(({ id }) => allowed.some((allow) => allow.equals(id))) : list;
           if (!contents.isDestroyed()) offered.set(contents, usable);
-          resolve({ count: usable.length });
+          // Only ready, never how many: the page must not learn whether the user has a passkey before picking one.
+          resolve({ ready: true });
         });
       }),
   );
