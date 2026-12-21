@@ -1424,6 +1424,12 @@ export class TabManager {
     return true;
   }
 
+  // Title and live page of a tab, for the picture shown while it is dragged out of the window.
+  pictureOf(id: TabId): { title: string; contents: WebContents | null } | null {
+    const tab = this.tabs[this.indexOf(id)];
+    return tab ? { title: tab.title, contents: liveContents(tab) } : null;
+  }
+
   detach(id: TabId): DetachedTab | null {
     const index = this.indexOf(id);
     const tab = this.tabs[index];

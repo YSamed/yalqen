@@ -63,6 +63,7 @@ export type UiAction =
   | { type: 'split-new-tab' }
   | { type: 'split-into'; id: TabId; target: TabId }
   | { type: 'move-tab-to-new-window'; id: TabId; x?: number; y?: number }
+  | { type: 'preview-tear-off'; id: TabId | null }
   | { type: 'navigate'; input: string }
   | { type: 'go-home' }
   | { type: 'go-back' }
