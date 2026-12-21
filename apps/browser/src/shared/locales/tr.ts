@@ -1160,6 +1160,8 @@ export const tr: Record<MessageKey, string> = {
   'passkeys.previousAccounts': 'Önceki hesaplar',
   'passkeys.nextAccounts': 'Sonraki hesaplar',
   'passkeys.cancel': 'İptal',
+  'passkeys.pickerTitle': '{host} için geçiş anahtarları',
+  'passkeys.otherDevice': 'Başka bir cihazdaki geçiş anahtarını kullan',
   'settings.blockThirdPartyCookies': 'Üçüncü taraf çerezleri engelle',
   'settings.blockThirdPartyCookiesHint':
     'Başka sitelerin, gömülü içeriklerle sizi siteler arasında izlemesini zorlaştırır. Bazı gömülü oturum açma ve yorum alanları çalışmayabilir.',

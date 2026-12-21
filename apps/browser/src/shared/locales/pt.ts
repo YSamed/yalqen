@@ -1169,6 +1169,8 @@ export const pt: Record<MessageKey, string> = {
   'passkeys.previousAccounts': 'Contas anteriores',
   'passkeys.nextAccounts': 'Próximas contas',
   'passkeys.cancel': 'Cancelar',
+  'passkeys.pickerTitle': 'Chaves de acesso para {host}',
+  'passkeys.otherDevice': 'Usar uma chave de acesso de outro dispositivo',
   'settings.blockThirdPartyCookies': 'Bloquear cookies de terceiros',
   'settings.blockThirdPartyCookiesHint':
     'Dificulta que outros sites rastreiem você pela web por meio de conteúdo incorporado. Alguns campos incorporados de login e de comentários podem não funcionar.',

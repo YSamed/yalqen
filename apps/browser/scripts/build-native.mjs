@@ -14,7 +14,7 @@ if (!fs.existsSync(path.join(headers, 'node_api.h'))) {
 }
 
 fs.mkdirSync(path.join(project, 'dist/native'), { recursive: true });
-for (const name of ['fullscreen-titlebar', 'scroll-gesture']) {
+for (const name of ['fullscreen-titlebar', 'scroll-gesture', 'system-passkeys']) {
   const source = path.join(project, `native/${name}.mm`);
   const output = path.join(project, `dist/native/${name}.node`);
   execFileSync(
@@ -22,7 +22,8 @@ for (const name of ['fullscreen-titlebar', 'scroll-gesture']) {
     [
       ...['-std=c++17', '-fobjc-arc', '-O2', '-bundle', '-undefined', 'dynamic_lookup'],
       ...['-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0'],
-      ...['-I', headers, '-framework', 'AppKit', '-o', output, source],
+      ...['-I', headers, '-framework', 'AppKit', '-framework', 'AuthenticationServices', '-framework', 'Security'],
+      ...['-o', output, source],
     ],
     { stdio: 'inherit' },
   );

@@ -19,6 +19,7 @@ export function preloadPath(
     | 'google-sign-in'
     | 'media-permissions'
     | 'app-badge'
+    | 'system-passkeys'
     | 'adblock-scriptlets',
 ): string {
   return path.join(DIST, 'preload', `${name}.js`);
