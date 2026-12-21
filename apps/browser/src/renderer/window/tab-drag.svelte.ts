@@ -47,6 +47,7 @@ export class TabDrag {
   dropTab: TabId | null = $state(null);
   dropRow: number | null = $state(null);
   returningId: TabId | null = $state(null);
+  tearing = $state(false);
   #settleOrder: string | null = $state(null);
   #press: Press | null = null;
   #folderPress: { name: string; x: number; y: number; dragging: boolean } | null = null;
@@ -313,6 +314,12 @@ export class TabDrag {
     this.#host.onSplitDrop?.(next);
   }
 
+  #setTearing(next: boolean): void {
+    if (next === this.tearing) return;
+    this.tearing = next;
+    this.#host.send({ type: 'preview-tear-off', id: next ? (this.#press?.id ?? null) : null });
+  }
+
   #track(): void {
     const press = this.#press;
     const lists = this.lists;
@@ -327,10 +334,14 @@ export class TabDrag {
     const maxY = contentHeight - press.home.height - homeTop;
     const minX = bounds.left - press.home.left;
     const maxX = bounds.right - press.home.right;
-    this.offset = {
-      x: horizontal ? Math.min(Math.max(this.#pointer.x - press.x, minX), maxX) : 0,
-      y: Math.min(Math.max(this.#pointer.y - press.y + scrolled, minY), maxY),
-    };
+    this.#setTearing(!press.cancelled && tearsOff(this.#pointer, { width: innerWidth, height: innerHeight }));
+    // Past the tear-off line the row follows the pointer out through the window's edge, and fades as its picture takes over.
+    this.offset = this.tearing
+      ? { x: this.#pointer.x - press.x, y: this.#pointer.y - press.y + scrolled }
+      : {
+          x: horizontal ? Math.min(Math.max(this.#pointer.x - press.x, minX), maxX) : 0,
+          y: Math.min(Math.max(this.#pointer.y - press.y + scrolled, minY), maxY),
+        };
     if (horizontal) this.dropIndex = this.#slotAt(press);
     else this.dropRow = this.#rowSlotAt();
     this.#setSplitSide(this.#splitSideAt(), press.id);
@@ -423,6 +434,7 @@ export class TabDrag {
 
   #reset(): void {
     this.#setSplitSide(null);
+    this.#setTearing(false);
     this.dragId = null;
     this.group = null;
     this.dropFolder = null;

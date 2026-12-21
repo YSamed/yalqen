@@ -488,6 +488,7 @@
           class:selected={selected.has(tab.id)}
           class:lifted={draggingListed && tab.id === drag.dragId}
           class:returning={tab.id === drag.returningId}
+          class:tearing={drag.tearing && tab.id === drag.dragId}
           class:split-drop={drag.dropTab === tab.id}
           data-tab-id={tab.id}
           data-hover-preview={!tab.isPrivate ? '' : undefined}
@@ -587,6 +588,7 @@
               class:selected={selected.has(tab.id)}
               class:lifted={draggingPinned && tab.id === drag.dragId}
               class:returning={tab.id === drag.returningId}
+              class:tearing={drag.tearing && tab.id === drag.dragId}
               class:drop-before={draggingPinned && drag.dropIndex === index}
               class:drop-after={draggingPinned && drag.dropIndex === index + 1 && index === pinned.length - 1}
               class:split-drop={drag.dropTab === tab.id}
@@ -1355,6 +1357,20 @@
   .lifted {
     z-index: 1;
     pointer-events: none;
+  }
+
+  .lifted.tearing {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lifted {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+
+    .lifted.tearing {
+      transition: opacity var(--duration-base) var(--ease-out);
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {

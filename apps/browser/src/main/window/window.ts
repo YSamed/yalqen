@@ -81,6 +81,7 @@ import { WindowCommandBar } from './window-command-bar.js';
 import { WindowPageMenus } from './window-page-menus.js';
 import { WindowPageTools } from './window-page-tools.js';
 import { WindowPreviews } from './window-previews.js';
+import { TabTearGhost } from './tab-tear-ghost.js';
 
 // The card toolbar is 41px tall inside a card inset 6px from the top; center the lights on it.
 const WINDOW_CONTROLS_INSET = { x: 18, y: 20 };
@@ -122,6 +123,7 @@ export class YalqenWindow {
   private actionContext: WindowActionContext | null = null;
   readonly window: BaseWindow;
   readonly tabs: TabManager;
+  private readonly tearGhost = new TabTearGhost();
   readonly isPrivate: boolean;
   readonly isDeveloper: boolean;
   private readonly projects: WindowAgentProjects;
@@ -378,7 +380,10 @@ export class YalqenWindow {
     this.window.on('maximize', () => this.pushState());
     this.window.on('unmaximize', () => this.pushState());
     this.window.on('restore', () => this.menuBar.watch());
-    this.window.on('closed', () => this.menuBar.stop());
+    this.window.on('closed', () => {
+      this.menuBar.stop();
+      this.tearGhost.hide();
+    });
     this.applyLayout();
     setTimeout(this.reveal, REVEAL_FALLBACK_MS);
 
@@ -892,8 +897,20 @@ export class YalqenWindow {
 
   // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
   moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
+    // Dropped while the tab's picture follows the cursor, the window opens right where the picture is.
+    at = (at && this.tearGhost.origin()) ?? at;
     const tab = this.tabs.detach(id);
     if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
+    this.tearGhost.hide();
+  }
+
+  previewTearOff(id: TabId | null): void {
+    const picture = id && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
+    if (!picture) {
+      this.tearGhost.hide();
+      return;
+    }
+    void this.tearGhost.show(this.window.getContentBounds(), picture.title, picture.contents);
   }
 
   close(): void {
