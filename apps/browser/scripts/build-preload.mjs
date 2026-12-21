@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
+import { build, normalizePath } from 'vite';
 
 const PRELOADS = [
   'preload',
@@ -24,11 +24,43 @@ const PRELOADS = [
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(project, 'dist/preload');
 
+// Electron serializes only the function passed to executeInMainWorld. Keep every
+// installer inside that function, and the Electron IPC bridge outside it.
+function bundleExtensionInstaller() {
+  const entry = path.join(project, 'src/preload/extension-apis/install.ts');
+  return {
+    name: 'extension-main-world',
+    enforce: 'pre',
+    async load(id) {
+      if (normalizePath(id) !== normalizePath(entry)) return null;
+      const [bundle] = await build({
+        configFile: false,
+        root: project,
+        logLevel: 'warn',
+        build: {
+          write: false,
+          target: 'chrome152',
+          minify: false,
+          lib: { entry, formats: ['iife'], name: 'installApis' },
+        },
+      });
+      const [chunk] = bundle.output;
+      if (bundle.output.length !== 1 || chunk.type !== 'chunk' || chunk.imports.length)
+        throw new Error('Extension main-world code must be self-contained');
+      return `export default function installExtensionApis(api) {
+        ${chunk.code}
+        installApis(api);
+      }`;
+    },
+  };
+}
+
 fs.rmSync(outDir, { recursive: true, force: true });
 for (const name of PRELOADS) {
   await build({
     configFile: false,
     root: project,
+    plugins: name === 'extension-apis' ? [bundleExtensionInstaller()] : [],
     logLevel: 'warn',
     build: {
       outDir,

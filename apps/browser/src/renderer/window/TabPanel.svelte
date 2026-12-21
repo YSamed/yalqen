@@ -16,7 +16,9 @@
   import { SpaceSwipe } from './space-swipe.svelte';
   import { TabDrag, type SplitSide } from './tab-drag.svelte';
   import { flip } from 'svelte/animate';
-  import { fade } from 'svelte/transition';
+  import TabFolder from './TabFolder.svelte';
+  import SplitTabRow from './SplitTabRow.svelte';
+  import { revealTabRows } from './reveal-tab-rows.svelte';
   import { devStates } from './format';
   import Icon from '../ui/Icon.svelte';
   import NewTabButton from './NewTabButton.svelte';
@@ -32,6 +34,7 @@
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
   import { flyIntoFolders, organizeReasonKey } from './organize-motion';
+  import { mergeSplitRows, panelFolders } from './tab-panel-rows';
 
   let {
     tabs,
@@ -113,37 +116,7 @@
     else send({ type: 'activate-tab', id, animate: event.detail > 0 });
   }
 
-  // A window that opens with many tabs first draws only the rows that fit on screen, plus the active one; the rest
-  // fill in a few at a time after it has appeared. Rows keep their height meanwhile, so the list doesn't move.
-  const ROW_HEIGHT = 36;
-  const REVEAL_STEP = 50;
-  let rowLimit = $state(Infinity);
-  let revealStarted = false;
-  $effect.pre(() => {
-    const count = tabs.length;
-    if (revealStarted || count === 0) return;
-    revealStarted = true;
-    const first = Math.ceil(window.innerHeight / ROW_HEIGHT) + 10;
-    if (count <= first) return;
-    rowLimit = first;
-    const step = () => {
-      rowLimit += REVEAL_STEP;
-      if (rowLimit < tabs.length) next();
-      else rowLimit = Infinity;
-    };
-    // After the frame that shows the rows drawn so far; the timer covers a window that draws no frames, like a hidden one.
-    const next = () => {
-      let done = false;
-      const run = () => {
-        if (done) return;
-        done = true;
-        step();
-      };
-      requestAnimationFrame(() => setTimeout(run));
-      setTimeout(run, 100);
-    };
-    next();
-  });
+  const reveal = revealTabRows(() => tabs.length);
 
   const pinned = $derived(tabs.filter((tab) => tab.pinned && !tab.group));
   const tabsById = $derived(new Map(tabs.map((tab) => [tab.id, tab])));
@@ -159,22 +132,7 @@
     const visible = splitGroups.find((group) => activeTabId && group.includes(activeTabId)) ?? [activeTabId];
     return listed.filter((tab) => !tab.isPrivate && !tab.audible && !visible.includes(tab.id)).length;
   });
-  const mergedSplits = $derived.by(() => {
-    const shownIndex = new Map(listOrder.map((id, index) => [id, index]));
-    const merged = splitGroups.flatMap((group) => {
-      const members = group.flatMap((id) => tabsById.get(id) ?? []);
-      const shown = members.filter((tab) => shownIndex.has(tab.id));
-      if (members.length < 2 || shown.length === 0) return [];
-      const head = shown.reduce((first, tab) => (shownIndex.get(tab.id)! < shownIndex.get(first.id)! ? tab : first));
-      return [{ head, members }];
-    });
-    return {
-      heads: new Map(merged.map(({ head, members }) => [head.id, members])),
-      hidden: new Set(
-        merged.flatMap(({ head, members }) => members.filter((tab) => tab !== head).map((tab) => tab.id)),
-      ),
-    };
-  });
+  const mergedSplits = $derived(mergeSplitRows(listOrder, splitGroups, tabsById));
   const orderKey = $derived(`${tabs.map((tab) => tab.id).join(',')}|${listOrder.join(',')}`);
   const visibleEntries = $derived(
     listOrder.flatMap((id) => {
@@ -182,62 +140,8 @@
       return tab ? [tab] : [];
     }),
   );
-  const entriesByGroup = $derived(Map.groupBy(visibleEntries, (tab) => tab.group || ''));
-  const groupsByName = $derived(new Map(groups.map((group) => [group.name, group])));
-  const sections = $derived(
-    [
-      { key: 'ungrouped', group: null, depth: 0, entries: entriesByGroup.get('') ?? [] },
-      ...groups.flatMap((group) => {
-        const ancestors = groupAncestors(group);
-        return ancestors.some((ancestor) => ancestor.collapsed)
-          ? []
-          : [
-              {
-                key: 'group:' + group.name,
-                group,
-                depth: ancestors.length,
-                entries: entriesByGroup.get(group.name) ?? [],
-              },
-            ];
-      }),
-    ].filter((section) => section.entries.length > 0 || (section.group && section.group.count === 0)),
-  );
-
-  function groupAncestors(group: TabGroup): TabGroup[] {
-    const chain: TabGroup[] = [];
-    for (let next = groupsByName.get(group.parent ?? ''); next; next = groupsByName.get(next.parent ?? ''))
-      chain.push(next);
-    return chain;
-  }
-
-  function canDropFolder(name: string, target: string): boolean {
-    const folder = groupsByName.get(name),
-      destination = groupsByName.get(target);
-    return (
-      !!folder &&
-      !!destination &&
-      folder.parent !== target &&
-      !groupAncestors(destination).some((ancestor) => ancestor.name === name) &&
-      name !== target
-    );
-  }
-
-  function canPlaceFolder(name: string, target: string): boolean {
-    const destination = groupsByName.get(target);
-    return !!destination && name !== target && !groupAncestors(destination).some((ancestor) => ancestor.name === name);
-  }
-
-  function startRename(name: string): void {
-    renaming = name;
-    renameValue = name;
-  }
-
-  function commitRename(): void {
-    if (renaming === null) return;
-    const name = renaming;
-    renaming = null;
-    if (renameValue.trim() && renameValue !== name) send({ type: 'rename-tab-group', name, next: renameValue });
-  }
+  const folders = $derived(panelFolders(groups));
+  const sections = $derived(folders.sections(visibleEntries));
 
   let organized: Map<string, string> = $state(new Map());
   let organizedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -257,11 +161,6 @@
   const spaceSwipe = new SpaceSwipe((id) => send({ type: 'switch-space', id }));
   $effect(() => spaceSwipe.showSpace(activeSpaceId, spaces));
 
-  function focusSelect(node: HTMLInputElement): void {
-    node.focus();
-    node.select();
-  }
-
   function reorder(node: Element, { from, to }: { from: DOMRect; to: DOMRect }) {
     return flip(node, { from, to }, { duration: prefersReducedMotion.current ? 0 : 200, easing: cubicOut });
   }
@@ -271,8 +170,8 @@
     orderKey: () => orderKey,
     activeTabId: () => activeTabId,
     groupOf: (id) => tabsById.get(id)?.group,
-    canNestFolder: canDropFolder,
-    canPlaceFolder,
+    canNestFolder: (name, target) => folders.canDropFolder(name, target),
+    canPlaceFolder: (name, target) => folders.canPlaceFolder(name, target),
     pageRect: () => pageRect?.(),
     onSplitDrop: (side) => onSplitDrop?.(side),
     send,
@@ -368,35 +267,6 @@
   </div>
 {/snippet}
 
-{#snippet splitRow(members: TabSnapshot[])}
-  <div class="split-row" class:compact={members.length > 2}>
-    {#each members as member (member.id)}
-      <div class="split-half">
-        <button
-          class="split-select"
-          title={member.url}
-          aria-label={label(member)}
-          aria-current={member.id === activeTabId ? 'page' : undefined}
-          onclick={(e) => selectTab(e, member.id)}
-          onauxclick={(e) => e.button === 1 && send({ type: 'close-tab', id: member.id })}
-        >
-          {@render favicon(member, 16, member.unread)}
-          <span class="title">{member.title}</span>
-        </button>
-        <IconButton
-          size="sm"
-          tone="muted"
-          icon="close"
-          class="split-close"
-          label={t('tabPanel.close')}
-          title={t('tabPanel.closeTitle')}
-          onclick={() => send({ type: 'close-tab', id: member.id })}
-        />
-      </div>
-    {/each}
-  </div>
-{/snippet}
-
 {#snippet selectButton(tab: TabSnapshot, tabLabel: string)}
   <button
     class="select"
@@ -421,56 +291,6 @@
 {/snippet}
 
 {#snippet sectionBody(section: (typeof sections)[number])}
-  {#if section.group}
-    {@const group = section.group}
-    {#if renaming === group.name}
-      <input
-        class="group-rename"
-        aria-label={t('tabPanel.renameFolder')}
-        maxlength="80"
-        bind:value={renameValue}
-        use:focusSelect
-        onblur={commitRename}
-        onkeydown={(e) => {
-          if (e.key === 'Enter') commitRename();
-          else if (e.key === 'Escape') renaming = null;
-          e.stopPropagation();
-        }}
-      />
-    {:else}
-      <button
-        class="group-heading"
-        class:drop-target={drag.dropFolder === group.name}
-        data-folder={group.name}
-        title={group.name}
-        aria-label={`${group.name} (${group.count})`}
-        aria-expanded={!group.collapsed}
-        onclick={() => send({ type: 'toggle-tab-group', name: group.name })}
-        ondblclick={() => startRename(group.name)}
-        onpointerdown={(e) => drag.pressFolder(e, group.name)}
-        oncontextmenu={(e) => {
-          e.preventDefault();
-          send({ type: 'open-folder-menu', name: group.name });
-        }}
-        onkeydown={(e) => e.key === 'F2' && startRename(group.name)}
-      >
-        <Icon name="folder" size={15} />
-        <span class="folder-name">{group.name}</span>
-        <Icon name={group.collapsed ? 'down' : 'up'} size={12} />
-        {#if group.collapsed}
-          <span class="folder-peek" aria-hidden="true">
-            {#each section.entries.slice(0, 3) as tab (tab.id)}{@render favicon(tab, 14)}{/each}
-          </span>
-          <small>{group.count}</small>
-        {/if}
-      </button>
-      {#if organized.get(group.name)}
-        <p class="folder-reason" role="status" out:fade={{ duration: 400 }}>
-          {organized.get(group.name)}
-        </p>
-      {/if}
-    {/if}
-  {/if}
   {#if !section.group?.collapsed}
     {@const rows = keepOrder(
       section.key,
@@ -488,6 +308,7 @@
           class:selected={selected.has(tab.id)}
           class:lifted={draggingListed && tab.id === drag.dragId}
           class:returning={tab.id === drag.returningId}
+          class:tearing={drag.tearing && tab.id === drag.dragId}
           class:split-drop={drag.dropTab === tab.id}
           data-tab-id={tab.id}
           data-hover-preview={!tab.isPrivate ? '' : undefined}
@@ -502,8 +323,8 @@
           }}
         >
           {#if merged}
-            {@render splitRow(merged)}
-          {:else if index < rowLimit || tab.id === activeTabId}
+            <SplitTabRow members={merged} {activeTabId} {label} {selectTab} {favicon} />
+          {:else if index < reveal.limit || tab.id === activeTabId}
             {@render tabRow(tab)}
           {/if}
         </li>
@@ -587,6 +408,7 @@
               class:selected={selected.has(tab.id)}
               class:lifted={draggingPinned && tab.id === drag.dragId}
               class:returning={tab.id === drag.returningId}
+              class:tearing={drag.tearing && tab.id === drag.dragId}
               class:drop-before={draggingPinned && drag.dropIndex === index}
               class:drop-after={draggingPinned && drag.dropIndex === index + 1 && index === pinned.length - 1}
               class:split-drop={drag.dropTab === tab.id}
@@ -629,19 +451,18 @@
 
       {#each sections as section (section.key)}
         {#if section.group}
-          <div
-            class="folder"
-            class:open={!section.group.collapsed}
-            class:organized={organized.has(section.group.name)}
-            class:slot-before={drag.folderSlot?.target === section.group.name && !drag.folderSlot.after}
-            class:slot-after={drag.folderSlot?.target === section.group.name && drag.folderSlot.after}
-            data-folder-card={section.group.name}
-            data-folder-parent={section.group.parent ?? undefined}
-            style:margin-inline-start={section.depth ? `${section.depth * 12}px` : undefined}
+          <TabFolder
+            group={section.group}
+            entries={section.entries}
+            depth={section.depth}
+            reason={organized.get(section.group.name)}
+            {drag}
+            {favicon}
+            bind:renaming
+            bind:renameValue
           >
-            {#if organized.has(section.group.name)}<span class="organize-ring" aria-hidden="true"></span>{/if}
             {@render sectionBody(section)}
-          </div>
+          </TabFolder>
         {:else}
           {@render sectionBody(section)}
         {/if}
@@ -696,49 +517,14 @@
 </aside>
 
 <style>
-  .group-heading {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-    justify-content: space-between;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text-muted);
-    padding: 6px;
-    font-size: var(--text-sm);
-    margin: 6px 0 3px;
-  }
-  .group-heading.drop-target,
   .pin-root.drop-target,
-  .split-drop,
-  .group-rename:focus {
+  .split-drop {
     outline: 2px solid var(--accent);
   }
   /* Rows fill the scrolling list, which clips anything drawn past their sides. */
   .split-drop {
     outline-offset: -2px;
   }
-  .group-rename {
-    flex: none;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text);
-    padding: 6px;
-    font-size: var(--text-sm);
-    margin: 6px 0 3px;
-  }
-  .group-heading span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .group-heading small {
-    font-size: var(--text-2xs);
-  }
-
   .pin-root {
     flex: none;
     margin: 2px 2px 8px;
@@ -775,13 +561,13 @@
     scrollbar-width: none;
   }
 
-  .space-shifting .lists > :not(.global),
+  .space-shifting .lists > :global(:not(.global)),
   .space-shifting > :global(.organize-hint) {
     opacity: var(--space-fade);
     transform: translateX(var(--space-shift));
   }
 
-  .space-settling .lists > :not(.global),
+  .space-settling .lists > :global(:not(.global)),
   .space-settling > :global(.organize-hint) {
     transition:
       transform var(--duration-slow) var(--ease-out),
@@ -943,151 +729,6 @@
     outline: none;
   }
 
-  .folder {
-    position: relative;
-    flex: none;
-    margin: 4px 0;
-    padding: 2px 4px 4px;
-    border-radius: var(--radius-xl);
-    background: var(--card-tile);
-  }
-
-  /* The same silver light as the command bar's ChatGPT mode runs once around a folder the organizer just made. */
-  .organize-ring {
-    --organize-silver: light-dark(rgb(16 18 24 / 0.75), #fff);
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    padding: 1.5px;
-    border-radius: inherit;
-    background: light-dark(rgb(16 18 24 / 0.1), rgb(255 255 255 / 0.12));
-    container-type: size;
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-    pointer-events: none;
-    animation: organize-ring 3.6s ease-in-out forwards;
-  }
-  /* Turns as a whole, like the organize hint's light, so a busy interface does not stop it. */
-  .organize-ring::before {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(100cqw + 100cqh);
-    aspect-ratio: 1;
-    background: conic-gradient(transparent 0deg, var(--organize-silver) 50deg, transparent 110deg);
-    content: '';
-    translate: -50% -50%;
-  }
-
-  .folder-reason {
-    margin: -3px 8px 4px 0;
-    padding-inline-start: 29px;
-    overflow: hidden;
-    color: color-mix(in srgb, var(--text) 85%, transparent);
-    font-size: var(--text-xs);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .folder-reason::first-letter {
-    text-transform: uppercase;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .organize-ring::before {
-      animation: organize-spin 1.4s linear infinite;
-    }
-    .folder.organized .folder-name {
-      animation: organize-write 520ms 180ms ease-out both;
-    }
-    .folder-reason {
-      animation: organize-write 420ms 520ms ease-out both;
-    }
-  }
-
-  @keyframes organize-spin {
-    to {
-      rotate: 1turn;
-    }
-  }
-
-  @keyframes organize-ring {
-    0% {
-      opacity: 0;
-    }
-    10%,
-    75% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-    }
-  }
-
-  @keyframes organize-write {
-    from {
-      clip-path: inset(0 100% 0 0);
-    }
-    to {
-      clip-path: inset(0 0 0 0);
-    }
-  }
-
-  .folder.slot-before::before,
-  .folder.slot-after::after {
-    content: '';
-    position: absolute;
-    right: 4px;
-    left: 4px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--accent);
-  }
-
-  .folder.slot-before::before {
-    top: -4px;
-  }
-
-  .folder.slot-after::after {
-    bottom: -4px;
-  }
-
-  .folder:not(.open) {
-    padding-bottom: 2px;
-  }
-
-  .folder .group-heading {
-    justify-content: flex-start;
-    gap: 8px;
-    width: 100%;
-    margin: 0;
-    padding: 8px 6px;
-    background: transparent;
-    color: var(--text);
-    font-size: var(--text-lg);
-  }
-
-  .folder .folder-name {
-    flex: 0 1 auto;
-  }
-
-  .folder-peek {
-    display: flex;
-    gap: 3px;
-    margin-left: auto;
-  }
-
-  .group-heading :global(svg),
-  .folder-peek,
-  .group-heading small {
-    flex: none;
-  }
-
-  .folder .group-heading small {
-    color: var(--text-muted);
-    font-size: var(--text-md);
-  }
-
   .unread-dot.trailing {
     position: static;
     flex: none;
@@ -1145,73 +786,6 @@
 
   .panel.card .row.split:not(.active) {
     background: var(--card-tile);
-  }
-
-  .split-row {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-  }
-
-  .split-half {
-    position: relative;
-    display: flex;
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .split-select {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 0 8px;
-    border: 0;
-    border-radius: var(--radius-lg);
-    background: transparent;
-    color: inherit;
-    font-size: var(--text-lg);
-    text-align: left;
-  }
-
-  .split-select .title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .split-row.compact .split-select {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .split-row.compact .title {
-    display: none;
-  }
-
-  .split-half :global(.split-close) {
-    position: absolute;
-    top: 50%;
-    left: 5px;
-    transform: translateY(-50%);
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .split-row.compact .split-half :global(.split-close) {
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-
-  .row:is(:hover, :has(:focus-visible)) .split-half :global(.split-close) {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .row:is(:hover, :has(:focus-visible)) .split-select .favicon {
-    visibility: hidden;
   }
 
   .new-tab-row {
@@ -1355,6 +929,24 @@
   .lifted {
     z-index: 1;
     pointer-events: none;
+  }
+
+  .lifted.tearing {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lifted {
+      transition:
+        background var(--transition),
+        opacity var(--duration-fast) var(--ease-out);
+    }
+
+    .lifted.tearing {
+      transition:
+        background var(--transition),
+        opacity var(--duration-base) var(--ease-out);
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {

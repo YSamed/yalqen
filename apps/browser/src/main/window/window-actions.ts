@@ -225,6 +225,9 @@ const HANDLERS: ActionHandlers = {
     const at = Number.isFinite(action.x) && Number.isFinite(action.y) ? { x: action.x!, y: action.y! } : undefined;
     w.owner.moveTabToNewWindow(action.id, at);
   },
+  'preview-tear-off': (w, action) => {
+    w.owner.previewTearOff(action.id);
+  },
   navigate: (w, action) => {
     w.openInput(action.input);
   },

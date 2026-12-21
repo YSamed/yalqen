@@ -28,10 +28,7 @@ import {
   type UiAction,
   type WindowMaterial,
 } from '../../shared/types.js';
-import type { BookmarkStore } from '../library/bookmarks.js';
-import type { ProfileData } from '../privacy/profile-stores.js';
-import { storageDomain } from '../privacy/site-storage.js';
-import type { BookmarksPanelView } from '../../shared/bookmarks-panel.js';
+import { BookmarksPanel } from './bookmarks-panel.js';
 import type { SpaceView } from '../../shared/workspaces.js';
 import type { CommandBar } from '../address-bar/command-bar.js';
 import { ExtensionSidePanel } from '../extensions/extension-side-panel.js';
@@ -81,6 +78,7 @@ import { WindowCommandBar } from './window-command-bar.js';
 import { WindowPageMenus } from './window-page-menus.js';
 import { WindowPageTools } from './window-page-tools.js';
 import { WindowPreviews } from './window-previews.js';
+import { canFollowCursor, TabTearGhost } from './tab-tear-ghost.js';
 
 // The card toolbar is 41px tall inside a card inset 6px from the top; center the lights on it.
 const WINDOW_CONTROLS_INSET = { x: 18, y: 20 };
@@ -122,13 +120,14 @@ export class YalqenWindow {
   private actionContext: WindowActionContext | null = null;
   readonly window: BaseWindow;
   readonly tabs: TabManager;
+  private readonly tearGhost = new TabTearGhost();
   readonly isPrivate: boolean;
   readonly isDeveloper: boolean;
   private readonly projects: WindowAgentProjects;
   private readonly messages: WindowAgentMessages;
   private agentPanelOpen = false;
   private bookmarksPanelOpen = false;
-  private bookmarksPanelCache: { store: BookmarkStore; revision: number; view: BookmarksPanelView } | null = null;
+  private readonly bookmarksPanel = new BookmarksPanel();
   private readonly agentActions: WindowAgentActions;
   private readonly checks = new WindowChecks(this);
   private readonly ui: WebContentsView;
@@ -184,6 +183,7 @@ export class YalqenWindow {
     this.uiContents = this.ui.webContents;
     if (this.glassApplied) this.ui.setBackgroundColor('#00000000');
     this.uiContents.on('will-navigate', (event) => event.preventDefault());
+    this.uiContents.on('render-process-gone', () => this.tearGhost.hide());
     this.uiContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     watchInterfaceBridge(this.uiContents, { onStuck: () => app.onInterfaceStuck(this) });
     this.uiContents.on('before-input-event', (event, input) => {
@@ -378,7 +378,10 @@ export class YalqenWindow {
     this.window.on('maximize', () => this.pushState());
     this.window.on('unmaximize', () => this.pushState());
     this.window.on('restore', () => this.menuBar.watch());
-    this.window.on('closed', () => this.menuBar.stop());
+    this.window.on('closed', () => {
+      this.menuBar.stop();
+      this.tearGhost.hide();
+    });
     this.applyLayout();
     setTimeout(this.reveal, REVEAL_FALLBACK_MS);
 
@@ -535,7 +538,9 @@ export class YalqenWindow {
       sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
-      bookmarksPanel: this.bookmarksPanelVisible ? this.bookmarksPanelView() : null,
+      bookmarksPanel: this.bookmarksPanelVisible
+        ? this.bookmarksPanel.view(this.app.library(this.tabs.activeSpaceId))
+        : null,
       modeSwitch: this.tabs.canSwitchMode,
       favorites: this.webApp ? [] : this.app.favorites.list(),
       liveFolders: this.webApp || this.isPrivate ? [] : this.app.liveFolders.view(),
@@ -572,37 +577,6 @@ export class YalqenWindow {
     this.bookmarksPanelOpen = !this.bookmarksPanelVisible;
     if (this.bookmarksPanelOpen && this.agentPanelOpen) this.agentPanelOpen = false;
     this.pushState();
-  }
-
-  private get library(): ProfileData {
-    return this.app.library(this.tabs.activeSpaceId);
-  }
-
-  private bookmarksPanelView(): BookmarksPanelView {
-    const { bookmarks, history } = this.library;
-    const cache = this.bookmarksPanelCache;
-    if (cache?.store === bookmarks && cache.revision === bookmarks.revision) return cache.view;
-    const list = bookmarks.bookmarks();
-    const domainOf = (url: string) => {
-      try {
-        return storageDomain(new URL(url).hostname);
-      } catch {
-        return '';
-      }
-    };
-    const icons = history.siteIcons([...new Set(list.map((bookmark) => domainOf(bookmark.url)))]);
-    const view: BookmarksPanelView = {
-      folders: bookmarks.folders().map(({ id, title, parentId }) => ({ id, title, parentId })),
-      bookmarks: list.map(({ id, title, url, folderId }) => ({
-        id,
-        title,
-        url,
-        folderId,
-        icon: icons[domainOf(url)] ?? null,
-      })),
-    };
-    this.bookmarksPanelCache = { store: bookmarks, revision: bookmarks.revision, view };
-    return view;
   }
 
   dismissPeek(): boolean {
@@ -892,8 +866,21 @@ export class YalqenWindow {
 
   // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
   moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
+    // Dropped while the tab's picture follows the cursor, the window opens right where the picture is.
+    at = (at && this.tearGhost.origin()) ?? at;
     const tab = this.tabs.detach(id);
     if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
+    this.tearGhost.hide();
+  }
+
+  previewTearOff(id: TabId | null): void {
+    const picture =
+      id && canFollowCursor() && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
+    if (!picture) {
+      this.tearGhost.hide();
+      return;
+    }
+    void this.tearGhost.show(this.window.getContentBounds(), picture.title, picture.contents);
   }
 
   close(): void {
