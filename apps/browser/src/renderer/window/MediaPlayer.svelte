@@ -26,14 +26,14 @@
 
   let now = $state(Date.now());
   $effect(() => {
-    if (!playing || media.duration === null) return;
+    if (!media.playing || media.duration === null) return;
     now = Date.now();
     const interval = window.setInterval(() => (now = Date.now()), 1000);
     return () => window.clearInterval(interval);
   });
   const position = $derived.by(() => {
     if (media.position === null || media.duration === null) return null;
-    const elapsed = playing ? Math.max(0, now - media.updatedAt) / 1000 : 0;
+    const elapsed = media.playing ? (Math.max(0, now - media.updatedAt) / 1000) * media.rate : 0;
     return Math.min(media.duration, media.position + elapsed);
   });
 

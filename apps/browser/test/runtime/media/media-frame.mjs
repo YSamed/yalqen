@@ -42,6 +42,7 @@ const server = http.createServer((request, response) => {
 });
 
 let tabManager;
+let changes = 0;
 async function eventually(predicate, label) {
   const start = Date.now();
   while (!(await predicate())) {
@@ -64,7 +65,7 @@ app
       hasCertificateException: () => false,
       agentScope: () => false,
       upgradeHttp: () => null,
-      onChange() {},
+      onChange: () => changes++,
       onHtmlFullScreenChange() {},
       onPrivateEnded() {},
       freezeBackground: () => false,
@@ -100,6 +101,43 @@ app
     tabManager.toggleMedia(id);
     await eventually(async () => !(await paused()), 'the button plays the media again');
     await eventually(() => tabManager.mediaState()?.playing === true, 'the player shows the media playing');
+
+    await frame.executeJavaScript('audio.currentTime = 10');
+    await eventually(
+      () => Math.floor(tabManager.mediaState()?.position) === 10,
+      'the player follows a seek in the page',
+    );
+    await frame.executeJavaScript('audio.playbackRate = 2');
+    await eventually(() => tabManager.mediaState()?.rate === 2, 'the player follows the speed of the page');
+    await frame.executeJavaScript('audio.pause()');
+    await eventually(() => tabManager.mediaState()?.playing === false, 'the player follows a pause in the page');
+    assert.equal(tabManager.mediaState().position, await frame.executeJavaScript('audio.currentTime'));
+    await frame.executeJavaScript('audio.play()', true);
+    await eventually(() => tabManager.mediaState()?.playing === true, 'the player follows a play in the page');
+
+    contents.emit('audio-state-changed', { audible: true });
+    assert.equal(tabManager.mediaState().duration, 60, 'the timeline stays while the media is read again');
+
+    const direct = tabManager.open(`${url}player`);
+    await eventually(() => tabManager.snapshotFor(direct)?.title === 'Player', 'the direct page opens');
+    await eventually(() => !tabManager.snapshotFor(direct).loading, 'the direct page loads');
+    const page = webContents.getAllWebContents().find((item) => item.getURL() === `${url}player`);
+    await page.executeJavaScript('audio.play()', true);
+    page.emit('audio-state-changed', { audible: true });
+    await eventually(() => tabManager.mediaState()?.tabId === direct, 'the player moves to the direct page');
+    await eventually(() => tabManager.mediaState()?.duration === 60, 'the player finds the media in the page itself');
+    await page.executeJavaScript('audio.currentTime = 20');
+    await eventually(() => Math.floor(tabManager.mediaState()?.position) === 20, 'the player follows a direct seek');
+    changes = 0;
+    for (let i = 0; i < 100; i++) {
+      await page.executeJavaScript(`audio.playbackRate = ${1 + (i % 2) / 10}`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await page.executeJavaScript('audio.playbackRate = 2');
+    await eventually(() => tabManager.mediaState()?.rate === 2, 'the player follows the last direct speed');
+    assert.ok(changes < 50, `100 speed changes caused ${changes} updates`);
+    await page.executeJavaScript('audio.pause()');
+    await eventually(() => tabManager.mediaState()?.playing === false, 'the player follows a direct pause');
   })
   .catch((error) => {
     console.error(error);

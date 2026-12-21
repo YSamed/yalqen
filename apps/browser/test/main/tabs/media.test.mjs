@@ -11,6 +11,7 @@ test('page media keeps the trimmed title, the times and the track actions', () =
       duration: 243.5,
       position: 61,
       paused: false,
+      rate: 1.5,
       actions: 'nexttrack',
     }),
     {
@@ -18,6 +19,7 @@ test('page media keeps the trimmed title, the times and the track actions', () =
       duration: 243.5,
       position: 61,
       paused: false,
+      rate: 1.5,
       canPrevious: false,
       canNext: true,
     },
@@ -32,6 +34,7 @@ test('page media drops untrusted shapes and non-finite times', () => {
     duration: null,
     position: null,
     paused: true,
+    rate: 1,
     canPrevious: false,
     canNext: false,
   });

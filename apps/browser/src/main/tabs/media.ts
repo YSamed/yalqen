@@ -22,7 +22,20 @@ const FIND_MEDIA = `
     null;
   if (main) globalThis.yalqenFollowedMedia = new WeakRef(main);`;
 
+// The read also starts the watch, so a change right after the read is not missed.
 export const MEDIA_READ_SCRIPT = `(() => {${FIND_MEDIA}
+  globalThis.yalqenMediaWatch?.stop();
+  if (main) {
+    const { promise, resolve } = Promise.withResolvers();
+    const controller = new AbortController();
+    const finish = (changed) => {
+      controller.abort();
+      resolve(changed);
+    };
+    for (const type of ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'ratechange', 'durationchange'])
+      main.addEventListener(type, () => finish(true), { signal: controller.signal });
+    globalThis.yalqenMediaWatch = { changed: promise, stop: () => finish(false) };
+  }
   const meta = navigator.mediaSession?.metadata ?? null;
   let actions = '';
   const answer = (event) => (actions = String(event.detail));
@@ -35,9 +48,12 @@ export const MEDIA_READ_SCRIPT = `(() => {${FIND_MEDIA}
     duration: main ? main.duration : null,
     position: main ? main.currentTime : null,
     paused: main ? main.paused : true,
+    rate: main ? (main.seeking || main.readyState < 3 ? 0 : main.playbackRate) : 1,
     audible: main ? audible.includes(main) : false,
   };
 })()`;
+
+export const MEDIA_CHANGED_SCRIPT = 'globalThis.yalqenMediaWatch?.changed';
 
 export const MEDIA_TOGGLE_SCRIPT = `(() => {${FIND_MEDIA}
   if (main && !main.paused) {
@@ -104,6 +120,7 @@ export interface PageMedia {
   duration: number | null;
   position: number | null;
   paused: boolean;
+  rate: number;
   canPrevious: boolean;
   canNext: boolean;
 }
@@ -114,7 +131,10 @@ interface FrameMedia<Frame> {
 }
 
 // Video sites often put the player in an inner frame, so the page itself may hold no media or only a silent clip.
-export function pickFrameMedia<Frame>(found: FrameMedia<Frame>[], followed: Frame | null): FrameMedia<Frame> | null {
+export function pickFrameMedia<Frame, Item extends FrameMedia<Frame>>(
+  found: Item[],
+  followed: Frame | null,
+): Item | null {
   const score = ({ frame, raw }: FrameMedia<Frame>): number => {
     const media = parsePageMedia(raw);
     if (!media || media.position === null) return 0;
@@ -123,10 +143,7 @@ export function pickFrameMedia<Frame>(found: FrameMedia<Frame>[], followed: Fram
     if (frame === followed) return 3;
     return audible ? 2 : 1;
   };
-  return found.reduce<FrameMedia<Frame> | null>(
-    (best, item) => (!best || score(item) > score(best) ? item : best),
-    null,
-  );
+  return found.reduce<Item | null>((best, item) => (!best || score(item) > score(best) ? item : best), null);
 }
 
 const MAX_TEXT = 300;
@@ -148,6 +165,7 @@ export function parsePageMedia(raw: unknown): PageMedia | null {
     duration: seconds(value.duration),
     position: seconds(value.position),
     paused: value.paused !== false,
+    rate: seconds(value.rate) ?? 1,
     canPrevious: actions.includes(SKIP_ACTION.previous),
     canNext: actions.includes(SKIP_ACTION.next),
   };

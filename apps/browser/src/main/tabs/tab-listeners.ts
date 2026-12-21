@@ -337,10 +337,12 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
   });
   listen('media-started-playing', () => {
     tab.playingMedia++;
+    void c.playback.refreshIfCurrent(tab.id);
   });
   listen('media-paused', () => {
     tab.playingMedia = Math.max(0, tab.playingMedia - 1);
     if (tab.soundAt) tab.soundAt = Date.now();
+    void c.playback.refreshIfCurrent(tab.id);
     c.freezer.freezeAfterGap(tab);
   });
   listen('did-navigate', () => {
