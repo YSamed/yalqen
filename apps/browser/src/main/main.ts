@@ -33,6 +33,7 @@ import { SiteProtections } from './privacy/site-protections.js';
 import { LocalThreatLists } from './privacy/threat-lists.js';
 import { ThreatGuard } from './privacy/threat-guard.js';
 import { installAgentConnections } from './app/agent-setup.js';
+import { browserFetch } from './app/browser-fetch.js';
 import { benchPlanFromEnv, prepareBenchApp, runBench } from './bench/bench-driver.js';
 import { BookmarkStore, bookmarkImportMenu, runBookmarksCommand } from './library/bookmarks.js';
 import {
@@ -234,6 +235,7 @@ function startBrowser(): void {
     userData,
     () => settings.get().threatProtection,
     () => broadcastSettings(settingsView()),
+    browserFetch,
   );
   const threatGuard = new ThreatGuard(threatLists);
   // Electron keeps one onBeforeRequest listener per session, so the local document
@@ -995,7 +997,7 @@ function startBrowser(): void {
   const { phoneLink } = sync;
   folderSync = sync.folderSync;
 
-  const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT });
+  const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT, send: browserFetch });
   const context: AppContext = {
     icon: appIcon,
     daily,
