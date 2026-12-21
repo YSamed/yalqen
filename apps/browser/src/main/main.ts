@@ -1,5 +1,4 @@
 import './app/compile-cache.js';
-import { startupPages } from '../shared/startup-pages.js';
 import { bench } from './bench/bench.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,27 +28,11 @@ import {
   type ConfirmRequest,
   type SettingsView,
 } from '../shared/types.js';
-import { type AgentBridgeView } from '../shared/agent.js';
 import { AdBlocker } from './privacy/adblock.js';
 import { SiteProtections } from './privacy/site-protections.js';
 import { LocalThreatLists } from './privacy/threat-lists.js';
 import { ThreatGuard } from './privacy/threat-guard.js';
-import { registerAgentBridgeIpc } from './agent-bridge/agent-ipc.js';
-import { AgentBridge, mcpUrl, setupSnippet } from './agent-bridge/bridge.js';
-import type { BridgeHost } from './agent-bridge/tools.js';
-import type { AgentProject } from './agent-bridge/agent-project.js';
-import {
-  DEFAULT_TARGETS,
-  connectionStates,
-  repairConnections,
-  type McpEndpoint,
-} from './agent-bridge/agent-connections.js';
-import { ActionRunner } from './agent-bridge/action-runner.js';
-import { generateToken, tokenMatches } from './agent-bridge/auth.js';
-import { createElectronHost } from './agent-bridge/electron-host.js';
-import { isInScope } from './agent-bridge/tab-scope.js';
-import { parseOtlpTraces } from './agent-bridge/tracing.js';
-import { AgentTokenStore } from './agent-bridge/token-store.js';
+import { installAgentConnections } from './app/agent-setup.js';
 import { benchPlanFromEnv, prepareBenchApp, runBench } from './bench/bench-driver.js';
 import { BookmarkStore, bookmarkImportMenu, runBookmarksCommand } from './library/bookmarks.js';
 import {
@@ -58,17 +41,13 @@ import {
   firefoxProfiles,
   historyImportMenu,
   importableBrowsers,
-  importBrowser,
   importBookmarkFile,
   importChromiumHistory,
   importFirefoxHistory,
   isFirefoxPlaces,
 } from './library/browser-import.js';
 import { importBookmarksWithDialog, importHistoryWithDialog } from './window/import-dialogs.js';
-import { ConfirmDialog } from './window/confirm-dialog.js';
-import { AutofillPicker } from './window/autofill-picker.js';
-import { ImportScreen } from './window/import-screen.js';
-import { WhatsNewCard } from './window/whats-new-card.js';
+import { createWindowOverlays } from './app/window-overlays.js';
 import { WhatsNewLog } from './app/whats-new-log.js';
 import { WHATS_NEW, releaseToAnnounce } from '../shared/whats-new.js';
 import { registerWindowIpc } from './window/window-ipc.js';
@@ -77,34 +56,28 @@ import { setPageAccent } from './pages/responses.js';
 import { accentHex } from '../shared/accent.js';
 import { CertificateExceptions, handleCertificateErrors } from './privacy/certificates.js';
 import { clearSince } from './library/clear-data.js';
-import { CommandBar } from './address-bar/command-bar.js';
 import { DEFAULT_DEVICE_ID } from './devtools/devices.js';
 import { DownloadManager } from './library/download-manager.js';
 import { DownloadStore } from './library/downloads.js';
 import { ScreenshotWatcher } from './library/screenshot-watcher.js';
-import { ExtensionBridge } from './extensions/extension-bridge.js';
-import { WINDOW_ID_NONE } from '../shared/extension-bridge.js';
-import { ExtensionPopup } from './extensions/extension-popup.js';
+import { createExtensionHost } from './app/extension-host.js';
 import { NetRequestRules } from './extensions/net-request.js';
 import { InstallEvents } from './extensions/install-events.js';
-import { ExtensionPopupWindows } from './extensions/extension-windows.js';
 import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
 import { serveInterface } from './pages/interface-pages.js';
 import { clearLocalPages, localPageGate, localPageVerdict, initializeLocalPages } from './pages/local-pages.js';
 import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
-import { PhoneLink } from './library/phone-link.js';
-import { HistoryStore, isWebUrl } from './library/history.js';
+import { createBrowserSync } from './app/browser-sync.js';
+import { HistoryStore } from './library/history.js';
 import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
 import { ProxyControl, ProxySwitch, webRtcPolicy } from './privacy/proxy.js';
 import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
-import { FindBar } from './window/find-bar.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
-import { miniWindowUrl } from './app/launch.js';
 import { installAppBadge } from './app/app-badge.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
@@ -135,7 +108,6 @@ import { WorkspaceStore } from './library/workspaces.js';
 import { FavoriteStore } from './library/favorites.js';
 import { LiveFolderRefresher, LiveFolderStore } from './library/live-folders.js';
 import { installWorkspaceHandlers } from './library/workspace-handlers.js';
-import { spaceForUrl } from '../shared/space-rules.js';
 import { DEFAULT_SPACE_ID, WorkspaceChannel, WORKSPACES_URL } from '../shared/workspaces.js';
 import { WebAppStore } from './library/web-apps.js';
 import { BoostStore, boostOrigin, darkApplies, migrateDarkOptOuts } from './library/boosts.js';
@@ -144,7 +116,6 @@ import { EaselStore } from './library/easels.js';
 import { installEasels } from './library/easel-handlers.js';
 import { captureClip, pickedSelector } from './tabs/tab-picker.js';
 import { WebAppController } from './app/web-app-controller.js';
-import { webAppContains } from '../shared/web-apps.js';
 import { installDisplayMediaHandler } from './privacy/display-media.js';
 import { AppLinks, confirmAppLink, promptAppLink } from './privacy/app-links.js';
 import { SitePrompts } from './window/site-prompts.js';
@@ -155,12 +126,11 @@ import { RequestRuleStore } from './devtools/request-rules.js';
 import { SessionStore, pinnedOnly, type SavedSession } from './tabs/persistence.js';
 import { ClosedTabStore } from './tabs/closed-tabs.js';
 import { SEARCH_ENGINES, buildSearchUrl, isValidSearchTemplate, resolveSearchEngine } from './address-bar/search.js';
-import { SETTINGS_FILE_FORMAT, SettingsStore, parseSettingsFile, withoutLocalKeys } from './app/settings.js';
-import { FolderSync, pinsOf, pinsWindow, samePins } from './library/folder-sync.js';
+import { SettingsStore } from './app/settings.js';
+import type { FolderSync } from './library/folder-sync.js';
 import { ProfileRegistry, profileArguments, initializeProfile } from './app/profiles.js';
 import { ProfileController } from './app/profile-controller.js';
 import {
-  broadcastAgentBridge,
   broadcastExtensions,
   broadcastPasswords,
   broadcastAutofill,
@@ -188,9 +158,8 @@ import { QuitController } from './app/quit.js';
 import { ChatPreferenceStore } from './agent-bridge/chat-preferences.js';
 import { YalqenWindow, type AppContext, type WindowOptions } from './window/window.js';
 import { SharedTabs } from './tabs/shared-tabs.js';
-import { createPageView, type TabManager } from './tabs/tabs.js';
-import { createOverlayView } from './window/overlay-view.js';
-import { openMiniWindow } from './window/mini-window.js';
+import type { TabManager } from './tabs/tabs.js';
+import { openStartupWindows } from './app/startup-windows.js';
 import { SettingsWindow } from './window/settings-window.js';
 import { ZoomStore } from './tabs/zoom.js';
 
@@ -508,88 +477,15 @@ function startBrowser(): void {
       },
     },
   );
-  const extensionPopup = new ExtensionPopup();
   const mainWindow = () =>
     focusedFirst().find((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null) ?? null;
-  const tabsWindowOf = (contents: Electron.WebContents) => windows.find((window) => window.tabs.hasContents(contents));
-  const extensionWindows = () => focusedFirst().filter((window) => !window.isPrivate && !window.window.isDestroyed());
-  const extensionWindowById = (id: number | null) =>
-    id === null ? mainWindow() : extensionWindows().find((window) => window.window.id === id);
-  const extensionPopupWindows = new ExtensionPopupWindows(daily, {
-    created: (state) => extensionBridge.windowCreated(state),
-    removed: (id) => extensionBridge.windowRemoved(id),
-  });
-  const extensionBridge = new ExtensionBridge(
+  const { extensionPopup, extensionBridge, watchExtensionWindow } = createExtensionHost({
     daily,
-    {
-      open: (url, active) => {
-        const window = mainWindow() ?? openWindow({});
-        if (active) window.focus();
-        return window.tabs.openContents(url, active);
-      },
-      close: (contents) => tabsWindowOf(contents)?.tabs.closeContents(contents) ?? false,
-      isTab: (contents) => tabsWindowOf(contents) !== undefined,
-      windowId: (contents) =>
-        (tabsWindowOf(contents) ?? windows.find((window) => window.ownsExtensionSidePanel(contents)))?.window.id ??
-        extensionPopup.windowId(contents) ??
-        extensionPopupWindows.windowId(contents) ??
-        WINDOW_ID_NONE,
-      isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? false,
-      tabControl: (contents) => tabsWindowOf(contents)?.tabs.extensionControl(contents) ?? null,
-      groupControl: (windowId) => extensionWindowById(windowId)?.tabs.extensionGroups() ?? null,
-      viewType: (contents) =>
-        tabsWindowOf(contents) || extensionPopupWindows.windowId(contents) !== undefined
-          ? 'TAB'
-          : windows.some((window) => window.ownsExtensionSidePanel(contents))
-            ? 'SIDE_PANEL'
-            : extensionPopup.windowId(contents) !== undefined
-              ? 'POPUP'
-              : null,
-      windows: () => [
-        ...extensionWindows().map((window) => ({ id: window.window.id, focused: window.window.isFocused() })),
-        ...extensionPopupWindows.states(),
-      ],
-      openPopupWindow: (url, options) => extensionPopupWindows.create(url, options),
-      focusWindow: (id) => {
-        if (extensionPopupWindows.focus(id)) return true;
-        const window = extensionWindowById(id);
-        window?.focus();
-        return window !== undefined;
-      },
-      removeWindow: (id) => extensionPopupWindows.remove(id),
-      openAction: (extensionId, contents) =>
-        ((contents && tabsWindowOf(contents)) ?? mainWindow())?.openExtensionAction(extensionId),
-      openActionPopup: (windowId, popupUrl) => {
-        const window = extensionWindowById(windowId);
-        if (!window) return 'no-window';
-        const url = popupUrl(window.tabs.activeContents());
-        if (!url) return 'no-popup';
-        window.openExtensionActionPopup(url);
-        return 'opened';
-      },
-      openSidePanel: (extensionId, url, windowId) =>
-        extensionWindowById(windowId)?.openExtensionSidePanel(extensionId, url) ?? null,
-      closeSidePanel: (extensionId, windowId) => {
-        for (const window of windowId === null ? windows : [extensionWindowById(windowId)])
-          window?.closeExtensionSidePanel(extensionId);
-      },
-      sidePanelOpen: (extensionId, windowId) => extensionWindowById(windowId)?.sidePanelExtension === extensionId,
-      refreshSidePanel: (windowId) => extensionWindowById(windowId)?.syncExtensionSidePanel(),
-    },
-    preloadPath('extension-apis'),
-  );
-  const watchExtensionWindow = (window: YalqenWindow) => {
-    const { id } = window.window;
-    extensionBridge.windowCreated({ id, focused: window.window.isFocused() });
-    window.window.on('focus', () => extensionBridge.windowFocusChanged(id));
-    window.window.on('blur', () =>
-      setImmediate(() => {
-        if (!extensionWindows().some((other) => other.window.isFocused()))
-          extensionBridge.windowFocusChanged(WINDOW_ID_NONE);
-      }),
-    );
-    window.window.once('closed', () => extensionBridge.windowRemoved(id));
-  };
+    windows,
+    mainWindow,
+    focusedFirst: () => focusedFirst(),
+    openWindow: (options) => openWindow(options),
+  });
   const reloadPages = (prefix: string) => eachWindow((window) => window.tabs.reloadPages(prefix));
   const windowOf = (contents: Electron.WebContents) =>
     windows.find((window) => window.tabs.hasContents(contents)) ?? current;
@@ -931,103 +827,15 @@ function startBrowser(): void {
     extensionBridge.dispatchInstalled(id, details),
   );
 
-  const agentTokens = new AgentTokenStore(userData, safeStorageCipher);
   const focusedFirst = () => (current ? [current, ...windows.filter((window) => window !== current)] : windows);
-  const projectAgents = new Map<AgentProject, { token: string; host: BridgeHost }>();
-  const projectAgent = (window: YalqenWindow, project: AgentProject) => {
-    let agent = projectAgents.get(project);
-    if (!agent) {
-      const host = createElectronHost(
-        () => [window.tabs],
-        agentActions,
-        (url) => window.projectIncludes(project, url),
-      );
-      agent = { token: generateToken(), host };
-      projectAgents.set(project, agent);
-    }
-    return agent;
-  };
-  const agentActions = new ActionRunner({
-    policy: () => settings.get().agentActions,
-    windows: () => focusedFirst().map((window) => window.agentActionWindow()),
-    inScope: (url) => isInScope({ url, isPrivate: false }, settings.get().agentOrigins),
-  });
-  const agentBridge = new AgentBridge({
-    enabled: () => settings.get().agentBridge,
-    host: createElectronHost(() => focusedFirst().map((window) => window.tabs), agentActions),
-    token: () => agentTokens.get(),
-    scopedHost: (token) => [...projectAgents.values()].find((agent) => tokenMatches(token, agent.token))?.host ?? null,
-    version: app.getVersion(),
-    onChange: () => {
-      eachWindow((window) => window.tabs.syncAgent());
-      broadcastAgentBridge(agentView());
-      repairAgentConnections();
-    },
-    onTraces: (body) => {
-      if (!settings.get().agentTracing) return;
-      const spans = parseOtlpTraces(body);
-      eachWindow((window) => {
-        for (const tab of window.tabs.observedTabs()) tab.agent?.addSpans(spans);
-      });
-    },
-  });
-  const mcpEndpoint = (): McpEndpoint | null => {
-    const port = agentBridge.port;
-    return port ? { url: mcpUrl(port), token: agentTokens.get() } : null;
-  };
-  let connectionsRevision = 0;
-  const connectionsChanged = () => {
-    connectionsRevision++;
-    broadcastAgentBridge(agentView());
-  };
-  let repairedFor = '';
-  const repairAgentConnections = () => {
-    const endpoint = mcpEndpoint();
-    const key = endpoint ? `${endpoint.url} ${endpoint.token}` : '';
-    if (!endpoint || key === repairedFor) return;
-    repairedFor = key;
-    void repairConnections(endpoint).then(
-      (repaired) => repaired.length > 0 && connectionsChanged(),
-      () => undefined,
-    );
-  };
-  const agentView = (): AgentBridgeView => {
-    const status = agentBridge.status();
-    const port = status.port;
-    return {
-      ...status,
-      url: port ? mcpUrl(port) : null,
-      claudeCommand: port ? setupSnippet('claude', port, '<token>') : null,
-      codexConfig: port ? setupSnippet('codex', port, '<token>') : null,
-      otelConfig: port ? setupSnippet('otel', port, '<token>') : null,
-      observedTabs: windows.reduce((count, window) => count + window.tabs.observedTabs().length, 0),
-      connectionsRevision,
-    };
-  };
-  registerAgentBridgeIpc({
-    view: agentView,
-    snippet: (kind) => agentBridge.snippet(kind),
-    regenerateToken: () => {
-      agentTokens.regenerate();
-      broadcastAgentBridge(agentView());
-      repairAgentConnections();
-    },
-    connections: async () => {
-      const endpoint = mcpEndpoint();
-      return endpoint ? connectionStates(endpoint) : null;
-    },
-    connect: async (id) => {
-      const endpoint = mcpEndpoint();
-      if (!endpoint) return { ok: false, reason: 'failed', detail: 'The agent connection is not running.' };
-      const result = await DEFAULT_TARGETS[id].connect(endpoint);
-      connectionsChanged();
-      return result;
-    },
-    disconnect: async (id) => {
-      const result = await DEFAULT_TARGETS[id].disconnect();
-      connectionsChanged();
-      return result;
-    },
+  const { agentBridge, agentConnections } = installAgentConnections({
+    userData,
+    cipher: safeStorageCipher,
+    settings,
+    windows,
+    eachWindow,
+    focusedFirst,
+    updateSettings: (patch) => updateSettings(patch),
   });
 
   handleCertificateErrors(certificates, (browsing) => eachSession(sessions).includes(browsing));
@@ -1041,49 +849,12 @@ function startBrowser(): void {
   );
   adBlocker.setEnabled(settings.get().adBlocking);
   const searchEngine = () => resolveSearchEngine(settings.get().searchEngine, settings.get().customSearchTemplate);
-  const commandBar = new CommandBar({
-    preload: preloadPath('command-preload'),
-    page: rendererPath('command.html'),
-  });
-  const findBar = new FindBar({
-    preload: preloadPath('find-preload'),
-    page: rendererPath('find.html'),
-  });
-  const confirmDialog = new ConfirmDialog({
-    preload: preloadPath('confirm-preload'),
-    page: rendererPath('confirm.html'),
-    accent: () => accentHex(settings.get().accentColor),
-    tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
-  });
-  const autofillPicker = new AutofillPicker({
-    preload: preloadPath('autofill-picker-preload'),
-    page: rendererPath('autofill-picker.html'),
-    accent: () => accentHex(settings.get().accentColor),
-    tint: (base) => windows.find((window) => window.window === base)?.menuTint() ?? null,
-  });
-  const importScreen = new ImportScreen({
-    preload: preloadPath('import-preload'),
-    page: rendererPath('import.html'),
-    run: (name) => {
-      const space = current?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID;
-      return importBrowser(name, {
-        importBookmarks: (file) => context.importBookmarks(file, space),
-        importHistory: (file) => context.importHistory(file, space),
-      });
-    },
-    pageArea: (base) => windows.find((window) => window.window === base)?.pageBounds ?? null,
-  });
-  const whatsNew = new WhatsNewCard({
-    preload: preloadPath('whats-new-preload'),
-    page: rendererPath('whats-new.html'),
-    pageArea: (base) => {
-      const owner = windows.find((window) => window.window === base);
-      return owner && !owner.isPageFullScreen() ? owner.pageBounds : null;
-    },
-    colors: (base) => {
-      const owner = windows.find((window) => window.window === base);
-      return { accent: owner?.accent() ?? accentHex(settings.get().accentColor), tint: owner?.menuTint() ?? null };
-    },
+  const { commandBar, findBar, confirmDialog, autofillPicker, importScreen, whatsNew } = createWindowOverlays({
+    windows,
+    settings,
+    activeSpace: () => current?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID,
+    importBookmarks: (file, space) => context.importBookmarks(file, space),
+    importHistory: (file, space) => context.importHistory(file, space),
     onClosed: (kind) => {
       const status = updater.status();
       if (kind === 'update' && status.state === 'ready') settings.update({ dismissedUpdate: status.version });
@@ -1194,62 +965,20 @@ function startBrowser(): void {
     return next;
   };
 
-  // shortcut: only the first regular window's pins sync; a per-window pin set would need its own sync key.
-  const isSharedWindow = (window: YalqenWindow) => !window.isPrivate && !window.isDeveloper && window.webApp === null;
-  const syncWindow = () => windows.find(isSharedWindow) ?? null;
-  const phoneLink: PhoneLink = new PhoneLink({
-    directory: userData,
+  const sync = createBrowserSync({
+    userData,
     cipher: safeStorageCipher,
-    folder: () => syncFolder(),
-    visits: (after, until, limit) => history.between(after, until, limit),
-    tabs: () => {
-      const front = focusedFirst().find(isSharedWindow) ?? null;
-      return windows.filter(isSharedWindow).flatMap((window) => {
-        const saved = window.tabs.toSavedWindow();
-        return saved.tabs
-          .filter((tab) => isWebUrl(tab.url))
-          .map(({ id, url, title }) =>
-            window === front && id === saved.activeTabId ? { url, title, active: true as const } : { url, title },
-          );
-      });
-    },
-    importVisits: (visits) => {
-      if (history.importVisits(visits) > 0) reloadPages(HISTORY_URL);
-    },
-    onLinkChange: () => folderSync?.start(),
-    onFile: () => folderSync?.check(),
+    settings,
+    history,
+    workspaces,
+    windows,
+    focusedFirst,
+    reloadPages,
+    updateSettings,
+    workspacesChanged,
   });
-  const syncFolder = (): string | null => settings.get().syncFolder ?? phoneLink.folder;
-  folderSync = new FolderSync({
-    directory: userData,
-    folder: syncFolder,
-    collect: () => {
-      const window = syncWindow();
-      if (!window) return null;
-      const { version: _version, ...values } = settings.get();
-      const spaces = workspaces.syncedSpaces();
-      const ids = [DEFAULT_SPACE_ID, ...spaces.map((space) => space.id)];
-      return {
-        settings: withoutLocalKeys(values),
-        spaces,
-        pins: Object.fromEntries(ids.map((id) => [id, pinsOf(window.tabs.toSavedWindow(id))])),
-      };
-    },
-    apply: (state, removableSpaces) => {
-      const window = syncWindow();
-      if (!window) return false;
-      const patch = parseSettingsFile(JSON.stringify({ format: SETTINGS_FILE_FORMAT, settings: state.settings }));
-      if (patch) updateSettings(patch);
-      if (workspaces.applySyncedSpaces(state.spaces, removableSpaces)) workspacesChanged();
-      const known = new Set([DEFAULT_SPACE_ID, ...workspaces.spaces().map((space) => space.id)]);
-      for (const [id, pins] of Object.entries(state.pins)) {
-        if (!known.has(id) || samePins(pins, pinsOf(window.tabs.toSavedWindow(id)))) continue;
-        const saved = pinsWindow(pins);
-        if (saved) window.tabs.replacePins(saved, id);
-      }
-      return true;
-    },
-  });
+  const { phoneLink } = sync;
+  folderSync = sync.folderSync;
 
   const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT });
   const context: AppContext = {
@@ -1400,15 +1129,7 @@ function startBrowser(): void {
       if (index >= 0) windows.splice(index, 1);
       store.scheduleSave(sessionSnapshot);
     },
-    agentScope: (url, privateBrowsing) =>
-      agentBridge.port !== null && isInScope({ url, isPrivate: privateBrowsing }, settings.get().agentOrigins),
-    agentConnection: async (window, project) => {
-      if (!settings.get().agentBridge) updateSettings({ agentBridge: true });
-      await agentBridge.sync();
-      if (agentBridge.port === null) throw new Error('Agent connection unavailable');
-      return { url: mcpUrl(agentBridge.port), token: projectAgent(window, project).token };
-    },
-    releaseAgentConnection: (project) => projectAgents.delete(project),
+    ...agentConnections,
     onWindowClosed: (window) => {
       const index = windows.indexOf(window);
       if (index >= 0) windows.splice(index, 1);
@@ -1731,68 +1452,7 @@ function startBrowser(): void {
     const newProfile = store.isFirstLaunch();
     const firstLaunch = !bench && selectedProfile.profile.id === 'default' && newProfile;
     const saved = store.load();
-    const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
-    const savedWindows = saved?.windows ?? [];
-    const restored = (restoring ? savedWindows : savedWindows.map(pinnedOnly)).filter(
-      (window) => window.tabs.length > 0,
-    );
-    const openMini = (url: string) =>
-      openMiniWindow(url, {
-        page: rendererPath('peek.html'),
-        icon: appIcon,
-        colors: () => {
-          const { accentColor, frameTheme } = settings.get();
-          return { accent: accentHex(accentColor), tint: frameTheme.colors[0] ?? null };
-        },
-        createPageView: () => createPageView(preloadPath('page-preload'), daily),
-        createOverlay: () => createOverlayView(preloadPath('peek-preload')),
-        upgradeHttp: (target) => httpsOnly.upgrade(target),
-        onPromote: (page) => {
-          const window = mainWindow() ?? openWindow({});
-          const id = window.tabs.adoptView(page.view, page, 'active');
-          window.focus();
-          return (details) => window.tabs.answerWindowOpen(id, details);
-        },
-      });
-    const routeExternal = (url: string | undefined, external: readonly string[]) =>
-      url !== undefined && external.includes(url)
-        ? (spaceForUrl(settings.get().spaceRules, url, [
-            DEFAULT_SPACE_ID,
-            ...workspaces.spaces().map((space) => space.id),
-          ]) ?? undefined)
-        : undefined;
-    const openExternal = (urls: string[], external: readonly string[] = [...urls]) => {
-      const main = mainWindow();
-      const reusable = main && !main.window.isDestroyed() ? main : null;
-      const first = reusable ? undefined : urls.shift();
-      const window = reusable ?? openWindow({ url: first, space: routeExternal(first, external) });
-      for (const url of urls) window.tabs.open(url, { space: routeExternal(url, external) });
-      window.focus();
-    };
-    const external = externalUrls.deliverTo((urls) => {
-      const mini = miniWindowUrl(urls, settings.get().miniWindow);
-      if (mini) openMini(mini);
-      else openExternal(urls);
-    });
-    const launchUrls = [
-      ...startupPages(settings.get().startupBehavior, settings.get().startupUrls, saved?.resume === true),
-      ...external,
-    ];
-    const [first, ...rest] = launchUrls;
-    if (restored.length === 0) openWindow(first ? { url: first, space: routeExternal(first, external) } : {});
-    restored.forEach((window, index) => {
-      const url = !restoring && index === restored.length - 1 ? first : undefined;
-      openWindow({
-        saved: window,
-        webApp: webAppStore
-          .list()
-          .find((app) => app.id === window.webAppId && window.tabs.every((tab) => webAppContains(app.scope, tab.url))),
-        url,
-        space: routeExternal(url, external),
-      });
-    });
-    if (restoring && restored.length > 0 && first) openExternal([first, ...rest], external);
-    else if (rest.length > 0) openExternal(rest, external);
+    openStartupWindows(context, { saved, mainWindow, externalUrls, webAppStore });
     const damaged = takeDamagedFiles();
     const notified = mainWindow();
     if (notified && damaged.restored.length + damaged.lost.length > 0 && !bench) {
