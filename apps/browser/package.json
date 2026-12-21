@@ -239,7 +239,7 @@
     "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
     "parse5": "^8.1.1",
-    "tldts": "^7.6.7",
+    "tldts": "^7.6.9",
     "zod": "^4.6.7"
   },
   "engines": {
