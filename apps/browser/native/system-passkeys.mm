@@ -388,17 +388,19 @@ static napi_value Request(napi_env env, napi_callback_info info) {
   return nullptr;
 }
 
-// listCredentials(rpId, done): done(null, [{id, userHandle, name, provider}]) with the passkeys on this Mac and in
-// credential provider extensions for rpId, for passkey autofill. macOS asks the user once whether the browser may
-// list them; until they agree, or if they refuse, the list is empty.
+// listCredentials(rpId, ask, done): done(null, [{id, userHandle, name, provider}]) with the passkeys on this Mac and in
+// credential provider extensions for rpId, for passkey autofill. With ask, macOS asks the user once whether the browser
+// may list them; until they agree, or if they refuse, the list is empty.
 static napi_value ListCredentials(napi_env env, napi_callback_info info) {
-  size_t argc = 2;
-  napi_value args[2], name;
+  size_t argc = 3;
+  napi_value args[3], name;
   napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
   napi_threadsafe_function done;
   napi_create_string_utf8(env, "system-passkeys-list", NAPI_AUTO_LENGTH, &name);
+  bool ask = false;
+  if (argc == 3) napi_get_value_bool(env, args[1], &ask);
   napi_valuetype type;
-  NSString* rpId = argc == 2 && napi_typeof(env, args[0], &type) == napi_ok && type == napi_string
+  NSString* rpId = argc == 3 && napi_typeof(env, args[0], &type) == napi_ok && type == napi_string
                        ? ({
                            size_t length = 0;
                            char buffer[512];
@@ -406,9 +408,9 @@ static napi_value ListCredentials(napi_env env, napi_callback_info info) {
                            [[NSString alloc] initWithBytes:buffer length:length encoding:NSUTF8StringEncoding];
                          })
                        : nil;
-  if (!rpId || napi_create_threadsafe_function(env, args[1], nullptr, name, 0, 1, nullptr, nullptr, nullptr, Deliver,
+  if (!rpId || napi_create_threadsafe_function(env, args[2], nullptr, name, 0, 1, nullptr, nullptr, nullptr, Deliver,
                                                &done) != napi_ok) {
-    napi_throw_type_error(env, nullptr, "listCredentials(rpId, done)");
+    napi_throw_type_error(env, nullptr, "listCredentials(rpId, ask, done)");
     return nullptr;
   }
   auto reply = [done](NSArray<NSDictionary<NSString*, id>*>* list) {
@@ -442,7 +444,7 @@ static napi_value ListCredentials(napi_env env, napi_callback_info info) {
     auto state = manager.authorizationStateForPlatformCredentials;
     if (state == ASAuthorizationWebBrowserPublicKeyCredentialManagerAuthorizationStateAuthorized) {
       list();
-    } else if (state == ASAuthorizationWebBrowserPublicKeyCredentialManagerAuthorizationStateNotDetermined) {
+    } else if (ask && state == ASAuthorizationWebBrowserPublicKeyCredentialManagerAuthorizationStateNotDetermined) {
       [manager requestAuthorizationForPublicKeyCredentials:^(
                    ASAuthorizationWebBrowserPublicKeyCredentialManagerAuthorizationState answer) {
         if (answer == ASAuthorizationWebBrowserPublicKeyCredentialManagerAuthorizationStateAuthorized)

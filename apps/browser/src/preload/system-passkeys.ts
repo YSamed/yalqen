@@ -35,7 +35,7 @@ if (window === window.top) {
     // ponytail: direct child iframes only; a frame nested deeper is refused until frames relay to their parent.
     const iframe = [...document.querySelectorAll('iframe')].find((element) => element.contentWindow === source);
     if (!source || !iframe) return;
-    if (kind === 'cancel') return ipcRenderer.send(PageChannel.passkeyCancel);
+    if (kind === 'cancel') return ipcRenderer.send(PageChannel.passkeyCancel, event.origin);
     const reply = (answer: PasskeyReply) =>
       source.postMessage({ yalqenPasskeyReply: String(data!.id), reply: answer }, event.origin);
     const feature = kind === 'create' ? 'publickey-credentials-create' : 'publickey-credentials-get';

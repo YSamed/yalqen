@@ -62,7 +62,7 @@ interface SystemPasskeysModule {
   available(): boolean;
   request(window: Buffer, request: NativeRequest, done: NativeDone): void;
   cancel(): void;
-  listCredentials(rpId: string, done: (error: null, list: ListedCredential[]) => void): void;
+  listCredentials(rpId: string, ask: boolean, done: (error: null, list: ListedCredential[]) => void): void;
 }
 
 const ES256 = -7;
@@ -395,8 +395,15 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
   const native = nativeModule();
   if (!native || !(native.available() || process.env.YALQEN_SYSTEM_PASSKEYS === '1')) return null;
   let busy: WebContents | null = null;
+  let busyOrigin: string | null = null;
   // The passkeys a tab's autofill request offers, until it asks again or navigates.
-  const offered = new WeakMap<WebContents, ListedCredential[]>();
+  const offered = new WeakMap<WebContents, { rpId: string; allow: Buffer[]; list: ListedCredential[] }>();
+  const usable = (rpId: string, allow: Buffer[], ask: boolean) =>
+    new Promise<ListedCredential[]>((resolve) =>
+      native.listCredentials(rpId, ask, (_error, list) =>
+        resolve(allow.length ? list.filter(({ id }) => allow.some((allowed) => allowed.equals(id))) : list),
+      ),
+    );
   const routed = new WeakSet<Session>();
 
   // Only the tab's own frame runs the preload; its iframes ask through it with frameOrigin.
@@ -424,6 +431,7 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
       const contents = event.sender;
       const cancel = () => native.cancel();
       busy = contents;
+      busyOrigin = origins.origin;
       contents.once('destroyed', cancel);
       try {
         native.request(window.getNativeWindowHandle(), request, (error, result) => {
@@ -444,8 +452,9 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
 
   ipcMain.handle(PageChannel.passkeyCreate, handle('create'));
   ipcMain.handle(PageChannel.passkeyGet, handle('get'));
-  ipcMain.on(PageChannel.passkeyCancel, (event) => {
-    if (busy === event.sender) native.cancel();
+  // Only the frame that started a request may cancel it, so an iframe cannot cancel the tab's own sign-in.
+  ipcMain.on(PageChannel.passkeyCancel, (event, frameOrigin?: unknown) => {
+    if (busy === event.sender && originsOf(event, frameOrigin)?.origin === busyOrigin) native.cancel();
   });
 
   // Passkey autofill: list what the tab may offer now, and show it when the page's field takes focus.
@@ -458,10 +467,10 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
         const request = nativeRequest('get', options, origins.origin);
         if ('name' in request) return resolve({ error: request });
         const contents = event.sender;
-        native.listCredentials(request.rpId, (_error, list) => {
-          const allowed = request.allow ?? [];
-          const usable = allowed.length ? list.filter(({ id }) => allowed.some((allow) => allow.equals(id))) : list;
-          if (!contents.isDestroyed()) offered.set(contents, usable);
+        const allow = request.allow ?? [];
+        // Never asks macOS for permission here: a page that only calls get() on load must not raise that prompt.
+        void usable(request.rpId, allow, false).then((list) => {
+          if (!contents.isDestroyed()) offered.set(contents, { rpId: request.rpId, allow, list });
           // Only ready, never how many: the page must not learn whether the user has a passkey before picking one.
           resolve({ ready: true });
         });
@@ -469,9 +478,13 @@ export function installSystemPasskeys(owner: SystemPasskeysHost): ((browsing: Se
   );
   ipcMain.handle(PageChannel.passkeyPick, async (event, anchor: unknown) => {
     const contents = event.sender;
-    const list = offered.get(contents);
+    const entry = offered.get(contents);
     const box = anchor as Partial<Rectangle> | null;
-    if (!list || event.senderFrame !== contents.mainFrame || busy) return null;
+    if (!entry || event.senderFrame !== contents.mainFrame || busy) return null;
+    // The user is at a passkey field now, so macOS may ask once whether this browser can list passkeys.
+    if (!entry.list.length) entry.list = await usable(entry.rpId, entry.allow, true);
+    if (contents.isDestroyed() || offered.get(contents) !== entry) return null;
+    const { list } = entry;
     const rectangle = ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(box?.[key as keyof Rectangle]))
       ? (box as Rectangle)
       : { x: 0, y: 0, width: 0, height: 0 };
