@@ -1103,6 +1103,8 @@ export const zh = {
   'passkeys.previousAccounts': '上一个帐户',
   'passkeys.nextAccounts': '下一个帐户',
   'passkeys.cancel': '取消',
+  'passkeys.pickerTitle': '{host} 的通行密钥',
+  'passkeys.otherDevice': '使用其他设备上的通行密钥',
   'settings.blockThirdPartyCookies': '阻止第三方 cookie',
   'settings.blockThirdPartyCookiesHint':
     '使其他网站更难通过嵌入内容在网络上跟踪您。某些嵌入式登录和评论字段可能不起作用。',

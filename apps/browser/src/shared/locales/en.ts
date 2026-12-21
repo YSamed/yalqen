@@ -1153,6 +1153,8 @@ export const en = {
   'passkeys.previousAccounts': 'Previous accounts',
   'passkeys.nextAccounts': 'Next accounts',
   'passkeys.cancel': 'Cancel',
+  'passkeys.pickerTitle': 'Passkeys for {host}',
+  'passkeys.otherDevice': 'Use a passkey from another device',
   'settings.blockThirdPartyCookies': 'Block third-party cookies',
   'settings.blockThirdPartyCookiesHint':
     'Makes it harder for other sites to track you across the web through embedded content. Some embedded sign-in and comment fields may not work.',

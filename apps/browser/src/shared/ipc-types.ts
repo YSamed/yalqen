@@ -109,6 +109,11 @@ export type UiAction =
 export const PageChannel = {
   newTabMarkColor: 'yalqen:new-tab-mark-color',
   appBadge: 'yalqen:app-badge',
+  passkeyCreate: 'yalqen:passkey-create',
+  passkeyGet: 'yalqen:passkey-get',
+  passkeyCancel: 'yalqen:passkey-cancel',
+  passkeyConditional: 'yalqen:passkey-conditional',
+  passkeyPick: 'yalqen:passkey-pick',
   tabTransition: 'yalqen:tab-transition',
   swipe: 'yalqen:page-swipe',
   swipeStart: 'yalqen:page-swipe-start',

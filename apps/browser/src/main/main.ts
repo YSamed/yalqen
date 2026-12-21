@@ -120,6 +120,7 @@ import { installDisplayMediaHandler } from './privacy/display-media.js';
 import { AppLinks, confirmAppLink, promptAppLink } from './privacy/app-links.js';
 import { SitePrompts } from './window/site-prompts.js';
 import { enablePasskeys, pickAccountWithDialog, watchAccountChoices } from './privacy/passkeys.js';
+import { installSystemPasskeys } from './privacy/system-passkeys.js';
 import { installPermissionHandlers } from './privacy/permission-handlers.js';
 import { PermissionStore } from './privacy/permissions.js';
 import { RequestRuleStore } from './devtools/request-rules.js';
@@ -628,7 +629,21 @@ function startBrowser(): void {
   // Touch ID passkeys are turned on once at startup, when the setting is on and the release is signed for them.
   enablePasskeys(settings.get().touchIdPasskeys);
   const pickAccount = pickAccountWithDialog((contents) => windowOf(contents)?.window, sitePrompts.askMessage);
-  for (const browsing of eachSession(sessions)) watchAccountChoices(browsing, pickAccount);
+  // With the browser passkey entitlement, pages get the macOS passkey sheet (iCloud Keychain, password managers, phones,
+  // security keys), and passkey autofill in the same card as saved passwords.
+  const routeSystemPasskeys = installSystemPasskeys({
+    windowFor: (contents) => windowOf(contents)?.window,
+    chooseAccount: (contents, anchor, title, items) => {
+      const window = windowOf(contents)?.window;
+      return window
+        ? autofillPicker.choose({ window, contents, anchor: pickerAnchor(contents, anchor), title, items })
+        : Promise.resolve(null);
+    },
+  });
+  for (const browsing of eachSession(sessions)) {
+    watchAccountChoices(browsing, pickAccount);
+    routeSystemPasskeys?.(browsing);
+  }
   const addPermissionHandlers = installPermissionHandlers({
     sessions: [
       [daily, false],
@@ -1208,6 +1223,7 @@ function startBrowser(): void {
     applyPageLanguage(sessions, getLocale());
     applyCookieBlocking(sessions, settings.get().blockThirdPartyCookies, cookiesAllowed);
     watchAccountChoices(browsing, pickAccount);
+    routeSystemPasskeys?.(browsing);
     addPermissionHandlers(browsing, false);
     addDisplayMediaHandler(browsing);
     downloadManager.watch(browsing, false);

@@ -18,6 +18,7 @@ const PRELOADS = [
   'google-sign-in',
   'media-permissions',
   'app-badge',
+  'system-passkeys',
   'adblock-scriptlets',
 ];
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
