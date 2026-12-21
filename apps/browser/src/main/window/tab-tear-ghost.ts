@@ -1,8 +1,19 @@
-import { BrowserWindow, nativeTheme, screen, type WebContents } from 'electron';
+import { app, BrowserWindow, nativeTheme, screen, type WebContents } from 'electron';
 import { ghostSize, GHOST_GRAB, type Point } from '../../shared/tab-tear-off.js';
 
 const FRAME_MS = 16;
 const PAD = 24;
+// Crossing the tear-off line back and forth in one drag reuses the snapshot instead of encoding a new one on the main thread.
+const SNAPSHOT_REUSE_MS = 5000;
+
+// Wayland ignores setPosition, so the picture could not follow the cursor there.
+export function canFollowCursor(
+  platform: NodeJS.Platform = process.platform,
+  session = process.env.XDG_SESSION_TYPE,
+  ozone = app.commandLine.getSwitchValue('ozone-platform'),
+): boolean {
+  return platform !== 'linux' || ozone === 'x11' || (session !== 'wayland' && ozone !== 'wayland');
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -35,20 +46,14 @@ export class TabTearGhost {
   private window: BrowserWindow | null = null;
   private timer: NodeJS.Timeout | null = null;
   private token = 0;
+  private snapshot: { contentsId: number; at: number; image: string | null } | null = null;
 
   async show(source: { width: number; height: number }, title: string, contents: WebContents | null): Promise<void> {
     const token = ++this.token;
     if (this.window) return;
     const size = ghostSize(source);
-    const shot = contents && !contents.isDestroyed() ? await contents.capturePage().catch(() => null) : null;
+    const image = await this.snapshotOf(contents, size.width);
     if (token !== this.token) return;
-    const image =
-      shot && !shot.isEmpty()
-        ? `data:image/jpeg;base64,${shot
-            .resize({ width: size.width * 2 })
-            .toJPEG(75)
-            .toString('base64')}`
-        : null;
     const window = new BrowserWindow({
       width: size.width + PAD * 2,
       height: size.height + PAD * 2,
@@ -92,6 +97,22 @@ export class TabTearGhost {
     const window = this.window;
     this.window = null;
     if (window && !window.isDestroyed()) window.destroy();
+  }
+
+  private async snapshotOf(contents: WebContents | null, width: number): Promise<string | null> {
+    if (!contents || contents.isDestroyed()) return null;
+    const cached = this.snapshot;
+    if (cached && cached.contentsId === contents.id && Date.now() - cached.at < SNAPSHOT_REUSE_MS) return cached.image;
+    const shot = await contents.capturePage().catch(() => null);
+    const image =
+      shot && !shot.isEmpty()
+        ? `data:image/jpeg;base64,${shot
+            .resize({ width: width * 2 })
+            .toJPEG(75)
+            .toString('base64')}`
+        : null;
+    this.snapshot = { contentsId: contents.id, at: Date.now(), image };
+    return image;
   }
 
   private follow(): void {

@@ -1365,11 +1365,15 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .lifted {
-      transition: opacity var(--duration-fast) var(--ease-out);
+      transition:
+        background var(--transition),
+        opacity var(--duration-fast) var(--ease-out);
     }
 
     .lifted.tearing {
-      transition: opacity var(--duration-base) var(--ease-out);
+      transition:
+        background var(--transition),
+        opacity var(--duration-base) var(--ease-out);
     }
   }
 

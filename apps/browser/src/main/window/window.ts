@@ -81,7 +81,7 @@ import { WindowCommandBar } from './window-command-bar.js';
 import { WindowPageMenus } from './window-page-menus.js';
 import { WindowPageTools } from './window-page-tools.js';
 import { WindowPreviews } from './window-previews.js';
-import { TabTearGhost } from './tab-tear-ghost.js';
+import { canFollowCursor, TabTearGhost } from './tab-tear-ghost.js';
 
 // The card toolbar is 41px tall inside a card inset 6px from the top; center the lights on it.
 const WINDOW_CONTROLS_INSET = { x: 18, y: 20 };
@@ -186,6 +186,7 @@ export class YalqenWindow {
     this.uiContents = this.ui.webContents;
     if (this.glassApplied) this.ui.setBackgroundColor('#00000000');
     this.uiContents.on('will-navigate', (event) => event.preventDefault());
+    this.uiContents.on('render-process-gone', () => this.tearGhost.hide());
     this.uiContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     watchInterfaceBridge(this.uiContents, { onStuck: () => app.onInterfaceStuck(this) });
     this.uiContents.on('before-input-event', (event, input) => {
@@ -905,7 +906,8 @@ export class YalqenWindow {
   }
 
   previewTearOff(id: TabId | null): void {
-    const picture = id && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
+    const picture =
+      id && canFollowCursor() && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
     if (!picture) {
       this.tearGhost.hide();
       return;
