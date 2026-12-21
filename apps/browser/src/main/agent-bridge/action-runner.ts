@@ -440,7 +440,7 @@ export class ActionRunner {
     const policy = this.options.policy();
     if (policy === 'off') {
       throw new ActionDenied(
-        'Agent actions are off in Yalqen. The user can allow them in Settings → Developer → Agent actions.',
+        'Agent actions are off in Yalqen. The user can allow them in Settings › Advanced › Agent connection › Agent actions.',
       );
     }
     const { window, tab, contents, runtime } = this.locate(tabId);
