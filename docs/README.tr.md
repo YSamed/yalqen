@@ -8,11 +8,14 @@
 
 [README](../README.tr.md) · [English](README.md) · Türkçe · [简体中文](README.zh-CN.md)
 
+Yalqen'i kurma, güncelleme ve kaldırma; neleri sakladığı ve nerelere bağlandığı; kaynak koddan derleme. Özellikler ve ekran görüntüleri için [yalqen.com](https://yalqen.com) adresine bakın.
+
 ## Gereksinimler
 
 - **macOS:** Apple Silicon üzerinde macOS 13 Ventura veya üzeri. Intel Mac'ler desteklenmez.
 - **Linux:** deneysel x64 ve arm64 AppImage; Node.js 24 ile kaynak koddan da derlenebilir. İlk testler Ubuntu ve GNOME Wayland üzerinde yapıldı; Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışıyor olması gerekir.
 - **Windows:** x64 Windows 10 veya üzeri için NSIS kurucusuyla önizleme. Arm64 paketi yoktur. [Bilinen sınırlara](#windows-önizlemesi) bakın.
+- **iPhone ve iPad:** iOS 26 veya üzeri için ayrı bir beta uygulama, [TestFlight üzerinden](https://yalqen.com/ios). Bilgisayarınızdaki Yalqen'e yerel ağdan bağlanır. Kaynak kodu bu depoda değildir.
 
 ## Kurulum
 
@@ -51,7 +54,7 @@ Ya da Linux üzerinde Node.js 24 ve Git ile derleyin:
 git clone https://github.com/YSamed/yalqen.git
 cd yalqen/apps/browser
 npm ci
-npm run package:linux
+npm run package:linux -- --publish never
 ```
 
 AppImage, `apps/browser/build/release/` klasörüne yazılır. Açmadan önce çalıştırma izni verin. Chromium sandbox koruması için ayrıcalıksız kullanıcı ad alanlarının çalışması gerekir; Yalqen, `--no-sandbox` ile çalışmayı reddeder.
@@ -68,19 +71,74 @@ macOS'ta Yalqen güncellemeleri arka planda denetler ve yeniden başlatınca kur
 brew upgrade --cask yalqen
 ```
 
-## Kaldırma (macOS)
+## Kaldırma
 
-Homebrew ile kaldırmak ve verilerini silmek için:
+Uygulamayı kaldırınca [verileriniz](#verileriniz) kalır; sonraki kurulum onları yeniden bulur. Verileri de silmek için klasörlerini silin.
 
-```bash
-brew uninstall --zap --cask yalqen
-```
+- **macOS:** `brew uninstall --cask yalqen` komutunu çalıştırın ya da Yalqen'den çıkıp uygulamayı Çöp Sepeti'ne taşıyın. `brew uninstall --zap --cask yalqen` verileri de Çöp Sepeti'ne taşır.
+- **Windows:** Ayarlar › Uygulamalar › Yüklü uygulamalar bölümünü açın, Yalqen'i bulup **Kaldır**'ı seçin.
+- **Linux:** AppImage dosyasını silin.
 
-Homebrew kullanmıyorsanız Yalqen'den çıkıp uygulamayı Çöp Sepeti'ne taşıyın. Profil verileri `~/Library/Application Support/yalqen-electron-prototype` klasöründedir.
+## Verileriniz
+
+Yalqen'de hesap yoktur ve Yalqen'in kendi sunucusu yoktur. Verilerinizi bilgisayarınızdaki tek bir klasörde tutar:
+
+| Sistem  | Klasör                                                    |
+| ------- | --------------------------------------------------------- |
+| macOS   | `~/Library/Application Support/yalqen-electron-prototype` |
+| Windows | `%APPDATA%\yalqen-electron-prototype`                     |
+| Linux   | `~/.config/yalqen-electron-prototype`                     |
+
+| Ne                                         | Dosya                                                   | Şifreli mi                                        |
+| ------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------- |
+| Ayarlar, açık sekmeler, space'ler          | `settings.json`, `tabs.json`, `workspaces.json`         | Hayır                                             |
+| Geçmiş                                     | `history.db` (SQLite)                                   | Hayır                                             |
+| Yer imleri, okuma listesi, indirme listesi | `bookmarks.json`, `reading-list.json`, `downloads.json` | Hayır                                             |
+| Site izinleri                              | `permissions.json`                                      | Hayır                                             |
+| Parolalar                                  | `passwords.json`                                        | Parola şifrelidir; site ve kullanıcı adı değildir |
+| Kayıtlı adresler ve kartlar                | `autofill.json`                                         | Evet                                              |
+| Çerezler                                   | `Partitions/` içinde                                    | Evet                                              |
+
+- **Şifreleme:** anahtar macOS Anahtar Zinciri'nde, Windows DPAPI'de veya Linux anahtarlığındadır. Klasörün kopyası başka bir bilgisayarda şifreli bölümleri açmaz. Linux'ta anahtarlık yoksa Yalqen parola kaydetmez.
+- **Başka bilgisayara geçiş:** **Ayarlar › Genel › Ayar dosyası** veya **Eşitleme klasörü** seçeneğini, **Ayarlar › Şifreler** içindeki **CSV dışa aktar…** düğmesini ve yer imleri sayfasındaki **Yer imlerini HTML olarak dışa aktar…** seçeneğini kullanın. CSV dosyasındaki parolalar okunabilir durumdadır; içe aktardıktan sonra dosyayı silin.
+- **Eşitleme klasörü:** Yalqen space'leri, sabitlenmiş sekmeleri ve ayarları, seçtiğiniz klasördeki `Yalqen Sync` içine okunabilir JSON olarak yazar. Geçmiş, parolalar, açık sekmeler, ajan erişimi ve proxy bilgisayarda kalır.
+- **Profiller:** kalıcı profilin bu dosyalardan `profiles/` içinde kendi kopyası vardır. Kendi profili olan bir space; geçmişini, yer imlerini, okuma listesini, parolalarını ve izinlerini `space-data/` içinde tutar. Space silinince bunlar da silinir.
+- **Gizli ve geliştirici pencereleri:** ziyaretler geçmişe eklenmez. Çerezler ve site verileri bellekte durur, bu türdeki son sekme veya pencere kapanınca silinir.
+- **Bozulan dosyalar:** Yalqen ayarları, sekmeleri, space'leri, yer imlerini, parolaları ve otomatik doldurma verilerini son sağlam açılışın `.bak` kopyasından geri yükler; bozuk dosyayı `.corrupt` adıyla saklar.
+- **Çökmeler:** hiçbir şey bir yere gönderilmez. **Görünüm › Çökme Günlüğünü Göster**, `crash-log.txt` dosyasını gösterir; bu dosyada site adı yoktur. `Crashpad/` içindeki `.dmp` dosyaları sayfa içeriği barındırabilir; bunları paylaşmayın.
+
+## Ağ bağlantıları
+
+Yalqen kullanım verisi toplamaz. Açtığınız siteler ile sayfaların ve uzantılarınızın yüklediği içerik dışında şuralara bağlanır:
+
+| Hizmet                                            | Ne zaman                                                                                                                                                                                      | Nasıl kapatılır                                                                                      |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Arama motorunuz veya yazdığınız site              | Adres çubuğunu açınca ya da yazınca bağlantı önceden kurulur. Metniniz arama motoruna yalnızca Enter'a basınca gider; öneriler kendi sekmelerinizden, yer imlerinizden ve geçmişinizden gelir | Arama motorunu **Genel** bölümünden seçin                                                            |
+| DNS                                               | Her site adı için. **Otomatik**, sisteminizin DNS sağlayıcısını kullanır; sağlayıcı destekliyorsa sorgular şifrelidir                                                                         | **Gelişmiş › Güvenli DNS** (Cloudflare, Google, Quad9 veya kapalı)                                   |
+| `raw.githubusercontent.com`, `filters.adtidy.org` | Reklam engelleme listeleri, 7 günden eski olunca                                                                                                                                              | **Gizlilik › Reklam engelleyici**                                                                    |
+| `hole.cert.pl`, `raw.githubusercontent.com`       | Kimlik avı sitelerinin listesi 5 dakikada bir, zararlı dosyaların listesi günde bir. Sayfalar ve dosyalar bilgisayarınızda denetlenir                                                         | **Gizlilik › Kimlik avı ve zararlı indirme koruması**                                                |
+| GitHub Releases                                   | Uygulama güncellemeleri, açılıştan 30 saniye sonra ve 6 saatte bir. Güncelleme kitaplığı rastgele bir kurulum kimliği gönderir; Yalqen bu kimliği kullanmaz                                   | **Hakkında › Güncellemeleri otomatik denetle**                                                       |
+| `clients2.google.com`                             | Mağaza uzantılarının güncellemeleri, açılıştan 60 saniye sonra ve 6 saatte bir                                                                                                                | **Uzantılar › Mağaza uzantılarını otomatik güncelle**                                                |
+| Google'ın bileşen sunucusu                        | Korumalı video için Widevine modülü, ilk açılışta; sonra modülün güncellemeleri                                                                                                               | **Gizlilik › Varsayılan izinler › Korumalı içerik (DRM)** için **Engelle**'yi seçip yeniden başlatın |
+| Google'ın indirme sunucusu                        | Yazım denetimi sözlükleri, her dil için bir kez. Yalnızca Windows ve Linux                                                                                                                    | —                                                                                                    |
+| `translate.googleapis.com`                        | Sayfa veya seçim çevirince metin gider. Bağlantı, seçime sağ tıklayınca kurulur                                                                                                               | **Genel › Sayfa çevirisi**                                                                           |
+| `mail.google.com`                                 | İmleci bir Gmail sekmesinin veya favorisinin üzerinde tutunca okunmamış postalar                                                                                                              | —                                                                                                    |
+| `api.frankfurter.dev`                             | Adres çubuğuna döviz çevirisi yazınca kurlar. Tutar gönderilmez                                                                                                                               | —                                                                                                    |
+| Her canlı klasörün kaynağı                        | Açılıştan 15 saniye sonra ve 30 dakikada bir                                                                                                                                                  | Canlı klasörü kaldırın                                                                               |
+| Anthropic, OpenAI veya Google                     | AI panelini kullanınca. [Neyin gönderildiğine](../.github/SECURITY.md#agent-connection) bakın (İngilizce)                                                                                     | Paneli kullanmayın                                                                                   |
+| iPhone'unuz                                       | Bağladıktan sonra yerel ağda. [Nasıl korunduğuna](../.github/SECURITY.md#iphone-link) bakın (İngilizce)                                                                                       | **Genel › iPhone › Bağlantıyı kes**                                                                  |
+
+**Gelişmiş › Proxy sunucusu** sayfaları, uzantıları ve bu bağlantıları kapsar. AI paneli ve iPhone bunun dışındadır.
+
+## Uyumluluk
+
+- **Chrome uzantıları:** normal pencerelerde çalışır. Gizli ve geliştirici pencerelerinde, bir de kendi profili olan space'lerde çalışmaz. Bitwarden, uBlock Origin Lite ve Dark Reader ile yapılan [macOS denemesine](README.md#chrome-web-store-compatibility) bakın (İngilizce).
+- **DRM'li video ve ses:** Widevine ile oynar (yazılım, L3). Bu yüzden bazı hizmetler HD veya 4K vermez. Linux arm64 için Widevine modülü yoktur; korumalı video orada oynamaz. [Denenen hizmetlere](README.md#drm-playback) bakın (İngilizce).
+- **macOS'ta geçiş anahtarları:** Yalqen geçiş anahtarı oluşturabilir ve bunları Touch ID ile açar (**Ayarlar › Gizlilik › Touch ID geçiş anahtarları**). Anahtarlar bu Mac'te kalır. iCloud Anahtar Zinciri'ndeki, parola yöneticilerindeki veya telefondaki anahtarlar henüz çalışmaz; bunun için Apple'ın her tarayıcıya ayrı izin vermesi gerekir ([#745](https://github.com/YSamed/yalqen/issues/745)).
 
 ## Geliştirme
 
-Uygulama `apps/browser` klasöründedir. Katkı ortamı ve CI ile uyum için macOS veya Linux üzerinde Node.js 24 kullanın.
+Uygulama `apps/browser` klasöründedir. macOS, Linux veya Windows üzerinde Node.js 24 kullanın; Windows'ta [Git for Windows](../.github/CONTRIBUTING.md#testing-windows) da gerekir.
 
 ```bash
 cd apps/browser
@@ -88,24 +146,30 @@ npm ci
 npm start
 ```
 
-| Komut                   | Ne yapar                                      |
-| ----------------------- | --------------------------------------------- |
-| `npm run check`         | Lint, biçim kontrolü, tip kontrolü ve testler |
-| `npm test`              | Yalnızca testler                              |
-| `npm run bench`         | Açılış, sayfa yükleme ve boşta kalma ölçümü   |
-| `npm run package:mac`   | macOS uygulama paketini derler                |
-| `npm run package:linux` | Deneysel Linux AppImage paketini derler       |
+| Komut                                                 | Ne yapar                                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `npm start`                                           | Uygulamayı derler ve açar                                                      |
+| `npm run dev`                                         | Uygulamayı açar; `src/renderer` içindeki arayüz değişiklikleri anında yüklenir |
+| `npm run check:static`                                | Lint, biçim denetimi ve tip denetimi                                           |
+| `npm run test:macos`, `test:windows`, `test:linux`    | Ortak birim testleri ve o sistemin testleri                                    |
+| `npm run check`                                       | `check:static` ve bütün birim testleri; yalnızca macOS'ta geçer                |
+| `npm run test:runtime`                                | Uygulamayı derler ve Electron içinde test eder                                 |
+| `npm run check:tab-organize`                          | Uygulamayı derler ve **Sekmeleri düzenle** komutunu uçtan uca test eder        |
+| `npm run format`                                      | Bütün dosyaları biçimlendirir                                                  |
+| `npm run bench`                                       | Açılışı, sayfa yüklemeyi, komut çubuğunu ve boşta kullanımı ölçer              |
+| `npm run bench:backend`, `bench:interface`            | Yalnızca ana süreç kodunu veya yalnızca arayüzü ölçer                          |
+| `npm run package:mac`, `package:win`, `package:linux` | `build/release/` içine paket derler; sonuna `-- --publish never` ekleyin       |
 
 Git hook'ları, commit mesajları ve pull request'ler için [CONTRIBUTING.md](../.github/CONTRIBUTING.md) dosyasını okuyun.
 
 ## Daha fazlası
 
-- [Proje haritası](project-structure.tr.md)
-- [Mimari](architecture.md)
-- [Güvenlik politikası](../.github/SECURITY.md)
+- [Proje haritası](project-structure.tr.md): kodda neyin nerede olduğu
+- [Optimizasyon analizi](optimization-analysis.md): Aralık 2026 performans ölçümleri
+- İngilizce: [mimari](architecture.md), [tasarım sistemi](design-system.md), [katkı rehberi](../.github/CONTRIBUTING.md), [sürüm yayınlama](../apps/browser/RELEASING.md), [Linux paketleri](../packaging/README.md) ve [güvenlik politikası](../.github/SECURITY.md)
 
 ## Lisans
 
 - Yalqen [MIT Lisansı](../LICENSE) ile yayınlanır.
-- Dahil edilen filtre listeleri kendi lisanslarını korur, bkz. [THIRD_PARTY_NOTICES.md](../apps/browser/THIRD_PARTY_NOTICES.md).
+- Uygulamaya eklenen kitaplıklar ve indirilen filtre listeleri kendi lisanslarını korur, bkz. [THIRD_PARTY_NOTICES.md](../apps/browser/THIRD_PARTY_NOTICES.md).
 - Yalqen adı ve logosu MIT Lisansı kapsamında değildir.

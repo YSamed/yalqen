@@ -5,10 +5,18 @@ Yalqen release packages are distributed on GitHub Releases as a DMG/ZIP on macOS
 Releases are automated with [release-please](https://github.com/googleapis/release-please):
 
 1. Every push to `main` updates an open "chore(main): release x.y.z" pull request. It bumps the version in `package.json` and adds the Conventional Commits since the last release to `CHANGELOG.md`. Every release bumps the patch version (`0.2.0` → `0.2.1` → `0.2.2`), whatever the commit types are. To release a minor or major version instead, add a `Release-As: x.y.z` footer to a commit on `main` (for example `Release-As: 0.3.0`).
-2. Merging that pull request tags `vx.y.z` and creates the GitHub release with the changelog.
-3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, and adds the notes from `build/release-notes.md`. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs once on an x64 and once on an arm64 Ubuntu 24.04 runner, checks each packaged Chromium sandbox, and uploads the AppImage with `latest-linux.yml` (x64) or `latest-linux-arm64.yml` (arm64) when the tag includes Linux packaging. The arm64 provenance file is `yalqen-x.y.z-linux-arm64.intoto.jsonl`. Once both AppImages are uploaded, the workflow publishes `yalqen-bin` to the AUR when the `AUR_SSH_PRIVATE_KEY` secret is set (see `packaging/README.md`). Each job attaches its own build provenance file.
+2. Merging that pull request tags `vx.y.z` and creates a draft GitHub release with the changelog.
+3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, adds the notes from `build/release-notes.md`, and then publishes the draft. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs once on an x64 and once on an arm64 Ubuntu 24.04 runner, checks each packaged Chromium sandbox, and uploads the AppImage with `latest-linux.yml` (x64) or `latest-linux-arm64.yml` (arm64) when the tag includes Linux packaging. The arm64 provenance file is `yalqen-x.y.z-linux-arm64.intoto.jsonl`. Once both AppImages are uploaded, the workflow publishes `yalqen-bin` to the AUR when the `AUR_SSH_PRIVATE_KEY` secret is set (see `packaging/README.md`). Each job attaches its own build provenance file.
+4. The macOS job starts the update of the [Homebrew cask](https://github.com/YSamed/homebrew-yalqen). If that call fails, the release still succeeds and the tap updates itself within the hour.
 
-The release pull request is opened by GitHub Actions, so CI does not run on it; merge it with the admin bypass. To rebuild release assets for an existing tag, run Release, Release (macOS), Release (Windows), or Release (Linux) from the Actions tab with that tag.
+CI runs on the release pull request like on any other one, because release-please opens it with the `AUTO_MERGE_TOKEN` personal access token. Auto-merge leaves it alone; merge it by hand when the checks pass.
+
+### Rebuilding a release
+
+Run Release, Release (macOS), Release (Windows) or Release (Linux) from the Actions tab with an existing tag. Before you do:
+
+- Release (macOS) publishes the release at its end, even a draft whose Windows or Linux files are missing. On a draft, check first that the other two jobs are done.
+- Release (macOS) adds `build/release-notes.md` to the notes every time. After a rebuild, delete the second copy from the release.
 
 ## What’s New card
 
@@ -27,7 +35,7 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away from the update button in the toolbar, which restores every tab after the restart.
 
-The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml`, `latest-linux.yml` or `latest-linux-arm64.yml`). Linux builds that do not run as an AppImage, such as the AUR and Flatpak packages, leave updates to their package manager and say so in Settings › About. On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. While the release workflow is still building, that file is missing and the check fails quietly until the next one.
+The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml`, `latest-linux.yml` or `latest-linux-arm64.yml`). Linux builds that do not run as an AppImage, such as the AUR and Flatpak packages, leave updates to their package manager and say so in Settings › About. On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. Until the macOS job publishes the draft, the newest release is still the previous one. If the Windows or Linux job finishes later than that, its metadata file is missing for a while, and the check fails quietly until the next one.
 
 ### Verifying Linux updates
 
@@ -47,13 +55,19 @@ Set `YALQEN_UPDATE_EXTRACT=1` to use extract-and-run instead of FUSE. Use the of
 
 The published 0.5.12 → 0.5.13 update can install successfully but fail to reopen automatically: the inherited `CHROME_DESKTOP` selector crashes the relaunched Chromium zygote. Reopen the updated AppImage manually in that case. The source fix temporarily clears that selector when invoking the AppImage installer, so the outgoing app must contain the fix to test automatic relaunch successfully.
 
+### Verifying Windows updates
+
+Run **Verify Windows updates** from the Actions tab with an older tag, `v0.5.28` or newer, and a newer one. It checks the attestations of both official installers, installs the older version, updates it with the newer one the way electron-updater does, and checks that Yalqen stays registered as a browser during the update and that uninstalling removes the registration. It does this once for the current user and once for all users. It does not start the app or read the update feed.
+
+### macOS signatures
+
 Squirrel.Mac only installs an update signed by the same Developer ID as the running app, so ad-hoc signed builds cannot update themselves.
 
 ## Signing and notarization
 
 The app is signed with a Developer ID and notarized, so it opens on any Mac without a Gatekeeper warning. Nothing is submitted to the App Store.
 
-`scripts/sign-mac.mjs` signs by certificate hash instead of name, because `codesign` cannot match a certificate name with non-ASCII letters.
+`scripts/sign-mac.mjs` is electron-builder's signing hook: it adds the VMP signature for Widevine first, because the code signature has to cover it, and then signs the app.
 
 Signing certificate:
 
@@ -80,7 +94,23 @@ or with an API key (created under App Store Connect > Users and Access > Integra
 
 Developer ID signing uses hardened runtime with `build/entitlements.mac.plist` (JIT, camera, microphone, location, and disabled library validation so the Google-signed Widevine CDM can load).
 
+Touch ID passkeys need a provisioning profile that grants the keychain group in `build/entitlements.main.mac.plist`:
+
+| Secret                            | Value                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| `MAC_PROVISIONING_PROFILE_BASE64` | Developer ID provisioning profile for `com.yalqen.browser`, base64-encoded |
+
+With it, the build embeds the profile and signs with those entitlements. Without it, the app works but cannot use Touch ID passkeys. Passkeys from iCloud Keychain, password managers and phones need one more entitlement from Apple, which releases do not carry yet; until then `src/main/privacy/system-passkeys.ts` stays off ([issue 745](https://github.com/YSamed/yalqen/issues/745)).
+
 Widevine needs a production VMP signature. `scripts/sign-mac.mjs` and `scripts/sign-win.mjs` run `castlabs_evs.vmp sign-pkg` when `EVS_ACCOUNT_NAME` is set; without it the hook only logs a warning, and the packaged app has no valid VMP signature because flipping the fuses invalidates castLabs' development one. CI signs in with the `EVS_ACCOUNT_NAME` and `EVS_PASSWD` secrets. Create the account once with `python3 -m castlabs_evs.account signup`.
+
+The remaining secrets are for automation, not for signing:
+
+| Secret                | Used for                                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `AUTO_MERGE_TOKEN`    | Personal access token for release-please, auto-merge and branch updates, so that their changes start workflows |
+| `TAP_DISPATCH_TOKEN`  | Starts the update in the Homebrew tap; optional, because the tap also checks every hour                        |
+| `AUR_SSH_PRIVATE_KEY` | Publishes `yalqen-bin` to the AUR; not set yet, so the package is not on the AUR                               |
 
 ## Without the signing secrets
 
@@ -96,4 +126,4 @@ This signs with a Developer ID certificate from the login keychain when one exis
 
 ## Hardening
 
-The packaged binary has these Electron fuses flipped: `runAsNode`, `NODE_OPTIONS` and `--inspect` are disabled, and the app only loads from an integrity-checked `app.asar`. Code that needs a separate Node process must use a utility process. castLabs signs only [this exact set of fuses](https://github.com/castlabs/electron-releases/wiki/FAQ#can-i-use-electronfuses-with-the-free-version-of-ecs-and-evs); any other combination fails the release with `Binary signature denied`. `grantFileProtocolExtraPrivileges` therefore stays on, and `privacy/local-files.ts` stops `file://` pages from reading other local files.
+The packaged binary has these Electron fuses flipped: `runAsNode`, `NODE_OPTIONS` and `--inspect` are disabled, cookies are encrypted on disk, and the app only loads from an integrity-checked `app.asar`. Code that needs a separate Node process must use a utility process. castLabs signs only [this exact set of fuses](https://github.com/castlabs/electron-releases/wiki/FAQ#can-i-use-electronfuses-with-the-free-version-of-ecs-and-evs); any other combination fails the release with `Binary signature denied`. `grantFileProtocolExtraPrivileges` therefore stays on, and `privacy/local-files.ts` stops `file://` pages from reading other local files.
