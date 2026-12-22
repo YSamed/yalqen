@@ -1,15 +1,14 @@
 import {
   desktopCapturer,
-  dialog,
   Menu,
   webContents,
   type BaseWindow,
-  type MessageBoxOptions,
   type DesktopCapturerSource,
   type Session,
   type WebContents,
 } from 'electron';
 import { t } from '../../shared/i18n.js';
+import { showMessageBox } from '../app/message-box.js';
 import { permissionOrigin } from './permissions.js';
 import { openSystemSettings, screenAccessGranted } from './system-access.js';
 
@@ -37,7 +36,7 @@ function pickSource(
 }
 
 async function explainScreenAccess(parent: BaseWindow | undefined): Promise<void> {
-  const options: MessageBoxOptions = {
+  const { response } = await showMessageBox(parent, {
     type: 'warning',
     message: t('displayMedia.systemOff'),
     detail: t('displayMedia.systemDetail'),
@@ -45,8 +44,7 @@ async function explainScreenAccess(parent: BaseWindow | undefined): Promise<void
     defaultId: 0,
     cancelId: 1,
     noLink: true,
-  };
-  const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+  });
   if (response === 0) openSystemSettings('screen');
 }
 

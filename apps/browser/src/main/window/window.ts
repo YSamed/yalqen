@@ -202,7 +202,6 @@ export class YalqenWindow {
           : {}),
       minWidth: 640,
       minHeight: 400,
-      title: `${this.isDeveloper ? t('window.titleDeveloper') : this.isPrivate ? t('window.titlePrivate') : 'Yalqen'} · ${app.persistentProfiles.currentName()}`,
       icon: app.icon,
       titleBarStyle: IS_MAC ? 'hiddenInset' : 'hidden',
       ...(!IS_MAC && !this.drawnCaption ? { titleBarOverlay: titleBarOverlayOptions() } : {}),
@@ -342,7 +341,7 @@ export class YalqenWindow {
       this.tabs.focusPendingSearch();
       app.onWindowFocus(this);
     });
-    if (process.platform === 'darwin') {
+    if (IS_MAC) {
       this.window.on('swipe', (_event, direction) => {
         const target = direction === 'right' ? 'back' : direction === 'left' ? 'forward' : null;
         if (target && this.canSwipeTo(target) && !this.historySwipe.justNavigated) this.goInHistory(target);
@@ -546,14 +545,12 @@ export class YalqenWindow {
       liveFolders: this.webApp || this.isPrivate ? [] : this.app.liveFolders.view(),
       sidebarVisible: !this.webApp,
       media: !this.webApp && this.app.settings.get().sidebarWidgets.includes('media') ? this.tabs.mediaState() : null,
-      toolbarButtons: [],
       sidebarFooterItems: this.app.settings.get().sidebarFooterItems,
       material: this.material(),
       frameTheme: this.app.settings.get().frameTheme,
       accent: this.accent(),
       defaultZoom: this.app.settings.get().defaultZoom,
       downloads: this.app.downloads.summary(this.app.spaceProfile(this.tabs.activeSpaceId)),
-      extensions: !this.isPrivate,
       profile: this.profile,
       agentPanelOpen: this.agentPanelOpen,
       sidePanelWidth: this.sidePanel?.reserved ?? 0,
@@ -676,10 +673,6 @@ export class YalqenWindow {
     return this.projects.projectIncludes(project, url);
   }
 
-  selectAgentProject(id: unknown): boolean {
-    return this.projects.selectAgentProject(id);
-  }
-
   newAgentChat(): void {
     this.projects.newAgentChat();
   }
@@ -698,10 +691,6 @@ export class YalqenWindow {
 
   dismissBackgroundAgentChat(id: unknown): boolean {
     return this.projects.dismissBackgroundAgentChat(id);
-  }
-
-  closeAgentProject(id: unknown): boolean {
-    return this.projects.closeAgentProject(id);
   }
 
   selectAgentProvider(provider: unknown): boolean {
@@ -801,9 +790,8 @@ export class YalqenWindow {
   }
 
   menuTint(): string | null {
-    const state = this.state();
-    const theme = state.spaces.find((space) => space.id === state.activeSpaceId)?.theme ?? state.frameTheme;
-    return theme?.colors[0] ?? null;
+    const space = this.spaces().find(({ id }) => id === this.tabs.activeSpaceId);
+    return (space?.theme ?? this.app.settings.get().frameTheme).colors[0] ?? null;
   }
 
   openSidebarMenu(kind: SidebarMenuKind, anchor: AnchorRect, footer: AnchorRect | null = null): Promise<void> {
@@ -1051,9 +1039,7 @@ export class YalqenWindow {
     this.ui.setBounds({ x: 0, y: this.menuBar.inset, width, height });
     this.commandBar.fitWindow(this.window);
     this.tabs.setPageRadius(this.placePage(width, height));
-    if (process.platform === 'darwin') {
-      this.showWindowControls();
-    }
+    this.showWindowControls();
   }
 
   private placePage(width: number, height: number): number {

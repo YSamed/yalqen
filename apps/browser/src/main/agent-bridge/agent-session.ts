@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { IPty, IPtyForkOptions } from 'node-pty';
 import { EMPTY_AGENT_SESSION, isAgentTerminalSize } from '../../shared/agent-panel.js';
 import { defaultShell } from '../platform.js';
+import { childEnv } from './shell-command.js';
 import type { AgentSessionState, AgentTerminalOutput, AgentTerminalSnapshot } from '../../shared/agent.js';
 
 const MAX_REPLAY_LENGTH = 1024 * 1024;
@@ -131,10 +132,7 @@ export class AgentSession {
     }
     if (!current()) return this.state();
 
-    const env = { ...(this.options.env ?? process.env) };
-    delete env.ELECTRON_RUN_AS_NODE;
-    delete env.ELECTRON_NO_ASAR;
-    delete env.CLAUDECODE;
+    const env = childEnv(this.options.env);
     env.COLORTERM = 'truecolor';
     env.TERM_PROGRAM = 'Yalqen';
     env.YALQEN_AGENT_DIRECTORY = directory;

@@ -129,7 +129,7 @@ app
     );
     await form({ 'credential-url': 'https://fixture.example/login', 'credential-username': 'ada' });
     await eventually('(async () => (await window.yalqenSettings.passwords()).passwords.length === 1)()');
-    assert.equal(store.logins('https://fixture.example')[0].password, generated);
+    assert.equal(store.exportCredentials()[0].password, generated);
     assert.equal(fs.readFileSync(store.file, 'utf8').includes(generated), false);
     await eventually("!document.getElementById('credential-password')");
     await button('Edit');
@@ -140,7 +140,7 @@ app
     );
     await form({ 'credential-username': 'grace' });
     await eventually("(async () => (await window.yalqenSettings.passwords()).passwords[0].username === 'grace')()");
-    assert.equal(store.logins('https://fixture.example')[0].password, generated);
+    assert.equal(store.exportCredentials()[0].password, generated);
     fs.writeFileSync(csv, 'preserve until consent');
     approved = false;
     await button('Export CSV…');
@@ -171,7 +171,9 @@ app
     await button('Import CSV…');
     await eventually('(async () => (await window.yalqenSettings.passwords()).passwords.length === 2)()');
     assert.equal(
-      new passwords.PasswordStore(profile, handlers.safeStorageCipher).logins('https://second.example')[0].password,
+      new passwords.PasswordStore(profile, handlers.safeStorageCipher)
+        .exportCredentials()
+        .find(({ origin }) => origin === 'https://second.example').password,
       'fixture imported secret',
     );
     const preload = path.join(profile, 'untrusted.js');

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../../shared/i18n';
-  import { isDevelopmentHost } from '../../shared/hosts';
   import type { TabSnapshot } from '../../shared/types';
   import type {
     ResponsiveScanFinding,
@@ -11,6 +10,7 @@
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
+  import { isLocalPage } from './local-page';
 
   let {
     activeTab,
@@ -38,15 +38,7 @@
     () => scan?.frames.find((item) => item.viewport.id === selected) ?? scan?.frames[0] ?? null,
   );
   const running = $derived.by(() => scanning || scan?.status === 'running');
-  const local = $derived.by(() => {
-    if (!activeTab?.agentObserved || (activeTab.isPrivate && !developer) || activeTab.loading) return false;
-    try {
-      const url = new URL(activeTab.url);
-      return ['http:', 'https:'].includes(url.protocol) && isDevelopmentHost(url.hostname);
-    } catch {
-      return false;
-    }
-  });
+  const local = $derived(isLocalPage(activeTab, developer));
   const matches = $derived.by(() =>
     Boolean(scan && activeTab && activeTab.id === scan.tabId && activeTab.url === scan.url),
   );

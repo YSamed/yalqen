@@ -1,21 +1,13 @@
 <script lang="ts">
   import { DEFAULT_ZOOM_FACTORS, type SettingsValues } from '../../shared/types';
   import { t } from '../../shared/i18n';
-  import { IS_MAC } from '../platform';
   import Select from '../ui/Select.svelte';
-  import Switch from '../ui/Switch.svelte';
   import ChoiceCards from './ChoiceCards.svelte';
   import SettingRow from './SettingRow.svelte';
+  import SettingToggle from './SettingToggle.svelte';
 
-  let {
-    values,
-    update,
-    section,
-  }: {
-    values: SettingsValues;
-    update: (patch: Partial<SettingsValues>) => Promise<void>;
-    section: 'look' | 'tabs';
-  } = $props();
+  let { values, update }: { values: SettingsValues; update: (patch: Partial<SettingsValues>) => Promise<void> } =
+    $props();
 
   type Theme = SettingsValues['theme'];
   const themeOptions = [
@@ -53,115 +45,24 @@
   </svg>
 {/snippet}
 
-{#if section === 'look'}
-  <h2>{t('settings.theme')}</h2>
-  <ChoiceCards
-    label={t('settings.theme')}
-    options={themeOptions}
-    value={values.theme}
-    onchange={(value) => update({ theme: value })}
-    preview={themePreview}
+<h2>{t('settings.theme')}</h2>
+<ChoiceCards
+  label={t('settings.theme')}
+  options={themeOptions}
+  value={values.theme}
+  onchange={(value) => update({ theme: value })}
+  preview={themePreview}
+/>
+<SettingToggle setting="darkSites" {values} {update} />
+<SettingRow title={t('settings.pageZoom')} hint={t('settings.pageZoomHint')} labelFor="default-zoom">
+  <Select
+    controlled
+    id="default-zoom"
+    options={zoomOptions}
+    value={values.defaultZoom}
+    onchange={(value) => update({ defaultZoom: value })}
   />
-  <SettingRow title={t('settings.darkSites')} hint={t('settings.darkSitesHint')}>
-    <Switch
-      label={t('settings.darkSites')}
-      checked={values.darkSites}
-      onchange={(checked) => update({ darkSites: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.pageZoom')} hint={t('settings.pageZoomHint')} labelFor="default-zoom">
-    <Select
-      controlled
-      id="default-zoom"
-      options={zoomOptions}
-      value={values.defaultZoom}
-      onchange={(value) => update({ defaultZoom: value })}
-    />
-  </SettingRow>
-{:else}
-  <h2>{t('settings.tabPanel')}</h2>
-  <SettingRow
-    title={t('settings.addressInSidebar')}
-    hint={IS_MAC ? t('settings.addressInSidebarHint') : t('settings.addressInSidebarHintNewWindows')}
-  >
-    <Switch
-      label={t('settings.addressInSidebar')}
-      checked={values.addressInSidebar}
-      onchange={(checked) => update({ addressInSidebar: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.sidebarHoverOpen')} hint={t('settings.sidebarHoverOpenHint')}>
-    <Switch
-      label={t('settings.sidebarHoverOpen')}
-      checked={values.sidebarHoverOpen}
-      onchange={(checked) => update({ sidebarHoverOpen: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.sameTabsEveryWindow')} hint={t('settings.sameTabsEveryWindowHint')}>
-    <Switch
-      label={t('settings.sameTabsEveryWindow')}
-      checked={values.sameTabsEveryWindow}
-      onchange={(checked) => update({ sameTabsEveryWindow: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.pinnedTabsStayHome')} hint={t('settings.pinnedTabsStayHomeHint')}>
-    <Switch
-      label={t('settings.pinnedTabsStayHome')}
-      checked={values.pinnedTabsStayHome}
-      onchange={(checked) => update({ pinnedTabsStayHome: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.linkPeek')} hint={t('settings.linkPeekHint')}>
-    <Switch
-      label={t('settings.linkPeek')}
-      checked={values.linkPeek}
-      onchange={(checked) => update({ linkPeek: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.recentTabCycling')} hint={t('settings.recentTabCyclingHint')}>
-    <Switch
-      label={t('settings.recentTabCycling')}
-      checked={values.recentTabCycling}
-      onchange={(checked) => update({ recentTabCycling: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.pageSwipe')} hint={t('settings.pageSwipeHint')}>
-    <Switch
-      label={t('settings.pageSwipe')}
-      checked={values.pageSwipe}
-      onchange={(checked) => update({ pageSwipe: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.tabModes')} hint={t('settings.tabModesHint')}>
-    <Switch
-      label={t('settings.tabModes')}
-      checked={values.tabModes}
-      onchange={(checked) => update({ tabModes: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.autoDeveloperMode')} hint={t('settings.autoDeveloperModeHint')}>
-    <Switch
-      label={t('settings.autoDeveloperMode')}
-      checked={values.autoDeveloperMode}
-      disabled={!values.tabModes}
-      onchange={(checked) => update({ autoDeveloperMode: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.bookmarksPanel')} hint={t('settings.bookmarksPanelHint')}>
-    <Switch
-      label={t('settings.bookmarksPanel')}
-      checked={values.bookmarksPanel}
-      onchange={(checked) => update({ bookmarksPanel: checked })}
-    />
-  </SettingRow>
-  <SettingRow title={t('settings.mediaPlayer')} hint={t('settings.mediaPlayerHint')}>
-    <Switch
-      label={t('settings.mediaPlayer')}
-      checked={values.sidebarWidgets.includes('media')}
-      onchange={(checked) => update({ sidebarWidgets: checked ? ['media'] : [] })}
-    />
-  </SettingRow>
-{/if}
+</SettingRow>
 
 <style>
   svg {

@@ -76,7 +76,7 @@ export class WindowAgentMessages {
     const references = elements
       .map((element) => this.references.get(element.id))
       .filter((reference) => reference !== undefined);
-    const contexts = resolveAgentContexts(tabIds, this.owner.state().tabs, this.owner.isDeveloper);
+    const contexts = resolveAgentContexts(tabIds, this.owner.tabs.state().tabs, this.owner.isDeveloper);
     if (!contexts) return false;
     const pages: Record<string, PageText> = Object.create(null);
     const external = contexts.filter((context) => !context.local);
@@ -87,7 +87,7 @@ export class WindowAgentMessages {
     });
     const current = resolveAgentContexts(
       contexts.map((context) => context.id),
-      this.owner.state().tabs,
+      this.owner.tabs.state().tabs,
       this.owner.isDeveloper,
     );
     if (

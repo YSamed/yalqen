@@ -10,6 +10,7 @@ import {
   normalizeThreatDomains,
   type NormalizedDomains,
 } from './threat-domains.js';
+import { boundedBody } from '../app/bounded-body.js';
 import type { ThreatListsView } from '../../shared/types.js';
 import type { BrowserFetch } from '../app/browser-fetch.js';
 
@@ -54,21 +55,7 @@ export function threatDomain(url: string, domains: Pick<ReadonlySet<string>, 'ha
 async function boundedBytes(response: Response): Promise<Buffer> {
   if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX_BYTES)
     throw new Error('Threat list download failed');
-  const reader = response.body.getReader();
-  const chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BYTES) throw new Error('Threat list too large');
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-  return Buffer.concat(chunks);
+  return boundedBody(response, MAX_BYTES, 'Threat list too large');
 }
 
 function conditionalHeaders(response: Response): Record<string, string> {

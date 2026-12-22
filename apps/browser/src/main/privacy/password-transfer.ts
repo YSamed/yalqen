@@ -2,6 +2,7 @@ import { app, dialog, type BaseWindow } from 'electron';
 import path from 'node:path';
 import { t } from '../../shared/i18n.js';
 import type { PasswordTransferResult } from '../../shared/types.js';
+import { showMessageBox } from '../app/message-box.js';
 import type { PasswordStore } from './passwords.js';
 import { readPasswordCsv, writePasswordCsv } from './password-tools.js';
 
@@ -35,7 +36,7 @@ export async function transferPasswords(
         cancelId: 0,
         noLink: true,
       };
-      const { response } = parent ? await dialogs.showMessageBox(parent, prompt) : await dialogs.showMessageBox(prompt);
+      const { response } = await showMessageBox(parent, prompt, dialogs);
       if (response !== 1 || !allowed()) return cancelled;
       const result = store.importCredentials(records);
       return { status: 'success', added: result.added, skipped: result.skipped + skipped };
@@ -49,7 +50,7 @@ export async function transferPasswords(
       cancelId: 0,
       noLink: true,
     };
-    const { response } = parent ? await dialogs.showMessageBox(parent, prompt) : await dialogs.showMessageBox(prompt);
+    const { response } = await showMessageBox(parent, prompt, dialogs);
     if (response !== 1 || !allowed()) return cancelled;
     const options = {
       title: t('passwordTools.exportTitle'),

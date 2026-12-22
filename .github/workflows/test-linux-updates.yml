@@ -11,7 +11,6 @@ on:
         description: Latest official release, e.g. v0.5.13
         required: true
         type: string
-
       candidate:
         description: Build current source with from_tag version instead of downloading the older package
         required: true

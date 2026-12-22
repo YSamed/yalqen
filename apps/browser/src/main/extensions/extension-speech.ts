@@ -1,4 +1,5 @@
 import { WebContentsView, type WebContents } from 'electron';
+import { objectOf } from '../../shared/untyped.js';
 
 const IDLE_CLOSE_MS = 30_000;
 const MAX_TEXT = 32_768;
@@ -35,7 +36,7 @@ const clamp = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 
 export function speechOptions(raw: unknown) {
-  const options = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const options = objectOf(raw);
   return {
     enqueue: options.enqueue === true,
     voiceName: typeof options.voiceName === 'string' ? options.voiceName : null,

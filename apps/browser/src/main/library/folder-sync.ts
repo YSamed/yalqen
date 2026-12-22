@@ -282,7 +282,8 @@ export class FolderSync {
   private readRemotes(directory: string): SyncFile[] {
     let names: string[];
     try {
-      names = fs.readdirSync(directory).filter((name) => name.endsWith('.json'));
+      const own = `${this.meta.device}.json`;
+      names = fs.readdirSync(directory).filter((name) => name.endsWith('.json') && name !== own);
     } catch {
       return [];
     }

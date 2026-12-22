@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { closeSync, createReadStream, openSync, readFileSync, readSync, unlinkSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -243,20 +244,15 @@ function documentKind(extension: string, data: Buffer): 'html' | 'xhtml' | 'svg'
   return null;
 }
 
-function isDocumentFile(extension: string, data?: Buffer): boolean {
-  if (DOCUMENT_EXTENSIONS.has(extension)) return true;
-  // A file with a known non-document type is never sniffed.
-  if (CONTENT_TYPES[extension]) return false;
-  return documentKind(extension, data ?? Buffer.alloc(0)) !== null;
+// A file with a known type is never sniffed, so its head is null.
+function isDocumentFile(extension: string, head: Buffer | null): boolean {
+  if (CONTENT_TYPES[extension]) return DOCUMENT_EXTENSIONS.has(extension);
+  return head !== null && documentKind(extension, head) !== null;
 }
 
 function declaresCharset(data: Buffer): boolean {
   const head = data.subarray(0, 2048).toString('latin1');
   return /<meta[^>]+charset\s*=/i.test(head) || /<\?xml[^>]+encoding\s*=/i.test(head);
-}
-
-function isUtf8(data: Buffer): boolean {
-  return Buffer.compare(Buffer.from(data.toString('utf8'), 'utf8'), data) === 0;
 }
 
 function documentContentType(kind: 'html' | 'xhtml' | 'svg', data: Buffer): string {
@@ -347,7 +343,7 @@ export function localPageRedirect(
   }
   if (file.endsWith(path.sep)) return null;
   const extension = path.extname(file).toLowerCase();
-  if (!isDocumentFile(extension, readHeadSync(file) ?? Buffer.alloc(0))) return null;
+  if (!isDocumentFile(extension, CONTENT_TYPES[extension] ? null : readHeadSync(file))) return null;
   const target = openLocalPage(file, persist);
   return target ? { redirectURL: target } : null;
 }
@@ -494,7 +490,8 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
       // origin, so two local files never share a window's origin.
       const info = await fs.stat(target).catch(() => null);
       if (!info?.isFile()) return notFound();
-      if (!isDocumentFile(extension, (await readHead(target)) ?? Buffer.alloc(0))) return notFound();
+      const head = CONTENT_TYPES[extension] ? null : await readHead(target);
+      if (!isDocumentFile(extension, head)) return notFound();
       const other = openLocalPage(target, entry.persist);
       return other ? Response.redirect(other, 302) : notFound();
     }
@@ -520,8 +517,8 @@ export async function serveLocalRequest(address: string, headers: Headers): Prom
   // Documents reached through the resource origin move to their own document
   // origin. SVG is also an image source, so only a navigation moves it.
   const navigates = (headers.get('accept') ?? '').toLowerCase().includes('text/html');
-  const sniffed = DOCUMENT_EXTENSIONS.has(extension) ? null : await readHead(target);
-  if (isDocumentFile(extension, sniffed ?? Buffer.alloc(0)) && (extension !== '.svg' || navigates)) {
+  const head = CONTENT_TYPES[extension] ? null : await readHead(target);
+  if (isDocumentFile(extension, head) && (extension !== '.svg' || navigates)) {
     const other = openLocalPage(target, entry.persist);
     return other ? Response.redirect(other, 302) : notFound();
   }

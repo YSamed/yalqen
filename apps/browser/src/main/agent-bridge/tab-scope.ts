@@ -17,20 +17,10 @@ export function isInScope(tab: ScopeCandidate, allowedOrigins: readonly string[]
   return isDevelopmentHost(parsed.hostname) || allowedOrigins.includes(parsed.origin);
 }
 
-export function normalizeOrigin(input: string): string | null {
-  try {
-    const parsed = new URL(input.trim());
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.origin;
-  } catch {
-    return null;
-  }
-}
-
 const MAX_AGENT_ORIGINS = 20;
 
 export function sanitizeAgentOrigins(values: readonly unknown[]): string[] {
-  const origins = values.map((value) => (typeof value === 'string' ? normalizeOrigin(value) : null));
+  const origins = values.map((value) => (typeof value === 'string' ? originOf(value.trim()) : null));
   return [...new Set(origins.filter((origin) => origin !== null))].slice(0, MAX_AGENT_ORIGINS);
 }
 

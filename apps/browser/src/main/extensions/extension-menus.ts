@@ -1,6 +1,7 @@
 import type { ContextMenuParams, MenuItemConstructorOptions } from 'electron';
 import { snippet } from '../window/context-menu.js';
 import { hostPermitted } from './extension-cookies.js';
+import { objectOf, stringsOf } from '../../shared/untyped.js';
 
 type MenuId = string | number;
 
@@ -26,8 +27,7 @@ export type MenuClickInfo = Record<string, unknown>;
 
 const TYPES = new Set(['normal', 'checkbox', 'radio', 'separator']);
 
-const strings = (value: unknown) =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
+const strings = (value: unknown) => (Array.isArray(value) ? stringsOf(value) : undefined);
 
 const isId = (value: unknown): value is MenuId => typeof value === 'string' || typeof value === 'number';
 
@@ -36,7 +36,7 @@ function applyProperties(item: MenuItem, properties: Record<string, unknown>): v
     properties;
   if (typeof type === 'string' && TYPES.has(type)) item.type = type as MenuItem['type'];
   if (typeof title === 'string') item.title = title;
-  if (strings(contexts)) item.contexts = strings(contexts) ?? item.contexts;
+  item.contexts = strings(contexts) ?? item.contexts;
   if (typeof checked === 'boolean') item.checked = checked;
   if (typeof enabled === 'boolean') item.enabled = enabled;
   if (typeof visible === 'boolean') item.visible = visible;
@@ -51,15 +51,13 @@ export class ExtensionMenus {
   call(extensionId: string, method: unknown, args: unknown[]): void {
     const list = this.items.get(extensionId) ?? [];
     this.items.set(extensionId, list);
-    const properties = (value: unknown) =>
-      (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
     const find = (id: unknown) => {
       const item = list.find((entry) => entry.id === id);
       if (!item) throw new Error(`Cannot find menu item with id ${String(id)}`);
       return item;
     };
     if (method === 'create') {
-      const options = properties(args[0]);
+      const options = objectOf(args[0]);
       if (!isId(options.id)) throw new Error('Menu item id is required');
       if (list.some((entry) => entry.id === options.id))
         throw new Error(`Cannot create item with duplicate id ${options.id}`);
@@ -76,7 +74,7 @@ export class ExtensionMenus {
       applyProperties(item, options);
       list.push(item);
     } else if (method === 'update') {
-      const options = properties(args[1]);
+      const options = objectOf(args[1]);
       if (options.parentId !== undefined) find(options.parentId);
       applyProperties(find(args[0]), options);
     } else if (method === 'remove') {

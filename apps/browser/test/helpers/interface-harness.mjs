@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, WebContentsView } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from './cleanup-tasks.mjs';
-import { windowAppearance } from './window-appearance.mjs';
+import tabs from '../../dist/main/tabs/tabs.js';
 import types from '../../dist/shared/types.js';
 import agentPanel from '../../dist/shared/agent-panel.js';
 
@@ -23,7 +23,6 @@ export function tab(id, extra = {}) {
     security: 'secure',
     isPrivate: false,
     bookmarked: false,
-    blockedPopups: 0,
     overrides: {
       cacheDisabled: false,
       network: null,
@@ -40,7 +39,6 @@ export function tab(id, extra = {}) {
     canGoBack: false,
     canGoForward: false,
     agentObserved: false,
-    agentReadAt: null,
     agentEpisode: null,
     agentRules: 0,
     ...extra,
@@ -63,14 +61,13 @@ export function browserState(tabs, extra = {}) {
     activeSpaceId: '',
     sidebarVisible: true,
     media: null,
-    toolbarButtons: ['settings'],
     sidebarFooterItems: ['history'],
-    ...windowAppearance,
+    material: 'opaque',
+    accent: '#0a84ff',
     device: null,
     zoom: 1,
     defaultZoom: 1,
     downloads: { active: 0, progress: null, started: 0 },
-    extensions: false,
     profile: 'personal',
     agentPanelOpen: false,
     agentSession: EMPTY_AGENT_SESSION,
@@ -87,7 +84,7 @@ export function browserState(tabs, extra = {}) {
   };
 }
 
-const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+export const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function waitUntil(predicate, label) {
   const start = Date.now();
@@ -109,13 +106,13 @@ export async function deliver(contents, event, send) {
 // Chromium holds a mouse move until the next frame, which a hidden window may not draw for seconds. Any other input
 // releases it at once, so a key release follows each move and marks it as handled.
 const lastEvent = { mouseDown: 'pointerdown', mouseMove: 'keyup', mouseUp: 'pointerup' };
-export const sendMouse = (contents, type, { x, y }, button = 'left') =>
+export const sendMouse = (contents, type, { x, y }, button = 'left', modifiers = []) =>
   deliver(contents, lastEvent[type], () => {
     contents.sendInputEvent({
       type,
       button,
       clickCount: 1,
-      modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [],
+      modifiers: type === 'mouseMove' ? ['leftButtonDown', ...modifiers] : modifiers,
       x,
       y,
     });
@@ -124,7 +121,8 @@ export const sendMouse = (contents, type, { x, y }, button = 'left') =>
 
 // Opens the production window interface in a hidden window and drives it with real input events.
 // `invoke` answers renderer requests by channel name; every call and every UI action is recorded.
-export async function openInterface(name, { state, invoke = {}, width = 1100, height = 760 }) {
+// `prepare` runs before the page loads and may push the first state itself.
+export async function openInterface(name, { state, prepare, onAction, invoke = {}, width = 1100, height = 760 }) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), `yalqen-${name}-`));
   app.setPath('userData', profile);
   const deadline = setTimeout(() => app.exit(1), 40_000);
@@ -141,8 +139,12 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
   ipcMain.handle(IpcChannel.getState, () => state);
   let flushed = 0;
   ipcMain.on(IpcChannel.action, (_event, action) => {
-    if (action.type === 'test-flush') flushed = action.id;
-    else actions.push(action);
+    if (action.type === 'test-flush') {
+      flushed = action.id;
+      return;
+    }
+    actions.push(action);
+    onAction?.(action);
   });
   ipcMain.on(IpcChannel.agentDraftUpdate, (_event, ...args) => calls.push({ channel: 'agentDraftUpdate', args }));
   for (const [channel, answer] of Object.entries(invoke))
@@ -160,6 +162,11 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
   window.webContents.on('console-message', ({ level, message }) => {
     if (level === 'error') console.error(message);
   });
+  const push = (next) => {
+    state = next;
+    window.webContents.send(IpcChannel.state, JSON.stringify(state));
+  };
+  await prepare?.(window, push);
   await window.loadFile(path.resolve('dist/renderer/index.html'));
   window.webContents.focus();
 
@@ -210,8 +217,8 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), top: r.top, bottom: r.bottom, left: r.left, right: r.right };
     })()`);
   }
-  async function mouse(type, point, button) {
-    await sendMouse(window.webContents, type, point, button);
+  async function mouse(type, point, button, modifiers) {
+    await sendMouse(window.webContents, type, point, button, modifiers);
     await flush();
   }
   // A late layout change would move the target between measuring and clicking.
@@ -230,10 +237,10 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
     }, `${selector} to stay in place, uncovered`);
     return last;
   }
-  async function click(selector, button) {
+  async function click(selector, button, modifiers) {
     const point = await steadyCenter(selector);
-    await mouse('mouseDown', point, button);
-    await mouse('mouseUp', point, button);
+    await mouse('mouseDown', point, button, modifiers);
+    await mouse('mouseUp', point, button, modifiers);
   }
   async function drag(from, path, { release = true } = {}) {
     await mouse('mouseDown', from);
@@ -251,10 +258,6 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
     await window.webContents.insertText(text);
     await flush();
   }
-  const push = (next) => {
-    state = next;
-    window.webContents.send(IpcChannel.state, JSON.stringify(state));
-  };
 
   return {
     window,
@@ -272,6 +275,51 @@ export async function openInterface(name, { state, invoke = {}, width = 1100, he
     type,
     push,
   };
+}
+
+// The same interface over a real TabManager that starts with these tabs. `extra()` gives the fields the window itself
+// reports, and `show()` sends them again.
+export async function openTabs(name, { records, extra, prepare, onAction }) {
+  let manager;
+  let show;
+  registerBeforeQuit(() => manager?.destroyAll());
+  const ui = await openInterface(name, {
+    width: 900,
+    height: 640,
+    onAction: (action) => onAction?.(action, manager),
+    prepare: async (window, push) => {
+      show = () => push(browserState([], { ...manager.state(), ...extra?.() }));
+      manager = new tabs.TabManager({
+        window,
+        onChange: show,
+        onHtmlFullScreenChange() {},
+        onPrivateEnded() {},
+        freezeBackground: () => false,
+        isBookmarked: () => false,
+        hasCertificateException: () => false,
+        translation: () => ({ enabled: false, language: 'en' }),
+        hasOwnZoom: () => false,
+        defaultZoom: () => 1,
+        closed: [],
+      });
+      for (const record of records)
+        manager.tabs.push(
+          manager.createRecord({ url: `https://${record.id}.example/`, title: `Tab ${record.id}`, ...record }),
+        );
+      manager.activeId = records[0].id;
+      await prepare?.(manager, window);
+      show();
+    },
+  });
+  return { ...ui, manager, show };
+}
+
+/** A real page view that holds `text`, for a tab that must count as loaded. */
+export async function loadedView(window, text) {
+  const view = new WebContentsView();
+  await view.webContents.loadURL(`data:text/html,<p>${text}</p>`);
+  window.contentView.addChildView(view);
+  return view;
 }
 
 export function finish(test) {

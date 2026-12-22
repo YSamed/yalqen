@@ -17,6 +17,8 @@ import { framePasskeyBridge, routePasskeys, type PasskeyReply } from '../../shar
 import { t } from '../../shared/i18n.js';
 import { preloadPath } from '../app/paths.js';
 import { IS_MAC } from '../platform.js';
+import { siteOf } from './third-party-cookies.js';
+import { objectOf } from '../../shared/untyped.js';
 
 // Passkeys through the macOS system sheet (iCloud Keychain, credential provider extensions, phones, security keys),
 // as Safari gets them. Apple serves these requests only to an app signed with the web browser public key credential entitlement,
@@ -145,7 +147,7 @@ export function nativeRequest(
   origin: string,
   topOrigin?: string,
 ): NativeRequest | PasskeyError {
-  const raw = (typeof options === 'object' && options !== null ? options : {}) as Record<string, unknown>;
+  const raw = objectOf(options);
   const challenge = bytes(raw.challenge);
   if (!challenge) return typeError('The challenge is missing or too long.');
   if (kind === 'create') {
@@ -361,11 +363,6 @@ interface SystemPasskeysHost {
     title: string,
     items: PickerItem[],
   ) => Promise<string | null>;
-}
-
-function siteOf(origin: string): string | null {
-  const host = URL.parse(origin)?.hostname;
-  return host ? (getDomain(host, { allowPrivateDomains: true }) ?? host) : null;
 }
 
 // The origin a request is made for: the tab's own frame, or one of its iframes when the tab's preload relays for

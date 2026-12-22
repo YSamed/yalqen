@@ -16,7 +16,7 @@ const { values } = parseArgs({
 const load = async (file) => (await import(pathToFileURL(mainModule(values['module-dir'], `${file}.js`)))).default;
 const { HistoryStore } = await load('library/history');
 const { EMPTY_HISTORY_INDEX, suggest } = await load('address-bar/suggestions');
-const { BookmarkStore, bookmarksMenuTemplate } = await load('library/bookmarks');
+const { BookmarkStore } = await load('library/bookmarks');
 const { matchRequestRule } = await load('devtools/request-rules');
 const { tabListOrder } = await load('tabs/tab-shortcuts');
 const { setThirdPartyCookieBlocking } = await load('privacy/third-party-cookies');
@@ -192,9 +192,6 @@ try {
         bookmarks: bookmarkStore.suggestions?.() ?? bookmarkStore.bookmarks(),
         history: sources.history,
       }).length;
-    }),
-    measure('bookmark menu, 5000 bookmarks, 250 folders', 200, () => {
-      checksum += bookmarksMenuTemplate(bookmarkFolders, bookmarkList, { open() {}, showAll() {} }).length;
     }),
     measure('request rules, last of 100 matches', 5000, () => {
       checksum += Number(matchRequestRule(rules, 'https://api99.example/v1/users').id);

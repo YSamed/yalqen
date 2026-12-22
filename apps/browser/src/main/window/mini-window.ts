@@ -44,7 +44,7 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
     createPageView: () => {
       const view = host.createPageView();
       view.webContents.on('before-input-event', (event, input) => {
-        const modifier = process.platform === 'darwin' ? input.meta : input.control;
+        const modifier = IS_MAC ? input.meta : input.control;
         if (window.isDestroyed() || input.type !== 'keyDown' || !modifier || input.key.toLowerCase() !== 'w') return;
         event.preventDefault();
         window.close();

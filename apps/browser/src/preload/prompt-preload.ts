@@ -1,22 +1,10 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import {
-  SitePromptChannel as channel,
-  type CardMenuOpen,
-  type SitePromptApi,
-  type SitePromptOpen,
-} from '../shared/types.js';
+import { contextBridge, ipcRenderer } from 'electron';
+import { SitePromptChannel as channel, type SitePromptApi } from '../shared/types.js';
+import { subscribe } from './subscribe.js';
 
 const api: SitePromptApi = {
-  onOpen: (listener) => {
-    const handler = (_event: IpcRendererEvent, open: SitePromptOpen) => listener(open);
-    ipcRenderer.on(channel.open, handler);
-    return () => ipcRenderer.off(channel.open, handler);
-  },
-  onMenu: (listener) => {
-    const handler = (_event: IpcRendererEvent, open: CardMenuOpen) => listener(open);
-    ipcRenderer.on(channel.menu, handler);
-    return () => ipcRenderer.off(channel.menu, handler);
-  },
+  onOpen: (listener) => subscribe(channel.open, listener),
+  onMenu: (listener) => subscribe(channel.menu, listener),
   pick: (id) => ipcRenderer.send(channel.pick, id),
   answer: (action) => ipcRenderer.send(channel.answer, action),
   dismiss: () => ipcRenderer.send(channel.dismiss),

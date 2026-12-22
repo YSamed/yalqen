@@ -1,16 +1,12 @@
 import type { Session } from 'electron';
 import type { AddressSuggestion } from '../../shared/command-bar-types.js';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
+import { listOf } from '../../shared/untyped.js';
+import { decodeEntities } from '../../shared/xml.js';
 
 // Chrome marks up suggestion descriptions with <match>, <dim> and <url>; Yalqen shows the plain text.
 function omniboxSuggestion(keyword: string, content: string, description: string, name: string): AddressSuggestion {
-  const title = description
-    .replace(/<\/?(?:match|dim|url)>/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+  const title = decodeEntities(description.replace(/<\/?(?:match|dim|url)>/g, ''));
   return { kind: 'extension', title: title || content, url: `${keyword} ${content}`, hint: name };
 }
 
@@ -83,7 +79,7 @@ export class ExtensionOmnibox {
   }
 
   call(extensionId: string, method: unknown, raw: unknown): void {
-    const args = Array.isArray(raw) ? raw : [];
+    const args = listOf(raw);
     if (method === 'setDefaultSuggestion') {
       const { description } = (args[0] ?? {}) as { description?: unknown };
       if (typeof description !== 'string') throw new Error('A suggestion needs a description.');

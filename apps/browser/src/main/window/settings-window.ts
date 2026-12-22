@@ -1,8 +1,7 @@
 import { BrowserWindow, type Session } from 'electron';
 import { SETTINGS_URL } from '../../shared/types.js';
+import { IS_MAC } from '../platform.js';
 import { themeNativeTitleBar, windowBackground } from './native-title-bar.js';
-
-const IS_MAC = process.platform === 'darwin';
 
 export interface SettingsWindowHost {
   preload: string;

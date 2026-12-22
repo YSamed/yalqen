@@ -1,22 +1,11 @@
 import type { ApiContext, Listener } from './context.js';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
 
-export function installLibrary({ api, chromeApi, permissions, settle, lastArgument, event, define }: ApiContext): void {
+export function installLibrary({ api, chromeApi, permissions, relay, event, define }: ApiContext): void {
   const library = (namespace: string, methods: string[], events: Record<string, ExtensionBridgeEvent | undefined>) => {
     if (chromeApi[namespace] || !permissions.includes(namespace)) return;
     const members: Record<string, unknown> = Object.fromEntries(
-      methods.map((method) => [
-        method,
-        (...args: unknown[]) =>
-          settle(
-            api.library(
-              namespace,
-              method,
-              args.filter((arg) => typeof arg !== 'function'),
-            ),
-            lastArgument(args),
-          ),
-      ]),
+      methods.map((method) => [method, relay((args) => api.library(namespace, method, args))]),
     );
     for (const [name, bridged] of Object.entries(events)) {
       const registered = event(bridged);

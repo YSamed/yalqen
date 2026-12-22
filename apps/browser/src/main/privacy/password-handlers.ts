@@ -13,10 +13,10 @@ import {
 } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { PageChannel, PasswordsChannel, type SubmittedCredential, type SavedLoginChoice } from '../../shared/types.js';
+import { showMessageBox } from '../app/message-box.js';
 import { generatePassword } from './password-tools.js';
 import type { AskMessage } from '../window/site-prompts.js';
 import { transferPasswords } from './password-transfer.js';
-import { chooseLogin } from './login-menu.js';
 import { passwordOrigin, sanitizeCredential, type Cipher, type PasswordStore, type SaveOffer } from './passwords.js';
 
 const SUBMISSION_WAIT_MS = 10_000;
@@ -43,7 +43,7 @@ interface PasswordHandlerOptions {
   askMessage?: AskMessage;
   authenticate?: (reason: string) => Promise<boolean>;
   transferDialogs?: Pick<typeof dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>;
-  chooseAccount?: (
+  chooseAccount: (
     parent: BaseWindow,
     choices: readonly SavedLoginChoice[],
     anchor: PageAnchor | null,
@@ -113,7 +113,7 @@ export function installPasswordHandlers({
   isSettingsFrame,
   onChange,
   askMessage,
-  chooseAccount = chooseLogin,
+  chooseAccount,
   authenticate = confirmOwner,
   transferDialogs = dialog,
 }: PasswordHandlerOptions): void {
@@ -128,18 +128,13 @@ export function installPasswordHandlers({
         const offer = store?.offer(submission.origin, submission.credential);
         if (!store) return;
         if (!offer || contents.isDestroyed()) return;
-        const parent = parentOf(contents);
         const options = promptOptions(offer, submission);
         const asked = askMessage?.(contents, options, {
           badge: ['key'],
           icons: offer === 'save' ? ['check', 'block', 'clock'] : ['check', 'clock'],
           keepOnNavigation: true,
         });
-        const { response } = asked
-          ? { response: await asked }
-          : parent
-            ? await dialog.showMessageBox(parent, options)
-            : await dialog.showMessageBox(options);
+        const { response } = asked ? { response: await asked } : await showMessageBox(parentOf(contents), options);
         if (response === 0) store.save(submission.origin, submission.credential);
         else if (offer === 'save' && response === 1) store.neverSave(submission.origin);
         else return;

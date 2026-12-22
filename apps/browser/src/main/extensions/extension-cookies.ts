@@ -1,4 +1,6 @@
 import type { Cookie, Cookies, CookiesSetDetails } from 'electron';
+import { cookieUrl } from '../privacy/site-data.js';
+import { objectOf, stringsOf } from '../../shared/untyped.js';
 
 export interface ExtensionGrant {
   permissions: readonly string[];
@@ -6,14 +8,12 @@ export interface ExtensionGrant {
 }
 
 export function extensionGrant(manifest: unknown): ExtensionGrant {
-  const strings = (value: unknown) =>
-    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-  const { permissions, host_permissions: hosts } = (manifest ?? {}) as Record<string, unknown>;
-  const all = strings(permissions);
+  const { permissions, host_permissions: hosts } = objectOf(manifest);
+  const all = stringsOf(permissions);
   return {
     permissions: all,
     hosts: [
-      ...strings(hosts),
+      ...stringsOf(hosts),
       ...all.filter((permission) => permission.includes('://') || permission === '<all_urls>'),
     ],
   };
@@ -38,11 +38,6 @@ export function hostPermitted(patterns: readonly string[], url: string): boolean
     if (wanted === '*' || wanted === hostname) return true;
     return wanted.startsWith('*.') && (hostname === wanted.slice(2) || hostname.endsWith(wanted.slice(1)));
   });
-}
-
-export function cookieUrl(cookie: Pick<Cookie, 'domain' | 'path' | 'secure'>): string {
-  const host = (cookie.domain ?? '').replace(/^\./, '');
-  return `${cookie.secure ? 'https' : 'http'}://${host}${cookie.path ?? '/'}`;
 }
 
 const CAUSES: Record<string, string> = {

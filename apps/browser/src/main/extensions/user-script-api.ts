@@ -11,6 +11,7 @@ import {
   type UserScriptState,
   type WorldProperties,
 } from './user-scripts.js';
+import { listOf, stringsOf } from '../../shared/untyped.js';
 
 export class UserScriptApi {
   private readonly userScriptStore = new UserScriptStore(join(app.getPath('userData'), 'extension-user-scripts'));
@@ -59,7 +60,7 @@ export class UserScriptApi {
     const manifest = extension.manifest as { permissions?: unknown; version?: unknown };
     if (!Array.isArray(manifest.permissions) || !manifest.permissions.includes('userScripts'))
       throw new Error('The "userScripts" permission is required');
-    const args = Array.isArray(raw) ? raw : [];
+    const args = listOf(raw);
     const run = async () => {
       const state = await this.userScriptStore.load(extensionId, String(manifest.version ?? ''));
       const files = new UserScriptFiles(extension.path);
@@ -69,7 +70,7 @@ export class UserScriptApi {
       };
       const ids = (filter: unknown) => {
         const list = (filter as { ids?: unknown } | undefined)?.ids;
-        return Array.isArray(list) ? new Set(list.filter((id): id is string => typeof id === 'string')) : null;
+        return Array.isArray(list) ? new Set(stringsOf(list)) : null;
       };
       switch (method) {
         case 'register':

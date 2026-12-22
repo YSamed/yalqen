@@ -59,18 +59,13 @@ function escapePageData(text: string): string {
 
 export function attachedPages(
   contexts: readonly AgentChatContext[],
-  attachments: { page?: PageText | null; pages?: Record<string, PageText> },
+  attached: Record<string, PageText> = {},
 ): Record<string, PageText> | null {
   const external = contexts.filter((context) => context.local === false);
   const pages: Record<string, PageText> = Object.create(null);
   const budget = Math.floor(MAX_ATTACHED_PAGE_TEXT / Math.max(1, external.length));
   for (const context of external) {
-    const value =
-      attachments.pages && Object.hasOwn(attachments.pages, context.id)
-        ? attachments.pages[context.id]
-        : contexts.length === 1
-          ? attachments.page
-          : null;
+    const value = Object.hasOwn(attached, context.id) ? attached[context.id] : null;
     const page = parsePageText(value);
     if (!page) return null;
     const selection = page.selection.slice(0, Math.floor(budget / 5));
@@ -145,14 +140,7 @@ export function chatPrompt(
   const text = message.parts[0]?.type === 'text' ? message.parts[0].text : '';
   return (
     (revertNote ?? '') +
-    promptOf(
-      text,
-      message.contexts ?? (message.context ? [message.context] : []),
-      message.elements,
-      message.episode,
-      pages,
-      references,
-    ) +
+    promptOf(text, message.contexts, message.elements, message.episode, pages, references) +
     WORK_MODE_PROMPTS[message.workMode] +
     (replyLength === 'short' ? SHORT_REPLY_PROMPT : '')
   );

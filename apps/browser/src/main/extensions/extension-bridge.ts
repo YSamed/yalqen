@@ -26,7 +26,15 @@ import {
   suggestedShortcut,
   urlMatchesPattern,
 } from '../../shared/extension-bridge.js';
-import { callCookies, chromeCookieChange, cookieUrl, extensionGrant, hostPermitted } from './extension-cookies.js';
+import { objectOf, listOf } from '../../shared/untyped.js';
+import { cookieUrl } from '../privacy/site-data.js';
+import {
+  callCookies,
+  chromeCookieChange,
+  extensionGrant,
+  hostPermitted,
+  type ExtensionGrant,
+} from './extension-cookies.js';
 import { ExtensionMenus } from './extension-menus.js';
 import { optionsPage, type Manifest } from './extension-manifest.js';
 import { ExtensionLibrary, suggestedFilename, type LibraryNamespace, type LibraryStores } from './extension-library.js';
@@ -52,6 +60,13 @@ import { UserScriptApi } from './user-script-api.js';
 function pageOrigin(url: string): string {
   return URL.canParse(url) ? new URL(url).origin : url;
 }
+
+// Chrome numbers the main frame 0 and other frames by frame tree node id, like scripting.executeScript does.
+const frameIdOf = (frame: WebFrameMain | null | undefined) => (frame?.parent ? frame.frameTreeNodeId : 0);
+const framePosition = (frame: WebFrameMain) => ({
+  frameId: frameIdOf(frame),
+  parentFrameId: frame.parent ? frameIdOf(frame.parent) : -1,
+});
 
 const ACTION_COMMANDS = new Set(['_execute_action', '_execute_browser_action', '_execute_page_action']);
 
@@ -100,6 +115,15 @@ export interface ExtensionBridgeHost {
   refreshSidePanel(windowId: number): void;
 }
 
+/** Who calls an API: a page of the extension or its worker. */
+interface Caller {
+  contents?: WebContents;
+  worker?: ServiceWorkerMain;
+  nativeOwner(): NativePortOwner;
+}
+
+type Handler = (extensionId: string, caller: Caller, ...args: unknown[]) => unknown;
+
 interface Receiver {
   extensionId(): string | null;
   send(name: ExtensionBridgeEvent, args: unknown[]): void;
@@ -113,6 +137,40 @@ export interface PrivacyServicesHost {
 }
 
 export class ExtensionBridge {
+  // What each loaded extension may do. Electron copies the whole manifest on every read, and every tab, cookie and
+  // navigation event asks this for every extension.
+  private readonly grants = new Map<string, ExtensionGrant>();
+  private readonly handlers: Record<string, Handler> = {
+    [ExtensionBridgeChannel.createTab]: (id, { worker }, properties) => this.create(id, properties, worker),
+    [ExtensionBridgeChannel.removeTabs]: (_id, _caller, ids) => this.remove(ids),
+    [ExtensionBridgeChannel.currentTab]: (id, { contents }) =>
+      contents && this.host.isTab(contents) ? this.tab(contents, id) : undefined,
+    [ExtensionBridgeChannel.cookies]: (id, _caller, method, details) =>
+      callCookies(this.session.cookies, this.grant(id), method, details),
+    [ExtensionBridgeChannel.windows]: (_id, { contents }) => this.windows(contents),
+    [ExtensionBridgeChannel.contextMenus]: (id, _caller, method, args) => this.contextMenus(id, method, args),
+    [ExtensionBridgeChannel.notifications]: (id, _caller, method, args) => this.notifications.call(id, method, args),
+    [ExtensionBridgeChannel.library]: (id, _caller, namespace, method, args) =>
+      this.callLibrary(id, namespace, method, args),
+    [ExtensionBridgeChannel.sidePanel]: (id, _caller, method, args) => this.sidePanel(id, method, args),
+    [ExtensionBridgeChannel.action]: (id, _caller, method, args) => this.action(id, method, args),
+    [ExtensionBridgeChannel.webAuthFlow]: (id, { worker }, details) => this.webAuthFlow(id, details, worker),
+    [ExtensionBridgeChannel.netRequest]: (id, _caller, method, args) => this.callNetRequest(id, method, args),
+    [ExtensionBridgeChannel.queryTabs]: (id, { contents }, query) => this.queryTabs(id, query, contents),
+    [ExtensionBridgeChannel.windowCall]: (id, { worker }, method, args) => this.windowCall(id, method, args, worker),
+    [ExtensionBridgeChannel.contexts]: (id, _caller, filter) => this.contexts(id, filter),
+    [ExtensionBridgeChannel.frames]: (id, _caller, tabId) => this.frameList(id, tabId),
+    [ExtensionBridgeChannel.omnibox]: (id, _caller, method, args) => this.omnibox.call(id, method, args),
+    [ExtensionBridgeChannel.debuggerCall]: (id, { contents, worker }, method, args) =>
+      this.debuggerApi.call(id, method, args, contents, worker),
+    [ExtensionBridgeChannel.userScripts]: (id, _caller, method, args) => this.scripts.call(id, method, args),
+    [ExtensionBridgeChannel.tabCall]: (id, { contents, worker }, method, args) =>
+      this.tabCall(id, method, args, contents, worker),
+    [ExtensionBridgeChannel.nativeMessaging]: (id, { nativeOwner }, method, args) =>
+      this.nativeMessaging(id, nativeOwner(), method, args),
+    [ExtensionBridgeChannel.browserCall]: (id, { contents }, namespace, method, args) =>
+      this.browserCall(id, namespace, method, args, contents),
+  };
   private readonly workers = new Map<number, Receiver>();
   private readonly handled = new WeakSet<ServiceWorkerMain>();
   private readonly frames = new Map<WebContents, Receiver>();
@@ -156,8 +214,7 @@ export class ExtensionBridge {
     const deliver = (id: string, name: ExtensionBridgeEvent, args: unknown[]) => this.deliver(id, name, args);
     this.scripts = new UserScriptApi(session);
     this.debuggerApi = new DebuggerApi({
-      watched: this.watched,
-      isTab: (contents) => host.isTab(contents),
+      tabs: () => this.tabs(),
       targetTab: (id, caller) => this.targetTab(id, caller),
       checkPermission: (id) => this.permitted(id, 'debugger'),
       sendTo: (id, name, args) => this.sendTo(id, name, args),
@@ -165,16 +222,11 @@ export class ExtensionBridge {
     this.omnibox = new ExtensionOmnibox(session, deliver);
     this.notifications = new ExtensionNotifications(session, deliver, (id) => this.permitted(id, 'notifications'));
     this.groups = new ExtensionTabGroups(host, {
-      watched: this.watched,
+      tabs: () => this.tabs(),
       targetTab: (id, caller) => this.targetTab(id, caller),
       currentWindow: (caller) => this.currentWindow(caller),
       checkPermission: (id) => this.permitted(id, 'tabGroups'),
-      emit: (name, args) => {
-        for (const receiver of this.receivers()) {
-          const extensionId = receiver.extensionId();
-          if (extensionId && this.grant(extensionId).permissions.includes('tabGroups')) receiver.send(name, args);
-        }
-      },
+      emit: (name, args) => this.emit(name, args, (id) => this.has(id, 'tabGroups')),
     });
     this.sidePanels = new SidePanelApi(session, host, deliver, (id) => this.tabContents(id));
     this.actions = new ActionApi(session, host, (id) => this.tabContents(id));
@@ -188,67 +240,11 @@ export class ExtensionBridge {
         this.nativeHosts.disconnectWhere((_id, key) => key === `worker:${versionId}`);
       } else if (!this.workers.has(versionId)) this.attachWorker(versionId);
     });
-    ipcMain.handle(ExtensionBridgeChannel.createTab, (event, properties) =>
-      this.create(this.frameExtension(event), properties),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.removeTabs, (event, ids) => this.remove(this.frameExtension(event), ids));
-    ipcMain.handle(ExtensionBridgeChannel.currentTab, (event) => {
-      const extensionId = this.frameExtension(event);
-      return this.host.isTab(event.sender) ? this.tab(event.sender, extensionId) : undefined;
-    });
-    ipcMain.handle(ExtensionBridgeChannel.cookies, (event, method, details) =>
-      this.cookies(this.frameExtension(event), method, details),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.windows, (event) => this.windows(this.frameExtension(event), event.sender));
-    ipcMain.handle(ExtensionBridgeChannel.contextMenus, (event, method, args) =>
-      this.contextMenus(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.notifications, (event, method, args) =>
-      this.notifications.call(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.library, (event, namespace, method, args) =>
-      this.callLibrary(this.frameExtension(event), namespace, method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.sidePanel, (event, method, args) =>
-      this.sidePanel(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.action, (event, method, args) =>
-      this.action(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.webAuthFlow, (event, details) =>
-      this.webAuthFlow(this.frameExtension(event), details),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.netRequest, (event, method, args) =>
-      this.callNetRequest(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.queryTabs, (event, query) =>
-      this.queryTabs(this.frameExtension(event), query, event.sender),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.windowCall, (event, method, args) =>
-      this.windowCall(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.contexts, (event, filter) =>
-      this.contexts(this.frameExtension(event), filter),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.frames, (event, tabId) => this.frameList(this.frameExtension(event), tabId));
-    ipcMain.handle(ExtensionBridgeChannel.omnibox, (event, method, args) =>
-      this.omnibox.call(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.debuggerCall, (event, method, args) =>
-      this.debuggerApi.call(this.frameExtension(event), method, args, event.sender),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.userScripts, (event, method, args) =>
-      this.scripts.call(this.frameExtension(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.tabCall, (event, method, args) =>
-      this.tabCall(this.frameExtension(event), method, args, event.sender),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.nativeMessaging, (event, method, args) =>
-      this.nativeMessaging(this.frameExtension(event), this.frameOwner(event), method, args),
-    );
-    ipcMain.handle(ExtensionBridgeChannel.browserCall, (event, namespace, method, args) =>
-      this.browserCall(this.frameExtension(event), namespace, method, args, event.sender),
-    );
+    for (const [channel, handler] of Object.entries(this.handlers))
+      ipcMain.handle(channel, (event, ...args: unknown[]) => {
+        const caller = { contents: event.sender, nativeOwner: () => this.frameOwner(event) };
+        return this.call(handler, this.frameExtension(event), caller, args);
+      });
     ipcMain.on(ExtensionBridgeChannel.subscribe, (event) => {
       const contents = event.sender;
       if (contents.session !== session || event.senderFrame !== contents.mainFrame || this.frames.has(contents)) return;
@@ -261,11 +257,14 @@ export class ExtensionBridge {
       contents.once('destroyed', () => this.frames.delete(contents));
     });
     app.on('web-contents-created', (_event, contents) => this.watch(contents));
-    // A restricted extension runs from a copy that is rebuilt on load, which drops the files of its user scripts.
+    for (const { id, manifest } of session.extensions.getAllExtensions()) this.grants.set(id, extensionGrant(manifest));
     session.extensions.on('extension-loaded', (_event, extension) => {
+      this.grants.set(extension.id, extensionGrant(extension.manifest));
+      // A restricted extension runs from a copy that is rebuilt on load, which drops the files of its user scripts.
       this.scripts.restore(extension);
     });
     session.extensions.on('extension-unloaded', (_event, { id }) => {
+      this.grants.delete(id);
       this.menus.call(id, 'removeAll', []);
       this.notifications.forget(id);
       this.sidePanels.forget(id);
@@ -284,12 +283,11 @@ export class ExtensionBridge {
       const change = chromeCookieChange(cookie, cause, removed);
       if (!change) return;
       const url = cookieUrl(cookie);
-      for (const receiver of this.receivers()) {
-        const extensionId = receiver.extensionId();
-        const grant = extensionId ? this.grant(extensionId) : null;
-        if (grant?.permissions.includes('cookies') && hostPermitted(grant.hosts, url))
-          receiver.send('cookies.onChanged', [change]);
-      }
+      this.emit(
+        'cookies.onChanged',
+        [change],
+        (id) => this.has(id, 'cookies') && hostPermitted(this.grant(id).hosts, url),
+      );
     });
   }
 
@@ -299,14 +297,11 @@ export class ExtensionBridge {
 
   attachLibrary(stores: LibraryStores): void {
     this.library = new ExtensionLibrary(stores, {
-      wants: (permission) =>
-        this.session.extensions.getAllExtensions().some(({ id }) => this.grant(id).permissions.includes(permission)),
+      wants: (permission) => this.extensionsWith(permission).length > 0,
       emit: (permission, name, args) => {
-        for (const { id } of this.session.extensions.getAllExtensions()) {
-          if (!this.grant(id).permissions.includes(permission)) continue;
+        for (const id of this.extensionsWith(permission))
           if (permission !== 'history' || this.historyListeners.has(id)) this.deliver(id, name, args);
-          else for (const receiver of this.receivers()) if (receiver.extensionId() === id) receiver.send(name, args);
-        }
+          else this.sendTo(id, name, args);
       },
     });
   }
@@ -318,15 +313,13 @@ export class ExtensionBridge {
   privacyChanged(service: PrivacyService): void {
     const host = this.privacyHost;
     if (!host) return;
-    for (const { id } of this.session.extensions.getAllExtensions())
+    for (const id of this.grants.keys())
       if (this.mayUsePrivacy(id)) this.deliver(id, 'privacy.onChange', [service, host.get(id, service)]);
   }
 
   attachBrowserApis(host: BrowserApiHost): void {
-    const has = (id: string, permission: string) => this.grant(id).permissions.includes(permission);
     this.browserApis = new ExtensionBrowserApis(host, (permission, name, args) => {
-      for (const { id } of this.session.extensions.getAllExtensions())
-        if (has(id, permission)) this.deliver(id, name, args);
+      for (const id of this.extensionsWith(permission)) this.deliver(id, name, args);
     });
     this.browserApis.sessionsChanged();
     this.browserApis.readingListChanged();
@@ -358,9 +351,7 @@ export class ExtensionBridge {
   }
 
   chooseDownloadName(entry: DownloadEntry): Promise<string | null> | null {
-    const waiting = new Set(
-      [...this.filenameListeners].filter((id) => this.grant(id).permissions.includes('downloads')),
-    );
+    const waiting = new Set([...this.filenameListeners].filter((id) => this.has(id, 'downloads')));
     if (!this.library || waiting.size === 0) return null;
     const item = this.library.pendingDownload(entry);
     const requestId = randomUUID();
@@ -407,7 +398,7 @@ export class ExtensionBridge {
   menuItems(contents: WebContents, params: ContextMenuParams): MenuItemConstructorOptions[] {
     if (contents.session !== this.session) return [];
     return this.session.extensions.getAllExtensions().flatMap(({ id, name }) =>
-      this.grant(id).permissions.includes('contextMenus')
+      this.has(id, 'contextMenus')
         ? this.menus.template(id, name, params, (info) => {
             this.invoked(id, contents);
             this.deliver(id, 'contextMenus.onClicked', [
@@ -420,14 +411,11 @@ export class ExtensionBridge {
   }
 
   private permitted(extensionId: string, permission: string): void {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
-    if (!this.grant(extensionId).permissions.includes(permission)) throw new Error(`Missing ${permission} permission`);
+    if (!this.has(extensionId, permission)) throw new Error(`Missing ${permission} permission`);
   }
 
   sidePanelUrl(extensionId: string, tab: WebContents | null): string | null {
-    return this.grant(extensionId).permissions.includes('sidePanel')
-      ? this.sidePanels.panelUrl(extensionId, tab)
-      : null;
+    return this.has(extensionId, 'sidePanel') ? this.sidePanels.panelUrl(extensionId, tab) : null;
   }
 
   opensSidePanelOnAction(extensionId: string): boolean {
@@ -455,7 +443,7 @@ export class ExtensionBridge {
 
   private action(extensionId: string, method: unknown, args: unknown): unknown {
     if (typeof method !== 'string') throw new Error('Unsupported action method');
-    return this.actions.call(extensionId, method, Array.isArray(args) ? args : []);
+    return this.actions.call(extensionId, method, listOf(args));
   }
 
   private async webAuthFlow(extensionId: string, details: unknown, worker?: ServiceWorkerMain): Promise<string> {
@@ -471,16 +459,14 @@ export class ExtensionBridge {
   private sidePanel(extensionId: string, method: unknown, args: unknown): unknown {
     this.permitted(extensionId, 'sidePanel');
     if (typeof method !== 'string') throw new Error('Unsupported sidePanel method');
-    return this.sidePanels.call(extensionId, method, Array.isArray(args) ? args : []);
+    return this.sidePanels.call(extensionId, method, listOf(args));
   }
 
   private callNetRequest(extensionId: string, method: unknown, args: unknown): Promise<unknown> {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
-    const permissions = this.grant(extensionId).permissions;
-    if (!NET_REQUEST_PERMISSIONS.some((permission) => permissions.includes(permission)))
+    if (!NET_REQUEST_PERMISSIONS.some((permission) => this.has(extensionId, permission)))
       throw new Error('Missing declarativeNetRequest permission');
     if (!this.netRequest || typeof method !== 'string') throw new Error('Unsupported declarativeNetRequest method');
-    return this.netRequest.call(extensionId, method, Array.isArray(args) ? args : []);
+    return this.netRequest.call(extensionId, method, listOf(args));
   }
 
   private callLibrary(extensionId: string, namespace: unknown, method: unknown, args: unknown): unknown {
@@ -499,24 +485,18 @@ export class ExtensionBridge {
       return undefined;
     }
     if (namespace === 'downloads' && method === 'suggest') {
-      const [requestId, suggestion] = Array.isArray(args) ? args : [];
+      const [requestId, suggestion] = listOf(args);
       this.suggestFilename(extensionId, requestId, suggestion);
       return undefined;
     }
-    return this.library.call(
-      namespace as LibraryNamespace,
-      method,
-      Array.isArray(args) ? args : [],
-      this.grant(extensionId).permissions,
-    );
+    return this.library.call(namespace as LibraryNamespace, method, listOf(args), this.grant(extensionId).permissions);
   }
 
   private contextMenus(extensionId: string, method: unknown, args: unknown): void {
     this.permitted(extensionId, 'contextMenus');
-    this.menus.call(extensionId, method, Array.isArray(args) ? args : []);
+    this.menus.call(extensionId, method, listOf(args));
   }
 
-  // shortcut: no image or progress, icons load only from the extension or data urls, and buttons show only where Electron supports actions (macOS).
   // Pages and the browser UI both call this, so a shortcut works wherever focus is.
   shortcut(input: Electron.Input, contents: WebContents | null): boolean {
     if (input.type !== 'keyDown' || input.isAutoRepeat) return false;
@@ -575,27 +555,35 @@ export class ExtensionBridge {
     return null;
   }
 
-  private windows(extensionId: string, contents?: WebContents): ExtensionWindows {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
+  private windows(contents?: WebContents): ExtensionWindows {
     return {
       currentId: contents ? this.host.windowId(contents) : null,
       windows: this.host.windows().map(chromeWindow),
     };
   }
 
-  private emit(name: ExtensionBridgeEvent, args: unknown[]): void {
+  private emit(name: ExtensionBridgeEvent, args: unknown[], wanted = (_extensionId: string) => true): void {
     for (const receiver of this.receivers()) {
-      if (receiver.extensionId()) receiver.send(name, args);
+      const extensionId = receiver.extensionId();
+      if (extensionId && wanted(extensionId)) receiver.send(name, args);
     }
   }
 
-  private grant(extensionId: string) {
-    return extensionGrant(this.session.extensions.getExtension(extensionId)?.manifest);
+  private grant(extensionId: string): ExtensionGrant {
+    return this.grants.get(extensionId) ?? { permissions: [], hosts: [] };
   }
 
-  private cookies(extensionId: string, method: unknown, details: unknown): Promise<unknown> {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
-    return callCookies(this.session.cookies, this.grant(extensionId), method, details);
+  private has(extensionId: string, permission: string): boolean {
+    return this.grant(extensionId).permissions.includes(permission);
+  }
+
+  private extensionsWith(permission: string): string[] {
+    return [...this.grants.keys()].filter((id) => this.has(id, permission));
+  }
+
+  private call(handler: Handler, extensionId: string, caller: Caller, args: unknown[]): unknown {
+    if (!this.grants.has(extensionId)) throw new Error('Unknown extension');
+    return handler(extensionId, caller, ...args);
   }
 
   private attachWorker(versionId: number): void {
@@ -610,40 +598,6 @@ export class ExtensionBridge {
     });
     if (this.handled.has(worker)) return;
     this.handled.add(worker);
-    worker.ipc.handle(ExtensionBridgeChannel.createTab, (_event, properties) =>
-      this.create(extensionId, properties, worker),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.removeTabs, (_event, ids) => this.remove(extensionId, ids));
-    worker.ipc.handle(ExtensionBridgeChannel.currentTab, () => undefined);
-    worker.ipc.handle(ExtensionBridgeChannel.cookies, (_event, method, details) =>
-      this.cookies(extensionId, method, details),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.windows, () => this.windows(extensionId));
-    worker.ipc.handle(ExtensionBridgeChannel.contextMenus, (_event, method, args) =>
-      this.contextMenus(extensionId, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.notifications, (_event, method, args) =>
-      this.notifications.call(extensionId, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.library, (_event, namespace, method, args) =>
-      this.callLibrary(extensionId, namespace, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.sidePanel, (_event, method, args) =>
-      this.sidePanel(extensionId, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.action, (_event, method, args) => this.action(extensionId, method, args));
-    worker.ipc.handle(ExtensionBridgeChannel.webAuthFlow, (_event, details) =>
-      this.webAuthFlow(extensionId, details, worker),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.netRequest, (_event, method, args) =>
-      this.callNetRequest(extensionId, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.queryTabs, (_event, query) => this.queryTabs(extensionId, query));
-    worker.ipc.handle(ExtensionBridgeChannel.windowCall, (_event, method, args) =>
-      this.windowCall(extensionId, method, args, worker),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.contexts, (_event, filter) => this.contexts(extensionId, filter));
-    worker.ipc.handle(ExtensionBridgeChannel.frames, (_event, tabId) => this.frameList(extensionId, tabId));
     const nativeOwner: NativePortOwner = {
       key: `worker:${versionId}`,
       message: (portId, message) => {
@@ -657,24 +611,9 @@ export class ExtensionBridge {
       // Chrome keeps a worker alive while it holds a native port.
       hold: () => (worker.isDestroyed() ? () => {} : worker.startTask().end),
     };
-    worker.ipc.handle(ExtensionBridgeChannel.omnibox, (_event, method, args) =>
-      this.omnibox.call(extensionId, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.debuggerCall, (_event, method, args) =>
-      this.debuggerApi.call(extensionId, method, args, undefined, worker),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.userScripts, (_event, method, args) =>
-      this.scripts.call(extensionId, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.tabCall, (_event, method, args) =>
-      this.tabCall(extensionId, method, args, undefined, worker),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.nativeMessaging, (_event, method, args) =>
-      this.nativeMessaging(extensionId, nativeOwner, method, args),
-    );
-    worker.ipc.handle(ExtensionBridgeChannel.browserCall, (_event, namespace, method, args) =>
-      this.browserCall(extensionId, namespace, method, args),
-    );
+    const caller = { worker, nativeOwner: () => nativeOwner };
+    for (const [channel, handler] of Object.entries(this.handlers))
+      worker.ipc.handle(channel, (_event, ...args: unknown[]) => this.call(handler, extensionId, caller, args));
   }
 
   private frameOwner(event: IpcMainInvokeEvent): NativePortOwner {
@@ -700,11 +639,8 @@ export class ExtensionBridge {
   }
 
   private nativeMessaging(extensionId: string, owner: NativePortOwner, method: unknown, args: unknown): unknown {
-    const manifest = this.session.extensions.getExtension(extensionId)?.manifest as
-      { permissions?: unknown } | undefined;
-    if (!Array.isArray(manifest?.permissions) || !manifest.permissions.includes('nativeMessaging'))
-      throw new Error('The "nativeMessaging" permission is required');
-    const [first, second] = Array.isArray(args) ? args : [];
+    this.permitted(extensionId, 'nativeMessaging');
+    const [first, second] = listOf(args);
     if (method === 'connect' && typeof first === 'string') return this.nativeHosts.connect(extensionId, first, owner);
     if (method === 'post' && typeof first === 'number') return this.nativeHosts.post(first, second, owner.key);
     if (method === 'disconnect' && typeof first === 'number') return this.nativeHosts.disconnect(first, owner.key);
@@ -719,31 +655,34 @@ export class ExtensionBridge {
   }
 
   private create(extensionId: string, properties: unknown, worker?: ServiceWorkerMain): unknown {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
-    const { url, active } = (typeof properties === 'object' && properties !== null ? properties : {}) as {
-      url?: unknown;
-      active?: unknown;
-    };
+    const { url, active } = objectOf(properties);
     const contents = this.host.open(extensionTabUrl(url, extensionId), active !== false);
     if (!contents) throw new Error('No browser window to open the tab in');
     if (worker && !worker.isDestroyed()) this.keepAlive.set(contents.id, worker.startTask().end);
     return this.tab(contents, extensionId);
   }
 
-  private remove(extensionId: string, ids: unknown): void {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
+  private remove(ids: unknown): void {
     for (const id of Array.isArray(ids) ? ids : [ids]) {
       const contents = typeof id === 'number' ? this.tabContents(id) : null;
       if (!contents || !this.host.close(contents)) throw new Error(`No tab with id: ${String(id)}`);
     }
   }
 
+  private tabs(): WebContents[] {
+    return [...this.watched].filter((contents) => !contents.isDestroyed() && this.host.isTab(contents));
+  }
+
   private tabContents(id: number): WebContents | null {
-    return (
-      [...this.watched].find(
-        (contents) => contents.id === id && !contents.isDestroyed() && this.host.isTab(contents),
-      ) ?? null
+    return this.tabs().find((contents) => contents.id === id) ?? null;
+  }
+
+  private activeTab(window: number | undefined): WebContents {
+    const active = this.tabs().find(
+      (contents) => this.host.windowId(contents) === window && this.host.isActive(contents),
     );
+    if (!active) throw new Error('No active tab.');
+    return active;
   }
 
   private watch(contents: WebContents): void {
@@ -797,15 +736,14 @@ export class ExtensionBridge {
         navigation('webNavigation.onBeforeNavigate', isMainFrame ? contents.mainFrame : frame, { url });
     });
     const lastUrls = new Map<number, string>();
-    const frameKey = (frame: WebFrameMain | null | undefined) => (frame?.parent ? frame.frameTreeNodeId : 0);
     contents.on('did-frame-navigate', (_event, url, _code, _status, isMainFrame, processId, routingId) => {
       const frame = frameOf(isMainFrame, processId, routingId);
-      lastUrls.set(frameKey(frame), url);
+      lastUrls.set(frameIdOf(frame), url);
       navigation('webNavigation.onCommitted', frame, { url, ...committed });
     });
     contents.on('did-navigate-in-page', (_event, url, isMainFrame, processId, routingId) => {
       const frame = frameOf(isMainFrame, processId, routingId);
-      const key = frameKey(frame);
+      const key = frameIdOf(frame);
       const name = fragmentOnly(lastUrls.get(key), url)
         ? 'webNavigation.onReferenceFragmentUpdated'
         : 'webNavigation.onHistoryStateUpdated';
@@ -838,10 +776,7 @@ export class ExtensionBridge {
       this.actions.dropTab(contents.id);
       this.sidePanels.dropTab(contents.id);
       if (lastWindow === -1) return;
-      for (const receiver of this.receivers()) {
-        if (receiver.extensionId())
-          receiver.send('tabs.onRemoved', [contents.id, { windowId: lastWindow, isWindowClosing: false }]);
-      }
+      this.emit('tabs.onRemoved', [contents.id, { windowId: lastWindow, isWindowClosing: false }]);
     });
   }
 
@@ -863,15 +798,11 @@ export class ExtensionBridge {
 
   // Electron's own tabs.query also lists extension popups and side panels, so a popup asking for the active tab gets itself.
   private queryTabs(extensionId: string, raw: unknown, caller?: WebContents): Record<string, unknown>[] {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
-    const query = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-    const windows = this.host.windows();
-    const lastFocused = (windows.find((window) => window.focused) ?? windows[0])?.id;
-    const callerWindow = caller ? this.host.windowId(caller) : null;
-    const current = windows.some((window) => window.id === callerWindow) ? callerWindow : lastFocused;
+    const query = objectOf(raw);
+    const lastFocused = this.currentWindow();
+    const current = this.currentWindow(caller);
     const patterns = typeof query.url === 'string' ? [query.url] : Array.isArray(query.url) ? query.url : null;
-    return [...this.watched]
-      .filter((contents) => !contents.isDestroyed() && this.host.isTab(contents))
+    return this.tabs()
       .filter((contents) => {
         const windowId = this.host.windowId(contents);
         if (typeof query.active === 'boolean' && this.host.isActive(contents) !== query.active) return false;
@@ -894,11 +825,10 @@ export class ExtensionBridge {
   }
 
   private windowCall(extensionId: string, method: unknown, raw: unknown, worker?: ServiceWorkerMain): unknown {
-    if (!this.session.extensions.getExtension(extensionId)) throw new Error('Unknown extension');
-    const args = Array.isArray(raw) ? raw : [];
+    const args = listOf(raw);
     const state = (id: unknown) => this.host.windows().find((window) => window.id === id);
     if (method === 'create') {
-      const options = (typeof args[0] === 'object' && args[0] !== null ? args[0] : {}) as Record<string, unknown>;
+      const options = objectOf(args[0]);
       const url = Array.isArray(options.url) ? options.url[0] : options.url;
       if (options.type === 'popup' || options.type === 'panel') {
         const target = extensionTabUrl(url, extensionId);
@@ -923,12 +853,10 @@ export class ExtensionBridge {
 
   // Electron's own runtime.getContexts hits a NOTREACHED for Yalqen's popup and panel views and leaves them out.
   private contexts(extensionId: string, raw: unknown): Record<string, unknown>[] {
-    const extension = this.session.extensions.getExtension(extensionId);
-    if (!extension) throw new Error('Unknown extension');
-    const filter = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+    const filter = objectOf(raw);
     const list = (key: string) => (Array.isArray(filter[key]) ? (filter[key] as unknown[]) : null);
     const background = Object.values(this.session.serviceWorkers.getAllRunning()).some(
-      (worker) => worker.scope === extension.url,
+      ({ scope }) => scope === `chrome-extension://${extensionId}/`,
     )
       ? [
           {
@@ -974,10 +902,8 @@ export class ExtensionBridge {
     this.permitted(extensionId, 'webNavigation');
     const contents = typeof tabId === 'number' ? this.tabContents(tabId) : null;
     if (!contents) return null;
-    const frameId = (target: WebFrameMain) => (target.parent ? target.frameTreeNodeId : 0);
     return contents.mainFrame.framesInSubtree.map((frame) => ({
-      frameId: frameId(frame),
-      parentFrameId: frame.parent ? frameId(frame.parent) : -1,
+      ...framePosition(frame),
       processId: frame.osProcessId,
       url: frame.url,
       errorOccurred: false,
@@ -986,26 +912,20 @@ export class ExtensionBridge {
     }));
   }
 
-  // Chrome numbers the main frame 0 and other frames by frame tree node id, like scripting.executeScript does.
   private navigation(
     name: ExtensionBridgeEvent,
     contents: WebContents,
     frame: WebFrameMain,
     details: Record<string, unknown>,
   ): void {
-    const frameId = (target: WebFrameMain) => (target.parent ? target.frameTreeNodeId : 0);
     const event = {
       tabId: contents.id,
       url: frame.url,
-      frameId: frameId(frame),
-      parentFrameId: frame.parent ? frameId(frame.parent) : -1,
+      ...framePosition(frame),
       timeStamp: Date.now(),
       ...details,
     };
-    for (const receiver of this.receivers()) {
-      const extensionId = receiver.extensionId();
-      if (extensionId && this.grant(extensionId).permissions.includes('webNavigation')) receiver.send(name, [event]);
-    }
+    this.emit(name, [event], (id) => this.has(id, 'webNavigation'));
   }
 
   private browserCall(
@@ -1016,9 +936,9 @@ export class ExtensionBridge {
     caller?: WebContents,
   ): unknown {
     if (typeof namespace !== 'string' || typeof method !== 'string') throw new Error('Unsupported method');
-    if (namespace === 'privacy') return this.privacy(extensionId, method, Array.isArray(raw) ? raw : []);
+    const args = listOf(raw);
+    if (namespace === 'privacy') return this.privacy(extensionId, method, args);
     this.permitted(extensionId, namespace);
-    const args = Array.isArray(raw) ? raw : [];
     if (namespace === 'tts') return this.speech.call(extensionId, method, args);
     if (namespace === 'search' && method === 'query') return this.search(extensionId, args[0], caller);
     if (namespace === 'pageCapture' && method === 'saveAsMHTML') return this.saveAsMhtml(extensionId, args[0]);
@@ -1051,17 +971,14 @@ export class ExtensionBridge {
     if (method === 'get') return this.privacyHost.get(extensionId, service);
     if (method === 'clear') return void this.privacyHost.set(extensionId, service, null);
     if (method !== 'set') throw new Error('Unsupported privacy method');
-    const { value } = (typeof details === 'object' && details !== null ? details : {}) as { value?: unknown };
+    const { value } = objectOf(details);
     if (typeof value !== 'boolean') throw new Error('The value must be a boolean.');
     this.privacyHost.set(extensionId, service, value);
     return undefined;
   }
 
   private search(extensionId: string, query: unknown, caller?: WebContents): undefined {
-    const { text, disposition, tabId } = (typeof query === 'object' && query !== null ? query : {}) as Record<
-      string,
-      unknown
-    >;
+    const { text, disposition, tabId } = objectOf(query);
     if (disposition !== undefined && tabId !== undefined) throw new Error('Cannot set both disposition and tabId.');
     const url = this.browserApis?.searchUrl(text);
     if (!url) throw new Error('search is not available.');
@@ -1074,7 +991,7 @@ export class ExtensionBridge {
   }
 
   private saveAsMhtml(extensionId: string, details: unknown): Promise<Uint8Array> {
-    const { tabId } = (typeof details === 'object' && details !== null ? details : {}) as { tabId?: unknown };
+    const { tabId } = objectOf(details);
     if (typeof tabId !== 'number') throw new Error('A tabId is required.');
     const contents = this.targetTab(tabId);
     const url = contents.getURL();
@@ -1086,10 +1003,7 @@ export class ExtensionBridge {
   }
 
   private tabStreamId(extensionId: string, options: unknown, caller?: WebContents): string {
-    const { targetTabId, consumerTabId } = (typeof options === 'object' && options !== null ? options : {}) as Record<
-      string,
-      unknown
-    >;
+    const { targetTabId, consumerTabId } = objectOf(options);
     const target = this.targetTab(targetTabId, caller);
     if (!debuggableUrl(target.getURL()) || !this.wasInvoked(extensionId, target))
       throw new Error('Extension has not been invoked for the current page (see activeTab permission).');
@@ -1112,11 +1026,11 @@ export class ExtensionBridge {
   }
 
   private seesUrls(extensionId: string): boolean {
-    return this.grant(extensionId).permissions.includes('tabs');
+    return this.has(extensionId, 'tabs');
   }
 
   private sendTo(extensionId: string, name: ExtensionBridgeEvent, args: unknown[]): void {
-    for (const receiver of this.receivers()) if (receiver.extensionId() === extensionId) receiver.send(name, args);
+    this.emit(name, args, (id) => id === extensionId);
   }
 
   omniboxInput(input: string, show: (list: AddressSuggestion[]) => void): boolean {
@@ -1156,16 +1070,13 @@ export class ExtensionBridge {
     caller?: WebContents,
     worker?: ServiceWorkerMain,
   ): unknown {
-    const extension = this.session.extensions.getExtension(extensionId);
-    if (!extension) throw new Error('Unknown extension');
-    const args = Array.isArray(raw) ? raw : [];
+    const args = listOf(raw);
     if (method === 'openOptionsPage') {
-      const page = optionsPage(extension.manifest as Manifest);
+      const extension = this.session.extensions.getExtension(extensionId);
+      const page = extension && optionsPage(extension.manifest as Manifest);
       if (!page) throw new Error('Could not create an options page.');
       const url = new URL(page, extension.url).href;
-      const open = [...this.watched].find(
-        (contents) => !contents.isDestroyed() && this.host.isTab(contents) && contents.getURL() === url,
-      );
+      const open = this.tabs().find((contents) => contents.getURL() === url);
       if (open) this.host.tabControl?.(open)?.activate();
       else this.create(extensionId, { url, active: true }, worker);
       return undefined;
@@ -1177,12 +1088,8 @@ export class ExtensionBridge {
       const { tabs, windowId } = (args[0] ?? {}) as { tabs?: unknown; windowId?: unknown };
       const indexes = Array.isArray(tabs) ? tabs : [tabs];
       const window = typeof windowId === 'number' ? windowId : this.currentWindow(caller);
-      const target = [...this.watched].find(
-        (contents) =>
-          !contents.isDestroyed() &&
-          this.host.isTab(contents) &&
-          this.host.windowId(contents) === window &&
-          this.host.tabControl?.(contents)?.index === indexes[0],
+      const target = this.tabs().find(
+        (contents) => this.host.windowId(contents) === window && this.host.tabControl?.(contents)?.index === indexes[0],
       );
       if (!target) throw new Error(`No tab at index: ${String(indexes[0])}.`);
       this.host.tabControl?.(target)?.activate();
@@ -1267,16 +1174,7 @@ export class ExtensionBridge {
       return contents;
     }
     if (caller && this.host.isTab(caller)) return caller;
-    const window = this.currentWindow(caller);
-    const active = [...this.watched].find(
-      (contents) =>
-        !contents.isDestroyed() &&
-        this.host.isTab(contents) &&
-        this.host.windowId(contents) === window &&
-        this.host.isActive(contents),
-    );
-    if (!active) throw new Error('No active tab.');
-    return active;
+    return this.activeTab(this.currentWindow(caller));
   }
 
   private async captureVisibleTab(extensionId: string, args: unknown[], caller?: WebContents): Promise<string> {
@@ -1285,20 +1183,9 @@ export class ExtensionBridge {
     if (!permissions.includes('activeTab') && !hosts.includes('<all_urls>'))
       throw new Error("Either the '<all_urls>' or 'activeTab' permission is required.");
     const [first, second] = args;
-    const options = (typeof first === 'object' && first !== null ? first : (second ?? {})) as {
-      format?: unknown;
-      quality?: unknown;
-    };
+    const options = objectOf(typeof first === 'object' && first !== null ? first : second);
     const window = typeof first === 'number' && first !== -2 ? first : this.currentWindow(caller);
-    const contents = [...this.watched].find(
-      (candidate) =>
-        !candidate.isDestroyed() &&
-        this.host.isTab(candidate) &&
-        this.host.windowId(candidate) === window &&
-        this.host.isActive(candidate),
-    );
-    if (!contents) throw new Error('No active tab.');
-    const image = await contents.capturePage();
+    const image = await this.activeTab(window).capturePage();
     if (options.format === 'png') return image.toDataURL();
     const quality = typeof options.quality === 'number' ? Math.max(0, Math.min(100, options.quality)) : 92;
     return `data:image/jpeg;base64,${image.toJPEG(quality).toString('base64')}`;

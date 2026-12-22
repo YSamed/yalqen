@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import rulesModule from '../../../dist/main/extensions/net-request-rules.js';
 import netRequestModule from '../../../dist/main/extensions/net-request.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { RuleIndex, bestMatch, headerRules, modifiedHeaders, redirectTarget, urlFilterSource, validateRule } =
   rulesModule;
@@ -120,7 +120,7 @@ test('invalid rules are refused', () => {
 });
 
 function fakeSession(manifest, files) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-dnr-'));
+  const root = tempFolder('dnr');
   for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(root, name), JSON.stringify(content));
   const extension = { id: ID, path: root, manifest };
   const listeners = {};
@@ -306,8 +306,8 @@ test('header stages and matched rules run through the session listeners', async 
     permissions: ['declarativeNetRequest', 'declarativeNetRequestFeedback'],
     host_permissions: ['<all_urls>'],
   };
-  const { session } = fakeSession(manifest, {});
-  const rules = new NetRequestRules(session, path.join(os.tmpdir(), `yalqen-dnr-${process.pid}-headers.json`));
+  const { session, root } = fakeSession(manifest, {});
+  const rules = new NetRequestRules(session, path.join(root, 'state.json'));
   await rules.call(ID, 'updateSessionRules', [
     {
       addRules: [
@@ -343,16 +343,20 @@ test('header stages and matched rules run through the session listeners', async 
   );
 });
 
-test('header listeners leave the session once no extension has rules', async () => {
-  const { session } = fakeSession({ permissions: ['declarativeNetRequest'] }, {});
-  const rules = new NetRequestRules(session, path.join(os.tmpdir(), `yalqen-dnr-${process.pid}-leave.json`));
-  assert.equal(typeof session.listeners.send, 'function');
-  assert.equal(typeof session.listeners.receive, 'function');
-  session.listeners['extension-unloaded']({}, { id: ID });
-  assert.equal(session.listeners.send, null);
-  assert.equal(session.listeners.receive, null);
-  session.listeners['extension-loaded']({}, session.extensions.getExtension(ID));
-  assert.equal(typeof session.listeners.send, 'function');
-  rules.forget(ID);
-  assert.equal(session.listeners.send, null);
+test('header listeners exist only while an extension has rules for them', async () => {
+  const { session, root, listeners } = fakeSession({ permissions: ['declarativeNetRequest'] }, {});
+  const rules = new NetRequestRules(session, path.join(root, 'state.json'));
+  const setRules = (...addRules) => rules.call(ID, 'updateSessionRules', [{ removeRuleIds: [1], addRules }]);
+  await setRules(rule(1, { urlFilter: '||ads.test^' }));
+  assert.deepEqual([listeners.send, listeners.receive], [undefined, undefined]);
+
+  await setRules(rule(1, { urlFilter: '||ads.test^', responseHeaders: [{ header: 'x-ad' }] }));
+  assert.deepEqual([listeners.send, typeof listeners.receive], [undefined, 'function']);
+
+  const header = { type: 'modifyHeaders', requestHeaders: [{ header: 'cookie', operation: 'remove' }] };
+  await setRules(rule(1, { urlFilter: '||ads.test^' }, header));
+  assert.deepEqual([typeof listeners.send, typeof listeners.receive], ['function', 'function']);
+
+  listeners['extension-unloaded']({}, { id: ID });
+  assert.deepEqual([listeners.send, listeners.receive], [null, null]);
 });

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,12 +21,22 @@ const tests = findTests(directory).sort();
 if (!tests.length) throw new Error('No Electron runtime tests found');
 const jobs = Math.max(1, Number(process.env.RUNTIME_TEST_JOBS) || Math.min(4, availableParallelism()));
 
+// Chromium writes parts of a profile again while it quits, after the test itself removed the folder.
+function removeTemp(folder) {
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.warn(`Could not remove ${folder}:`, error.message);
+  }
+}
+
 function run(test) {
   return new Promise((resolve) => {
     const started = Date.now();
+    const temp = mkdtempSync(path.join(tmpdir(), 'yalqen-runtime-'));
     const child = spawn(executable, [path.join(directory, test)], {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, TMPDIR: temp, TEMP: temp, TMP: temp },
     });
     const output = [];
     child.stdout.on('data', (chunk) => output.push(chunk));
@@ -38,6 +48,7 @@ function run(test) {
       if (code !== 0) output.push(Buffer.from(`${test} exited with ${signal ?? `code ${code}`}\n`));
       // Buffered so parallel files do not interleave their logs.
       process.stdout.write(Buffer.concat(output));
+      removeTemp(temp);
       resolve({ ok: code === 0, seconds: (Date.now() - started) / 1000 });
     });
   });

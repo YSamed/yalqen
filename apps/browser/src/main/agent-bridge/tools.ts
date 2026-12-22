@@ -9,6 +9,7 @@ import { playwrightTest } from './playwright.js';
 import { EPISODE_LOOKBACK_MS, type ErrorEpisode, type TimelineEvent } from './timeline.js';
 import { selectionDetails, selectionSummary, type ElementSelection } from './selection.js';
 import { validateFlowPlan, type FlowPlan } from './flow-verification.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export { READ_ONLY_TOOLS, TOOLS } from './tool-definitions.js';
 
@@ -69,7 +70,6 @@ export interface BridgeHost {
   screenshot(tabId: string, fullPage: boolean): Promise<Buffer>;
   reload(tabId: string, ignoreCache: boolean): Promise<void>;
   responseBody(tabId: string, requestId: string): Promise<ResponseBody | null>;
-  onRead?(tabId: string): void;
   actions?: BridgeActions;
 }
 
@@ -340,22 +340,18 @@ async function run(host: BridgeHost, name: string, args: Record<string, unknown>
   }
   if (name === 'get_error_episode') {
     const { tab, episode } = findEpisode(host, tabs, optionalString(args, 'episode_id'));
-    host.onRead?.(tab.id);
     return untrusted(episodeDetails(host, tab, episode));
   }
   if (name === 'get_component_tree') {
     const selection = findSelection(host, tabs, optionalString(args, 'selection_id'));
     const depth = Math.min(3, Math.max(1, optionalInteger(args, 'depth') ?? 3));
-    host.onRead?.(selection.tabId);
     return untrusted(componentTree(selection, depth));
   }
   if (name === 'get_selected_element') {
     const selection = findSelection(host, tabs, optionalString(args, 'selection_id'));
-    host.onRead?.(selection.tabId);
     return selectedElement(selection);
   }
   const tab = resolveTab(tabs, optionalString(args, 'tab'));
-  host.onRead?.(tab.id);
   switch (name) {
     case 'get_page_info':
       return json(await host.pageInfo(tab.id));
@@ -386,9 +382,7 @@ async function run(host: BridgeHost, name: string, args: Record<string, unknown>
       return untrusted({ tab: tab.id, url: tab.url, requests: requests.map(summarizeRequest) });
     }
     case 'get_request_details': {
-      const requestId = optionalString(args, 'request_id');
-      if (!requestId) throw new ToolInputError('request_id is required');
-      return untrusted(await requestDetails(host, tab, requestId));
+      return untrusted(await requestDetails(host, tab, requiredString(args, 'request_id')));
     }
     case 'get_backend_trace': {
       const requestId = requiredString(args, 'request_id');
@@ -502,7 +496,7 @@ async function run(host: BridgeHost, name: string, args: Record<string, unknown>
 }
 
 export async function callTool(host: BridgeHost, name: string, args: unknown): Promise<ToolResult> {
-  const input = typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {};
+  const input = objectOf(args);
   try {
     return await run(host, name, input);
   } catch (error) {

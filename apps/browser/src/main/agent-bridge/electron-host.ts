@@ -46,8 +46,5 @@ export function createElectronHost(
     screenshot: (id, fullPage) => screenshot(locate(id).contents, fullPage),
     reload: async (id, ignoreCache) => locate(id).tabs.reloadTab(id, ignoreCache),
     responseBody: (id, requestId) => responseBody(locate(id).contents, requestId),
-    onRead: (id) => {
-      for (const tabs of tabSets()) tabs.markAgentRead(id);
-    },
   };
 }

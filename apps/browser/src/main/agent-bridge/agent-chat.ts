@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import type { Options, Query, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { EMPTY_AGENT_CHAT, normalizeAgentContexts } from '../../shared/agent-panel.js';
+import { EMPTY_AGENT_CHAT, isChatWorking, normalizeAgentContexts } from '../../shared/agent-panel.js';
 import type {
   AgentChatContext,
   AgentChatImage,
@@ -23,11 +23,11 @@ import { EFFORTS, MAX_MODELS, type ChatPreferences } from './chat-preferences.js
 import { attachedPages, chatPrompt, imagesOf } from './chat-input.js';
 import type { PageText } from './page-text.js';
 import { MAX_REFERENCES, type ReferenceCapture } from './reference.js';
-import { findCommand } from './shell-command.js';
+import { childEnv, findCommand } from './shell-command.js';
 import { READ_ONLY_TOOLS } from './tool-definitions.js';
 import { ChatPermissions, isPermissionMode, REVIEW_DENIAL } from './chat-permissions.js';
-import { ChatTranscript, MAX_MESSAGES, MAX_TEXT } from './chat-transcript.js';
-import { InputStream } from './chat-input-stream.js';
+import { ChatTranscript, MAX_MESSAGES, MAX_TEXT, newMessage } from './chat-transcript.js';
+import { MessageStream } from './message-stream.js';
 import { FILE_EDIT_TOOLS } from '../../shared/file-change.js';
 
 const MAX_QUEUE = 5;
@@ -115,7 +115,7 @@ export class AgentChat {
   private turnMode: AgentWorkMode = 'normal';
   private turnCost = 0;
   private client: ChatQuery | null = null;
-  private input: InputStream | null = null;
+  private input: MessageStream<SDKUserMessage> | null = null;
   private generation = 0;
   private revision = 0;
   private resumeId: string | undefined;
@@ -132,14 +132,31 @@ export class AgentChat {
     return { ...this.view };
   }
 
-  snapshot(messages = this.transcript.messages): AgentChatSnapshot {
-    return structuredClone({
-      state: this.state(),
+  snapshot(): AgentChatSnapshot {
+    return structuredClone({ ...this.details(), messages: this.transcript.messages });
+  }
+
+  private details(): Omit<AgentChatSnapshot, 'messages'> {
+    return {
+      state: this.view,
       revision: this.revision,
-      messages,
       queue: this.queue.map((entry) => entry.message),
       permissions: this.permissions.snapshot(),
-    });
+    };
+  }
+
+  /** The first question. Lists read it on every state push, so it must not copy the transcript. */
+  get title(): string {
+    const first = this.transcript.messages.find((message) => message.role === 'user');
+    return first?.parts.find((part) => part.type === 'text')?.text ?? '';
+  }
+
+  get working(): boolean {
+    return isChatWorking(this.view.status);
+  }
+
+  get inUse(): boolean {
+    return this.working || this.transcript.messages.length > 0;
   }
 
   get active(): boolean {
@@ -207,7 +224,6 @@ export class AgentChat {
     attachments: {
       episode?: AgentEpisodePreview | null;
       images?: unknown;
-      page?: PageText | null;
       pages?: Record<string, PageText>;
       references?: ReferenceCapture[];
     } = {},
@@ -218,23 +234,19 @@ export class AgentChat {
     if (!images) return false;
     const contexts = normalizeAgentContexts(context);
     if (!contexts) return false;
-    const pages = attachedPages(contexts, attachments);
+    const pages = attachedPages(contexts, attachments.pages);
     if (!pages) return false;
     const references = structuredClone((attachments.references ?? []).slice(0, MAX_REFERENCES));
     const message: AgentChatMessage = {
-      id: randomUUID(),
-      role: 'user',
-      parts: [{ type: 'text', text: text.trim() }],
-      context: contexts[0] ?? null,
+      ...newMessage(randomUUID(), 'user', [{ type: 'text', text: text.trim() }]),
       contexts,
       elements: structuredClone(elements),
       episode: structuredClone(attachments.episode ?? null),
       images: images.map((image) => image.thumbnail),
-      reverted: false,
       workMode: this.view.workMode,
     };
     if (this.view.status === 'starting') return false;
-    if (this.client && ['thinking', 'approval'].includes(this.view.status)) {
+    if (this.client && this.working) {
       if (this.queue.length >= MAX_QUEUE) return false;
       this.queue.push({ message, images, pages, references });
       this.publish();
@@ -269,15 +281,12 @@ export class AgentChat {
         return false;
       }
       if (!current()) return false;
-      this.input = new InputStream();
-      const env: NodeJS.ProcessEnv = {
-        ...(provider.env ?? process.env),
+      this.input = new MessageStream();
+      const env = {
+        ...childEnv(provider.env),
         YALQEN_MCP_URL: connection.url,
         YALQEN_MCP_TOKEN: connection.token,
       };
-      delete env.ELECTRON_RUN_AS_NODE;
-      delete env.ELECTRON_NO_ASAR;
-      delete env.CLAUDECODE;
       try {
         this.client = provider.query({
           prompt: this.input,
@@ -380,7 +389,7 @@ export class AgentChat {
   }
 
   async interrupt(id: unknown): Promise<void> {
-    if (id !== this.view.id || !['starting', 'thinking', 'approval'].includes(this.view.status)) return;
+    if (id !== this.view.id || !this.working) return;
     this.queue = [];
     this.permissions.denyAll();
     if (!this.client) {
@@ -440,10 +449,9 @@ export class AgentChat {
 
   async delete(sessionId: unknown): Promise<boolean> {
     const directory = this.view.directory;
-    const busy = ['starting', 'thinking', 'approval'].includes(this.view.status);
     const current = sessionId === this.resumeId;
     if (this.disposed || !directory || typeof sessionId !== 'string' || !/^[\w-]{1,100}$/.test(sessionId)) return false;
-    if (current && busy) return false;
+    if (current && this.working) return false;
     try {
       const { deleteSession } = await (this.options.loadSessions ?? loadSessions)();
       await deleteSession(sessionId, { dir: directory });
@@ -456,11 +464,10 @@ export class AgentChat {
 
   async open(sessionId: unknown, fork: unknown): Promise<boolean> {
     const directory = this.view.directory;
-    const busy = () => ['starting', 'thinking', 'approval'].includes(this.view.status);
     if (
       this.disposed ||
       !directory ||
-      busy() ||
+      this.working ||
       typeof fork !== 'boolean' ||
       typeof sessionId !== 'string' ||
       !/^[\w-]{1,100}$/.test(sessionId)
@@ -473,7 +480,7 @@ export class AgentChat {
     } catch {
       return false;
     }
-    if (this.disposed || directory !== this.view.directory || busy()) return false;
+    if (this.disposed || directory !== this.view.directory || this.working) return false;
     this.reset(this.view.id);
     this.transcript.messages = messages;
     this.resumeId = sessionId;
@@ -513,19 +520,15 @@ export class AgentChat {
     if (this.view.provider !== 'claude' || this.modelsLoaded || this.modelsRequested || this.client) return;
     this.modelsRequested = true;
     let client: ChatQuery | null = null;
-    const input = new InputStream();
+    const input = new MessageStream<SDKUserMessage>();
     try {
       const provider = await (this.options.loadClient ?? loadClient)();
       if (this.disposed || this.modelsLoaded) return;
-      const env: NodeJS.ProcessEnv = { ...(provider.env ?? process.env) };
-      delete env.ELECTRON_RUN_AS_NODE;
-      delete env.ELECTRON_NO_ASAR;
-      delete env.CLAUDECODE;
       client = provider.query({
         prompt: input,
         options: {
           pathToClaudeCodeExecutable: provider.executable,
-          env,
+          env: childEnv(provider.env),
           settingSources: ['user'],
           stderr: () => undefined,
         },
@@ -688,7 +691,6 @@ export class AgentChat {
     if (this.disposed) return;
     const messages = this.transcript.serialize();
     ++this.revision;
-    const { messages: _messages, ...rest } = this.snapshot([]);
-    this.options.onUpdate(`${JSON.stringify(rest).slice(0, -1)},"messages":${messages}}`);
+    this.options.onUpdate(`${JSON.stringify(this.details()).slice(0, -1)},"messages":${messages}}`);
   }
 }

@@ -66,11 +66,9 @@ test('restores all attached tab chips without storing their page contents as use
   const [message] = historyMessages([user('u1', prompt)], 120);
   assert.equal(message.parts[0].text, 'Compare these');
   assert.deepEqual(message.contexts, contexts);
-  assert.deepEqual(message.context, contexts[0]);
   assert.doesNotMatch(JSON.stringify(message), /Private page contents/);
   const [invalid] = historyMessages([user('u2', 'Hello\n\nYalqen attached tabs:\nnot JSON')], 120);
   assert.deepEqual(invalid.contexts, []);
-  assert.equal(invalid.context, null);
 });
 
 test('names a session by its custom title, summary or first prompt', () => {

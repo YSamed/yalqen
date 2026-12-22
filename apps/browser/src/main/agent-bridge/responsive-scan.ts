@@ -240,9 +240,6 @@ export class ResponsiveScanManager {
   get running(): boolean {
     return this.task !== null;
   }
-  get runningTabId(): TabId | null {
-    return this.running ? (this.state?.tabId ?? null) : null;
-  }
 
   preview(): ResponsiveScanPreview | null {
     return this.state ? structuredClone(this.state) : null;

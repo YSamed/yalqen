@@ -30,7 +30,6 @@ export function fakeHost() {
       calls.push(['body', id, requestId]);
       return { body: Buffer.from('{"error":"boom"}').toString('base64'), base64Encoded: true };
     },
-    onRead: (id) => calls.push(['read', id]),
   };
   runtime.handle('Runtime.consoleAPICalled', {
     type: 'warning',

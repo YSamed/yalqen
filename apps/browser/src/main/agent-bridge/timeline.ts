@@ -196,7 +196,7 @@ export class Timeline {
 
   response(record: NetworkRecord, time = Date.now()): void {
     if (record.failure === 'canceled') return;
-    const failed = record.failure !== undefined && record.failure !== 'canceled';
+    const failed = record.failure !== undefined;
     const status = record.status ?? 0;
     const request = this.requestEvents.get(record.id);
     if (!request && !failed && status < 400) return;
@@ -244,16 +244,6 @@ export class Timeline {
   }
 
   closeEpisode(): void {
-    this.openEpisode = null;
-  }
-
-  clear(): void {
-    this.events.clear();
-    this.episodes.clear();
-    this.requestEvents.clear();
-    this.requestStacks.clear();
-    this.openAction = null;
-    this.lastAction = null;
     this.openEpisode = null;
   }
 

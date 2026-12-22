@@ -56,7 +56,7 @@ function valueFor(input: Control, field: string, values: Record<string, string>)
   if (input instanceof HTMLInputElement && ['email', 'number'].includes(input.type) && /\n/.test(value)) return null;
   return value;
 }
-function setValue(input: Control, value: string): void {
+export function setValue(input: Control, value: string): void {
   const prototype =
     input instanceof HTMLInputElement
       ? HTMLInputElement.prototype
@@ -218,6 +218,37 @@ function applyPickerStyle(button: HTMLButtonElement, icon: PickerIcon): void {
   button.replaceChildren(svg);
 }
 
+/** The button beside a field, in a closed shadow root. Only a real click runs `pick`, never a page script. */
+export function createPickerButton(
+  pick: () => void,
+  position: () => void,
+): { host: HTMLElement; button: HTMLButtonElement } {
+  const host = document.createElement('div');
+  host.style.cssText =
+    'all: initial !important; position: fixed !important; z-index: 2147483647 !important; width: 28px !important; height: 28px !important;';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.addEventListener('click', (event) => {
+    if (event.isTrusted) pick();
+  });
+  host.attachShadow({ mode: 'closed' }).append(button);
+  document.documentElement.append(host);
+  document.addEventListener('scroll', position, { capture: true, passive: true });
+  window.addEventListener('resize', position, { passive: true });
+  return { host, button };
+}
+
+/** Puts the button at the end of the field, or hides it without a field or while the field is out of view. */
+export function placePickerButton(host: HTMLElement, field: Element | null): void {
+  const rect = field?.getBoundingClientRect();
+  const style = (name: string, value: string) => host.style.setProperty(name, value, 'important');
+  host.hidden = !rect || rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth;
+  style('display', host.hidden ? 'none' : 'block');
+  if (!rect || host.hidden) return;
+  style('left', `${Math.max(0, Math.min(rect.right + 6, innerWidth - 32))}px`);
+  style('top', `${Math.max(0, Math.min(rect.top + (rect.height - 28) / 2, innerHeight - 28))}px`);
+}
+
 // The accent is read again on every show, so a changed accent reaches the next button.
 export function stylePickerButton(button: HTMLButtonElement, icon: PickerIcon): void {
   styled.set(button, icon);
@@ -233,63 +264,34 @@ export function stylePickerButton(button: HTMLButtonElement, icon: PickerIcon): 
 
 export function setupAutofill(): void {
   if (window !== window.top || !['https:', 'http:'].includes(location.protocol)) return;
-  let host: HTMLDivElement | null = null,
+  let host: HTMLElement | null = null,
     button: HTMLButtonElement | null = null,
     target: Control | null = null;
   let generation = 0,
     picking = false,
     mode: 'record' | 'code' = 'record';
+  // Without the target, scrolling cannot bring the button back.
   const hide = () => {
-    if (host) host.style.setProperty('display', 'none', 'important');
+    target = null;
+    if (host) placePickerButton(host, null);
   };
   const position = () => {
-    if (!host || !target || !editable(target)) {
-      hide();
-      return;
-    }
-    const rect = target.getBoundingClientRect();
-    if (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) {
-      hide();
-      return;
-    }
-    host.style.setProperty('display', 'block', 'important');
-    host.style.setProperty('left', `${Math.max(0, Math.min(rect.right + 6, innerWidth - 32))}px`, 'important');
-    host.style.setProperty(
-      'top',
-      `${Math.max(0, Math.min(rect.top + (rect.height - 28) / 2, innerHeight - 28))}px`,
-      'important',
-    );
+    if (host) placePickerButton(host, target && editable(target) ? target : null);
   };
-  const pick = async (input: Control, anchor: Element) => {
-    if (picking || pickerIsOpen()) return;
-    if (mode === 'code') {
-      const run = generation,
-        url = location.href;
-      if (!codeField(input)) return;
-      picking = true;
-      if (button) button.ariaDisabled = 'true';
-      try {
-        const code = (await withPicker(
-          () => ipcRenderer.invoke(PageChannel.chooseOneTimeCode, anchorOf(anchor, anchor === button)),
-          [input, host!],
-        )) as string | null;
-        if (typeof code !== 'string' || !/^\d{4,8}$/.test(code)) return;
-        if (generation !== run || location.href !== url || !codeField(input)) return;
-        const boxes = codeBoxes(input, code.length);
-        if (boxes.length === 1) {
-          if (input.maxLength < 0 || input.maxLength >= code.length) setValue(input, code);
-        } else boxes.forEach((box, index) => setValue(box, code[index]));
-      } catch {
-      } finally {
-        picking = false;
-        if (button) button.ariaDisabled = null;
-        position();
-      }
-      return;
-    }
-    const description = autofillField(input.autocomplete),
-      run = generation,
-      url = location.href;
+  const fillCode = async (input: Control, anchor: Element, unchanged: () => boolean) => {
+    if (!codeField(input)) return;
+    const code = (await withPicker(
+      () => ipcRenderer.invoke(PageChannel.chooseOneTimeCode, anchorOf(anchor, anchor === button)),
+      [input, host!],
+    )) as string | null;
+    if (typeof code !== 'string' || !/^\d{4,8}$/.test(code) || !unchanged() || !codeField(input)) return;
+    const boxes = codeBoxes(input, code.length);
+    if (boxes.length === 1) {
+      if (input.maxLength < 0 || input.maxLength >= code.length) setValue(input, code);
+    } else boxes.forEach((box, index) => setValue(box, code[index]));
+  };
+  const fillRecord = async (input: Control, anchor: Element, unchanged: () => boolean) => {
+    const description = autofillField(input.autocomplete);
     const entries = fields(input).map((input) => ({
       input,
       value: input.value,
@@ -297,43 +299,43 @@ export function setupAutofill(): void {
       form: input.form,
     }));
     if (!description || !entries.length) return;
+    const record = (await withPicker(
+      () => ipcRenderer.invoke(PageChannel.chooseAutofill, description.kind, anchorOf(anchor, anchor === button)),
+      [...entries.map((entry) => entry.input), host!],
+    )) as AutofillData | null;
+    const current = fields(input);
+    if (
+      !record ||
+      record.kind !== description.kind ||
+      !unchanged() ||
+      current.length !== entries.length ||
+      entries.some(
+        (entry, index) =>
+          entry.input !== current[index] ||
+          entry.input.value !== entry.value ||
+          entry.input.autocomplete !== entry.autocomplete ||
+          entry.input.form !== entry.form,
+      )
+    )
+      return;
+    const values = autofillValues(record, document.documentElement.lang || navigator.language);
+    for (const entry of entries) {
+      if (!unchanged() || entry.input.autocomplete !== entry.autocomplete || entry.input.form !== entry.form) break;
+      if (entry.value || !editable(entry.input) || entry.input.value !== entry.value) continue;
+      const field = autofillField(entry.autocomplete)!;
+      const value = valueFor(entry.input, field.field, values);
+      if (value !== null) setValue(entry.input, value);
+    }
+  };
+  const pick = async (input: Control, anchor: Element) => {
+    if (picking || pickerIsOpen()) return;
+    const run = generation,
+      url = location.href;
+    const unchanged = () => generation === run && location.href === url;
     picking = true;
     if (button) button.ariaDisabled = 'true';
     try {
-      const record = (await withPicker(
-        () => ipcRenderer.invoke(PageChannel.chooseAutofill, description.kind, anchorOf(anchor, anchor === button)),
-        [...entries.map((entry) => entry.input), host!],
-      )) as AutofillData | null;
-      const current = fields(input);
-      if (
-        !record ||
-        record.kind !== description.kind ||
-        generation !== run ||
-        location.href !== url ||
-        current.length !== entries.length ||
-        entries.some(
-          (entry, index) =>
-            entry.input !== current[index] ||
-            entry.input.value !== entry.value ||
-            entry.input.autocomplete !== entry.autocomplete ||
-            entry.input.form !== entry.form,
-        )
-      )
-        return;
-      const values = autofillValues(record, document.documentElement.lang || navigator.language);
-      for (const entry of entries) {
-        if (
-          generation !== run ||
-          location.href !== url ||
-          entry.input.autocomplete !== entry.autocomplete ||
-          entry.input.form !== entry.form
-        )
-          break;
-        if (entry.value || !editable(entry.input) || entry.input.value !== entry.value) continue;
-        const field = autofillField(entry.autocomplete)!;
-        const value = valueFor(entry.input, field.field, values);
-        if (value !== null) setValue(entry.input, value);
-      }
+      await (mode === 'code' ? fillCode : fillRecord)(input, anchor, unchanged);
     } catch {
     } finally {
       picking = false;
@@ -344,20 +346,8 @@ export function setupAutofill(): void {
   const show = (input: Control, label: string, icon: PickerIcon) => {
     target = input;
     if (!host) {
-      host = document.createElement('div');
+      ({ host, button } = createPickerButton(() => target && void pick(target, button!), position));
       host.dataset.yalqenAutofill = '';
-      host.style.cssText =
-        'all: initial !important; position: fixed !important; z-index: 2147483647 !important; width: 28px !important; height: 28px !important;';
-      const shadow = host.attachShadow({ mode: 'closed' });
-      button = document.createElement('button');
-      button.type = 'button';
-      button.addEventListener('click', (event) => {
-        if (event.isTrusted && target) void pick(target, button!);
-      });
-      shadow.append(button);
-      document.documentElement.append(host);
-      document.addEventListener('scroll', position, { capture: true, passive: true });
-      window.addEventListener('resize', position, { passive: true });
     }
     stylePickerButton(button!, icon);
     button!.ariaLabel = label;
@@ -366,7 +356,7 @@ export function setupAutofill(): void {
   };
   setupPickerKeys();
   const shown = (event: Event) =>
-    event.isTrusted && target !== null && event.target === target && host?.style.display === 'block';
+    event.isTrusted && target !== null && event.target === target && host?.hidden === false;
   document.addEventListener(
     'click',
     (event) => {
@@ -405,7 +395,6 @@ export function setupAutofill(): void {
         return;
       }
       if (!control(input) || !editable(input) || !autofillField(input.autocomplete)) {
-        target = null;
         hide();
         return;
       }

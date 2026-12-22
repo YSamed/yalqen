@@ -33,7 +33,7 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 ## Updates
 
-Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away from the update button in the toolbar, which restores every tab after the restart.
+Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away with **Restart** on the update card or in **Settings › About**, which restores every tab.
 
 The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml`, `latest-linux.yml` or `latest-linux-arm64.yml`). Linux builds that do not run as an AppImage, such as the AUR and Flatpak packages, leave updates to their package manager and say so in Settings › About. On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. Until the macOS job publishes the draft, the newest release is still the previous one. If the Windows or Linux job finishes later than that, its metadata file is missing for a while, and the check fails quietly until the next one.
 

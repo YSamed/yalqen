@@ -225,12 +225,6 @@ export class WorkspaceStore {
     for (const entry of this.entries.toSorted((a, b) => a.savedAt - b.savedAt)) use(profileOf(entry), entry.id);
     return [...byProfile].map(([id, spaceIds]) => ({ id, spaceIds }));
   }
-  isolated(id: string): boolean {
-    return this.profile(id) !== null;
-  }
-  setIsolated(id: string, isolated: boolean): boolean {
-    return this.setProfile(id, isolated ? (this.profile(id) ?? (id === '' ? 'new' : id)) : null);
-  }
   setProfile(id: string, profile: string | null | 'new'): boolean {
     const known = profile === null || profile === 'new' || profile === id;
     if (!known && !this.profiles().some((item) => item.id === profile)) return false;

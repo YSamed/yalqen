@@ -22,8 +22,8 @@ export interface ReadingListApi {
   remove(id: string): Promise<boolean>;
   onChange(listener: () => void): () => void;
 }
-export function readingUrl(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 2048) return null;
+export function readingUrl(value: unknown, maxLength = 2048): string | null {
+  if (typeof value !== 'string' || value.length > maxLength) return null;
   try {
     const url = new URL(value);
     return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;

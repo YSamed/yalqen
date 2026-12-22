@@ -1,4 +1,4 @@
-import { Menu, clipboard, dialog } from 'electron';
+import { Menu, dialog } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { MessageKey } from '../../shared/locales/en.js';
 import type { OrganizeMotion, OrganizeReason } from '../../shared/tab-organize.js';
@@ -14,28 +14,20 @@ import {
 import { DEFAULT_SPACE_ID } from '../../shared/workspaces.js';
 import { toggledPanel } from '../app/settings.js';
 import { isDevCommandId } from '../devtools/dev-commands.js';
-import { devMenuTemplate } from '../devtools/dev-menu.js';
 import { sanitizeAnchor } from '../extensions/extension-popup.js';
 import { canBookmark } from '../library/bookmarks.js';
 import { darkApplies, darkChoicePatch } from '../library/boosts.js';
 import { parseSpaceFile } from '../library/workspaces.js';
 import { IS_MAC } from '../platform.js';
-import { permissionOrigin } from '../privacy/permissions.js';
-import { blockedPopupsTemplate, isPeekable } from '../tabs/popups.js';
+import { isPeekable } from '../tabs/popups.js';
 import type { TabManager } from '../tabs/tabs.js';
 import type { HoverPreview } from './hover-preview.js';
-import {
-  exportBookmarksWithDialog,
-  exportSpacesWithDialog,
-  importBookmarksWithDialog,
-  importHistoryWithDialog,
-  importSpaceWithDialog,
-} from './import-dialogs.js';
+import { exportSpacesWithDialog, importSpaceWithDialog } from './import-dialogs.js';
 import type { HistoryDirection } from './history-swipe.js';
 import type { PageNotice } from './page-notice.js';
 import type { TooltipOverlay } from './tooltip-overlay.js';
 import type { AppContext, YalqenWindow } from './window.js';
-import { libraryMenuTemplate, profileMenuTemplate } from './window-menus.js';
+import { profileMenuTemplate } from './window-menus.js';
 
 // What the action handlers reach inside a window beyond its public members.
 export interface WindowActionContext {
@@ -231,9 +223,6 @@ const HANDLERS: ActionHandlers = {
   navigate: (w, action) => {
     w.openInput(action.input);
   },
-  'go-home': (w) => {
-    w.owner.goHome();
-  },
   'go-back': (w) => {
     w.goInHistory('back');
   },
@@ -249,21 +238,6 @@ const HANDLERS: ActionHandlers = {
   'resize-devtools': (w, action) => {
     w.tabs.resizeDevTools(action.position);
   },
-  'open-dev-menu': (w) => {
-    const tab = w.tabs.snapshotFor();
-    if (!tab) return;
-    w.popup(
-      devMenuTemplate(tab, {
-        run: (id) => w.owner.runDevCommand(id),
-        copyEpisode: (id) => clipboard.writeText(t('devMenu.episodePrompt', { id })),
-        fixEpisode: () => void w.owner.fixAgentEpisode(tab.id),
-        copyPlaywrightTest: (id) => {
-          const source = w.tabs.agentPlaywrightTest(id);
-          if (source) clipboard.writeText(source);
-        },
-      }),
-    );
-  },
   'dev-command': (w, action) => {
     if (isDevCommandId(action.id)) w.owner.runDevCommand(action.id);
   },
@@ -275,22 +249,6 @@ const HANDLERS: ActionHandlers = {
   },
   stop: (w) => {
     w.tabs.stop();
-  },
-  'reset-zoom': (w) => {
-    w.tabs.zoom(0);
-  },
-  'open-blocked-popups': (w) => {
-    const origin = permissionOrigin(w.tabs.activeUrl);
-    const blocked = w.tabs.blockedPopups();
-    if (!origin || blocked.length === 0) return;
-    const template = blockedPopupsTemplate(new URL(origin).host, blocked, {
-      open: (url) => w.tabs.openBlockedPopup(url),
-      allowSite: () => {
-        w.app.permissionsFor(w.tabs.activeSession(), w.tabs.activeIsPrivate)?.set(origin, ['popups'], 'allow');
-        w.tabs.clearBlockedPopups();
-      },
-    });
-    w.popup(template);
   },
   'open-site-info': (w, action) => {
     void w.openSiteInfo(action.anchor ? sanitizeAnchor(action.anchor) : null);
@@ -394,32 +352,6 @@ const HANDLERS: ActionHandlers = {
   'open-bookmarks-page': (w) => {
     w.tabs.openBookmarks();
   },
-  'open-bookmarks-menu': (w) => {
-    if (w.app.settings.get().bookmarksPanel && !w.owner.webApp) {
-      w.owner.toggleBookmarksPanel();
-      return;
-    }
-    w.popup(
-      libraryMenuTemplate(w.app.library(w.tabs.activeSpaceId).bookmarks, {
-        open: (url) => w.tabs.navigate(url),
-        showAll: () => w.tabs.openBookmarks(),
-        importBookmarks: (file) =>
-          void importBookmarksWithDialog(
-            w.owner.window,
-            (source) => w.app.importBookmarks(source, w.tabs.activeSpaceId),
-            file,
-          ),
-        importHistory: (file) =>
-          void importHistoryWithDialog(
-            w.owner.window,
-            (source) => w.app.importHistory(source, w.tabs.activeSpaceId),
-            file,
-          ),
-        exportBookmarks: () =>
-          void exportBookmarksWithDialog(w.owner.window, w.app.library(w.tabs.activeSpaceId).bookmarks),
-      }),
-    );
-  },
   'open-extensions-menu': (w, action) => {
     w.openExtensionsMenu(sanitizeAnchor(action.anchor));
   },
@@ -448,7 +380,6 @@ const HANDLERS: ActionHandlers = {
   },
 };
 
-// The renderer can send any type, and one that no handler names is ignored.
 const ORGANIZE_REASONS: Record<OrganizeReason, MessageKey> = {
   opener: 'tabOrganize.reason.opener',
   words: 'tabOrganize.reason.words',
@@ -491,6 +422,7 @@ async function organizeTabs(w: WindowActionContext): Promise<void> {
   w.notice.show([t('tabOrganize.done', { count }), ...folders, t('tabOrganize.undoHint')]);
 }
 
+// The renderer can send any type, and one that no handler names is ignored.
 export function runWindowAction(context: WindowActionContext, action: UiAction): void {
   if (!Object.hasOwn(HANDLERS, action.type)) return;
   const handler = HANDLERS[action.type] as (w: WindowActionContext, action: UiAction) => void;

@@ -141,17 +141,13 @@ test('clear cancels a pending capture and parallel capture requests do not race'
   assert.ok(manager.preview());
 });
 
-test('recapturing the baseline releases the previous after and closing its tab clears both images', async () => {
+test('recapturing the baseline releases the previous after', async () => {
   const { manager } = fixture();
   await manager.capture('before', 'tab-1');
   await manager.capture('after', 'tab-1');
   const next = await manager.capture('before', 'tab-1');
   assert.equal(next.after, null);
   assert.equal(manager.review(), null);
-  manager.removeTab('unrelated');
-  assert.ok(manager.preview());
-  manager.removeTab('tab-1');
-  assert.equal(manager.preview(), null);
 });
 
 test('malformed or oversized images do not replace a valid baseline', async () => {

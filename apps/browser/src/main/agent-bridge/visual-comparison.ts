@@ -190,8 +190,4 @@ export class VisualComparisonManager {
     this.before = null;
     this.after = null;
   }
-
-  removeTab(tabId: TabId): void {
-    if (this.before?.metadata.tabId === tabId) this.clear();
-  }
 }

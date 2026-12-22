@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   app,
-  dialog,
   webContents,
   type BaseWindow,
   type MessageBoxOptions,
@@ -11,6 +10,7 @@ import {
   type WebContents,
 } from 'electron';
 import { t } from '../../shared/i18n.js';
+import { showMessageBox } from '../app/message-box.js';
 import type { AskMessage } from '../window/site-prompts.js';
 
 // Touch ID passkeys: Electron's WebAuthn platform authenticator keeps passkeys in the macOS Keychain, bound to the
@@ -120,12 +120,9 @@ export function pickAccountWithDialog(
           typeof pick === 'number' ? 'profile' : pick === 'previous' ? 'back' : pick === 'next' ? 'forward' : 'close',
         ),
       });
-      const parent = live ? parentOf(live) : undefined;
       const { response } = asked
         ? { response: await asked }
-        : parent
-          ? await dialog.showMessageBox(parent, options)
-          : await dialog.showMessageBox(options);
+        : await showMessageBox(live ? parentOf(live) : undefined, options);
       return buttons[response]?.pick ?? null;
     };
 }

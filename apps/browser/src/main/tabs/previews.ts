@@ -7,6 +7,7 @@ import {
   type CalendarChip,
   type PreviewContent,
 } from '../../shared/previews.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export const PREVIEW_WORLD_ID = 1050;
 const READ_TIMEOUT_MS = 2500;
@@ -43,10 +44,7 @@ export const CALENDAR_OPEN_SCRIPT = (id: string) => `(() => {
 })()`;
 
 function chipsFrom(read: unknown): CalendarChip[] | null {
-  const { columns, chips: value } = (typeof read === 'object' && read !== null ? read : {}) as {
-    columns?: unknown;
-    chips?: unknown;
-  };
+  const { columns, chips: value } = objectOf(read);
   if (typeof columns !== 'number' || columns === 0 || !Array.isArray(value)) return null;
   return value.flatMap((item): CalendarChip[] => {
     if (typeof item !== 'object' || item === null) return [];

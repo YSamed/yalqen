@@ -11,6 +11,7 @@
   import AppearancePane from './AppearancePane.svelte';
   import Extensions from './Extensions.svelte';
   import GeneralPane from './GeneralPane.svelte';
+  import NetworkPane from './NetworkPane.svelte';
   import Passwords from './Passwords.svelte';
   import PasswordManagerPane from './PasswordManagerPane.svelte';
   import Autofill from './Autofill.svelte';
@@ -18,10 +19,11 @@
   import PerformancePane from './PerformancePane.svelte';
   import PrivacyPane from './PrivacyPane.svelte';
   import Profiles from './Profiles.svelte';
-  import ProfilesPane from './ProfilesPane.svelte';
   import RequestRules from './RequestRules.svelte';
   import Sites from './Sites.svelte';
   import ShortcutsPane from './ShortcutsPane.svelte';
+  import SpaceProfiles from './SpaceProfiles.svelte';
+  import TabsPane from './TabsPane.svelte';
   import { IS_MAC } from '../platform';
 
   const api = window.yalqenSettings;
@@ -195,20 +197,19 @@
 
 {#snippet content(id: PaneId, view: SettingsView)}
   {#if id === 'general'}
-    <GeneralPane section="general" {view} {update} {makeDefault} {chooseDownloadDirectory} {chooseSyncFolder} />
-    <AppearancePane section="look" values={view.values} {update} />
+    <GeneralPane {view} {update} {makeDefault} {chooseDownloadDirectory} {chooseSyncFolder} />
+    <AppearancePane values={view.values} {update} />
   {:else if id === 'tabs'}
-    <AppearancePane section="tabs" values={view.values} {update} />
-    <GeneralPane section="windows" {view} {update} {makeDefault} {chooseDownloadDirectory} {chooseSyncFolder} />
+    <TabsPane values={view.values} {update} />
     <PerformancePane values={view.values} {update} />
   {:else if id === 'privacy'}
-    <PrivacyPane section="protection" values={view.values} threatLists={view.threatLists} {update} />
+    <PrivacyPane values={view.values} {update} />
     {#key dataSpace}
       <DataScope spaces={view.spaces} value={dataSpace} onchange={setDataSpace} />
       <Sites values={view.values} {update} />
     {/key}
   {:else if id === 'profiles'}
-    <ProfilesPane {view} {update} profile={searching ? null : editedProfile} open={showPane} {showData} />
+    <SpaceProfiles settings={view} {update} profile={searching ? null : editedProfile} open={showPane} {showData} />
   {:else if id === 'passwords'}
     <PasswordManagerPane values={view.values} controllers={view.privacyControllers} {update} />
     {#key dataSpace}
@@ -224,13 +225,7 @@
     <AboutPane {view} {update} />
   {:else}
     <Profiles />
-    <PrivacyPane
-      section="advanced"
-      values={view.values}
-      threatLists={view.threatLists}
-      proxyStatus={view.proxyStatus}
-      {update}
-    />
+    <NetworkPane values={view.values} threatLists={view.threatLists} proxyStatus={view.proxyStatus} {update} />
     <AgentBridge values={view.values} {update} />
     <RequestRules />
   {/if}

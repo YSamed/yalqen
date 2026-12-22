@@ -7,17 +7,12 @@ import type { Cookie, Session, WebContents } from 'electron';
 import type { SiteStorageView } from '../../shared/site-storage.js';
 import { JsonFile } from '../storage/json-file.js';
 import { withDebugger } from '../devtools/page-debugger.js';
+import { protectionOrigin } from './site-protections.js';
 
 const MAX_ORIGINS = 20_000;
 const PAGE_SIZE = 20;
 function storageOrigin(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : null;
-  } catch {
-    return null;
-  }
+  return typeof value === 'string' && value.length <= 2048 ? protectionOrigin(value) : null;
 }
 export function storageDomain(host: string): string {
   return getDomain(host, { allowPrivateDomains: true }) ?? host;

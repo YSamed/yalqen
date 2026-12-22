@@ -10,16 +10,11 @@ import {
   type BookmarkFolder,
 } from '../library/bookmarks.js';
 import { escapeHtml, fillSlot } from './html.js';
-import { PAGE_CSP, htmlResponse, notFound, scriptResponse } from './responses.js';
+import { PAGE_CSP, htmlResponse, notFound, scriptResponse, type PageAssets } from './responses.js';
 import { searchFieldMarkup } from './search-field-markup.js';
 
 const BOOKMARKS_CSP = `${PAGE_CSP}; script-src 'self'`;
 const BOOKMARKS_MARKER = '__YALQEN_BOOKMARKS_SLOT__';
-
-export interface BookmarksPageAssets {
-  template: string;
-  script: string;
-}
 
 export function renderBookmarks(
   folders: readonly BookmarkFolder[],
@@ -104,7 +99,7 @@ export function renderBookmarks(
 
 export function serveBookmarks(
   url: URL,
-  assets: BookmarksPageAssets,
+  assets: PageAssets,
   bookmarks: (query: string) => { folders: BookmarkFolder[]; bookmarks: Bookmark[] },
 ): Response {
   switch (url.pathname) {

@@ -58,10 +58,6 @@ export class AgentControl {
 
   constructor(private readonly host: AgentControlHost) {}
 
-  get active(): boolean {
-    return this.onStop !== null;
-  }
-
   show(onStop: () => void): void {
     if (this.host.window.isDestroyed()) return;
     this.onStop = onStop;

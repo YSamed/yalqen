@@ -10,6 +10,7 @@ import {
   type ParsedFeed,
 } from '../../shared/live-folders.js';
 import { readingUrl } from '../../shared/reading-list.js';
+import { boundedBody } from '../app/bounded-body.js';
 import { JsonFile } from '../storage/json-file.js';
 
 export const MAX_LIVE_FOLDERS = 20;
@@ -204,20 +205,8 @@ export async function fetchFeed(fetchUrl: FeedFetch, url: string): Promise<Parse
       headers: { accept: 'application/atom+xml, application/rss+xml, application/xml;q=0.9, text/xml;q=0.8' },
     });
     if (!response.ok || !response.body || (response.url && !response.url.startsWith('https://'))) return null;
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > MAX_FEED_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-    return parseFeed(Buffer.concat(chunks).toString('utf8'), response.url || url);
+    const xml = await boundedBody(response, MAX_FEED_BYTES, 'The feed is too large');
+    return parseFeed(xml.toString('utf8'), response.url || url);
   } catch {
     return null;
   }

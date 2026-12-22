@@ -1,4 +1,12 @@
-import type { BaseWindow, WebContents, WebFrameMain } from 'electron';
+import type { BaseWindow, IpcMainInvokeEvent, WebContents, WebFrameMain } from 'electron';
+import { passwordOrigin } from './passwords.js';
+
+/** The origin of the page asking for saved data: its own main frame only, and never an address with sign-in details. */
+export function fillOrigin({ sender, senderFrame }: IpcMainInvokeEvent): string | null {
+  if (!senderFrame || senderFrame !== sender.mainFrame) return null;
+  const url = URL.parse(senderFrame.url);
+  return url && !url.username && !url.password ? passwordOrigin(url.href) : null;
+}
 
 export interface PageChoice {
   contents: WebContents;

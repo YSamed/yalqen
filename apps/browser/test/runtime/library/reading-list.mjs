@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, session, webContents } from 'electron';
+import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
 import reading from '../../../dist/main/library/reading-list.js';
 import handlers from '../../../dist/main/library/reading-list-handlers.js';
@@ -33,7 +33,7 @@ app
       store: () => store,
       owned: (contents) => windows.some((window) => window.webContents === contents),
       writable: (contents) => contents.session === browsing,
-      changed: () => handlers.broadcastReadingList(webContents.getAllWebContents()),
+      changed: () => handlers.notifyPages(shared.READING_LIST_URL, shared.ReadingListChannel.changed),
     });
     const renderer = path.resolve('dist/renderer');
     const assets = internal.loadInternalPages({

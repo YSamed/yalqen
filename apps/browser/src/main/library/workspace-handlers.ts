@@ -1,6 +1,6 @@
-import { ipcMain, type WebContents } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { WorkspaceChannel } from '../../shared/workspaces.js';
-import { isLibraryFrame } from './reading-list-handlers.js';
+import { isLibraryFrame, validId } from './reading-list-handlers.js';
 import type { WorkspaceStore } from './workspaces.js';
 import type { SavedWindow } from '../tabs/persistence.js';
 interface Host {
@@ -12,8 +12,7 @@ interface Host {
   changed(): void;
 }
 export function installWorkspaceHandlers(host: Host): void {
-  const permitted = (event: import('electron').IpcMainInvokeEvent) =>
-    isLibraryFrame(event, 'workspaces') && host.owned(event.sender);
+  const permitted = (event: IpcMainInvokeEvent) => isLibraryFrame(event, 'workspaces') && host.owned(event.sender);
   ipcMain.handle(WorkspaceChannel.list, (event) =>
     permitted(event) ? { entries: host.store.list(), writable: host.writable(event.sender) } : null,
   );
@@ -24,7 +23,6 @@ export function installWorkspaceHandlers(host: Host): void {
     if (saved) host.changed();
     return saved;
   });
-  const validId = (id: unknown): id is string => typeof id === 'string' && id.length <= 128;
   ipcMain.handle(WorkspaceChannel.open, (event, id: unknown) => {
     if (!permitted(event) || !host.writable(event.sender) || !validId(id)) return false;
     const window = host.store.open(id);

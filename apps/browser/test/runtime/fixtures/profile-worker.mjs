@@ -64,7 +64,7 @@ if (!selected.primary) {
         );
         assert.equal(preferences.get().theme, expected === 'work' ? 'dark' : 'light');
         assert.deepEqual(
-          secrets.logins('https://profile.example').map(({ username }) => username),
+          secrets.choices('https://profile.example').map(({ username }) => username),
           [expected],
         );
         record({ verified: true, id: selected.profile.id });

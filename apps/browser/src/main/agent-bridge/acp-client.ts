@@ -4,6 +4,7 @@ import { Readable, Writable } from 'node:stream';
 import type * as acp from '@agentclientprotocol/sdk';
 import type { CanUseTool, Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { ChatQuery, Client } from './agent-chat.js';
+import { MessageStream } from './message-stream.js';
 import { findCommand } from './shell-command.js';
 
 const MAX_TEXT = 64 * 1024;
@@ -23,38 +24,6 @@ interface ClientHandlers {
   requestPermission(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionResponse>;
 }
 type Connect = (toClient: () => ClientHandlers, child: ChildProcess) => Promise<Connection>;
-
-class Outbox implements AsyncIterable<SDKMessage> {
-  private items: SDKMessage[] = [];
-  private waiter: ((result: IteratorResult<SDKMessage>) => void) | null = null;
-  private ended = false;
-
-  push(message: object): void {
-    if (this.ended) return;
-    if (this.waiter) {
-      const waiter = this.waiter;
-      this.waiter = null;
-      waiter({ value: message as SDKMessage, done: false });
-    } else this.items.push(message as SDKMessage);
-  }
-
-  end(): void {
-    this.ended = true;
-    this.waiter?.({ value: undefined, done: true });
-    this.waiter = null;
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<SDKMessage> {
-    return {
-      next: () => {
-        const value = this.items.shift();
-        if (value) return Promise.resolve({ value, done: false });
-        if (this.ended) return Promise.resolve({ value: undefined, done: true });
-        return new Promise((resolve) => (this.waiter = resolve));
-      },
-    };
-  }
-}
 
 async function connectProcess(toClient: () => ClientHandlers, child: ChildProcess): Promise<Connection> {
   const { client, methods, ndJsonStream } = await import('@agentclientprotocol/sdk');
@@ -94,7 +63,7 @@ function promptBlocks(content: SDKUserMessage['message']['content'], images: boo
 }
 
 export class AcpQuery implements ChatQuery {
-  private outbox = new Outbox();
+  private outbox = new MessageStream<object>();
   private connection: Connection | null = null;
   private sessionId: string | null = null;
   private images = false;
@@ -118,7 +87,7 @@ export class AcpQuery implements ChatQuery {
   }
 
   [Symbol.asyncIterator](): AsyncIterator<SDKMessage> {
-    return this.outbox[Symbol.asyncIterator]();
+    return this.outbox[Symbol.asyncIterator]() as AsyncIterator<SDKMessage>;
   }
 
   async interrupt(): Promise<undefined> {

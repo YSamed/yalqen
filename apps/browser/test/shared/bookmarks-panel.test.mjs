@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import panel from '../../dist/shared/bookmarks-panel.js';
 
-const { pageKey, tabForBookmark, bookmarkTree } = panel;
+const { pageKey, tabsByPage, bookmarkTree } = panel;
 
 test('a bookmark matches its page whatever comes after # and a trailing slash', () => {
   assert.equal(pageKey('https://mail.google.com/mail/u/0/#inbox'), pageKey('https://mail.google.com/mail/u/0/'));
@@ -18,9 +18,11 @@ test('the open tab for a bookmark is the active one when it shows that page', ()
     { id: 'b', url: 'https://other.com/' },
     { id: 'c', url: 'https://example.com/' },
   ];
-  assert.equal(tabForBookmark('https://example.com', tabs, 'c').id, 'c');
-  assert.equal(tabForBookmark('https://example.com', tabs, 'b').id, 'a');
-  assert.equal(tabForBookmark('https://missing.com', tabs, 'a'), null);
+  const openTab = (url, activeId) => tabsByPage(tabs, activeId).get(pageKey(url))?.id;
+  assert.equal(openTab('https://example.com', 'c'), 'c');
+  assert.equal(openTab('https://example.com', 'a'), 'a');
+  assert.equal(openTab('https://example.com', 'b'), 'a');
+  assert.equal(openTab('https://missing.com', 'a'), undefined);
 });
 
 test('folders nest and keep their order; stray parents fall back to the root', () => {

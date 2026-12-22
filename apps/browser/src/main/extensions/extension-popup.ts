@@ -1,6 +1,7 @@
 import { WebContentsView, type BaseWindow, type Rectangle, type Session, type Size, type WebContents } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { raiseToTop } from '../window/overlay-view.js';
+import { objectOf } from '../../shared/untyped.js';
 
 const MIN_SIZE = 25;
 const MAX_WIDTH = 800;
@@ -12,7 +13,7 @@ const RADIUS = 12;
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
 export function sanitizeAnchor(raw: unknown): AnchorRect {
-  const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const value = objectOf(raw);
   const number = (key: string) => (Number.isFinite(value[key]) ? Math.max(0, value[key] as number) : 0);
   return { x: number('x'), y: number('y'), width: number('width'), height: number('height') };
 }

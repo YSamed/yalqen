@@ -1,12 +1,7 @@
-export function webPageUrl(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 8192 || !value.trim()) return null;
-  try {
-    const url = new URL(value.trim());
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
-  } catch {
-    return null;
-  }
-}
+import { readingUrl } from './reading-list.js';
+
+export const webPageUrl = (value: unknown): string | null =>
+  typeof value === 'string' ? readingUrl(value.trim(), 8192) : null;
 export function sanitizeStartupUrls(value: unknown[]): string[] {
   return [...new Set(value.slice(0, 100).flatMap((url) => webPageUrl(url) ?? []))].slice(0, 20);
 }

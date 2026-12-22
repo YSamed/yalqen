@@ -1,15 +1,7 @@
-import type { ApiContext, Callback } from './context.js';
+import type { ApiContext } from './context.js';
 import type { ExtensionWindows } from '../../shared/extension-bridge.js';
 
-export function installWindowsAndDownloads({
-  api,
-  chromeApi,
-  permissions,
-  settle,
-  lastArgument,
-  event,
-  define,
-}: ApiContext): void {
+export function installWindowsAndDownloads({ api, chromeApi, permissions, relay, event, define }: ApiContext): void {
   const downloads = chromeApi.downloads as Record<string, unknown> | undefined;
   if (downloads && !downloads.onDeterminingFilename) {
     type Naming = (item: unknown, suggest: (suggestion?: unknown) => void) => unknown;
@@ -45,68 +37,41 @@ export function installWindowsAndDownloads({
   }
   if (downloads && permissions.includes('downloads.open') && !downloads.open) {
     // Chrome opens a downloaded file only in response to a user gesture.
-    define(downloads, 'open', (id: unknown, callback: Callback) =>
-      settle(
-        (globalThis as { navigator?: { userActivation?: { isActive: boolean } } }).navigator?.userActivation?.isActive
-          ? api.library('downloads', 'open', [id])
-          : Promise.reject(new Error('downloads.open requires a user gesture')),
-        callback,
-      ),
+    define(
+      downloads,
+      'open',
+      relay(async (args) => {
+        const { navigator } = globalThis as { navigator?: { userActivation?: { isActive: boolean } } };
+        if (!navigator?.userActivation?.isActive) throw new Error('downloads.open requires a user gesture');
+        return api.library('downloads', 'open', args);
+      }),
     );
   }
 
   if (!chromeApi.windows) {
-    const WINDOW_ID_NONE = -1;
     const WINDOW_ID_CURRENT = -2;
     type Window = ExtensionWindows['windows'][number];
-    const pick = (choose: (result: ExtensionWindows) => Window | undefined) =>
-      api.windows().then((result) => {
-        const window = choose(result);
-        if (!window) throw new Error('No browser window');
-        return window;
-      });
+    const pick = async (choose: (result: ExtensionWindows) => Window | undefined) => {
+      const window = choose(await api.windows());
+      if (!window) throw new Error('No browser window');
+      return window;
+    };
     const lastFocused = ({ windows }: ExtensionWindows) => windows.find((window) => window.focused) ?? windows[0];
     const current = (result: ExtensionWindows) =>
       result.windows.find((window) => window.id === result.currentId) ?? lastFocused(result);
+    const call = (method: string) => relay((args) => api.windowCall(method, args));
     define(chromeApi, 'windows', {
-      WINDOW_ID_NONE,
+      WINDOW_ID_NONE: -1,
       WINDOW_ID_CURRENT,
-      getCurrent: (...args: unknown[]) => settle(pick(current), lastArgument(args)),
-      getLastFocused: (...args: unknown[]) => settle(pick(lastFocused), lastArgument(args)),
-      get: (id: unknown, ...args: unknown[]) =>
-        settle(
-          pick(id === WINDOW_ID_CURRENT ? current : ({ windows }) => windows.find((window) => window.id === id)),
-          lastArgument(args),
-        ),
-      getAll: (...args: unknown[]) =>
-        settle(
-          api.windows().then(({ windows }) => windows),
-          lastArgument(args),
-        ),
-      create: (...args: unknown[]) =>
-        settle(
-          api.windowCall(
-            'create',
-            args.filter((arg) => typeof arg !== 'function'),
-          ),
-          lastArgument(args),
-        ),
-      update: (...args: unknown[]) =>
-        settle(
-          api.windowCall(
-            'update',
-            args.filter((arg) => typeof arg !== 'function'),
-          ),
-          lastArgument(args),
-        ),
-      remove: (...args: unknown[]) =>
-        settle(
-          api.windowCall(
-            'remove',
-            args.filter((arg) => typeof arg !== 'function'),
-          ),
-          lastArgument(args),
-        ),
+      getCurrent: relay(() => pick(current)),
+      getLastFocused: relay(() => pick(lastFocused)),
+      get: relay(([id]) =>
+        pick(id === WINDOW_ID_CURRENT ? current : ({ windows }) => windows.find((window) => window.id === id)),
+      ),
+      getAll: relay(async () => (await api.windows()).windows),
+      create: call('create'),
+      update: call('update'),
+      remove: call('remove'),
       onCreated: event('windows.onCreated'),
       onRemoved: event('windows.onRemoved'),
       onFocusChanged: event('windows.onFocusChanged'),

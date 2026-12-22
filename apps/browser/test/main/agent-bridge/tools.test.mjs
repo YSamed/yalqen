@@ -100,7 +100,6 @@ test('get_console_errors returns errors only, unless warnings are asked for', as
   assert.equal(all.entries.length, 2);
   const later = parse(await callTool(host, 'get_console_errors', { include_warnings: true, since: 150 }));
   assert.equal(later.entries.length, 1);
-  assert.deepEqual(host.calls[0], ['read', 't1']);
 });
 
 test('get_network_requests lists failed requests by default', async () => {
@@ -136,13 +135,10 @@ test('screenshots come back as PNG images and reloads reach the host', async () 
     mimeType: 'image/png',
   });
   await callTool(host, 'reload_page', { ignore_cache: true });
-  assert.deepEqual(
-    host.calls.filter(([kind]) => kind !== 'read'),
-    [
-      ['screenshot', 't2', true],
-      ['reload', 't1', true],
-    ],
-  );
+  assert.deepEqual(host.calls, [
+    ['screenshot', 't2', true],
+    ['reload', 't1', true],
+  ]);
 });
 
 test('bad input becomes a tool error, not a crash', async () => {

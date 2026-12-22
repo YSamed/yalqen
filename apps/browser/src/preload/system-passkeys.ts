@@ -1,12 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { PageChannel } from '../shared/ipc-types.js';
-import {
-  iframeAllows,
-  routePasskeys,
-  type PasskeyAnchor,
-  type PasskeyBridge,
-  type PasskeyReply,
-} from '../shared/passkey-page.js';
+import { iframeAllows, routePasskeys, type PasskeyBridge, type PasskeyReply } from '../shared/passkey-page.js';
 
 const refused = (message: string): PasskeyReply => ({ error: { name: 'NotAllowedError', message } });
 
@@ -15,12 +9,11 @@ if (window === window.top) {
     func: routePasskeys,
     args: [
       {
-        create: (options: unknown) => ipcRenderer.invoke(PageChannel.passkeyCreate, options) as Promise<PasskeyReply>,
-        get: (options: unknown) => ipcRenderer.invoke(PageChannel.passkeyGet, options) as Promise<PasskeyReply>,
+        create: (options) => ipcRenderer.invoke(PageChannel.passkeyCreate, options),
+        get: (options) => ipcRenderer.invoke(PageChannel.passkeyGet, options),
         cancel: () => ipcRenderer.send(PageChannel.passkeyCancel),
-        conditional: (options: unknown) =>
-          ipcRenderer.invoke(PageChannel.passkeyConditional, options) as Promise<PasskeyReply | { ready: true }>,
-        pick: (anchor: PasskeyAnchor) => ipcRenderer.invoke(PageChannel.passkeyPick, anchor) as Promise<string | null>,
+        conditional: (options) => ipcRenderer.invoke(PageChannel.passkeyConditional, options),
+        pick: (anchor) => ipcRenderer.invoke(PageChannel.passkeyPick, anchor),
       } satisfies PasskeyBridge,
     ],
   });

@@ -19,6 +19,13 @@
   <rect class="face" {width} {height} rx={radius} transform={plane(x, y)} />
 {/snippet}
 
+{#snippet titlebar(width = 206)}
+  <path class="line" d="M0 22H{width}" />
+  {#each [12, 23, 34] as cx (cx)}
+    <circle class="dot" {cx} cy="11" r="3" />
+  {/each}
+{/snippet}
+
 <div class="scene" aria-hidden="true">
   <!-- The two ribbons of the Yalqen mark, stretched across the picture. -->
   <svg viewBox="0 0 344 210" preserveAspectRatio="none">
@@ -38,10 +45,7 @@
     {#if name === 'split'}
       {@render slab(122, 62, 206, 136, 12, 9)}
       <g transform={plane(122, 62)}>
-        <path class="line" d="M0 22H206" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
+        {@render titlebar()}
         <rect class="ghost" x="8" y="30" width="112" height="98" rx="6" />
         <rect class="ghost" x="128" y="30" width="70" height="98" rx="6" />
       </g>
@@ -61,48 +65,10 @@
           <path class="line soft" d="M12 62H58M12 76H44" />
         </g>
       </g>
-    {:else if name === 'sidebar'}
-      {@render slab(122, 62, 206, 136, 12, 9)}
-      <g transform={plane(122, 62)}>
-        <path class="line" d="M0 22H206" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
-        <path class="line soft" d="M92 44H180M92 60H160M92 76H174M92 92H146" />
-        <rect class="ghost" x="6" y="28" width="66" height="102" rx="6" />
-      </g>
-      <g class="float">
-        {@render slab(101, 58, 66, 102, 6, 4)}
-        <g transform={plane(101, 58)}>
-          <rect class="tint" x="8" y="10" width="50" height="16" rx="4" />
-          <path class="line soft" d="M14 40H50M14 56H44M14 72H50" />
-          <rect class="glow" width="66" height="102" rx="6" />
-        </g>
-        <path class="pointer" d="M78 112V134L84 129 88 138 92 136 88 127.5H96Z" />
-      </g>
-    {:else if name === 'profiles'}
-      {@render slab(214, 72, 104, 118, 10, 8)}
-      <g transform={plane(214, 72)}>
-        <circle class="line" cx="24" cy="26" r="11" />
-        <path class="line" d="M24 18V26L18 24" />
-        <path class="line soft" d="M46 26H86M14 56H86M14 72H70M14 88H80" />
-      </g>
-      <g class="float">
-        {@render slab(116, 44, 104, 118, 10, 8)}
-        <g transform={plane(116, 44)}>
-          <path class="tint" d="M15 14H33V38L24 31 15 38Z" />
-          <path class="line" d="M15 14H33V38L24 31 15 38Z" />
-          <path class="line soft" d="M46 26H86M14 56H86M14 72H70M14 88H80" />
-          <rect class="glow" width="104" height="118" rx="10" />
-        </g>
-      </g>
     {:else if name === 'subtitles'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
-        <path class="line" d="M0 22H206" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
+        {@render titlebar()}
         <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60" />
       </g>
       <g class="float">
@@ -120,10 +86,7 @@
       <g transform={plane(116, 66)}>
         <rect class="line" x="44" y="6" width="150" height="11" rx="5.5" />
         <rect class="tint" x="176" y="8" width="16" height="7" rx="3.5" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
-        <path class="line" d="M0 22H206" />
+        {@render titlebar()}
         <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
       </g>
       <g class="float">
@@ -138,10 +101,7 @@
     {:else if name === 'proxy'}
       {@render slab(92, 82, 150, 112, 12, 9)}
       <g transform={plane(92, 82)}>
-        <path class="line" d="M0 22H150" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
+        {@render titlebar(150)}
         <path class="line soft" d="M16 42H92M16 58H70M16 74H84" />
       </g>
       <path class="route" d="M200 140C228 130 242 104 246 76" />
@@ -158,10 +118,7 @@
     {:else if name === 'player'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
-        <path class="line" d="M0 22H206" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
+        {@render titlebar()}
         <rect class="ghost" x="20" y="34" width="166" height="88" rx="6" />
         <rect class="ghost" x="98" y="56" width="70" height="46" rx="4" />
       </g>
@@ -181,10 +138,7 @@
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
-        <path class="line" d="M0 22H206" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
+        {@render titlebar()}
         <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
       </g>
       <g class="float">
@@ -193,23 +147,6 @@
           <circle class="tint" cx="46" cy="46" r="34" />
           <circle class="glow" cx="46" cy="46" r="34" />
           <path class="line hands" transform="rotate(-28 46 46)" d="M46 28V62M33 50 46 63 59 50" />
-        </g>
-      </g>
-    {:else}
-      {@render slab(116, 66, 206, 136, 12, 9)}
-      <g transform={plane(116, 66)}>
-        <path class="line" d="M0 22H206" />
-        <circle class="dot" cx="12" cy="11" r="3" />
-        <circle class="dot" cx="23" cy="11" r="3" />
-        <circle class="dot" cx="34" cy="11" r="3" />
-        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
-      </g>
-      <g class="float">
-        {@render slab(228, 50, 92, 92, 46, 9)}
-        <g transform={plane(228, 50)}>
-          <circle class="tint" cx="46" cy="46" r="34" />
-          <circle class="glow" cx="46" cy="46" r="34" />
-          <path class="line hands" d="M46 22V46L29 40" />
         </g>
       </g>
     {/if}
@@ -283,13 +220,6 @@
 
   .hands {
     stroke-width: 2.6;
-  }
-
-  .pointer {
-    fill: var(--ink);
-    stroke: var(--paper);
-    stroke-linejoin: round;
-    stroke-width: 1.5;
   }
 
   .dot {

@@ -1,18 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import library from '../../../dist/main/library/live-folders.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { LiveFolderStore, LiveFolderRefresher, fetchFeed, MAX_LIVE_FOLDERS } = library;
 const URL_A = 'https://a.example/feed.xml';
-
-function directory(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-live-folders-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
 
 const feedOf = (...ids) => ({
   title: 'Feed title',
@@ -81,8 +75,8 @@ test('adds one folder per address, caps the count and hides items of collapsed f
   assert.equal(store.remove(id), false);
 });
 
-test('keeps folders, items and unread marks across restarts', (t) => {
-  const dir = directory(t);
+test('keeps folders, items and unread marks across restarts', () => {
+  const dir = tempFolder('live-folders');
   const store = new LiveFolderStore(dir);
   const id = store.add({ url: URL_A, name: '' });
   store.update(id, feedOf('1'));
@@ -100,8 +94,8 @@ test('keeps folders, items and unread marks across restarts', (t) => {
   );
 });
 
-test('ignores corrupt, oversized and invalid saved data', (t) => {
-  const dir = directory(t);
+test('ignores corrupt, oversized and invalid saved data', () => {
+  const dir = tempFolder('live-folders');
   const file = path.join(dir, 'live-folders.json');
   fs.writeFileSync(file, '{not json');
   assert.deepEqual(new LiveFolderStore(dir).view(), []);

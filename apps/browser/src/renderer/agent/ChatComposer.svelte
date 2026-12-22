@@ -32,7 +32,7 @@
     snapshot,
     agentName,
     loading,
-    sending,
+    blocked,
     busy,
     activeTab,
     tabs,
@@ -54,7 +54,7 @@
     snapshot: AgentChatSnapshot;
     agentName: string;
     loading: boolean;
-    sending: boolean;
+    blocked: boolean;
     busy: boolean;
     activeTab: TabSnapshot | null;
     tabs: TabSnapshot[];
@@ -93,11 +93,7 @@
     destroyed = true;
   });
 
-  const canSend = $derived(
-    Boolean(
-      composer.text.trim() && snapshot.state.status !== 'starting' && snapshot.queue.length < 5 && !sending && !loading,
-    ),
-  );
+  const canSend = $derived(!blocked && composer.text.trim() !== '');
   const workModes = $derived(
     (Object.keys(workModeLabels) as AgentWorkMode[]).map((value) => ({
       value,
@@ -221,15 +217,8 @@
     }
   }
 
-  function pasteImages(event: ClipboardEvent): void {
-    const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'));
-    if (!files.length) return;
-    event.preventDefault();
-    void addImages(files);
-  }
-
-  function dropImages(event: DragEvent): void {
-    const files = [...(event.dataTransfer?.files ?? [])].filter((file) => file.type.startsWith('image/'));
+  function takeImages(event: Event, transfer: DataTransfer | null): void {
+    const files = [...(transfer?.files ?? [])].filter((file) => file.type.startsWith('image/'));
     if (!files.length) return;
     event.preventDefault();
     void addImages(files);
@@ -373,7 +362,7 @@
   ondragover={(event) => {
     if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
   }}
-  ondrop={dropImages}
+  ondrop={(event) => takeImages(event, event.dataTransfer)}
 >
   <div class="composer-box" style:anchor-name="--composer-box">
     {#if snapshot.queue.length}
@@ -467,7 +456,7 @@
       aria-label={t('agentChat.messageAgent', { agent: agentName })}
       placeholder={pageContext ? t('agentChat.placeholderPage') : t('agentChat.placeholderAgent', { agent: agentName })}
       disabled={loading}
-      onpaste={pasteImages}
+      onpaste={(event) => takeImages(event, event.clipboardData)}
       onkeydown={composeKey}></textarea>
     <input
       bind:this={fileInput}

@@ -28,7 +28,6 @@ export function tabSnapshot(
     bookmarked: options.isBookmarked(tab.url, tab.space),
     dark: tab.isPrivate || tab.developer || !/^https?:/.test(tab.url) ? undefined : options.siteDark?.(tab.url),
     security: tab.failed ? 'local' : securityState(tab.url, options.hasCertificateException(tab.url)),
-    blockedPopups: tab.blockedPopups.length,
     prompt: options.sitePrompt?.(liveContents(tab)) ?? null,
     overrides: tab.overrides,
     translation: { status: tab.translation, available: translation.available(tab) },
@@ -39,7 +38,6 @@ export function tabSnapshot(
     canGoBack: history?.canGoBack() ?? false,
     canGoForward: history?.canGoForward() ?? false,
     agentObserved: tab.agent !== null,
-    agentReadAt: tab.agentReadAt,
     agentEpisode: episodePreview(tab.agent?.timeline.latestEpisode ?? null),
     agentRules: tab.agent?.rules.length ?? 0,
   };

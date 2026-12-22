@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { WhatsNewChannel, type WhatsNewApi, type WhatsNewColors } from '../shared/whats-new.js';
+import { WhatsNewChannel, type WhatsNewApi } from '../shared/whats-new.js';
+import { subscribe } from './subscribe.js';
 
 const api: WhatsNewApi = {
-  onColors: (listener) =>
-    void ipcRenderer.on(WhatsNewChannel.colors, (_event, colors: WhatsNewColors) => listener(colors)),
+  onColors: (listener) => void subscribe(WhatsNewChannel.colors, listener),
   close: () => ipcRenderer.send(WhatsNewChannel.close),
   installUpdate: () => ipcRenderer.send(WhatsNewChannel.install),
 };

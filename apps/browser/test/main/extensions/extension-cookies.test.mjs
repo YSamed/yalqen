@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import cookiesModule from '../../../dist/main/extensions/extension-cookies.js';
 
-const { callCookies, chromeCookieChange, cookieUrl, extensionGrant, hostPermitted } = cookiesModule;
+const { callCookies, chromeCookieChange, extensionGrant, hostPermitted } = cookiesModule;
 
 test('host permissions follow Chrome match patterns', () => {
   assert.equal(hostPermitted(['<all_urls>'], 'https://a.example/'), true);
@@ -29,10 +29,8 @@ test('the grant reads MV3 host permissions and MV2 host entries in permissions',
   assert.deepEqual(extensionGrant(undefined), { permissions: [], hosts: [] });
 });
 
-test('cookie changes map to Chrome causes and urls', () => {
+test('cookie changes map to Chrome causes', () => {
   const cookie = { name: 'grauth', value: 'x', domain: '.grammarly.com', path: '/', secure: true };
-  assert.equal(cookieUrl(cookie), 'https://grammarly.com/');
-  assert.equal(cookieUrl({ ...cookie, secure: false, path: '/a' }), 'http://grammarly.com/a');
   assert.deepEqual(chromeCookieChange(cookie, 'inserted', false), {
     cookie: { ...cookie, storeId: '0' },
     cause: 'explicit',

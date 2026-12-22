@@ -159,8 +159,7 @@ export interface AgentChatMessage {
   id: string;
   role: 'user' | 'assistant';
   parts: AgentChatPart[];
-  context: AgentChatContext | null;
-  contexts?: AgentChatContext[];
+  contexts: AgentChatContext[];
   elements: AgentElementRef[];
   episode: AgentEpisodePreview | null;
   images: string[];

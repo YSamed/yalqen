@@ -15,7 +15,7 @@ const message = (id, text) => ({
   id,
   role: 'user',
   parts: [{ type: 'text', text }],
-  context: null,
+  contexts: [],
   elements: [],
   episode: null,
   images: [],

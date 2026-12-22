@@ -35,7 +35,6 @@
   let sequence = 0;
   let buffered: AgentTerminalOutput[] = [];
   let bufferedLength = 0;
-  const terminalVisible = $derived(open);
   const active = $derived(session.status === 'starting' || session.status === 'running');
   const errors = {
     'claude-not-found': t('agentPanel.claudeNotFound'),
@@ -46,7 +45,7 @@
   };
 
   function fit(): void {
-    if (!terminalVisible || !terminal || !container.clientWidth || !container.clientHeight) return;
+    if (!open || !terminal || !container.clientWidth || !container.clientHeight) return;
     fitAddon.fit();
   }
 
@@ -126,9 +125,9 @@
   });
 
   $effect(() => {
-    if (!terminalVisible || !terminalReady) return;
+    if (!open || !terminalReady) return;
     void tick().then(() => {
-      if (destroyed || !terminalVisible) return;
+      if (destroyed || !open) return;
       fit();
       if (!document.activeElement?.closest('.segmented')) terminal?.focus();
     });

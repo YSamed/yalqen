@@ -1,4 +1,4 @@
-import { type BaseWindow, type Rectangle, type WebContentsView } from 'electron';
+import type { BaseWindow, Rectangle, WebContentsView } from 'electron';
 import { closeWhenIdle, createOverlayView } from './overlay-view.js';
 
 // A small page laid over the window for a moment, such as the back and forward hint or a page notice. The page

@@ -26,11 +26,6 @@
     { value: 'ask', label: t('agentBridge.actionsAsk') },
     { value: 'allow', label: t('agentBridge.actionsAllow') },
   ];
-  const agentOptions: { value: 'claude' | 'codex'; label: string }[] = [
-    { value: 'claude', label: 'Claude Code' },
-    { value: 'codex', label: 'Codex' },
-  ];
-  let agent = $state<'claude' | 'codex'>('claude');
   let view = $state<AgentBridgeView | null>(null);
   let copied = $state<AgentSetupKind | null>(null);
   let originsText = $state('');
@@ -53,6 +48,8 @@
     { id: 'claude', label: 'Claude Code', reconnectHint: t('agentBridge.claudeReconnect') },
     { id: 'codex', label: 'Codex', reconnectHint: t('agentBridge.codexReconnect') },
   ];
+  const agentOptions = clients.map(({ id, label }) => ({ value: id, label }));
+  let agent = $state<AgentClientId>('claude');
   let connections = $state<AgentConnections | null>(null);
   let changing = $state<AgentClientId | null>(null);
   let results = $state<Partial<Record<AgentClientId, AgentSetupResult>>>({});

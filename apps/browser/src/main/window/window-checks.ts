@@ -85,8 +85,7 @@ export function createResponsiveScan(owner: CheckWindow, project: AgentProject):
           owner.pageBounds.height !== area.height
         )
           throw new ResponsiveScanError('viewport');
-        if (['starting', 'thinking', 'approval'].includes(project.chat.state().status))
-          throw new ResponsiveScanError('busy');
+        if (project.chat.working) throw new ResponsiveScanError('busy');
       };
       const cleanup = (): void => {
         contents.off('did-start-navigation', onNavigation);

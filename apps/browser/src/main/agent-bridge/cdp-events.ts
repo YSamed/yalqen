@@ -1,4 +1,5 @@
 import type { Headers } from './redact.js';
+import { listOf, objectOf } from '../../shared/untyped.js';
 
 type ConsoleLevel = 'error' | 'warning' | 'info' | 'log' | 'debug';
 type ConsoleSource = 'console' | 'exception' | 'browser';
@@ -77,10 +78,6 @@ const CONSOLE_LEVELS: Record<string, ConsoleLevel> = {
   verbose: 'debug',
 };
 
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-}
-
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
@@ -99,7 +96,7 @@ function oneBased(value: unknown): number | undefined {
 }
 
 function stackFrames(trace: unknown): StackFrame[] | undefined {
-  const frames = record(trace as StackTrace).callFrames;
+  const frames = objectOf(trace as StackTrace).callFrames;
   if (!Array.isArray(frames) || frames.length === 0) return undefined;
   return frames.slice(0, MAX_STACK_FRAMES).map((frame: CallFrame) => ({
     functionName: text(frame.functionName) || '(anonymous)',
@@ -110,7 +107,7 @@ function stackFrames(trace: unknown): StackFrame[] | undefined {
 }
 
 export function describeRemoteObject(value: unknown): string {
-  const object = record(value) as RemoteObject;
+  const object = objectOf(value) as RemoteObject;
   if (object.unserializableValue !== undefined) return object.unserializableValue;
   if (object.type === 'string') return String(object.value);
   if (object.type === 'undefined') return 'undefined';
@@ -121,7 +118,7 @@ export function describeRemoteObject(value: unknown): string {
 
 export function formatConsoleArgs(args: readonly unknown[]): string {
   const parts = args.map(describeRemoteObject);
-  if (record(args[0]).type !== 'string' || parts.length < 2) return parts.join(' ');
+  if (objectOf(args[0]).type !== 'string' || parts.length < 2) return parts.join(' ');
   let next = 1;
   const formatted = parts[0].replace(/%[sdifoOc%]/g, (spec) => {
     if (spec === '%%') return '%';
@@ -139,10 +136,10 @@ function withTopFrame(entry: ConsoleEntry): ConsoleEntry {
 }
 
 export function consoleEntry(method: string, params: unknown): ConsoleEntry | null {
-  const data = record(params);
+  const data = objectOf(params);
   if (method === 'Runtime.consoleAPICalled') {
     const level = CONSOLE_LEVELS[text(data.type) ?? ''] ?? 'log';
-    const args = Array.isArray(data.args) ? data.args : [];
+    const args = listOf(data.args);
     return withTopFrame({
       time: number(data.timestamp) ?? Date.now(),
       level,
@@ -152,8 +149,8 @@ export function consoleEntry(method: string, params: unknown): ConsoleEntry | nu
     });
   }
   if (method === 'Runtime.exceptionThrown') {
-    const details = record(data.exceptionDetails);
-    const description = text(record(details.exception).description);
+    const details = objectOf(data.exceptionDetails);
+    const description = text(objectOf(details.exception).description);
     return withTopFrame({
       time: number(data.timestamp) ?? Date.now(),
       level: 'error',
@@ -166,7 +163,7 @@ export function consoleEntry(method: string, params: unknown): ConsoleEntry | nu
     });
   }
   if (method === 'Log.entryAdded') {
-    const entry = record(data.entry);
+    const entry = objectOf(data.entry);
     return withTopFrame({
       time: number(entry.timestamp) ?? Date.now(),
       level: CONSOLE_LEVELS[text(entry.level) ?? ''] ?? 'info',
@@ -182,12 +179,12 @@ export function consoleEntry(method: string, params: unknown): ConsoleEntry | nu
 
 function headers(value: unknown): Headers {
   const result: Headers = {};
-  for (const [name, header] of Object.entries(record(value))) result[name] = String(header);
+  for (const [name, header] of Object.entries(objectOf(value))) result[name] = String(header);
   return result;
 }
 
 function initiator(value: unknown): Initiator {
-  const data = record(value);
+  const data = objectOf(value);
   return {
     type: text(data.type) ?? 'other',
     url: text(data.url) || undefined,
@@ -202,11 +199,11 @@ function elapsedMs(record: NetworkRecord, timestamp: unknown): number | undefine
 }
 
 export function networkUpdate(method: string, params: unknown, existing?: NetworkRecord): NetworkRecord | null {
-  const data = record(params);
+  const data = objectOf(params);
   const id = text(data.requestId);
   if (!id) return null;
   if (method === 'Network.requestWillBeSent') {
-    const request = record(data.request);
+    const request = objectOf(data.request);
     const wallTime = number(data.wallTime);
     return {
       id,
@@ -223,7 +220,7 @@ export function networkUpdate(method: string, params: unknown, existing?: Networ
   }
   if (!existing) return null;
   if (method === 'Network.responseReceived') {
-    const response = record(data.response);
+    const response = objectOf(data.response);
     return {
       ...existing,
       resourceType: text(data.type) ?? existing.resourceType,

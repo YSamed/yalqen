@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { Extension, Session } from 'electron';
 import { JsonFile } from '../storage/json-file.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export type InstalledDetails = { reason: 'install' } | { reason: 'update'; previousVersion: string };
 
@@ -42,8 +43,7 @@ export class InstallEvents {
 
   private read(file: string): Record<string, string> {
     try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, string>) : {};
+      return objectOf(JSON.parse(fs.readFileSync(file, 'utf8'))) as Record<string, string>;
     } catch {
       return {};
     }

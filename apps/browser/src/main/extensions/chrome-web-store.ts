@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { t } from '../../shared/i18n.js';
+import { boundedBody } from '../app/bounded-body.js';
 
 export const STORE_HOME = 'https://chromewebstore.google.com/';
 const ID_PATTERN = /^[a-p]{32}$/;
@@ -123,26 +124,7 @@ export async function downloadCrx(
     await response.body?.cancel().catch(() => undefined);
     throw new Error(t('chromeWebStore.tooLarge'));
   }
-  const chunks: Buffer[] = [];
-  let size = 0;
-  const reader = response.body?.getReader();
-  if (reader) {
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > MAX_CRX_BYTES) throw new Error(t('chromeWebStore.tooLarge'));
-        chunks.push(Buffer.from(value));
-      }
-    } catch (error) {
-      await reader.cancel().catch(() => undefined);
-      throw error;
-    } finally {
-      reader.releaseLock();
-    }
-  }
-  const file = Buffer.concat(chunks, size);
+  const file = await boundedBody(response, MAX_CRX_BYTES, t('chromeWebStore.tooLarge'));
   if (update && createHash('sha256').update(file).digest('hex') !== update.sha256.toLowerCase()) {
     throw new Error(t('extensions.updatePackageMismatch'));
   }

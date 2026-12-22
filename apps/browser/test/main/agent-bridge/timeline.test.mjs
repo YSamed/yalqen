@@ -118,10 +118,10 @@ test('sharesUserFrame ignores anonymous and library frames', () => {
 test('canceled requests and repeated errors do not start new episodes', () => {
   const timeline = new Timeline(() => PAGE);
   timeline.response({ ...request('c', 1), failure: 'canceled' }, 2);
-  assert.equal(timeline.events.size, 0);
+  assert.equal(timeline.events.values().length, 0);
   timeline.console({ time: 1000, level: 'error', source: 'exception', text: 'a' });
   timeline.console({ time: 2500, level: 'error', source: 'exception', text: 'b' });
-  assert.equal(timeline.episodes.size, 1);
+  assert.equal(timeline.episodes.values().length, 1);
   assert.equal(timeline.latestEpisode.events.length, 2);
 });
 
@@ -169,7 +169,7 @@ test('TabRuntime feeds the timeline from CDP events and bindings', () => {
     runtime.timeline.events.values().map((event) => event.kind),
     ['click', 'request', 'response'],
   );
-  assert.equal(runtime.timeline.episodes.size, 1);
+  assert.equal(runtime.timeline.episodes.values().length, 1);
 });
 
 test('closing an episode keeps later events out of it', () => {

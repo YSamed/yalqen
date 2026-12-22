@@ -1,4 +1,4 @@
-import { type BaseWindow, type Rectangle } from 'electron';
+import type { BaseWindow, Rectangle } from 'electron';
 import { TransientOverlay } from './transient-overlay.js';
 
 const WIDTH = 460;

@@ -1,14 +1,5 @@
 import type { AgentChatSnapshot } from './agent';
-
-function reuse<T>(previous: unknown, next: T): T {
-  if (typeof next !== 'object' || next === null || typeof previous !== 'object' || previous === null) return next;
-  if (Array.isArray(next) !== Array.isArray(previous)) return next;
-  const before = previous as Record<string, unknown>;
-  const entries = Object.entries(next).map(([key, value]) => [key, reuse(before[key], value)] as const);
-  if (entries.length === Object.keys(before).length && entries.every(([key, value]) => value === before[key]))
-    return previous as T;
-  return (Array.isArray(next) ? entries.map(([, value]) => value) : Object.fromEntries(entries)) as T;
-}
+import { reuse } from './browser-state';
 
 export function reuseChatSnapshot(previous: AgentChatSnapshot, next: AgentChatSnapshot): AgentChatSnapshot {
   const messages = new Map(previous.messages.map((message) => [message.id, message]));

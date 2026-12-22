@@ -16,7 +16,14 @@ import {
 } from '../tabs/tab-actions.js';
 import type { TabRuntime } from './runtime-buffer.js';
 import type { ErrorEpisode, TimelineEvent } from './timeline.js';
-import { compareRuns, replayPlan, type ReplayStep, type Verification } from './verification.js';
+import {
+  compareRuns,
+  isError,
+  isFailedResponse,
+  replayPlan,
+  type ReplayStep,
+  type Verification,
+} from './verification.js';
 import { acquirePageWork } from '../tabs/page-work.js';
 import {
   abortable,
@@ -230,12 +237,7 @@ export class ActionRunner {
                 )) as FlowObservation,
               runtimeErrors: () =>
                 eventsSince(context.runtime, started)
-                  .filter(
-                    (event) =>
-                      event.kind === 'exception' ||
-                      event.kind === 'console' ||
-                      (event.kind === 'response' && (event.status === 0 || (event.status ?? 0) >= 400)),
-                  )
+                  .filter((event) => isError(event) || isFailedResponse(event))
                   .map((event) => event.summary),
             },
             controller.signal,

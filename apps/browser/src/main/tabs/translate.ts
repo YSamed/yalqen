@@ -147,20 +147,6 @@ const WRITE_NODE = `(node, original, translation) => {
   node.nodeValue = lead + translation + trail;
 }`;
 
-function applyStateScript(stateKey: string, token: string, translations: string[]): string {
-  return `((token, translations) => {
-    const state = window.${stateKey};
-    if (!state || state.token !== token || state.nodes.length !== translations.length) return false;
-    const write = ${WRITE_NODE};
-    state.nodes.forEach((node, index) => write(node, state.originals[index], translations[index]));
-    return true;
-  })(${JSON.stringify(token)}, ${JSON.stringify(translations)})`;
-}
-
-export function applyScript(token: string, translations: string[]): string {
-  return applyStateScript('__yalqenTranslation', token, translations);
-}
-
 /** Writes some of a page's translations, so the page fills in as each batch comes back. */
 export function applyPartScript(token: string, indices: number[], translations: string[]): string {
   return `((token, indices, translations) => {
@@ -173,11 +159,14 @@ export function applyPartScript(token: string, indices: number[], translations: 
 }
 
 export function applySelectionScript(token: string, translations: string[]): string {
-  return `(() => {
-    const applied = ${applyStateScript('__yalqenSelectionTranslation', token, translations)};
+  return `((token, translations) => {
+    const state = window.__yalqenSelectionTranslation;
     delete window.__yalqenSelectionTranslation;
-    return applied;
-  })()`;
+    if (!state || state.token !== token || state.nodes.length !== translations.length) return false;
+    const write = ${WRITE_NODE};
+    state.nodes.forEach((node, index) => write(node, state.originals[index], translations[index]));
+    return true;
+  })(${JSON.stringify(token)}, ${JSON.stringify(translations)})`;
 }
 
 /** Puts the page back as it was; with a token, only if that run is still the page's latest. */
@@ -282,10 +271,6 @@ export class TranslationCache {
   private readonly entries = new Map<string, CachedTranslation>();
 
   constructor(private readonly limit = CACHE_LIMIT) {}
-
-  get size(): number {
-    return this.entries.size;
-  }
 
   get(target: PageLanguage, text: string): CachedTranslation | undefined {
     const key = `${target}\u0000${text}`;

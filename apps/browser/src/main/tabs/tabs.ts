@@ -62,7 +62,7 @@ import { TabTranslation } from './tab-translation.js';
 import { certificateChainFor, type CertificateDetails } from '../privacy/certificate-details.js';
 import { stepZoom } from './zoom.js';
 import { modeFlags, modeOf, type TabMode } from '../../shared/tab-modes.js';
-import { tabForBookmark } from '../../shared/bookmarks-panel.js';
+import { pageKey, tabsByPage } from '../../shared/bookmarks-panel.js';
 import type { TabManagerOptions, UnresponsivePage } from './tab-manager-options.js';
 import { TabFolders } from './tab-folders.js';
 import { TabMedia } from './tab-media.js';
@@ -771,7 +771,7 @@ export class TabManager {
     return this.tabClosing.closeRelated(id, mode);
   }
 
-  confirmCloseAll(unresponsive: UnresponsivePage | undefined = undefined): Promise<CloseApproval | null> {
+  confirmCloseAll(unresponsive?: UnresponsivePage): Promise<CloseApproval | null> {
     return this.tabClosing.confirmCloseAll(unresponsive);
   }
 
@@ -829,24 +829,6 @@ export class TabManager {
 
   togglePin(id: TabId): void {
     this.pins.togglePin(id);
-  }
-
-  blockedPopups(): string[] {
-    return [...(this.active()?.blockedPopups ?? [])];
-  }
-
-  openBlockedPopup(url: string): void {
-    const tab = this.active();
-    if (!tab) return;
-    tab.blockedPopups = tab.blockedPopups.filter((item) => item !== url);
-    this.open(url, { isPrivate: tab.isPrivate, developer: tab.developer });
-  }
-
-  clearBlockedPopups(): void {
-    const tab = this.active();
-    if (!tab || tab.blockedPopups.length === 0) return;
-    tab.blockedPopups = [];
-    this.changed();
   }
 
   toggleMute(id: TabId): void {
@@ -1099,14 +1081,6 @@ export class TabManager {
     return this.observation.setAgentRules(id, rules);
   }
 
-  agentPlaywrightTest(episodeId: string): string | null {
-    return this.observation.agentPlaywrightTest(episodeId);
-  }
-
-  markAgentRead(id: TabId): void {
-    this.observation.markAgentRead(id);
-  }
-
   reloadTab(id: TabId, ignoreCache: boolean): void {
     const tab = this.find(id);
     const contents = liveContents(tab);
@@ -1300,14 +1274,17 @@ export class TabManager {
   }
 
   get activeMode(): TabMode {
-    const tab = this.active();
+    return this.modeOfTab(this.active());
+  }
+
+  private modeOfTab(tab: Tab | undefined): TabMode {
     if (tab) return modeOf(tab);
     if (this.options.developerWindow) return 'developer';
     return this.options.privateWindow ? 'private' : 'normal';
   }
 
   openPage(url: string): TabId {
-    const tab = tabForBookmark(url, this.here, this.activeId);
+    const tab = tabsByPage(this.here, this.activeId).get(pageKey(url));
     if (!tab) return this.open(url, { isPrivate: false });
     this.activate(tab.id);
     return tab.id;
@@ -1337,10 +1314,7 @@ export class TabManager {
   }
 
   modeOfContents(contents: WebContents): TabMode {
-    const tab = this.tabs.find((item) => item.view?.webContents === contents);
-    if (tab) return modeOf(tab);
-    if (this.options.developerWindow) return 'developer';
-    return this.options.privateWindow ? 'private' : 'normal';
+    return this.modeOfTab(this.tabs.find((tab) => tab.view?.webContents === contents));
   }
 
   activeSession(): Session {
@@ -1370,7 +1344,6 @@ export class TabManager {
     tab.upgrade = null;
     tab.edited = false;
     tab.interacted = false;
-    tab.blockedPopups = [];
     tab.visitId = null;
     if (this.visibleIds().includes(tab.id)) this.showVisible();
     this.endMode(previous);
@@ -1430,10 +1403,6 @@ export class TabManager {
 
   get activeIsPrivate(): boolean {
     return this.active()?.isPrivate ?? false;
-  }
-
-  isPrivateContents(contents: WebContents): boolean {
-    return this.tabs.some((tab) => tab.isPrivate && tab.view?.webContents === contents);
   }
 
   destroyAll(): void {

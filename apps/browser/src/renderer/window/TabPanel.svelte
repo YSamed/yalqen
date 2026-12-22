@@ -28,9 +28,8 @@
   import IconButton from '../ui/IconButton.svelte';
   import { createHoverPreviews } from './hover-previews';
   import type { TabGroup } from '../../shared/tab-groups';
-  import type { LiveFolderView } from '../../shared/live-folders';
+  import type { LiveFolderKind, LiveFolderView } from '../../shared/live-folders';
   import type { SpaceView } from '../../shared/workspaces';
-  import type { LiveFolderKind } from '../../shared/live-folders';
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
   import { flyIntoFolders, organizeReasonKey } from './organize-motion';
@@ -125,21 +124,19 @@
   // The animated lists below run over these, so a push that changes no order measures no rows.
   const keepOrder = createOrderKeeper<TabSnapshot>();
   const pinnedRows = $derived(keepOrder('pinned', pinned));
-  const listed = $derived(
-    listOrder.map((id) => tabsById.get(id)).filter((tab): tab is TabSnapshot => !!tab && !tab.pinned),
-  );
-  const cleanableCount = $derived.by(() => {
-    const visible = splitGroups.find((group) => activeTabId && group.includes(activeTabId)) ?? [activeTabId];
-    return listed.filter((tab) => !tab.isPrivate && !tab.audible && !visible.includes(tab.id)).length;
-  });
-  const mergedSplits = $derived(mergeSplitRows(listOrder, splitGroups, tabsById));
-  const orderKey = $derived(`${tabs.map((tab) => tab.id).join(',')}|${listOrder.join(',')}`);
   const visibleEntries = $derived(
     listOrder.flatMap((id) => {
       const tab = tabsById.get(id);
       return tab ? [tab] : [];
     }),
   );
+  const cleanableCount = $derived.by(() => {
+    const visible = splitGroups.find((group) => activeTabId && group.includes(activeTabId)) ?? [activeTabId];
+    return visibleEntries.filter((tab) => !tab.pinned && !tab.isPrivate && !tab.audible && !visible.includes(tab.id))
+      .length;
+  });
+  const mergedSplits = $derived(mergeSplitRows(listOrder, splitGroups, tabsById));
+  const orderKey = $derived(`${tabs.map((tab) => tab.id).join(',')}|${listOrder.join(',')}`);
   const folders = $derived(panelFolders(groups));
   const sections = $derived(folders.sections(visibleEntries));
 
@@ -583,23 +580,15 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
-    transition: opacity var(--duration-fast) ease-out;
-  }
-
-  .body > :not(.lists, .spaces) {
-    transition: opacity var(--duration-fast) ease-out;
   }
 
   .rows {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 5px;
     margin: 0;
     padding: 0;
     list-style: none;
-    transition:
-      gap var(--duration-base) var(--ease-out),
-      padding var(--duration-base) var(--ease-out);
   }
 
   .favorites:not(.rows) {
@@ -685,10 +674,6 @@
   .card .favorite.active :global(.tile) {
     background: var(--card-active);
     box-shadow: var(--card-shadow);
-  }
-
-  .panel.card .rows {
-    gap: 5px;
   }
 
   .panel.card .row :global(.tab-icon) {
@@ -828,6 +813,7 @@
   }
 
   .favicon {
+    position: relative;
     display: grid;
     flex: none;
     place-items: center;
@@ -838,10 +824,6 @@
     width: 100%;
     height: 100%;
     border-radius: var(--radius-xs);
-  }
-
-  .favicon {
-    position: relative;
   }
 
   .unread-dot {

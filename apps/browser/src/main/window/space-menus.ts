@@ -1,4 +1,4 @@
-import { dialog } from 'electron';
+import { dialog, type MessageBoxSyncOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { IpcChannel } from '../../shared/types.js';
 import { isLiveFolderKind, LIVE_FOLDER_KINDS, liveFolderSource } from '../../shared/live-folders.js';
@@ -22,6 +22,18 @@ const LIVE_FOLDER_LABELS = {
 
 export function defaultSpace(): SpaceView {
   return { id: DEFAULT_SPACE_ID, name: t('spaces.default'), icon: null };
+}
+
+export function deleteSpacePrompt(name: string): MessageBoxSyncOptions {
+  return {
+    type: 'question',
+    message: t('spaces.deleteConfirm', { name }),
+    detail: t('spaces.deleteDetail'),
+    buttons: [t('spaces.cancel'), t('spaces.delete')],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
 }
 
 export class SpaceMenus {
@@ -246,16 +258,7 @@ export class SpaceMenus {
       {
         label: t('spaces.delete'),
         click: () => {
-          const confirmed =
-            dialog.showMessageBoxSync(this.owner.window, {
-              type: 'question',
-              message: t('spaces.deleteConfirm', { name: space.name }),
-              detail: t('spaces.deleteDetail'),
-              buttons: [t('spaces.cancel'), t('spaces.delete')],
-              defaultId: 0,
-              cancelId: 0,
-              noLink: true,
-            }) === 1;
+          const confirmed = dialog.showMessageBoxSync(this.owner.window, deleteSpacePrompt(space.name)) === 1;
           if (confirmed && this.app.workspaces.remove(id)) this.app.spacesChanged();
         },
       },

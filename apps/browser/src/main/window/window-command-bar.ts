@@ -217,7 +217,7 @@ export class WindowCommandBar {
     }
     if (isZoomCommand(command)) {
       this.owner.tabs.zoom(command === 'zoom-in' ? 1 : command === 'zoom-out' ? -1 : 0);
-      this.app.commandBar.updateZoom(this.owner.window, this.owner.state().zoom);
+      this.app.commandBar.updateZoom(this.owner.window, this.owner.tabs.state().zoom);
       return;
     }
     if (command === 'add-live-folder') {
@@ -249,7 +249,7 @@ export class WindowCommandBar {
   }
 
   private runDownloadAction(id: string): void {
-    const entry = this.app.downloads.list().find((candidate) => candidate.id === id);
+    const entry = this.app.downloads.get(id);
     const command = entry && downloadCommands(entry)[0];
     if (command) (this.app.downloadActions(this.owner)[command[0]] as (id: string) => void)(id);
   }

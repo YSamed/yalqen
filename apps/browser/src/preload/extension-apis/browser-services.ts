@@ -1,25 +1,16 @@
-import type { ApiContext, Callback, Listener } from './context.js';
+import type { ApiContext, Listener } from './context.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export function installBrowserServices({
   api,
   chromeApi,
   permissions,
-  settle,
-  lastArgument,
+  relay,
+  emitter,
   event,
   define,
 }: ApiContext): void {
-  const browserCall =
-    (namespace: string, method: string) =>
-    (...args: unknown[]) =>
-      settle(
-        api.browserCall(
-          namespace,
-          method,
-          args.filter((arg) => typeof arg !== 'function'),
-        ),
-        lastArgument(args),
-      );
+  const browserCall = (namespace: string, method: string) => relay((args) => api.browserCall(namespace, method, args));
   const methods = (namespace: string, names: string[]) =>
     Object.fromEntries(names.map((name) => [name, browserCall(namespace, name)]));
   if (permissions.includes('sessions'))
@@ -29,40 +20,25 @@ export function installBrowserServices({
       onChanged: event('sessions.onChanged'),
     });
   if (!chromeApi.privacy && permissions.includes('privacy')) {
-    const settingListeners = new Map<string, Set<Listener>>();
-    api.subscribe('privacy.onChange', (service, details) => {
-      for (const listener of [...(settingListeners.get(service as string) ?? [])]) {
-        try {
-          listener(details);
-        } catch (error) {
-          console.error(error);
-        }
-      }
-    });
+    const changes = new Map<unknown, Listener>();
+    api.subscribe('privacy.onChange', (service, details) => changes.get(service)?.(details));
     const bridgedSetting = (service: string) => {
-      const listeners = new Set<Listener>();
-      settingListeners.set(service, listeners);
+      const { event: onChange, fire } = emitter();
+      changes.set(service, fire);
       return {
-        get: (_details: unknown, callback: Callback) => settle(api.browserCall('privacy', 'get', [service]), callback),
-        set: (details: unknown, callback: Callback) =>
-          settle(api.browserCall('privacy', 'set', [service, details]), callback),
-        clear: (_details: unknown, callback: Callback) =>
-          settle(api.browserCall('privacy', 'clear', [service]), callback),
-        onChange: {
-          addListener: (listener: Listener) => void listeners.add(listener),
-          removeListener: (listener: Listener) => void listeners.delete(listener),
-          hasListener: (listener: Listener) => listeners.has(listener),
-          hasListeners: () => listeners.size > 0,
-        },
+        get: relay(() => api.browserCall('privacy', 'get', [service])),
+        set: relay(([details]) => api.browserCall('privacy', 'set', [service, details])),
+        clear: relay(() => api.browserCall('privacy', 'clear', [service])),
+        onChange,
       };
     };
+    const refuse = relay(async () => {
+      throw new Error("Can't modify regular settings from an extension.");
+    });
     const fixedSetting = (value: unknown) => ({
-      get: (_details: unknown, callback: Callback) =>
-        settle(Promise.resolve({ value, levelOfControl: 'not_controllable' }), callback),
-      set: (_details: unknown, callback: Callback) =>
-        settle(Promise.reject(new Error("Can't modify regular settings from an extension.")), callback),
-      clear: (_details: unknown, callback: Callback) =>
-        settle(Promise.reject(new Error("Can't modify regular settings from an extension.")), callback),
+      get: relay(async () => ({ value, levelOfControl: 'not_controllable' })),
+      set: refuse,
+      clear: refuse,
       onChange: event(),
     });
     define(chromeApi, 'privacy', {
@@ -83,8 +59,7 @@ export function installBrowserServices({
         webRTCIPHandlingPolicy: {
           ...fixedSetting('default'),
           // The proxy setting changes it, so ask instead of reporting a fixed value.
-          get: (_details: unknown, callback: Callback) =>
-            settle(api.browserCall('privacy', 'get', ['webRTCIPHandlingPolicy']), callback),
+          get: relay(() => api.browserCall('privacy', 'get', ['webRTCIPHandlingPolicy'])),
         },
       },
       websites: {
@@ -141,18 +116,15 @@ export function installBrowserServices({
     );
   if (permissions.includes('pageCapture'))
     define(chromeApi, 'pageCapture', {
-      saveAsMHTML: (details: unknown, callback: Callback) =>
-        settle(
-          api
-            .browserCall('pageCapture', 'saveAsMHTML', [details])
-            .then((bytes) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'multipart/related' })),
-          callback,
-        ),
+      saveAsMHTML: relay(async (args) => {
+        const bytes = await api.browserCall('pageCapture', 'saveAsMHTML', args);
+        return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'multipart/related' });
+      }),
     });
   if (permissions.includes('tabCapture'))
     define(chromeApi, 'tabCapture', {
       getMediaStreamId: browserCall('tabCapture', 'getMediaStreamId'),
-      getCapturedTabs: (callback: Callback) => settle(Promise.resolve([]), callback),
+      getCapturedTabs: relay(async () => []),
       onStatusChanged: event(),
     });
   if (permissions.includes('tts')) {
@@ -169,15 +141,12 @@ export function installBrowserServices({
     });
     define(chromeApi, 'tts', {
       ...methods('tts', ['getVoices', 'isSpeaking', 'stop', 'pause', 'resume']),
-      speak: (utterance: unknown, options: unknown, callback: Callback) => {
-        if (typeof options === 'function') [options, callback] = [{}, options as Callback];
-        const { onEvent, ...rest } = (typeof options === 'object' && options !== null ? options : {}) as {
-          onEvent?: unknown;
-        };
+      speak: relay(([utterance, options]) => {
+        const { onEvent, ...rest } = objectOf(options);
         const id = crypto.randomUUID();
         if (typeof onEvent === 'function') utterances.set(id, onEvent as Listener);
-        return settle(api.browserCall('tts', 'speak', [id, utterance, rest]), callback);
-      },
+        return api.browserCall('tts', 'speak', [id, utterance, rest]);
+      }),
       onVoicesChanged: event(),
       EventType: Object.fromEntries(
         ['start', 'end', 'word', 'sentence', 'marker', 'interrupted', 'cancelled', 'error', 'pause', 'resume'].map(

@@ -80,17 +80,9 @@
   icon: IconName,
   label: string,
   onclick: () => void,
-  trail = '',
-  more = false,
-  footerItem: SidebarFooterItem | undefined = undefined,
+  { trail = '', more = false, item }: { trail?: string; more?: boolean; item?: SidebarFooterItem } = {},
 )}
-  <button
-    type="button"
-    class="item menu-item"
-    {...footerDrag(footerItem)}
-    {onclick}
-    onmouseenter={() => onflyout(null)}
-  >
+  <button type="button" class="item menu-item" {...footerDrag(item)} {onclick} onmouseenter={() => onflyout(null)}>
     <span class="icon"><Icon name={icon} /></span>
     <span class="label">{label}</span>
     {#if trail || more}
@@ -149,47 +141,32 @@
   {#if needle && matches.length === 0}<p class="empty">{t('sidebarMenu.noResults')}</p>{/if}
   {#if !needle}
     {#if !showAll && matches.length > VISIBLE_TABS}
-      {@render row('more', t('sidebarMenu.showAll'), () => (showAll = true), '', true)}
+      {@render row('more', t('sidebarMenu.showAll'), () => (showAll = true), { more: true })}
     {/if}
     <div class="divider"></div>
     {#if has('history')}{@render flyoutRow('history', 'history', t('toolbar.history'))}{/if}
     {#if has('bookmarks')}{@render flyoutRow('bookmarks', 'bookmarks', t('toolbar.bookmarks'))}{/if}
     {#if menu.spaces.length > 0}
-      {@render row('sidebar', t('spaces.switcher'), () => (view = 'spaces'), activeSpace?.name ?? '', true, 'spaces')}
+      {@render row('sidebar', t('spaces.switcher'), () => (view = 'spaces'), {
+        trail: activeSpace?.name,
+        more: true,
+        item: 'spaces',
+      })}
     {/if}
     <div class="divider"></div>
-    {@render row(
-      'download',
-      t('toolbar.downloads'),
-      () => run('downloads'),
-      menu.downloadsActive > 0 ? String(menu.downloadsActive) : '',
-      false,
-      'downloads',
-    )}
-    {#if has('extensions')}{@render row(
-        'extensions',
-        t('toolbar.extensions'),
-        () => run('extensions'),
-        '',
-        false,
-        'extensions',
-      )}{/if}
-    {#if has('screenshot')}{@render row(
-        'screenshot',
-        t('toolbar.fullPageScreenshot'),
-        () => run('screenshot'),
-        '',
-        false,
-        'screenshot',
-      )}{/if}
-    {#if has('clean-tabs')}{@render row(
-        'broom',
-        t('sidebarMenu.cleanTabs'),
-        () => run('clean-tabs'),
-        '',
-        false,
-        'clean-tabs',
-      )}{/if}
+    {@render row('download', t('toolbar.downloads'), () => run('downloads'), {
+      trail: menu.downloadsActive > 0 ? String(menu.downloadsActive) : '',
+      item: 'downloads',
+    })}
+    {#if has('extensions')}{@render row('extensions', t('toolbar.extensions'), () => run('extensions'), {
+        item: 'extensions',
+      })}{/if}
+    {#if has('screenshot')}{@render row('screenshot', t('toolbar.fullPageScreenshot'), () => run('screenshot'), {
+        item: 'screenshot',
+      })}{/if}
+    {#if has('clean-tabs')}{@render row('broom', t('sidebarMenu.cleanTabs'), () => run('clean-tabs'), {
+        item: 'clean-tabs',
+      })}{/if}
     {#if has('organize-tabs')}{@render row('folder', t('sidebarMenu.organizeTabs'), () => run('organize-tabs'))}{/if}
     {#if has('undo-organize-tabs')}{@render row('nav-back', t('sidebarMenu.undoOrganizeTabs'), () =>
         run('undo-organize-tabs'),
@@ -212,15 +189,10 @@
         </span>
       </div>
     {/if}
-    {#if has('settings')}{@render row(
-        'settings',
-        t('toolbar.settings'),
-        () => run('settings'),
-        '',
-        false,
-        'settings',
-      )}{/if}
-    {@render row('profile', t('toolbar.profile'), () => run('profile'), '', false, 'profile')}
+    {#if has('settings')}{@render row('settings', t('toolbar.settings'), () => run('settings'), {
+        item: 'settings',
+      })}{/if}
+    {@render row('profile', t('toolbar.profile'), () => run('profile'), { item: 'profile' })}
   {/if}
 {/if}
 

@@ -1,4 +1,5 @@
 import type { MessageKey } from './locales/en.js';
+import { objectOf } from './untyped.js';
 
 export const SHORTCUTS = [
   { id: 'settings', label: 'menu.settings', accelerator: 'CmdOrCtrl+,' },
@@ -100,7 +101,7 @@ export function normalizeAccelerator(value: unknown): string | null {
 }
 
 export function sanitizeShortcuts(value: unknown): ShortcutOverrides {
-  const input = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  const input = objectOf(value);
   const result: ShortcutOverrides = {};
   for (const { id, accelerator } of SHORTCUTS) {
     const next = normalizeAccelerator(input[id]);

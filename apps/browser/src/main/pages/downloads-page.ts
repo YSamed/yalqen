@@ -4,15 +4,10 @@ import { DOWNLOADS_URL } from '../../shared/types.js';
 import type { ChangeFeed } from '../library/change-feed.js';
 import { downloadCommands, downloadStatus, isActive, type DownloadEntry } from '../library/downloads.js';
 import { escapeHtml, fillSlot } from './html.js';
-import { htmlResponse, notFound, scriptResponse } from './responses.js';
+import { htmlResponse, notFound, scriptResponse, type PageAssets } from './responses.js';
 
 const DOWNLOADS_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'";
 const DOWNLOADS_MARKER = '__YALQEN_DOWNLOADS_SLOT__';
-
-export interface DownloadsPageAssets {
-  template: string;
-  script: string;
-}
 
 export interface DownloadsPageSource {
   list: () => DownloadEntry[];
@@ -43,7 +38,7 @@ export function renderDownloads(entries: readonly DownloadEntry[]): string {
 
 export function serveDownloads(
   url: URL,
-  assets: DownloadsPageAssets,
+  assets: PageAssets,
   { list, changes }: DownloadsPageSource,
   signal?: AbortSignal,
 ): Response | Promise<Response> {

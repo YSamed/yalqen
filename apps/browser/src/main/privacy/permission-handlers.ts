@@ -1,4 +1,5 @@
-import { dialog, type BaseWindow, type MessageBoxOptions, type Session, type WebContents } from 'electron';
+import type { BaseWindow, Session, WebContents } from 'electron';
+import { showMessageBox } from '../app/message-box.js';
 import {
   permissionOrigin,
   permissionQuestion,
@@ -90,8 +91,7 @@ export function installPermissionHandlers({
   ): Promise<number> => {
     const answer = nativePrompts.then(async () => {
       if (!stillNeeded()) return -1;
-      const parent = parentOf(contents);
-      const options: MessageBoxOptions = {
+      const { response } = await showMessageBox(parentOf(contents), {
         type: 'question',
         message: permissionQuestion(new URL(origin).host, kinds),
         detail: t('permissionHandlers.detail'),
@@ -99,8 +99,7 @@ export function installPermissionHandlers({
         defaultId: 2,
         cancelId: 2,
         noLink: true,
-      };
-      const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+      });
       return response;
     });
     nativePrompts = answer.catch(() => {});
@@ -130,8 +129,7 @@ export function installPermissionHandlers({
   const systemAccess = async (contents: WebContents, kinds: readonly SitePermission[]): Promise<boolean> => {
     for (const device of mediaDevices(kinds)) {
       if (await requestSystemAccess(device)) continue;
-      const parent = parentOf(contents);
-      const options: MessageBoxOptions = {
+      const { response } = await showMessageBox(parentOf(contents), {
         type: 'warning',
         message: t(
           device === 'camera' ? 'permissionHandlers.systemCameraOff' : 'permissionHandlers.systemMicrophoneOff',
@@ -141,8 +139,7 @@ export function installPermissionHandlers({
         defaultId: 0,
         cancelId: 1,
         noLink: true,
-      };
-      const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+      });
       if (response === 0) openSystemSettings(device);
       return false;
     }

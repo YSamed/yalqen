@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { access, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, normalize } from 'node:path';
+import { objectOf } from '../../shared/untyped.js';
 
 export const USER_SCRIPT_PREFIX = 'yalqen-us-';
 const USER_SCRIPT_DIRECTORY = 'yalqen-user-scripts';
@@ -53,9 +54,6 @@ export interface ContentScriptRegistration {
   persistAcrossSessions: boolean;
 }
 
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-
 function strings(value: unknown, field: string, id: string): string[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || value.some((item) => typeof item !== 'string'))
@@ -64,7 +62,7 @@ function strings(value: unknown, field: string, id: string): string[] | undefine
 }
 
 function source(value: unknown, id: string): ScriptSource {
-  const { code, file } = record(value);
+  const { code, file } = objectOf(value);
   if ((typeof code === 'string') === (typeof file === 'string'))
     throw new Error(`Script with ID '${id}' must specify exactly one of 'code' or 'file' for each js source.`);
   if (typeof code === 'string') return { code };
@@ -74,7 +72,7 @@ function source(value: unknown, id: string): ScriptSource {
 }
 
 export function parseUserScript(raw: unknown, partial: boolean): UserScript {
-  const value = record(raw);
+  const value = objectOf(raw);
   const { id } = value;
   if (typeof id !== 'string' || id === '') throw new Error('A user script needs a non-empty id.');
   if (id.startsWith('_')) throw new Error(`Script with ID '${id}' must not start with '_'.`);

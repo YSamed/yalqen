@@ -60,8 +60,8 @@ export class WindowAgentActions {
   async signOutAgent(): Promise<boolean> {
     if ((this.owner.isPrivate && !this.owner.isDeveloper) || this.signingIn) return false;
     const chat = this.owner.agentChat;
-    const { provider, status } = chat.state();
-    if (['starting', 'thinking', 'approval'].includes(status)) return false;
+    const { provider } = chat.state();
+    if (chat.working) return false;
     const agent = AGENT_LABELS[provider];
     const { response } = await dialog.showMessageBox(this.owner.window, {
       type: 'question',
@@ -87,7 +87,7 @@ export class WindowAgentActions {
     if (this.owner.isPrivate && !this.owner.isDeveloper) return false;
     const tab =
       typeof tabId === 'string'
-        ? this.owner.state().tabs.find((entry) => entry.id === tabId && entry.agentObserved)
+        ? this.owner.tabs.state().tabs.find((entry) => entry.id === tabId && entry.agentObserved)
         : null;
     if (!tab?.agentEpisode) return false;
     this.owner.openAgentPanel();

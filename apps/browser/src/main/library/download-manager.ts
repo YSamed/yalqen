@@ -18,6 +18,7 @@ import { hostOf } from '../../shared/hosts.js';
 import { ChangeFeed } from './change-feed.js';
 import { uniquePath, type DownloadActions, type DownloadEntry, type DownloadStore } from './downloads.js';
 import { t } from '../../shared/i18n.js';
+import { showMessageBox } from '../app/message-box.js';
 
 const STATE_PUSH_MS = 250;
 const PAGE_PUSH_MS = 500;
@@ -322,9 +323,7 @@ export class DownloadManager {
         cancelId: 2,
         noLink: true,
       };
-      const { response } = parent
-        ? await this.dialogs.showMessageBox(parent, options)
-        : await this.dialogs.showMessageBox(options);
+      const { response } = await showMessageBox(parent, options, this.dialogs);
       if (response === 0) return savePath;
       return response === 1 ? this.choosePath(item, savePath, detail, parent) : null;
     });
@@ -359,9 +358,7 @@ export class DownloadManager {
         buttons: [t('downloadManager.saveAs'), t('downloadManager.cancel')],
         cancelId: 1,
       };
-      const { response } = parent
-        ? await this.dialogs.showMessageBox(parent, warning)
-        : await this.dialogs.showMessageBox(warning);
+      const { response } = await showMessageBox(parent, warning, this.dialogs);
       if (response !== 0) return null;
     }
     return null;

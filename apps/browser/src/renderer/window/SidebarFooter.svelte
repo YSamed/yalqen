@@ -230,8 +230,6 @@
     justify-content: center;
     width: 35px;
     padding: 0;
-  }
-  .tool-button {
     transition:
       translate var(--duration-base) var(--ease-out),
       scale var(--duration-base) var(--ease-out),
@@ -265,9 +263,5 @@
     flex: none;
     align-items: center;
     padding-top: 8px;
-  }
-
-  .spaces > :global(:not(.panel-toggle)) {
-    transition: opacity var(--duration-fast) ease-out;
   }
 </style>

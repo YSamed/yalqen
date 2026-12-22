@@ -7,7 +7,7 @@ const message = (id, role, parts) => ({
   id,
   role,
   parts,
-  context: null,
+  contexts: [],
   elements: [],
   episode: null,
   images: [],

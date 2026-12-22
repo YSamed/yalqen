@@ -4,6 +4,7 @@ import { app, powerSaveBlocker, webContents, type WebContents } from 'electron';
 import { roundMs, type Bench } from './bench.js';
 import { ERR_ABORTED } from '../pages/error-page.js';
 import type { YalqenWindow } from '../window/window.js';
+import { stringsOf } from '../../shared/untyped.js';
 
 const LOAD_TIMEOUT_MS = 30_000;
 const SETTLE_MS = 2_000;
@@ -51,7 +52,7 @@ export function benchPlanFromEnv(env: NodeJS.ProcessEnv): BenchPlan {
   } catch {}
   const idleMs = Number(env.YALQEN_BENCH_IDLE_MS);
   return {
-    urls: Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
+    urls: stringsOf(urls),
     commandBar: env.YALQEN_BENCH_COMMAND_BAR === '1',
     idleMs: Number.isFinite(idleMs) && idleMs > 0 ? idleMs : 0,
     quitWhenDone: Boolean(env.YALQEN_BENCH_SCENARIO),

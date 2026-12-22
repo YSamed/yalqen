@@ -1,11 +1,9 @@
 <script lang="ts">
-  import type { TabSnapshot } from '../../shared/types';
+  import type { TabSnapshot, UiAction } from '../../shared/types';
   import { t } from '../../shared/i18n';
   import IconButton from '../ui/IconButton.svelte';
 
-  let { tab }: { tab: TabSnapshot | null } = $props();
-
-  const send = window.yalqen.send;
+  let { tab, send = window.yalqen.send }: { tab: TabSnapshot | null; send?: (action: UiAction) => void } = $props();
 </script>
 
 <IconButton
@@ -24,22 +22,11 @@
   disabled={!tab?.canGoForward}
   onclick={() => send({ type: 'go-forward' })}
 />
-{#if tab?.loading}
-  <IconButton
-    size="lg"
-    variant="surface"
-    icon="close"
-    label={t('toolbar.stop')}
-    title={t('toolbar.stopTitle')}
-    onclick={() => send({ type: 'stop' })}
-  />
-{:else}
-  <IconButton
-    size="lg"
-    variant="surface"
-    icon="nav-reload"
-    label={t('toolbar.reload')}
-    title={t('toolbar.reloadTitle')}
-    onclick={() => send({ type: 'reload' })}
-  />
-{/if}
+<IconButton
+  size="lg"
+  variant="surface"
+  icon={tab?.loading ? 'close' : 'nav-reload'}
+  label={t(tab?.loading ? 'toolbar.stop' : 'toolbar.reload')}
+  title={t(tab?.loading ? 'toolbar.stopTitle' : 'toolbar.reloadTitle')}
+  onclick={() => send({ type: tab?.loading ? 'stop' : 'reload' })}
+/>

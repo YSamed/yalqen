@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { MenuItemConstructorOptions } from 'electron';
-import { menuTitle, type BookmarkStore } from './bookmarks.js';
+import type { BookmarkStore } from './bookmarks.js';
 import {
   importArcSidebar,
   importFirefoxBookmarks,
   parseChromiumBookmarks,
+  saveBookmarks,
   type BookmarkImportResult,
 } from './bookmark-import.js';
 import type { HistoryImportResult } from './history-import.js';
@@ -159,8 +159,7 @@ export async function importBookmarkFile(
   const parsed = text.trimStart().startsWith('<')
     ? await parseBookmarkHtml(text)
     : parseChromiumBookmarks(JSON.parse(text));
-  const added = store.importBookmarks(parsed.bookmarks, parsed.folders);
-  return { ...added, skipped: parsed.skipped + parsed.bookmarks.length - added.bookmarks };
+  return saveBookmarks(store, parsed);
 }
 
 export function parseFirefoxProfiles(ini: string, root: string): FirefoxProfile[] {
@@ -247,23 +246,6 @@ export async function importBrowser(
     });
   }
   return result;
-}
-
-export function historyImportMenu(
-  sources: readonly ImportSource[],
-  importFrom: (file?: string) => void,
-): MenuItemConstructorOptions & { submenu: MenuItemConstructorOptions[] } {
-  return {
-    label: t('browserImport.historyMenu'),
-    submenu: [
-      ...sources.map((source): MenuItemConstructorOptions => ({
-        label: menuTitle(source.label),
-        click: () => importFrom(source.file),
-      })),
-      ...(sources.length > 0 ? [{ type: 'separator' as const }] : []),
-      { label: t('browserImport.historyMenuFile'), click: () => importFrom() },
-    ],
-  };
 }
 
 export function importErrorMessage(

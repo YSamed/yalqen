@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import * as localPages from '../../../dist/main/pages/local-pages.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-local-pages-'));
+const root = tempFolder('local-pages');
 const write = (name, content) => {
   const file = path.join(root, name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -235,49 +235,37 @@ test('a suffix range returns the final bytes', async () => {
 
 test('open documents are remembered across restarts, private to the user', () => {
   localPages.clearLocalPages();
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-local-pages-store-'));
-  try {
-    localPages.initializeLocalPages(directory);
-    const address = localPages.openLocalPage(page);
-    const file = path.join(directory, 'local-pages.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.equal(saved.version, 2);
-    assert.ok(saved.entries.some((entry) => entry.token === tokenOf(address) && entry.file === page));
-    if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+  const directory = tempFolder('local-pages-store');
+  localPages.initializeLocalPages(directory);
+  const address = localPages.openLocalPage(page);
+  const file = path.join(directory, 'local-pages.json');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.version, 2);
+  assert.ok(saved.entries.some((entry) => entry.token === tokenOf(address) && entry.file === page));
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 });
 
 test('a private or developer document is not written to the store', () => {
   localPages.clearLocalPages();
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-local-pages-private-'));
-  try {
-    const secret = write('private/secret.html', '<!doctype html><p>secret</p>');
-    localPages.initializeLocalPages(directory);
-    localPages.openLocalPage(secret, false);
-    const saved = JSON.parse(fs.readFileSync(path.join(directory, 'local-pages.json'), 'utf8'));
-    assert.ok(saved.entries.every((entry) => entry.file !== secret));
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+  const directory = tempFolder('local-pages-private');
+  const secret = write('private/secret.html', '<!doctype html><p>secret</p>');
+  localPages.initializeLocalPages(directory);
+  localPages.openLocalPage(secret, false);
+  const saved = JSON.parse(fs.readFileSync(path.join(directory, 'local-pages.json'), 'utf8'));
+  assert.ok(saved.entries.every((entry) => entry.file !== secret));
 });
 
 test('clearing browsing data forgets opened documents', async () => {
   localPages.clearLocalPages();
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-local-pages-clear-'));
-  try {
-    localPages.initializeLocalPages(directory);
-    localPages.openLocalPage(page);
-    assert.equal(fs.existsSync(path.join(directory, 'local-pages.json')), true);
-    localPages.clearLocalPages();
-    assert.equal(fs.existsSync(path.join(directory, 'local-pages.json')), false);
-    const address = localPages.openLocalPage(page);
-    const response = await localPages.serveLocalRequest(address, docHeaders);
-    assert.equal(response.status, 200);
-  } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
+  const directory = tempFolder('local-pages-clear');
+  localPages.initializeLocalPages(directory);
+  localPages.openLocalPage(page);
+  assert.equal(fs.existsSync(path.join(directory, 'local-pages.json')), true);
+  localPages.clearLocalPages();
+  assert.equal(fs.existsSync(path.join(directory, 'local-pages.json')), false);
+  const address = localPages.openLocalPage(page);
+  const response = await localPages.serveLocalRequest(address, docHeaders);
+  assert.equal(response.status, 200);
 });
 
 test('the request gate lets a document redirect win over the threat verdict', () => {

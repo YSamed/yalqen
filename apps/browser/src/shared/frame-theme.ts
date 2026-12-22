@@ -1,3 +1,5 @@
+import { objectOf, stringsOf } from './untyped.js';
+
 type Rgb = readonly [number, number, number];
 type Scheme = 'light' | 'dark';
 
@@ -51,14 +53,11 @@ export function spaceFrameTheme(value: unknown): FrameTheme | undefined {
 }
 
 export function sanitizeFrameTheme(value: unknown, base: FrameTheme = DEFAULT_FRAME_THEME): FrameTheme {
-  const input = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-  const colors = Array.isArray(input.colors)
-    ? input.colors
-        .filter((color): color is string => typeof color === 'string')
-        .map((color) => color.toLowerCase())
-        .filter((color) => HEX_COLOR.test(color))
-        .slice(0, MAX_FRAME_COLORS)
-    : [];
+  const input = objectOf(value);
+  const colors = stringsOf(input.colors)
+    .map((color) => color.toLowerCase())
+    .filter((color) => HEX_COLOR.test(color))
+    .slice(0, MAX_FRAME_COLORS);
   return {
     colors: colors.length > 0 ? colors : base.colors,
     intensity: percent(input.intensity, base.intensity),

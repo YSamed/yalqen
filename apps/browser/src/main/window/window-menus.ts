@@ -1,8 +1,6 @@
 import type { MenuItemConstructorOptions, Session } from 'electron';
 import { t } from '../../shared/i18n.js';
-import type { ProfileKind, TabSnapshot } from '../../shared/types.js';
-import { bookmarksMenuTemplate, type BookmarkStore } from '../library/bookmarks.js';
-import { arcSidebarSources, chromiumProfiles, firefoxProfiles, historyImportMenu } from '../library/browser-import.js';
+import type { ProfileKind, SettingsValues, TabSnapshot } from '../../shared/types.js';
 import type { CertificateExceptions } from '../privacy/certificates.js';
 import { permissionOrigin, type PermissionStore } from '../privacy/permissions.js';
 import { sharedDomain, siteCookies } from '../privacy/site-data.js';
@@ -11,7 +9,6 @@ import { darkChoice, darkChoicePatch } from '../library/boosts.js';
 import { keepAwakePatch, keepsAwake } from '../tabs/keep-awake.js';
 import type { TabManager } from '../tabs/tabs.js';
 import type { SiteProtections } from '../privacy/site-protections.js';
-import type { SettingsValues } from '../../shared/types.js';
 
 interface TabMenuActions {
   togglePin(): void;
@@ -181,32 +178,6 @@ export function profileMenuTemplate(
     { type: 'separator' },
     { label: t('window.settings'), click: actions.openSettings },
   ];
-}
-
-interface LibraryMenuActions {
-  open(url: string): void;
-  showAll(): void;
-  importBookmarks(file?: string): void;
-  importHistory(file?: string): void;
-  exportBookmarks(): void;
-}
-
-export function libraryMenuTemplate(
-  bookmarks: BookmarkStore,
-  actions: LibraryMenuActions,
-): MenuItemConstructorOptions[] {
-  const firefox = firefoxProfiles();
-  const template = bookmarksMenuTemplate(
-    bookmarks.folders(),
-    bookmarks.bookmarks(),
-    { open: actions.open, showAll: actions.showAll, importFrom: actions.importBookmarks },
-    [...chromiumProfiles('Bookmarks'), ...arcSidebarSources(), ...firefox],
-  );
-  template.push(
-    { label: t('bookmarks.menuExport'), click: actions.exportBookmarks },
-    historyImportMenu([...chromiumProfiles('History'), ...firefox], actions.importHistory),
-  );
-  return template;
 }
 
 interface SiteInfoHost {

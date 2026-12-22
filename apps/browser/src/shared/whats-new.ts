@@ -1,7 +1,6 @@
 import type { MessageKey } from './i18n.js';
 
-export type WhatsNewArt =
-  'split' | 'sidebar' | 'profiles' | 'subtitles' | 'history' | 'translate' | 'proxy' | 'player' | 'update';
+export type WhatsNewArt = 'split' | 'subtitles' | 'translate' | 'proxy' | 'player' | 'update';
 
 interface WhatsNewItem {
   art: WhatsNewArt;

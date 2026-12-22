@@ -1,26 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import bookmarks from '../../../dist/main/library/bookmarks.js';
 import bookmarksPage from '../../../dist/main/pages/bookmarks-page.js';
 import suggestions from '../../../dist/main/address-bar/suggestions.js';
 import i18n from '../../../dist/shared/i18n.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 i18n.setLocale('tr');
 
-const { BookmarkStore, bookmarksMenuTemplate, canBookmark } = bookmarks;
+const { BookmarkStore, canBookmark, importMenu } = bookmarks;
 const { renderBookmarks } = bookmarksPage;
 
-function withDir(run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-bookmarks-'));
-  try {
-    run(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
+const withDir = (run) => run(tempFolder('bookmarks'));
 
 test('web pages and files can be bookmarked', () => {
   assert.equal(canBookmark('https://a.com/'), true);
@@ -197,52 +190,23 @@ test('damaged entries are dropped and missing folders are cleared', () => {
   });
 });
 
-test('the menu lists folders, then loose bookmarks', () => {
-  const opened = [];
-  const folders = [
-    { id: 'f', title: 'İş', createdAt: 1 },
-    { id: 'g', title: 'Boş klasör', createdAt: 2 },
-  ];
-  const list = [
-    { id: '1', title: 'A', url: 'https://a.com/', folderId: 'f', createdAt: 1 },
-    { id: '2', title: 'B'.repeat(80), url: 'https://b.com/', folderId: null, createdAt: 2 },
-  ];
-  const items = bookmarksMenuTemplate(folders, list, {
-    open: (url) => opened.push(url),
-    showAll: () => opened.push('all'),
-  });
-  assert.deepEqual(
-    items.map((item) => item.label ?? '-'),
-    ['İş', 'Boş klasör', `${'B'.repeat(59)}…`, '-', 'Tüm yer imleri', 'Yer imlerini içe aktar'],
-  );
-  assert.deepEqual(
-    items[1].submenu.map((item) => item.label),
-    ['Boş'],
-  );
-  items[0].submenu[0].click();
-  items[2].click();
-  items[4].click();
-  assert.deepEqual(opened, ['https://a.com/', 'https://b.com/', 'all']);
-  assert.equal(bookmarksMenuTemplate([], [], {})[0].label, 'Henüz yer imi yok');
-});
-
 test('the menu offers detected browsers and a file to import', () => {
   const imported = [];
   const importFrom = (file) => imported.push(file ?? 'choose');
-  const [, , , importMenu] = bookmarksMenuTemplate([], [], { importFrom }, [
-    { label: 'Chrome — Kişi 1', file: '/chrome/Default/Bookmarks' },
-  ]);
-  assert.deepEqual(
-    importMenu.submenu.map((item) => item.label ?? '-'),
-    ['Chrome — Kişi 1', '-', 'HTML veya tarayıcı yer imi dosyası seç…'],
+  const { submenu } = importMenu(
+    'bookmarks',
+    [{ label: `Chrome — ${'K'.repeat(80)}`, file: '/chrome/Default/Bookmarks' }],
+    importFrom,
   );
-  importMenu.submenu[0].click();
-  importMenu.submenu[2].click();
+  assert.deepEqual(
+    submenu.map((item) => item.label ?? '-'),
+    [`Chrome — ${'K'.repeat(50)}…`, '-', 'HTML veya tarayıcı yer imi dosyası seç…'],
+  );
+  submenu[0].click();
+  submenu[2].click();
   assert.deepEqual(imported, ['/chrome/Default/Bookmarks', 'choose']);
   assert.deepEqual(
-    bookmarksMenuTemplate([], [], { importFrom })
-      .at(-1)
-      .submenu.map((item) => item.label),
+    importMenu('bookmarks', [], importFrom).submenu.map((item) => item.label),
     ['HTML veya tarayıcı yer imi dosyası seç…'],
   );
 });
@@ -259,19 +223,6 @@ test('folder grouping preserves folder, bookmark, and loose entry order', () => 
     { id: '4', title: 'A second', url: 'https://a2.example/', folderId: 'a', createdAt: 4 },
     { id: '5', title: 'Loose second', url: 'https://loose2.example/', folderId: null, createdAt: 5 },
   ];
-  const menu = bookmarksMenuTemplate(folders, list, { open() {}, showAll() {} });
-  assert.deepEqual(
-    menu.slice(0, 4).map(({ label }) => label),
-    ['Folder B', 'Folder A', 'Loose first', 'Loose second'],
-  );
-  assert.deepEqual(
-    menu[0].submenu.map(({ label }) => label),
-    ['B first'],
-  );
-  assert.deepEqual(
-    menu[1].submenu.map(({ label }) => label),
-    ['A first', 'A second'],
-  );
   const html = renderBookmarks(folders, list, '');
   const positions = [
     '<h2>Folder B</h2>',

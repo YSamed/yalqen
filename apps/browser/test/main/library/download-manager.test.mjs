@@ -290,6 +290,7 @@ test('a name hook renames the file before the download prompt', async (t) => {
   assert.equal(entry.id, asked[0].id);
   assert.equal(entry.filename, 'renamed.pdf');
   assert.equal(f.start().savePath, path.join(downloads, 'report.pdf'));
+  answer(null); // Otherwise the time limit of this second question keeps the test file running for 5 s.
 });
 
 test('a name hook that never answers falls back to the original name', async (t) => {

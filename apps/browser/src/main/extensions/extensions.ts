@@ -104,7 +104,7 @@ export function extensionsMenuTemplate(
   handlers: ExtensionsMenuHandlers,
 ): MenuItemConstructorOptions[] {
   const items = [...actions]
-    .sort((a, b) => a.title.localeCompare(b.title, 'tr'))
+    .sort((a, b) => a.title.localeCompare(b.title))
     .flatMap((action): MenuItemConstructorOptions[] => [
       {
         label: action.badge ? `${action.title} (${action.badge})` : action.title,
@@ -226,7 +226,7 @@ export class ExtensionManager {
         icon: this.icon(entry.path, manifest, LIST_ICON_SIZE)?.toDataURL() ?? null,
         hasOptions: extension !== null && optionsPage(manifest) !== null,
         fromStore: this.isStorePath(entry.path),
-        updating: this.installing.has(path.basename(entry.path)) || this.changingAccess.has(entry.path),
+        updating: this.busy(entry.path),
         updateError: this.updateErrors.get(entry.path) ?? null,
         access: this.accessFor(entry.path),
         sessionSites: [...(this.sessionSites.get(entry.path) ?? [])].sort(),
@@ -249,7 +249,7 @@ export class ExtensionManager {
     if (this.changingAccess.has(directory)) return t('extensions.accessBusy');
     this.unload(directory);
     const error = await this.load(directory);
-    const saved = this.entries.find((entry) => entry.path === directory);
+    const saved = this.entryAt(directory);
     if (error && !saved) {
       this.errors.delete(directory);
       return error;
@@ -326,12 +326,7 @@ export class ExtensionManager {
   }
 
   remove(directory: string): void {
-    if (
-      this.changingAccess.has(directory) ||
-      this.installing.has(path.basename(directory)) ||
-      !this.entries.some((entry) => entry.path === directory)
-    )
-      return;
+    if (this.busy(directory) || !this.hasEntry(directory)) return;
     const id = this.ids.get(directory);
     this.unload(directory);
     if (id) this.updateOptions.removed?.(id);
@@ -345,14 +340,8 @@ export class ExtensionManager {
   }
 
   async setEnabled(directory: string, enabled: boolean): Promise<void> {
-    const entry = this.entries.find((item) => item.path === directory);
-    if (
-      !entry ||
-      entry.enabled === enabled ||
-      this.changingAccess.has(directory) ||
-      this.installing.has(path.basename(directory))
-    )
-      return;
+    const entry = this.entryAt(directory);
+    if (!entry || entry.enabled === enabled || this.busy(directory)) return;
     entry.enabled = enabled;
     if (enabled) {
       await this.load(directory);
@@ -364,15 +353,20 @@ export class ExtensionManager {
   }
 
   accessFor(directory: string): ExtensionSiteAccess {
-    const access = this.entries.find((entry) => entry.path === directory)?.access ?? {
-      mode: 'all' as const,
-      sites: [],
-    };
+    const access = this.entryAt(directory)?.access ?? { mode: 'all' as const, sites: [] };
     return { mode: access.mode, sites: [...access.sites] };
   }
 
   hasEntry(directory: string): boolean {
-    return this.entries.some((entry) => entry.path === directory);
+    return this.entryAt(directory) !== undefined;
+  }
+
+  private entryAt(directory: string): SavedExtension | undefined {
+    return this.entries.find((entry) => entry.path === directory);
+  }
+
+  private busy(directory: string): boolean {
+    return this.installing.has(path.basename(directory)) || this.changingAccess.has(directory);
   }
 
   accessWillChange(directory: string, access: ExtensionSiteAccess): boolean {
@@ -402,10 +396,9 @@ export class ExtensionManager {
   }
 
   private async changeAccess(directory: string, change: (entry: SavedExtension) => void): Promise<string | null> {
-    const entry = this.entries.find((item) => item.path === directory);
+    const entry = this.entryAt(directory);
     if (!entry) return t('extensions.accessInvalid');
-    if (this.changingAccess.has(directory) || this.installing.has(path.basename(directory)))
-      return t('extensions.accessBusy');
+    if (this.busy(directory)) return t('extensions.accessBusy');
     this.changingAccess.add(directory);
     this.onChange();
     try {
@@ -466,7 +459,7 @@ export class ExtensionManager {
     for (const entry of [...this.entries]) {
       if (this.stopped) break;
       const id = path.basename(entry.path);
-      if (!this.isStorePath(entry.path) || this.installing.has(id) || this.changingAccess.has(entry.path)) continue;
+      if (!this.isStorePath(entry.path) || this.busy(entry.path)) continue;
       this.installing.add(id);
       this.updateErrors.delete(entry.path);
       this.onChange();
@@ -647,9 +640,7 @@ export class ExtensionManager {
       if (path.dirname(directory) === fs.realpathSync(this.storeRoot)) {
         fs.rmSync(directory, { recursive: true, force: true });
       }
-    } catch {
-      return;
-    }
+    } catch {}
   }
 
   private unload(directory: string): void {

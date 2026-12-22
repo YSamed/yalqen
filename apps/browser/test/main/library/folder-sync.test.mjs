@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import sync from '../../../dist/main/library/folder-sync.js';
 import workspaces from '../../../dist/main/library/workspaces.js';
 import tabs from '../../../dist/main/tabs/tabs.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-sync-'));
+const temp = () => tempFolder('sync');
 const space = (id, name, savedAt = 1) => ({ id, name, icon: null, isolated: false, savedAt });
 const pin = (url, group = null, title = url) => ({ url, title, group });
 const state = (spaces = [], pins = {}, settings = { theme: 'dark' }) => ({ settings, spaces, pins });

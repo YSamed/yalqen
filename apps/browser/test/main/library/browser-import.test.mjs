@@ -8,16 +8,16 @@ import bookmarks from '../../../dist/main/library/bookmarks.js';
 import browserImport from '../../../dist/main/library/browser-import.js';
 import historyModule from '../../../dist/main/library/history.js';
 import i18n from '../../../dist/shared/i18n.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 i18n.setLocale('tr');
 
-const { BookmarkStore } = bookmarks;
+const { BookmarkStore, importMenu } = bookmarks;
 const {
   chromiumProfiles,
   firefoxProfiles,
   firefoxTimeToUnixMs,
   MAX_IMPORTED_VISITS,
-  historyImportMenu,
   importableBrowsers,
   importBrowser,
   importBookmarkFile,
@@ -57,12 +57,10 @@ const chromium = (bar = [], other = [], synced = []) => ({
 });
 
 async function withDir(run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-import-'));
   try {
-    await run(dir);
+    await run(tempFolder('import'));
   } finally {
     for (const store of openStores.splice(0)) store.close();
-    await fs.promises.rm(dir, { recursive: true, force: true, retryDelay: 250, maxRetries: 20 });
   }
 }
 
@@ -440,7 +438,7 @@ test('files that are not Chromium history are rejected with a clear message', as
 
 test('the history import menu offers detected browsers and a file', () => {
   const imported = [];
-  const menu = historyImportMenu([{ label: 'Brave — Kişisel', file: '/brave/Default/History' }], (file) =>
+  const menu = importMenu('history', [{ label: 'Brave — Kişisel', file: '/brave/Default/History' }], (file) =>
     imported.push(file ?? 'choose'),
   );
   assert.equal(menu.label, 'Geçmişi içe aktar');
@@ -452,7 +450,7 @@ test('the history import menu offers detected browsers and a file', () => {
   menu.submenu[2].click();
   assert.deepEqual(imported, ['/brave/Default/History', 'choose']);
   assert.deepEqual(
-    historyImportMenu([], () => {}).submenu.map((item) => item.label),
+    importMenu('history', [], () => {}).submenu.map((item) => item.label),
     ['History dosyası seç…'],
   );
 });

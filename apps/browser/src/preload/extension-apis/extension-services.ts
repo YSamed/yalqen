@@ -1,19 +1,19 @@
-import type { ApiContext, Callback, Listener } from './context.js';
+import type { ApiContext, Listener } from './context.js';
 import type { installTabs } from './tabs.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export function installExtensionServices(
-  { api, chromeApi, tabs, runtime, permissions, settle, lastArgument, event, define }: ApiContext,
+  { api, chromeApi, tabs, runtime, manifest, permissions, relay, emitter, event, define }: ApiContext,
   { tabUpdated, tabRemoved, tabCall }: ReturnType<typeof installTabs>,
 ): void {
   if (!chromeApi.cookies && permissions.includes('cookies')) {
-    const call = (method: string) => (details: unknown, callback: Callback) =>
-      settle(api.cookies(method, details ?? {}), callback);
+    const call = (method: string) => relay(([details]) => api.cookies(method, details ?? {}));
     define(chromeApi, 'cookies', {
       get: call('get'),
       getAll: call('getAll'),
       set: call('set'),
       remove: call('remove'),
-      getAllCookieStores: (callback: Callback) => settle(api.cookies('getAllCookieStores', {}), callback),
+      getAllCookieStores: call('getAllCookieStores'),
       onChanged: event('cookies.onChanged'),
     });
   }
@@ -21,9 +21,7 @@ export function installExtensionServices(
   if (!chromeApi.identity && permissions.includes('identity')) {
     const redirectUrl = (path = '') => `https://${runtime.id}.chromiumapp.org/${String(path).replace(/^\//, '')}`;
     const webAuthFlow = (details: unknown): Promise<string> => {
-      const { url, interactive, abortOnLoadForNonInteractive, timeoutMsForNonInteractive } = (
-        typeof details === 'object' && details !== null ? details : {}
-      ) as Record<string, unknown>;
+      const { url, interactive, abortOnLoadForNonInteractive, timeoutMsForNonInteractive } = objectOf(details);
       if (typeof url !== 'string') return Promise.reject(new Error('Authorization url is required'));
       if (interactive !== true)
         return api.silentWebAuthFlow({ url, abortOnLoadForNonInteractive, timeoutMsForNonInteractive });
@@ -54,21 +52,21 @@ export function installExtensionServices(
     };
     define(chromeApi, 'identity', {
       getRedirectURL: redirectUrl,
-      launchWebAuthFlow: (details: unknown, callback: Callback) => settle(webAuthFlow(details), callback),
-      getAuthToken: (...args: unknown[]) =>
-        settle(
-          Promise.reject(new Error('getAuthToken needs a Chrome Google account; use launchWebAuthFlow')),
-          lastArgument(args),
-        ),
+      launchWebAuthFlow: relay(([details]) => webAuthFlow(details)),
+      getAuthToken: relay(async () => {
+        throw new Error('getAuthToken needs a Chrome Google account; use launchWebAuthFlow');
+      }),
     });
   }
 
   if (!chromeApi.commands) {
-    const commands = Object.entries(runtime.getManifest().commands ?? {}).map(
-      ([name, { description = '', suggested_key }]) => ({ name, description, shortcut: api.shortcut(suggested_key) }),
-    );
+    const commands = Object.entries(manifest.commands ?? {}).map(([name, { description = '', suggested_key }]) => ({
+      name,
+      description,
+      shortcut: api.shortcut(suggested_key),
+    }));
     define(chromeApi, 'commands', {
-      getAll: (callback: Callback) => settle(Promise.resolve(commands), callback),
+      getAll: relay(async () => commands),
       onCommand: event('commands.onCommand'),
     });
   }
@@ -95,29 +93,15 @@ export function installExtensionServices(
     });
   }
 
-  const omniboxKeyword = (runtime.getManifest() as { omnibox?: { keyword?: unknown } }).omnibox?.keyword;
-  if (!chromeApi.omnibox && typeof omniboxKeyword === 'string') {
-    const changed = new Set<Listener>();
-    api.subscribe('omnibox.onInputChanged', (text, requestId) => {
-      const suggest = (results: unknown) => void api.omnibox('suggest', [requestId, results]).catch(() => {});
-      for (const listener of [...changed]) {
-        try {
-          listener(text, suggest);
-        } catch (error) {
-          console.error(error);
-        }
-      }
-    });
+  if (!chromeApi.omnibox && typeof manifest.omnibox?.keyword === 'string') {
+    const changed = emitter();
+    api.subscribe('omnibox.onInputChanged', (text, requestId) =>
+      changed.fire(text, (results: unknown) => void api.omnibox('suggest', [requestId, results]).catch(() => {})),
+    );
     define(chromeApi, 'omnibox', {
-      setDefaultSuggestion: (suggestion: unknown, callback: Callback) =>
-        settle(api.omnibox('setDefaultSuggestion', [suggestion]), callback),
+      setDefaultSuggestion: relay((args) => api.omnibox('setDefaultSuggestion', args)),
       onInputStarted: event('omnibox.onInputStarted'),
-      onInputChanged: {
-        addListener: (listener: Listener) => void changed.add(listener),
-        removeListener: (listener: Listener) => void changed.delete(listener),
-        hasListener: (listener: Listener) => changed.has(listener),
-        hasListeners: () => changed.size > 0,
-      },
+      onInputChanged: changed.event,
       onInputEntered: event('omnibox.onInputEntered'),
       onInputCancelled: event('omnibox.onInputCancelled'),
       onDeleteSuggestion: event(),
@@ -132,16 +116,7 @@ export function installExtensionServices(
 
   // Electron's own chrome.debugger is missing or refuses every target, so it is replaced.
   if (permissions.includes('debugger')) {
-    const call =
-      (method: string) =>
-      (...args: unknown[]) =>
-        settle(
-          api.debuggerCall(
-            method,
-            args.filter((arg) => typeof arg !== 'function'),
-          ),
-          lastArgument(args),
-        );
+    const call = (method: string) => relay((args) => api.debuggerCall(method, args));
     define(chromeApi, 'debugger', {
       attach: call('attach'),
       detach: call('detach'),

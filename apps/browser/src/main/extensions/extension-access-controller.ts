@@ -1,5 +1,6 @@
-import { dialog, type BaseWindow, type WebContents } from 'electron';
+import type { BaseWindow, dialog, WebContents } from 'electron';
 import { t } from '../../shared/i18n.js';
+import { showMessageBox } from '../app/message-box.js';
 import { extensionSite, parseExtensionAccess } from '../../shared/extension-sites.js';
 import type { ExtensionManager } from './extensions.js';
 import type { AskMessage } from '../window/site-prompts.js';
@@ -69,7 +70,6 @@ export class ExtensionAccessController {
         cancelId: 1,
         noLink: true,
       };
-      const dialogs = this.host.dialogs ?? dialog;
       const asked = this.host.askMessage?.(
         this.host.contentsOf?.(parent),
         { ...options, defaultId: 0 },
@@ -81,11 +81,7 @@ export class ExtensionAccessController {
           userStarted: true,
         },
       );
-      const result = asked
-        ? { response: await asked }
-        : parent
-          ? await dialogs.showMessageBox(parent, options)
-          : await dialogs.showMessageBox(options);
+      const result = asked ? { response: await asked } : await showMessageBox(parent, options, this.host.dialogs);
       if (result.response !== 0 || !current()) return t('extensions.accessCancelled');
       const pages = this.host.pages();
       const approved: ApprovedExtensionReload[] = [];

@@ -35,9 +35,9 @@ test('the provider is chosen per tab', (t) => {
   const { project } = fixture(t);
   project.focusTab('tab-1');
   assert.equal(project.selectProvider('codex'), true);
-  assert.equal(project.providerId, 'codex');
+  assert.equal(project.chat.state().provider, 'codex');
   project.focusTab('tab-2');
-  assert.equal(project.providerId, 'claude');
+  assert.equal(project.chat.state().provider, 'claude');
 });
 
 test('a tab the agent opens shares the conversation it was opened from', (t) => {
@@ -88,9 +88,8 @@ test('only the shown conversation streams to the panel', (t) => {
 
 let chats = 0;
 function working(chat, status = 'thinking') {
-  const state = chat.state();
-  const id = state.id ?? `chat-${++chats}`;
-  chat.state = () => ({ ...state, id, status });
+  const id = chat.state().id ?? `chat-${++chats}`;
+  chat.view = { ...chat.view, id, status };
   return id;
 }
 
@@ -109,11 +108,13 @@ test('a new chat sets a working one aside, and it keeps streaming only once show
     [[id, 'thinking']],
   );
   updates.length = 0;
-  first.reset(first.state().id);
+  first.publish();
   assert.equal(updates.length, 0);
   assert.equal(project.showBackgroundChat(id), true);
   assert.equal(project.chat, first);
   assert.deepEqual(project.backgroundChats(), []);
+  first.publish();
+  assert.equal(updates.length, 1);
 });
 
 test('only finished background chats can be dismissed', (t) => {
@@ -142,8 +143,7 @@ test('a background chat moves into a new tab of its own', (t) => {
 });
 
 function withMessages(chat) {
-  const snapshot = chat.snapshot();
-  chat.snapshot = () => ({ ...snapshot, messages: [{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }] });
+  chat.transcript.messages.push({ role: 'user', parts: [{ type: 'text', text: 'Hi' }] });
 }
 
 test('finished chats with messages are kept, and a full list makes room by dropping the oldest finished one', (t) => {
@@ -160,6 +160,7 @@ test('finished chats with messages are kept, and a full list makes room by dropp
   withMessages(sixth);
   working(sixth, 'ready');
   assert.equal(project.setAsideChat(), true);
+  assert.equal(project.backgroundChats().at(-1).title, 'Hi');
   const ids = project.backgroundChats().map((chat) => chat.id);
   assert.equal(ids.length, 5);
   assert.ok(ids.includes(kept[0]), 'the working chat stays');

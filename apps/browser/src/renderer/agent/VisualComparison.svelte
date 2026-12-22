@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../../shared/i18n';
-  import { isDevelopmentHost } from '../../shared/hosts';
   import type { TabSnapshot } from '../../shared/types';
   import type {
     VisualComparisonApi,
@@ -13,6 +12,7 @@
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
+  import { isLocalPage } from './local-page';
 
   let {
     activeTab,
@@ -39,29 +39,12 @@
   let destroyed = false;
   const sliderId = $props.id();
   const ready = $derived(!loading && !pending);
-  const captureAllowed = $derived(
-    Boolean(
-      activeTab &&
-      activeTab.agentObserved &&
-      (!activeTab.isPrivate || developer) &&
-      !activeTab.loading &&
-      localPage(activeTab.url),
-    ),
-  );
+  const captureAllowed = $derived(isLocalPage(activeTab, developer));
   const baselineMatches = $derived.by(() =>
     Boolean(
       comparison && activeTab && activeTab.id === comparison.before.tabId && activeTab.url === comparison.before.url,
     ),
   );
-
-  function localPage(url: string): boolean {
-    try {
-      const parsed = new URL(url);
-      return ['http:', 'https:'].includes(parsed.protocol) && isDevelopmentHost(parsed.hostname);
-    } catch {
-      return false;
-    }
-  }
 
   function errorText(value: unknown): string {
     const code = String(value).match(/visual-comparison:([\w-]+)/)?.[1];

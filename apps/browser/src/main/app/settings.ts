@@ -1,18 +1,16 @@
 import path from 'node:path';
-import type {
-  InterfaceLanguage,
-  PromptPermission,
-  SecureDnsSetting,
-  SettingsValues,
-  ThemeSource,
-} from '../../shared/types.js';
-import type { AgentActionPolicy } from '../../shared/agent.js';
 import {
   DEFAULT_SIDEBAR_FOOTER_ITEMS,
+  DEFAULT_ZOOM_FACTORS,
   HISTORY_MONTHS,
   sanitizeSidebarFooterItems,
-  DEFAULT_ZOOM_FACTORS,
+  type InterfaceLanguage,
+  type PromptPermission,
+  type SecureDnsSetting,
+  type SettingsValues,
+  type ThemeSource,
 } from '../../shared/types.js';
+import type { AgentActionPolicy } from '../../shared/agent.js';
 import { sanitizeStartupUrls } from '../../shared/startup-pages.js';
 import { sanitizeSpaceRules } from '../../shared/space-rules.js';
 import { sanitizeSidebarWidgets } from '../../shared/sidebar-widgets.js';
@@ -27,6 +25,7 @@ import { sanitizeProtectionExceptions } from '../privacy/site-protections.js';
 import { sanitizeShortcuts } from '../../shared/shortcuts.js';
 import { sanitizePrivacyOverrides } from '../../shared/privacy-services.js';
 import { DEFAULT_PROXY, sanitizeProxy } from '../../shared/proxy.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export interface Settings extends SettingsValues {
   version: 2;
@@ -103,19 +102,25 @@ const DEFAULTS: Settings = {
   shortcuts: {},
 };
 
-const ENGINE_IDS = new Set<string>([...SEARCH_ENGINES.map((engine) => engine.id), 'custom']);
-const THEMES = new Set<string>(['system', 'light', 'dark'] satisfies ThemeSource[]);
-const SECURE_DNS = new Set<string>(['off', 'automatic', 'cloudflare', 'google', 'quad9'] satisfies SecureDnsSetting[]);
-const STARTUP_BEHAVIORS = new Set<string>(['restore', 'new-tab', 'pages'] satisfies Settings['startupBehavior'][]);
+type Toggle = { [Key in keyof Settings]: Settings[Key] extends boolean ? Key : never }[keyof Settings];
+
+const TOGGLES = (Object.keys(DEFAULTS) as (keyof Settings)[]).filter(
+  (key): key is Toggle => typeof DEFAULTS[key] === 'boolean',
+);
+const ENGINE_IDS = new Set<unknown>([...SEARCH_ENGINES.map((engine) => engine.id), 'custom']);
+const THEMES = new Set<unknown>(['system', 'light', 'dark'] satisfies ThemeSource[]);
+const SECURE_DNS = new Set<unknown>(['off', 'automatic', 'cloudflare', 'google', 'quad9'] satisfies SecureDnsSetting[]);
+const STARTUP_BEHAVIORS = new Set<unknown>(['restore', 'new-tab', 'pages'] satisfies Settings['startupBehavior'][]);
+const LANGUAGES = new Set<unknown>(['system', 'tr', 'en', 'zh', 'pt'] satisfies InterfaceLanguage[]);
+const AGENT_ACTIONS = new Set<unknown>(['off', 'ask', 'allow'] satisfies AgentActionPolicy[]);
+const ZOOM_FACTORS = new Set<unknown>(DEFAULT_ZOOM_FACTORS);
+const KEPT_MONTHS = new Set<unknown>(HISTORY_MONTHS);
 
 const PROMPT_PERMISSIONS: readonly PromptPermission[] = ['camera', 'microphone', 'geolocation', 'notifications', 'drm'];
 
-function sanitizeBlockedPermissions(value: unknown, fallback: PromptPermission[]): PromptPermission[] {
-  if (!Array.isArray(value)) return fallback;
+function sanitizeBlockedPermissions(value: unknown[]): PromptPermission[] {
   return PROMPT_PERMISSIONS.filter((kind) => value.includes(kind));
 }
-
-const AGENT_ACTIONS = new Set<string>(['off', 'ask', 'allow'] satisfies AgentActionPolicy[]);
 
 const MAX_DISPLAY_NAME = 40;
 
@@ -127,192 +132,60 @@ function sanitizeDisplayName(value: string): string {
 }
 
 export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Settings {
-  const input = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
-  const {
-    searchEngine,
-    customSearchTemplate,
-    theme,
-    darkSites,
-    frameTheme,
-    startupBehavior,
-    startupUrls,
-    spaceRules,
-    panelCollapsed,
-    panelOpensOnHover,
-    addressInSidebar,
-    sidebarHoverOpen,
-    pinnedTabsStayHome,
-    linkPeek,
-    tabModes,
-    autoDeveloperMode,
-    bookmarksPanel,
-    touchIdPasskeys,
-    sidebarWidgets,
-    sidebarFooterItems,
-    discardAfterMinutes,
-    autoArchiveHours,
-    historyMonths,
-    adBlocking,
-    threatProtection,
-    adBlockExceptions,
-    thirdPartyCookieExceptions,
-    darkSitesAlways,
-    darkSitesNever,
-    keepAwakeSites,
-    httpsOnly,
-    stripTrackingOnCopy,
-    blockThirdPartyCookies,
-    savePasswords,
-    autofillAddresses,
-    autofillCards,
-    privacyOverrides,
-    clearOnExit,
-    blockedPermissionRequests,
-    secureDns,
-    proxy,
-    defaultZoom,
-    interfaceLanguage,
-    pageTranslation,
-    miniWindow,
-    sameTabsEveryWindow,
-    pictureInPicture,
-    autoUpdate,
-    autoUpdateExtensions,
-    confirmQuit,
-    askBeforeDownload,
-    screenshotsInDownloads,
-    askDownloadLocation,
-    downloadDirectory,
-    syncFolder,
-    displayName,
-    accentColor,
-    dismissedUpdate,
-    defaultBrowserPromptDismissed,
-    agentBridge,
-    agentOrigins,
-    agentActions,
-    agentTracing,
-    agentTerminal,
-    agentFloating,
-    recentTabCycling,
-    pageSwipe,
-    shortcuts,
-  } = input;
+  const input = objectOf(data);
+  const toggles = Object.fromEntries(
+    TOGGLES.map((key) => [key, typeof input[key] === 'boolean' ? input[key] : base[key]]),
+  ) as Pick<Settings, Toggle>;
+  const oneOf = <Key extends keyof Settings>(key: Key, known: ReadonlySet<unknown>): Settings[Key] =>
+    known.has(input[key]) ? (input[key] as Settings[Key]) : base[key];
+  const listOf = <Key extends keyof Settings>(key: Key, sanitize: (list: unknown[]) => Settings[Key]): Settings[Key] =>
+    Array.isArray(input[key]) ? sanitize(input[key]) : base[key];
+  const folder = (key: 'downloadDirectory' | 'syncFolder'): string | null => {
+    const value = input[key];
+    if (value === null) return null;
+    return typeof value === 'string' && path.isAbsolute(value) && !value.includes('\0') ? value : base[key];
+  };
+  const { customSearchTemplate, discardAfterMinutes, autoArchiveHours, displayName, accentColor, dismissedUpdate } =
+    input;
   return {
     version: 2,
-    searchEngine:
-      typeof searchEngine === 'string' && ENGINE_IDS.has(searchEngine)
-        ? (searchEngine as Settings['searchEngine'])
-        : base.searchEngine,
+    ...toggles,
+    // Older versions saved askDownloadLocation, and it keeps prompting for whoever had it on.
+    askBeforeDownload: toggles.askBeforeDownload || input.askDownloadLocation === true,
+    searchEngine: oneOf('searchEngine', ENGINE_IDS),
     customSearchTemplate:
       customSearchTemplate === null || typeof customSearchTemplate === 'string'
         ? customSearchTemplate?.trim() || null
         : base.customSearchTemplate,
-    theme: typeof theme === 'string' && THEMES.has(theme) ? (theme as ThemeSource) : base.theme,
-    darkSites: typeof darkSites === 'boolean' ? darkSites : base.darkSites,
-    frameTheme: sanitizeFrameTheme(frameTheme, base.frameTheme),
-    startupBehavior:
-      typeof startupBehavior === 'string' && STARTUP_BEHAVIORS.has(startupBehavior)
-        ? (startupBehavior as Settings['startupBehavior'])
-        : base.startupBehavior,
-    startupUrls: Array.isArray(startupUrls) ? sanitizeStartupUrls(startupUrls) : base.startupUrls,
-    spaceRules: Array.isArray(spaceRules) ? sanitizeSpaceRules(spaceRules) : base.spaceRules,
-    panelCollapsed: typeof panelCollapsed === 'boolean' ? panelCollapsed : base.panelCollapsed,
-    panelOpensOnHover: typeof panelOpensOnHover === 'boolean' ? panelOpensOnHover : base.panelOpensOnHover,
-    addressInSidebar: typeof addressInSidebar === 'boolean' ? addressInSidebar : base.addressInSidebar,
-    sidebarHoverOpen: typeof sidebarHoverOpen === 'boolean' ? sidebarHoverOpen : base.sidebarHoverOpen,
-    pinnedTabsStayHome: typeof pinnedTabsStayHome === 'boolean' ? pinnedTabsStayHome : base.pinnedTabsStayHome,
-    linkPeek: typeof linkPeek === 'boolean' ? linkPeek : base.linkPeek,
-    tabModes: typeof tabModes === 'boolean' ? tabModes : base.tabModes,
-    autoDeveloperMode: typeof autoDeveloperMode === 'boolean' ? autoDeveloperMode : base.autoDeveloperMode,
-    bookmarksPanel: typeof bookmarksPanel === 'boolean' ? bookmarksPanel : base.bookmarksPanel,
-    touchIdPasskeys: typeof touchIdPasskeys === 'boolean' ? touchIdPasskeys : base.touchIdPasskeys,
-    sidebarWidgets: sanitizeSidebarWidgets(sidebarWidgets, base.sidebarWidgets),
-    sidebarFooterItems: sanitizeSidebarFooterItems(sidebarFooterItems, base.sidebarFooterItems),
+    theme: oneOf('theme', THEMES),
+    frameTheme: sanitizeFrameTheme(input.frameTheme, base.frameTheme),
+    startupBehavior: oneOf('startupBehavior', STARTUP_BEHAVIORS),
+    startupUrls: listOf('startupUrls', sanitizeStartupUrls),
+    spaceRules: listOf('spaceRules', sanitizeSpaceRules),
+    sidebarWidgets: sanitizeSidebarWidgets(input.sidebarWidgets, base.sidebarWidgets),
+    sidebarFooterItems: sanitizeSidebarFooterItems(input.sidebarFooterItems, base.sidebarFooterItems),
     discardAfterMinutes: isDiscardAfterMinutes(discardAfterMinutes) ? discardAfterMinutes : base.discardAfterMinutes,
     autoArchiveHours: isAutoArchiveHours(autoArchiveHours) ? autoArchiveHours : base.autoArchiveHours,
-    historyMonths: (HISTORY_MONTHS as readonly unknown[]).includes(historyMonths)
-      ? (historyMonths as number)
-      : base.historyMonths,
-    adBlocking: typeof adBlocking === 'boolean' ? adBlocking : base.adBlocking,
-    threatProtection: typeof threatProtection === 'boolean' ? threatProtection : base.threatProtection,
-    adBlockExceptions: Array.isArray(adBlockExceptions)
-      ? sanitizeProtectionExceptions(adBlockExceptions)
-      : base.adBlockExceptions,
-    thirdPartyCookieExceptions: Array.isArray(thirdPartyCookieExceptions)
-      ? sanitizeProtectionExceptions(thirdPartyCookieExceptions)
-      : base.thirdPartyCookieExceptions,
-    darkSitesAlways: Array.isArray(darkSitesAlways)
-      ? sanitizeProtectionExceptions(darkSitesAlways)
-      : base.darkSitesAlways,
-    darkSitesNever: Array.isArray(darkSitesNever) ? sanitizeProtectionExceptions(darkSitesNever) : base.darkSitesNever,
-    keepAwakeSites: Array.isArray(keepAwakeSites) ? sanitizeProtectionExceptions(keepAwakeSites) : base.keepAwakeSites,
-    httpsOnly: typeof httpsOnly === 'boolean' ? httpsOnly : base.httpsOnly,
-    stripTrackingOnCopy: typeof stripTrackingOnCopy === 'boolean' ? stripTrackingOnCopy : base.stripTrackingOnCopy,
-    blockThirdPartyCookies:
-      typeof blockThirdPartyCookies === 'boolean' ? blockThirdPartyCookies : base.blockThirdPartyCookies,
-    savePasswords: typeof savePasswords === 'boolean' ? savePasswords : base.savePasswords,
-    autofillAddresses: typeof autofillAddresses === 'boolean' ? autofillAddresses : base.autofillAddresses,
-    autofillCards: typeof autofillCards === 'boolean' ? autofillCards : base.autofillCards,
-    privacyOverrides: sanitizePrivacyOverrides(privacyOverrides, base.privacyOverrides),
-    clearOnExit: typeof clearOnExit === 'boolean' ? clearOnExit : base.clearOnExit,
-    blockedPermissionRequests: sanitizeBlockedPermissions(blockedPermissionRequests, base.blockedPermissionRequests),
-    secureDns:
-      typeof secureDns === 'string' && SECURE_DNS.has(secureDns) ? (secureDns as SecureDnsSetting) : base.secureDns,
-    proxy: sanitizeProxy(proxy, base.proxy),
-    defaultZoom:
-      typeof defaultZoom === 'number' && (DEFAULT_ZOOM_FACTORS as readonly number[]).includes(defaultZoom)
-        ? defaultZoom
-        : base.defaultZoom,
-    interfaceLanguage:
-      interfaceLanguage === 'system' ||
-      interfaceLanguage === 'tr' ||
-      interfaceLanguage === 'en' ||
-      interfaceLanguage === 'zh' ||
-      interfaceLanguage === 'pt'
-        ? (interfaceLanguage as InterfaceLanguage)
-        : base.interfaceLanguage,
-    pageTranslation: typeof pageTranslation === 'boolean' ? pageTranslation : base.pageTranslation,
-    miniWindow: typeof miniWindow === 'boolean' ? miniWindow : base.miniWindow,
-    sameTabsEveryWindow: typeof sameTabsEveryWindow === 'boolean' ? sameTabsEveryWindow : base.sameTabsEveryWindow,
-    pictureInPicture: typeof pictureInPicture === 'boolean' ? pictureInPicture : base.pictureInPicture,
-    autoUpdate: typeof autoUpdate === 'boolean' ? autoUpdate : base.autoUpdate,
-    autoUpdateExtensions: typeof autoUpdateExtensions === 'boolean' ? autoUpdateExtensions : base.autoUpdateExtensions,
-    confirmQuit: typeof confirmQuit === 'boolean' ? confirmQuit : base.confirmQuit,
-    askBeforeDownload:
-      (typeof askBeforeDownload === 'boolean' ? askBeforeDownload : base.askBeforeDownload) ||
-      askDownloadLocation === true,
-    screenshotsInDownloads:
-      typeof screenshotsInDownloads === 'boolean' ? screenshotsInDownloads : base.screenshotsInDownloads,
-    downloadDirectory:
-      downloadDirectory === null ||
-      (typeof downloadDirectory === 'string' && path.isAbsolute(downloadDirectory) && !downloadDirectory.includes('\0'))
-        ? downloadDirectory
-        : base.downloadDirectory,
-    syncFolder:
-      syncFolder === null ||
-      (typeof syncFolder === 'string' && path.isAbsolute(syncFolder) && !syncFolder.includes('\0'))
-        ? syncFolder
-        : base.syncFolder,
+    historyMonths: oneOf('historyMonths', KEPT_MONTHS),
+    adBlockExceptions: listOf('adBlockExceptions', sanitizeProtectionExceptions),
+    thirdPartyCookieExceptions: listOf('thirdPartyCookieExceptions', sanitizeProtectionExceptions),
+    darkSitesAlways: listOf('darkSitesAlways', sanitizeProtectionExceptions),
+    darkSitesNever: listOf('darkSitesNever', sanitizeProtectionExceptions),
+    keepAwakeSites: listOf('keepAwakeSites', sanitizeProtectionExceptions),
+    privacyOverrides: sanitizePrivacyOverrides(input.privacyOverrides, base.privacyOverrides),
+    blockedPermissionRequests: listOf('blockedPermissionRequests', sanitizeBlockedPermissions),
+    secureDns: oneOf('secureDns', SECURE_DNS),
+    proxy: sanitizeProxy(input.proxy, base.proxy),
+    defaultZoom: oneOf('defaultZoom', ZOOM_FACTORS),
+    interfaceLanguage: oneOf('interfaceLanguage', LANGUAGES),
+    downloadDirectory: folder('downloadDirectory'),
+    syncFolder: folder('syncFolder'),
     displayName: typeof displayName === 'string' ? sanitizeDisplayName(displayName) : base.displayName,
     accentColor: isAccentColor(accentColor) ? accentColor : base.accentColor,
     dismissedUpdate: typeof dismissedUpdate === 'string' ? dismissedUpdate.slice(0, 64) : base.dismissedUpdate,
-    defaultBrowserPromptDismissed:
-      typeof defaultBrowserPromptDismissed === 'boolean'
-        ? defaultBrowserPromptDismissed
-        : base.defaultBrowserPromptDismissed,
-    agentBridge: typeof agentBridge === 'boolean' ? agentBridge : base.agentBridge,
-    agentOrigins: Array.isArray(agentOrigins) ? sanitizeAgentOrigins(agentOrigins) : base.agentOrigins,
-    agentActions:
-      typeof agentActions === 'string' && AGENT_ACTIONS.has(agentActions)
-        ? (agentActions as AgentActionPolicy)
-        : base.agentActions,
-    agentTracing: typeof agentTracing === 'boolean' ? agentTracing : base.agentTracing,
-    agentTerminal: typeof agentTerminal === 'boolean' ? agentTerminal : base.agentTerminal,
-    agentFloating: typeof agentFloating === 'boolean' ? agentFloating : base.agentFloating,
-    recentTabCycling: typeof recentTabCycling === 'boolean' ? recentTabCycling : base.recentTabCycling,
-    pageSwipe: typeof pageSwipe === 'boolean' ? pageSwipe : base.pageSwipe,
-    shortcuts: shortcuts === undefined ? base.shortcuts : sanitizeShortcuts(shortcuts),
+    agentOrigins: listOf('agentOrigins', sanitizeAgentOrigins),
+    agentActions: oneOf('agentActions', AGENT_ACTIONS),
+    shortcuts: input.shortcuts === undefined ? base.shortcuts : sanitizeShortcuts(input.shortcuts),
   };
 }
 

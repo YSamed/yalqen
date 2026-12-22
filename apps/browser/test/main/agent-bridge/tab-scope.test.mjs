@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import tabScope from '../../../dist/main/agent-bridge/tab-scope.js';
 
-const { isInScope, normalizeOrigin } = tabScope;
+const { isInScope, sanitizeAgentOrigins } = tabScope;
 const tab = (url, isPrivate = false) => ({ url, isPrivate });
 
 test('local development pages are in scope', () => {
@@ -35,10 +35,10 @@ test('origins added by hand are in scope, exactly', () => {
   assert.equal(isInScope(tab('https://other.ngrok.app/'), allowed), false);
 });
 
-test('normalizeOrigin keeps only http and https origins', () => {
-  assert.equal(normalizeOrigin(' https://my-app.ngrok.app/path?q=1 '), 'https://my-app.ngrok.app');
-  assert.equal(normalizeOrigin('ftp://host/'), null);
-  assert.equal(normalizeOrigin('not a url'), null);
+test('allowed origins keep only http and https addresses', () => {
+  assert.deepEqual(sanitizeAgentOrigins([' https://my-app.ngrok.app/path?q=1 ', 'ftp://host/', 'not a url', 42]), [
+    'https://my-app.ngrok.app',
+  ]);
 });
 
 test('a project sees the origins it claimed, or everything unclaimed until it claims one', () => {

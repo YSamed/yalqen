@@ -1,11 +1,11 @@
 import type { WebContents, ServiceWorkerMain } from 'electron';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
+import { listOf, objectOf } from '../../shared/untyped.js';
 import { debuggableUrl, DebuggerContexts } from './debugger-policy.js';
 import { holdForExtension, releaseForExtension } from '../devtools/page-debugger.js';
 
 interface DebuggerHost {
-  watched: ReadonlySet<WebContents>;
-  isTab(contents: WebContents): boolean;
+  tabs(): WebContents[];
   targetTab(id: number, caller?: WebContents): WebContents;
   checkPermission(id: string): void;
   sendTo(id: string, name: ExtensionBridgeEvent, args: unknown[]): void;
@@ -34,18 +34,16 @@ export class DebuggerApi {
 
   call(extensionId: string, method: unknown, raw: unknown, caller?: WebContents, worker?: ServiceWorkerMain): unknown {
     this.host.checkPermission(extensionId);
-    const args = Array.isArray(raw) ? raw : [];
+    const args = listOf(raw);
     if (method === 'getTargets')
-      return [...this.host.watched]
-        .filter((contents) => !contents.isDestroyed() && this.host.isTab(contents))
-        .map((contents) => ({
-          type: 'page',
-          id: String(contents.id),
-          tabId: contents.id,
-          title: contents.getTitle(),
-          url: contents.getURL(),
-          attached: this.debuggees.has(contents),
-        }));
+      return this.host.tabs().map((contents) => ({
+        type: 'page',
+        id: String(contents.id),
+        tabId: contents.id,
+        title: contents.getTitle(),
+        url: contents.getURL(),
+        attached: this.debuggees.has(contents),
+      }));
     const target = (args[0] ?? {}) as { tabId?: unknown; sessionId?: unknown };
     if (typeof target.tabId !== 'number') throw new Error('Only tab targets are supported.');
     const contents = this.host.targetTab(target.tabId, caller);
@@ -88,7 +86,7 @@ export class DebuggerApi {
       if (typeof command !== 'string') throw new Error('A command method is required.');
       if (target.sessionId !== undefined) throw new Error('Child sessions are not supported.');
       if (!debuggableUrl(contents.getURL())) throw new Error('Cannot access this target.');
-      const params = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+      const params = objectOf(raw);
       const refusal = session.contexts.refusal(command, params);
       if (refusal) throw new Error(refusal);
       const contexts = session.contexts;
