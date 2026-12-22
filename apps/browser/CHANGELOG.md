@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.32](https://github.com/YSamed/yalqen/compare/v0.5.31...v0.5.32) (2026-12-22)
+
+
+### Features
+
+* **passkeys:** macOS system passkey sheet (iCloud Keychain, password managers, phones, security keys) ([#748](https://github.com/YSamed/yalqen/issues/748)) ([30d5dbe](https://github.com/YSamed/yalqen/commit/30d5dbe17bfebd714a0c94774a9fd4b7399d0e89))
+* pull a dragged tab out of the window as a floating picture ([#743](https://github.com/YSamed/yalqen/issues/743)) ([cbf6934](https://github.com/YSamed/yalqen/commit/cbf6934196f1c572e34d48aa0b8d323848cbadbd))
+
+
+### Bug Fixes
+
+* answer passkey account requests whose frame cannot be resolved ([#744](https://github.com/YSamed/yalqen/issues/744)) ([5bf4078](https://github.com/YSamed/yalqen/commit/5bf4078ebffc63cf6f116075c275e22cb9d1a3b2))
+* download ad blocker lists, threat lists and exchange rates through the proxy ([#753](https://github.com/YSamed/yalqen/issues/753)) ([dc04bc6](https://github.com/YSamed/yalqen/commit/dc04bc6a744004501270601496350c5bea89515f))
+* keep keyboard focus on the reload button while a page loads ([#756](https://github.com/YSamed/yalqen/issues/756)) ([a9d424d](https://github.com/YSamed/yalqen/commit/a9d424d626ac7faadb7c9a5e6b5d73d4c6951699))
+* keep the sidebar player in sync with the page ([#752](https://github.com/YSamed/yalqen/issues/752)) ([764d9d6](https://github.com/YSamed/yalqen/commit/764d9d60ab6a70731b23b15e08103f786bfdca8f))
+* point to the right settings pages and say what the agent connection shares ([#754](https://github.com/YSamed/yalqen/issues/754)) ([be9c93f](https://github.com/YSamed/yalqen/commit/be9c93fec96ff427abc4ba73a71906861058457c))
+* release the profile lock on exit so a closed profile can always be deleted ([#756](https://github.com/YSamed/yalqen/issues/756)) ([a9d424d](https://github.com/YSamed/yalqen/commit/a9d424d626ac7faadb7c9a5e6b5d73d4c6951699))
+* stop the hidden fill button from coming back when the page scrolls ([#756](https://github.com/YSamed/yalqen/issues/756)) ([a9d424d](https://github.com/YSamed/yalqen/commit/a9d424d626ac7faadb7c9a5e6b5d73d4c6951699))
+* write the device scale and sort the extensions menu in the current language ([#756](https://github.com/YSamed/yalqen/issues/756)) ([a9d424d](https://github.com/YSamed/yalqen/commit/a9d424d626ac7faadb7c9a5e6b5d73d4c6951699))
+
+
+### Performance
+
+* match extension network rules about 17 times faster with large blockers ([#756](https://github.com/YSamed/yalqen/issues/756)) ([a9d424d](https://github.com/YSamed/yalqen/commit/a9d424d626ac7faadb7c9a5e6b5d73d4c6951699))
+* read live folders, bookmarks and agent chats with less work ([#756](https://github.com/YSamed/yalqen/issues/756)) ([a9d424d](https://github.com/YSamed/yalqen/commit/a9d424d626ac7faadb7c9a5e6b5d73d4c6951699))
+
 ## [0.5.31](https://github.com/YSamed/yalqen/compare/v0.5.30...v0.5.31) (2026-12-20)
 
 
