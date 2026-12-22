@@ -1,6 +1,6 @@
-import { ipcMain, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { EASELS_URL, EaselChannel, type EaselClip } from '../../shared/easels.js';
-import { isLibraryFrame } from './reading-list-handlers.js';
+import { isLibraryFrame, notifyPages, validId } from './reading-list-handlers.js';
 import type { EaselStore } from './easels.js';
 
 interface Host {
@@ -10,16 +10,11 @@ interface Host {
   defaultName: () => string;
 }
 
-const validId = (id: unknown): id is string => typeof id === 'string' && id.length <= 128;
 const validIds = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.every(validId);
 
 export function installEasels(host: Host): { clip(clip: Omit<EaselClip, 'id' | 'kind' | 'x' | 'y'>): string | null } {
-  const changed = () => {
-    for (const contents of webContents.getAllWebContents())
-      if (!contents.isDestroyed() && contents.getURL().startsWith(EASELS_URL)) contents.send(EaselChannel.changed);
-  };
   const committed = <T>(result: T): T => {
-    if (result) changed();
+    if (result) notifyPages(EASELS_URL, EaselChannel.changed);
     return result;
   };
   const read = (event: IpcMainInvokeEvent) => isLibraryFrame(event, 'easels') && host.owned(event.sender);
@@ -62,10 +57,6 @@ export function installEasels(host: Host): { clip(clip: Omit<EaselClip, 'id' | '
   ipcMain.handle(EaselChannel.undo, (event, id: unknown) => write(event) && validId(id) && host.store.undo(id));
   ipcMain.handle(EaselChannel.redo, (event, id: unknown) => write(event) && validId(id) && host.store.redo(id));
   return {
-    clip: (clip) => {
-      const added = host.store.clip(clip, host.defaultName());
-      if (added) changed();
-      return added?.easel.name ?? null;
-    },
+    clip: (clip) => committed(host.store.clip(clip, host.defaultName()))?.easel.name ?? null,
   };
 }

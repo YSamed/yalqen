@@ -4,7 +4,6 @@ import translate from '../../../dist/main/tabs/translate.js';
 
 const {
   applyPartScript,
-  applyScript,
   applySelectionScript,
   chunkTexts,
   normalizeLanguage,
@@ -325,7 +324,6 @@ test('the translation cache forgets its oldest entries', () => {
   cache.set('tr', 'b', { text: 'B', source: 'en' });
   assert.equal(cache.get('tr', 'a')?.text, 'A');
   cache.set('tr', 'c', { text: 'C', source: 'en' });
-  assert.equal(cache.size, 2);
   assert.equal(cache.get('tr', 'b'), undefined);
   assert.equal(cache.get('tr', 'a')?.text, 'A');
   assert.equal(cache.get('en', 'a'), undefined);
@@ -333,7 +331,7 @@ test('the translation cache forgets its oldest entries', () => {
 
 test('the apply scripts carry the page token and positions', () => {
   assert.match(applyPartScript('tok', [2, 0], ['b', 'a']), /\("tok", \[2,0\], \["b","a"\]\)/);
-  assert.match(applyScript('tok', ['a']), /\("tok", \["a"\]\)/);
+  assert.match(applySelectionScript('tok', ['a']), /\("tok", \["a"\]\)/);
   assert.match(restoreScript('tok'), /\("tok"\)/);
   assert.match(restoreScript(), /\(null\)/);
 });
@@ -357,7 +355,6 @@ test('a translated selection is applied under its own token', async () => {
   };
   assert.equal(await translateSelection(target, async () => reply(['Merhaba', 'dünya']), 'tr'), true);
   assert.equal(scripts[1], applySelectionScript('sel', ['Merhaba', 'dünya']));
-  assert.notEqual(scripts[1], applyScript('sel', ['Merhaba', 'dünya']));
 });
 
 test('an empty selection is an error', async () => {

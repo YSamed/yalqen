@@ -125,7 +125,6 @@ test('importing into another profile creates a fresh space and renames on collis
       const space = target.spaces().find((item) => item.id === imported);
       assert.equal(space.name, 'Work 2');
       assert.equal(space.icon, '💼');
-      assert.equal(target.isolated(imported), true);
       assert.equal(target.partition(imported), `persist:space-${imported}`);
       assert.equal(target.open(imported).tabs.length, 3);
       assert.equal(target.importText('{}'), null);
@@ -138,9 +137,9 @@ test('the partition flag persists and removing a space forgets its partition dat
     const plain = store.create('Plain');
     const isolated = store.create('Isolated');
     assert.equal(store.partition(isolated), null);
-    assert.equal(store.setIsolated(isolated, true), true);
+    assert.equal(store.setProfile(isolated, isolated), true);
     assert.equal(new WorkspaceStore(dir).partition(isolated), `persist:space-${isolated}`);
-    assert.equal(store.setIsolated(isolated, false), true);
+    assert.equal(store.setProfile(isolated, null), true);
     assert.equal(store.partition(isolated), null);
     assert.deepEqual(store.storedPartitions(), [`persist:space-${isolated}`]);
     assert.equal(store.remove(plain), true);

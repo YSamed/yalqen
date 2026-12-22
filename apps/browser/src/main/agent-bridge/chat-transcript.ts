@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentChatMessage, AgentChatPart, AgentChatState } from '../../shared/agent.js';
+import { listOf, objectOf } from '../../shared/untyped.js';
 import { verificationResult } from '../../shared/verification-result.js';
 
 export const MAX_TEXT = 64 * 1024;
@@ -12,25 +13,53 @@ const MAX_STEP_LINE = 160;
 const VERIFYING_TOOLS = new Set(['mcp__yalqen__replay_episode', 'mcp__yalqen__run_flow', 'run_flow', 'replay_episode']);
 const MAX_STEPS = 30;
 const STEP_FIELDS = ['file_path', 'notebook_path', 'path', 'pattern', 'command', 'url', 'query', 'description'];
+export type ToolPart = Extract<AgentChatPart, { type: 'tool' }>;
 type SystemMessage = Extract<SDKMessage, { type: 'system' }>;
 type TaskMessage = Extract<SystemMessage, { subtype: 'task_started' | 'task_progress' | 'task_notification' }>;
 
-function textOf(content: unknown): string {
-  if (typeof content === 'string') return content.slice(0, MAX_TEXT);
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((item) => item?.type === 'text' && typeof item.text === 'string')
-    .map((item) => item.text)
-    .join('\n')
-    .slice(0, MAX_TEXT);
+export function textOf(content: unknown): string {
+  if (typeof content === 'string') return content;
+  return listOf(content)
+    .map(objectOf)
+    .filter((block) => block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text)
+    .join('\n');
 }
 
 export function jsonOf(input: unknown): string {
   return JSON.stringify(input, null, 2)?.slice(0, MAX_TEXT) ?? '';
 }
 
+export function newMessage(id: string, role: AgentChatMessage['role'], parts: AgentChatPart[] = []): AgentChatMessage {
+  return {
+    id,
+    role,
+    parts,
+    contexts: [],
+    elements: [],
+    episode: null,
+    images: [],
+    reverted: false,
+    workMode: 'normal',
+  };
+}
+
+export function newToolPart(id: string, name: string, input: unknown, status: ToolPart['status']): ToolPart {
+  return {
+    type: 'tool',
+    id,
+    name,
+    input: jsonOf(input),
+    output: '',
+    status,
+    verification: null,
+    task: null,
+    steps: [],
+  };
+}
+
 function stepOf(name: string, input: unknown): string {
-  const values = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const values = objectOf(input);
   const detail = STEP_FIELDS.map((field) => values[field]).find((value) => typeof value === 'string');
   const line = `${name.replace(/^mcp__yalqen__/, 'Yalqen · ')}${detail ? ` ${String(detail).split('\n')[0]}` : ''}`;
   return line.length > MAX_STEP_LINE ? `${line.slice(0, MAX_STEP_LINE - 1)}…` : line;
@@ -123,25 +152,14 @@ export class ChatTranscript {
   private addToolUse(entry: AgentChatMessage, id: string, name: string, input: unknown): void {
     const existing = entry.parts.find((part) => part.type === 'tool' && part.id === id);
     if (existing?.type === 'tool') existing.input = jsonOf(input);
-    else
-      entry.parts.push({
-        type: 'tool',
-        id,
-        name,
-        input: jsonOf(input),
-        output: '',
-        status: 'running',
-        verification: null,
-        task: null,
-        steps: [],
-      });
+    else entry.parts.push(newToolPart(id, name, input, 'running'));
   }
 
   receiveToolResults(message: Extract<SDKMessage, { type: 'user' }>): void {
     if (!Array.isArray(message.message.content)) return;
     for (const block of message.message.content)
       if (block.type === 'tool_result')
-        this.settleTool(block.tool_use_id, textOf(block.content), block.is_error === true);
+        this.settleTool(block.tool_use_id, textOf(block.content).slice(0, MAX_TEXT), block.is_error === true);
     this.changed();
   }
 
@@ -155,7 +173,7 @@ export class ChatTranscript {
       }
   }
 
-  private toolPart(id: string): Extract<AgentChatPart, { type: 'tool' }> | undefined {
+  private toolPart(id: string): ToolPart | undefined {
     for (let index = this.messages.length - 1; index >= 0; index--)
       for (const part of this.messages[index].parts) if (part.type === 'tool' && part.id === id) return part;
     return undefined;
@@ -174,18 +192,7 @@ export class ChatTranscript {
   private assistant(id: string): AgentChatMessage {
     let entry = this.messages.find((message) => message.id === id && message.role === 'assistant');
     if (!entry) {
-      entry = {
-        id,
-        role: 'assistant',
-        parts: [],
-        context: null,
-        contexts: [],
-        elements: [],
-        episode: null,
-        images: [],
-        reverted: false,
-        workMode: 'normal',
-      };
+      entry = newMessage(id, 'assistant');
       this.messages.push(entry);
     }
     return entry;
@@ -201,18 +208,7 @@ export class ChatTranscript {
       const block = event.content_block;
       let part: AgentChatPart | undefined;
       if (block.type === 'text') part = { type: 'text', text: block.text };
-      else if (block.type === 'tool_use')
-        part = {
-          type: 'tool',
-          id: block.id,
-          name: block.name,
-          input: jsonOf(block.input),
-          output: '',
-          status: 'running',
-          verification: null,
-          task: null,
-          steps: [],
-        };
+      else if (block.type === 'tool_use') part = newToolPart(block.id, block.name, block.input, 'running');
       if (part) {
         this.assistant(this.streamId).parts.push(part);
         this.streamParts.set(event.index, part);

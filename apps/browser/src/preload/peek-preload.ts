@@ -1,12 +1,9 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { PeekChannel as channel, type PeekApi, type PeekState } from '../shared/types.js';
+import { contextBridge, ipcRenderer } from 'electron';
+import { PeekChannel as channel, type PeekApi } from '../shared/types.js';
+import { subscribe } from './subscribe.js';
 
 const api: PeekApi = {
-  onUpdate: (listener) => {
-    const handler = (_event: IpcRendererEvent, state: PeekState) => listener(state);
-    ipcRenderer.on(channel.update, handler);
-    return () => ipcRenderer.off(channel.update, handler);
-  },
+  onUpdate: (listener) => subscribe(channel.update, listener),
   send: (action) => ipcRenderer.send(channel.action, action),
   setFrame: (frame) => ipcRenderer.send(channel.frame, frame),
 };

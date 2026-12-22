@@ -4,7 +4,7 @@ import { firefoxTimeToUnixMs, querySqliteCopy, webkitTimeToUnixMs } from './brow
 import { t } from '../../shared/i18n.js';
 import type { WorkspaceStore } from './workspaces.js';
 
-interface ParsedBookmarks {
+export interface ParsedBookmarks {
   bookmarks: ImportedBookmark[];
   folders: ImportedBookmarkFolder[];
   skipped: number;
@@ -64,45 +64,58 @@ function folderTitle(segments: readonly string[]): string | null {
   );
 }
 
+function bookmarkCollector() {
+  const parsed: ParsedBookmarks = { bookmarks: [], folders: [], skipped: 0 };
+  const seen = new Set<string>();
+  return {
+    parsed,
+    add(title: string, url: unknown, folders: readonly string[], createdAt: number | null): void {
+      if (typeof url !== 'string' || !canBookmark(url) || seen.has(url)) {
+        parsed.skipped++;
+        return;
+      }
+      seen.add(url);
+      parsed.bookmarks.push({
+        title,
+        url,
+        folder: folderTitle(folders),
+        folderPath: folders.filter((segment) => segment.trim()),
+        createdAt,
+      });
+    },
+    addFolder(parents: readonly string[], title: string, createdAt: number | null): string[] {
+      const path = [...parents, title.trim() || t('bookmarks.newFolder')];
+      parsed.folders.push({ title: path.join(' / '), path, createdAt });
+      return path;
+    },
+  };
+}
+
+export function saveBookmarks(
+  store: BookmarkStore,
+  { bookmarks, folders, skipped }: ParsedBookmarks,
+): BookmarkImportResult {
+  const added = store.importBookmarks(bookmarks, folders);
+  return { ...added, skipped: skipped + bookmarks.length - added.bookmarks };
+}
+
 export function parseChromiumBookmarks(data: unknown): ParsedBookmarks {
   const roots = (data as { roots?: unknown } | null)?.roots;
   if (!roots || typeof roots !== 'object') throw new SyntaxError('Not a Chromium bookmarks file');
-  const bookmarks: ImportedBookmark[] = [];
-  const importedFolders: ImportedBookmarkFolder[] = [];
-  const seen = new Set<string>();
-  let skipped = 0;
+  const { parsed, add, addFolder } = bookmarkCollector();
   const walk = (nodes: unknown, folders: readonly string[]): void => {
     if (!Array.isArray(nodes) || folders.length >= 128) return;
     for (const node of nodes as (ChromiumNode | null)[]) {
       const name = typeof node?.name === 'string' ? node.name : '';
       if (node?.type === 'folder') {
-        if (folders.length >= 127) continue;
-        const segments = [...folders, name.trim() || t('bookmarks.newFolder')];
-        importedFolders.push({
-          title: segments.join(' / '),
-          path: segments,
-          createdAt: webkitTimeToUnixMs(node.date_added),
-        });
-        walk(node.children, segments);
+        if (folders.length < 127) walk(node.children, addFolder(folders, name, webkitTimeToUnixMs(node.date_added)));
       } else if (node?.type === 'url') {
-        const url = typeof node.url === 'string' ? node.url : '';
-        if (!canBookmark(url) || seen.has(url)) {
-          skipped++;
-          continue;
-        }
-        seen.add(url);
-        bookmarks.push({
-          title: name,
-          url,
-          folder: folderTitle(folders),
-          folderPath: folders.filter((segment) => segment.trim()),
-          createdAt: webkitTimeToUnixMs(node.date_added),
-        });
+        add(name, node.url, folders, webkitTimeToUnixMs(node.date_added));
       }
     }
   };
   for (const root of CHROMIUM_ROOTS) walk((roots as Record<string, ChromiumNode | undefined>)[root]?.children, []);
-  return { bookmarks, folders: importedFolders, skipped };
+  return parsed;
 }
 
 interface ArcItem {
@@ -149,13 +162,10 @@ export function parseArcSidebar(data: unknown): ParsedArcSidebar {
     const children = Array.isArray(listed) ? listed.flatMap((child) => items.get(String(child)) ?? []) : [];
     return children.length > 0 ? children : [...items.values()].filter((item) => item.parentID === id);
   };
-  const bookmarks: ImportedBookmark[] = [];
-  const importedFolders: ImportedBookmarkFolder[] = [];
-  const seen = new Set<string>();
+  const { parsed, add, addFolder } = bookmarkCollector();
   const visited = new Set<string>();
   const spaces: ImportedSpace[] = [];
   let space: Map<string, SpaceTab> | null = null;
-  let skipped = 0;
   const walk = (id: string, folders: readonly string[]): void => {
     if (visited.has(id) || folders.length >= 128) return;
     visited.add(id);
@@ -168,31 +178,17 @@ export function parseArcSidebar(data: unknown): ParsedArcSidebar {
         if (space && canBookmark(url) && !space.has(url)) {
           space.set(url, { url, title: tabTitle, group: folders[1] ?? null });
         }
-        if (!canBookmark(url) || seen.has(url)) {
-          skipped++;
-          continue;
-        }
-        seen.add(url);
-        bookmarks.push({
-          title: tabTitle,
-          url,
-          folder: folderTitle(folders),
-          folderPath: folders.filter((segment) => segment.trim()),
-          createdAt: null,
-        });
+        add(tabTitle, url, folders, null);
       } else if (item.data?.list === undefined) {
         walk(item.id as string, folders);
       } else if (folders.length < 127) {
-        const segments = [...folders, title.trim() || t('bookmarks.newFolder')];
-        importedFolders.push({ title: segments.join(' / '), path: segments, createdAt: null });
-        walk(item.id as string, segments);
+        walk(item.id as string, addFolder(folders, title, null));
       }
     }
   };
   const addRoot = (id: string, title: string, own: Map<string, SpaceTab> | null = null) => {
-    importedFolders.push({ title, path: [title], createdAt: null });
     space = own;
-    walk(id, [title]);
+    walk(id, addFolder([], title, null));
     space = null;
   };
   let unnamed = 0;
@@ -209,7 +205,7 @@ export function parseArcSidebar(data: unknown): ParsedArcSidebar {
   for (const id of idAfter(container.topAppsContainerIDs, isProfileMarker)) {
     addRoot(id, t('browserImport.arcFavorites'));
   }
-  return { bookmarks, folders: importedFolders, skipped, spaces };
+  return { ...parsed, spaces };
 }
 
 function saveSpaces(workspaces: WorkspaceStore, spaces: readonly ImportedSpace[]): number {
@@ -242,28 +238,15 @@ export async function importArcSidebar(
     throw Object.assign(new Error('Arc sidebar file is incomplete'), { code: 'ERR_SOURCE_BUSY' });
   }
   const parsed = parseArcSidebar(data);
-  const added = store.importBookmarks(parsed.bookmarks, parsed.folders);
-  return {
-    ...added,
-    skipped: parsed.skipped + parsed.bookmarks.length - added.bookmarks,
-    workspaces: workspaces ? saveSpaces(workspaces, parsed.spaces) : 0,
-  };
+  return { ...saveBookmarks(store, parsed), workspaces: workspaces ? saveSpaces(workspaces, parsed.spaces) : 0 };
 }
 
 const FIREFOX_BOOKMARKS_QUERY = `SELECT b.id, b.type, b.parent, b.title, b.guid, b.dateAdded, p.url
   FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk ORDER BY b.parent, b.position`;
 
 export function parseFirefoxBookmarks(rows: readonly FirefoxBookmarkRow[]): ParsedBookmarks {
-  const children = new Map<string, FirefoxBookmarkRow[]>();
-  for (const row of rows) {
-    const siblings = children.get(String(row.parent));
-    if (siblings) siblings.push(row);
-    else children.set(String(row.parent), [row]);
-  }
-  const bookmarks: ImportedBookmark[] = [];
-  const importedFolders: ImportedBookmarkFolder[] = [];
-  const seen = new Set<string>();
-  let skipped = 0;
+  const children = Map.groupBy(rows, (row) => String(row.parent));
+  const { parsed, add, addFolder } = bookmarkCollector();
   const visited = new Set<string>();
   const walk = (id: string, folders: readonly string[]): void => {
     if (visited.has(id) || folders.length >= 128) return;
@@ -272,28 +255,9 @@ export function parseFirefoxBookmarks(rows: readonly FirefoxBookmarkRow[]): Pars
       const title = typeof row.title === 'string' ? row.title : '';
       const type = Number(row.type);
       if (type === FIREFOX_FOLDER) {
-        if (folders.length >= 127) continue;
-        const segments = [...folders, title.trim() || t('bookmarks.newFolder')];
-        importedFolders.push({
-          title: segments.join(' / '),
-          path: segments,
-          createdAt: firefoxTimeToUnixMs(row.dateAdded),
-        });
-        walk(String(row.id), segments);
+        if (folders.length < 127) walk(String(row.id), addFolder(folders, title, firefoxTimeToUnixMs(row.dateAdded)));
       } else if (type === FIREFOX_BOOKMARK) {
-        const url = typeof row.url === 'string' ? row.url : '';
-        if (!canBookmark(url) || seen.has(url)) {
-          skipped++;
-          continue;
-        }
-        seen.add(url);
-        bookmarks.push({
-          title,
-          url,
-          folder: folderTitle(folders),
-          folderPath: folders.filter((segment) => segment.trim()),
-          createdAt: firefoxTimeToUnixMs(row.dateAdded),
-        });
+        add(title, row.url, folders, firefoxTimeToUnixMs(row.dateAdded));
       }
     }
   };
@@ -301,11 +265,12 @@ export function parseFirefoxBookmarks(rows: readonly FirefoxBookmarkRow[]): Pars
     const root = rows.find((row) => row.guid === guid);
     if (root) walk(String(root.id), []);
   }
-  return { bookmarks, folders: importedFolders, skipped };
+  return parsed;
 }
 
 export async function importFirefoxBookmarks(store: BookmarkStore, file: string): Promise<BookmarkImportResult> {
-  const parsed = await querySqliteCopy(file, FIREFOX_BOOKMARKS_QUERY, (rows) => parseFirefoxBookmarks([...rows]));
-  const added = store.importBookmarks(parsed.bookmarks, parsed.folders);
-  return { ...added, skipped: parsed.skipped + parsed.bookmarks.length - added.bookmarks };
+  return saveBookmarks(
+    store,
+    await querySqliteCopy(file, FIREFOX_BOOKMARKS_QUERY, (rows) => parseFirefoxBookmarks([...rows])),
+  );
 }

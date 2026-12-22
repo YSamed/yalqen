@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import tokenStore from '../../../dist/main/agent-bridge/token-store.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { AgentTokenStore } = tokenStore;
 const fakeCipher = (available = true) => ({
@@ -11,7 +11,7 @@ const fakeCipher = (available = true) => ({
   encrypt: (text) => `enc:${Buffer.from(text).toString('base64')}`,
   decrypt: (secret) => Buffer.from(secret.slice(4), 'base64').toString(),
 });
-const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-token-'));
+const tempDir = () => tempFolder('token');
 
 test('the token is saved encrypted and survives a restart', () => {
   const dir = tempDir();

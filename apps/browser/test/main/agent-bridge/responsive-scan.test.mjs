@@ -49,7 +49,7 @@ function fixture() {
 test('runs all three fixed sizes with ordered screenshots and measured review context', async () => {
   const { manager, state } = fixture();
   const pending = manager.run('tab-1');
-  assert.equal(manager.runningTabId, 'tab-1');
+  assert.equal(manager.running, true);
   const result = await pending;
   assert.equal(result.status, 'ready');
   assert.deepEqual(state.calls, ['mobile', 'tablet', 'desktop']);
@@ -58,7 +58,7 @@ test('runs all three fixed sizes with ordered screenshots and measured review co
     RESPONSIVE_SCAN_VIEWPORTS,
   );
   assert.equal(state.restores, 1);
-  assert.equal(manager.runningTabId, null);
+  assert.equal(manager.running, false);
   const review = manager.review();
   assert.equal(review.images.length, 3);
   assert.match(review.text, /Measured DOM geometry/);

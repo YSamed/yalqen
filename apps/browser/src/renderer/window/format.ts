@@ -1,5 +1,5 @@
 import { t } from '../../shared/i18n';
-import { NEW_TAB_URL, type TabSnapshot } from '../../shared/types';
+import { NEW_TAB_URL, type DeviceFrame, type TabSnapshot } from '../../shared/types';
 
 export function isNewTab(url: string): boolean {
   return url === NEW_TAB_URL || url === 'about:blank';
@@ -12,6 +12,11 @@ export function siteLabel(tab: TabSnapshot): string {
     if (url.protocol === 'http:' || url.protocol === 'https:') return url.host.replace(/^www\./, '');
   } catch {}
   return tab.title;
+}
+
+export function deviceSize({ width, height, scale }: DeviceFrame): string {
+  const size = `${width}×${height}`;
+  return scale < 1 ? `${size} · ${t('deviceControls.scale', { percent: Math.round(scale * 100) })}` : size;
 }
 
 export function devStates(tab: TabSnapshot): string[] {

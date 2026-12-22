@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { WebAppInfo } from '../../shared/web-apps.js';
-import { webAppContains } from '../../shared/web-apps.js';
+import { webAppContains, type WebAppInfo } from '../../shared/web-apps.js';
 import { readingUrl } from '../../shared/reading-list.js';
 import { tabGroupName } from '../../shared/tab-groups.js';
 import { passwordOrigin } from '../privacy/passwords.js';

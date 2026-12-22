@@ -1,6 +1,7 @@
 import type { Session, WebContents } from 'electron';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
 import { extensionPage, sidePanelPage, type Manifest } from './extension-manifest.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export interface SidePanelHost {
   openSidePanel(extensionId: string, url: string, windowId: number | null): WebContents | null;
@@ -17,9 +18,6 @@ interface PanelOptions {
   path?: string;
   enabled?: boolean;
 }
-
-type Details = Record<string, unknown>;
-const details = (value: unknown): Details => (typeof value === 'object' && value !== null ? (value as Details) : {});
 
 export function ownPage(baseUrl: string, path: unknown): string | null {
   if (typeof path !== 'string' || !path) return null;
@@ -89,7 +87,7 @@ export class SidePanelApi {
 
   call(extensionId: string, method: string, args: unknown[]): unknown {
     const [first] = args;
-    const { tabId, windowId, path, enabled, openPanelOnActionClick } = details(first);
+    const { tabId, windowId, path, enabled, openPanelOnActionClick } = objectOf(first);
     const tab = typeof tabId === 'number' ? this.tabContents(tabId) : null;
     if (typeof tabId === 'number' && !tab) throw new Error(`No tab with id: ${tabId}.`);
     const key = tab ? `${extensionId}:${tab.id}` : extensionId;

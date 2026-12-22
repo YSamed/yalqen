@@ -44,11 +44,11 @@ export function replayPlan(episode: ErrorEpisode): ReplayPlan {
   return { steps, skipped };
 }
 
-function failed(event: TimelineEvent): boolean {
+export function isFailedResponse(event: TimelineEvent): boolean {
   return event.kind === 'response' && (event.status === 0 || (event.status ?? 0) >= 400);
 }
 
-function isError(event: TimelineEvent): boolean {
+export function isError(event: TimelineEvent): boolean {
   return event.kind === 'exception' || event.kind === 'console';
 }
 
@@ -76,7 +76,7 @@ export function compareRuns(before: readonly TimelineEvent[], after: readonly Ti
     after: afterStatus.get(request) ?? null,
   }));
   const errors = after.filter(isError).map((event) => event.summary);
-  const passed = !after.some(failed) && errors.length === 0;
+  const passed = !after.some(isFailedResponse) && errors.length === 0;
   const isFailure = (status: number | null) => status !== null && (status === 0 || status >= 400);
   const changed = requests.filter(({ before: was, after: now }) => isFailure(was) || isFailure(now));
   const lines = [

@@ -1,5 +1,10 @@
 export const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:";
 
+export interface PageAssets {
+  template: string;
+  script: string;
+}
+
 export function notFound(): Response {
   return new Response('Not found', { status: 404 });
 }

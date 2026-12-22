@@ -114,15 +114,15 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 4px;
-    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 8px 6px;
     border: 0;
     border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text-muted);
-    padding: 6px;
-    font-size: var(--text-sm);
-    margin: 6px 0 3px;
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-lg);
   }
   .group-heading.drop-target,
   .group-rename:focus {
@@ -144,7 +144,8 @@
     white-space: nowrap;
   }
   .group-heading small {
-    font-size: var(--text-2xs);
+    color: var(--text-muted);
+    font-size: var(--text-md);
   }
 
   .folder {
@@ -260,21 +261,6 @@
     padding-bottom: 2px;
   }
 
-  .folder .group-heading {
-    justify-content: flex-start;
-    gap: 8px;
-    width: 100%;
-    margin: 0;
-    padding: 8px 6px;
-    background: transparent;
-    color: var(--text);
-    font-size: var(--text-lg);
-  }
-
-  .folder .folder-name {
-    flex: 0 1 auto;
-  }
-
   .folder-peek {
     display: flex;
     gap: 3px;
@@ -285,10 +271,5 @@
   .folder-peek,
   .group-heading small {
     flex: none;
-  }
-
-  .folder .group-heading small {
-    color: var(--text-muted);
-    font-size: var(--text-md);
   }
 </style>

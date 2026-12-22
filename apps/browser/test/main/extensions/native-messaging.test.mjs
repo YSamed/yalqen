@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import nativeMessaging from '../../../dist/main/extensions/native-messaging.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const {
   NATIVE_HOST_EXITED,
@@ -70,7 +70,7 @@ test('a name with path characters is not looked up', async () => {
 });
 
 test('a port talks to a real host process', { skip: process.platform === 'win32' }, async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'yalqen-native-'));
+  const userData = tempFolder('native');
   await mkdir(join(userData, 'NativeMessagingHosts'));
   const script = join(userData, 'echo-host.mjs');
   await writeFile(

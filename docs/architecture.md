@@ -86,7 +86,7 @@ Modules depend on interfaces they are handed rather than on `main.ts`, for examp
 | `chrome/`          | State subscription and root theme shared by the window interface and the floating chat |
 | `window/`          | The window interface: `App`, `TabPanel`, `Toolbar` and device controls                 |
 | `agent/`           | Chat, terminal, project controls and the floating panel                                |
-| `settings/`        | The settings shell, one component per pane and `SettingRow`                            |
+| `settings/`        | The settings shell, one component per pane, `SettingRow` and `SettingToggle`           |
 | `command-bar/`     | Address bar overlay                                                                    |
 | `find-bar/`        | Find-in-page overlay                                                                   |
 | `import-screen/`   | Overlay that imports another browser’s data                                            |
@@ -105,7 +105,7 @@ Vite builds eleven renderer entry points: `index.html`, `settings.html`, `comman
 
 Tests in `apps/browser/test` mirror the source tree (`test/main/library/history.test.mjs` covers `src/main/library/history.ts`) and import the compiled modules from `dist/`, so `npm test` builds the main process and preloads first. `npm run test:runtime` runs each scenario in its own Electron process. Group scenarios in `test/runtime/<domain>/` and keep the shared `openInterface` scenarios at the runtime root. The runner descends into subdirectories and skips `fixtures/` at every level.
 
-`test/helpers/interface-harness.mjs` opens the built window interface in a hidden window with a fixed state, answers its IPC requests, records the actions it sends and drives it with real mouse and keyboard events. Benchmarks in `apps/browser/scripts` read their page list from `apps/browser/bench/pages.txt`, write results to the ignored `bench/results/`, and accept `--module-dir` or `--renderer-dir` to compare a preserved baseline build; `scripts/main-module.mjs` also resolves builds from before the domain folders existed.
+`test/helpers/interface-harness.mjs` opens the built window interface in a hidden window with a fixed state, answers its IPC requests, records the actions it sends and drives it with real mouse and keyboard events. Its `openTabs` puts the interface over a real `TabManager`. A unit test that needs files takes a folder from `tempFolder` in `test/helpers/temp-folder.mjs`, which removes it after the last delayed save; the runtime runner gives every test its own temporary folder. Benchmarks in `apps/browser/scripts` read their page list from `apps/browser/bench/pages.txt`, write results to the ignored `bench/results/`, and accept `--module-dir` or `--renderer-dir` to compare a preserved baseline build; `scripts/main-module.mjs` also resolves builds from before the domain folders existed.
 
 ## Shared styles
 

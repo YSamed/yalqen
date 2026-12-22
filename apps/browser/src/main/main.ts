@@ -35,12 +35,11 @@ import { ThreatGuard } from './privacy/threat-guard.js';
 import { installAgentConnections } from './app/agent-setup.js';
 import { browserFetch } from './app/browser-fetch.js';
 import { benchPlanFromEnv, prepareBenchApp, runBench } from './bench/bench-driver.js';
-import { BookmarkStore, bookmarkImportMenu, runBookmarksCommand } from './library/bookmarks.js';
+import { BookmarkStore, importMenu, runBookmarksCommand } from './library/bookmarks.js';
 import {
   arcSidebarSources,
   chromiumProfiles,
   firefoxProfiles,
-  historyImportMenu,
   importableBrowsers,
   importBookmarkFile,
   importChromiumHistory,
@@ -104,12 +103,14 @@ import { installOneTimeCodeHandlers } from './privacy/one-time-code-handlers.js'
 import { StorageOrigins, SiteStorageManager } from './privacy/site-storage.js';
 import { installSiteStorageHandlers, observeStorageOrigins } from './privacy/site-storage-handlers.js';
 import { ReadingListStore, saveReadingPage } from './library/reading-list.js';
-import { installReadingListHandlers, broadcastReadingList } from './library/reading-list-handlers.js';
+import { installReadingListHandlers, notifyPages } from './library/reading-list-handlers.js';
 import { WorkspaceStore } from './library/workspaces.js';
 import { FavoriteStore } from './library/favorites.js';
 import { LiveFolderRefresher, LiveFolderStore } from './library/live-folders.js';
 import { installWorkspaceHandlers } from './library/workspace-handlers.js';
+import { READING_LIST_URL, ReadingListChannel } from '../shared/reading-list.js';
 import { DEFAULT_SPACE_ID, WorkspaceChannel, WORKSPACES_URL } from '../shared/workspaces.js';
+import { deleteSpacePrompt } from './window/space-menus.js';
 import { WebAppStore } from './library/web-apps.js';
 import { BoostStore, boostOrigin, darkApplies, migrateDarkOptOuts } from './library/boosts.js';
 import { installBoosts } from './library/boost-handlers.js';
@@ -221,7 +222,7 @@ function startBrowser(): void {
   const proxy = new ProxyControl(settings.get().proxy, {
     contents: () => webContents.getAllWebContents(),
     proxySwitch,
-    onStatus: () => broadcastSettings(settingsView()),
+    onStatus: () => broadcastSettings(settingsView),
   });
   proxy.addSession(app);
   proxy.addSession(session.defaultSession);
@@ -234,7 +235,7 @@ function startBrowser(): void {
   const threatLists = new LocalThreatLists(
     userData,
     () => settings.get().threatProtection,
-    () => broadcastSettings(settingsView()),
+    () => broadcastSettings(settingsView),
     browserFetch,
   );
   const threatGuard = new ThreatGuard(threatLists);
@@ -340,22 +341,22 @@ function startBrowser(): void {
     () => settings.get().sameTabsEveryWindow && !quit.isQuitting,
   );
   let folderSync: FolderSync | null = null;
+  const ownerOf = (contents: WebContents) => windows.find((window) => window.tabs.hasContents(contents));
+  const owned = (contents: WebContents) => ownerOf(contents) !== undefined;
+  const inRegularWindow = (contents: WebContents) =>
+    windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents));
+  const regularPage = (contents: WebContents) =>
+    isRegularSession(sessions, contents.session) && inRegularWindow(contents);
   const readingListChanged = () => {
-    broadcastReadingList(webContents.getAllWebContents());
+    notifyPages(READING_LIST_URL, ReadingListChannel.changed);
     extensionBridge.readingListChanged();
   };
   installReadingListHandlers({
     store: (contents) => libraryFor(contents.session).readingList,
-    owned: (contents) => windows.some((window) => window.tabs.hasContents(contents)),
-    writable: (contents) =>
-      isRegularSession(sessions, contents.session) &&
-      windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
+    owned,
+    writable: regularPage,
     changed: readingListChanged,
   });
-  const regularPage = (contents: WebContents) =>
-    isRegularSession(sessions, contents.session) &&
-    windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents));
-  const owned = (contents: WebContents) => windows.some((window) => window.tabs.hasContents(contents));
   const boostStore = new BoostStore(userData);
   migrateDarkOptOuts(boostStore, settings);
   const boosts = installBoosts({
@@ -386,33 +387,21 @@ function startBrowser(): void {
     if (action !== 'remove') return null;
     const space = workspaces.spaces().find((entry) => entry.id === id);
     if (!space) return null;
-    const { response } = await dialog.showMessageBox({
-      type: 'question',
-      message: t('spaces.deleteConfirm', { name: space.name }),
-      detail: t('spaces.deleteDetail'),
-      buttons: [t('spaces.cancel'), t('spaces.delete')],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    });
+    const { response } = await dialog.showMessageBox(deleteSpacePrompt(space.name));
     return response === 1 && workspaces.remove(id) ? id : null;
   };
   const workspacesChanged = () => {
-    for (const contents of webContents.getAllWebContents())
-      if (!contents.isDestroyed() && contents.getURL().startsWith(WORKSPACES_URL))
-        contents.send(WorkspaceChannel.changed);
+    notifyPages(WORKSPACES_URL, WorkspaceChannel.changed);
     for (const window of windows) window.spacesChanged();
-    broadcastSettings(settingsView());
+    broadcastSettings(settingsView);
     folderSync?.changed();
   };
   installWorkspaceHandlers({
     store: workspaces,
-    owned: (contents) => windows.some((window) => window.tabs.hasContents(contents)),
-    writable: (contents) =>
-      isRegularSession(sessions, contents.session) &&
-      windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
+    owned,
+    writable: regularPage,
     snapshot: (contents) => {
-      const tabs = windows.find((window) => window.tabs.hasContents(contents))?.tabs;
+      const tabs = ownerOf(contents)?.tabs;
       return tabs?.toSavedWindow(tabs.activeSpaceId) ?? null;
     },
     open: (saved) => {
@@ -431,15 +420,11 @@ function startBrowser(): void {
     },
   });
   const siteStorage = new SiteStorageManager(daily, storageOrigins, () => history.origins());
-  observeStorageOrigins(daily, storageOrigins, (contents) =>
-    windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
-  );
+  observeStorageOrigins(daily, storageOrigins, inRegularWindow);
   installSiteStorageHandlers({
     manager: siteStorage,
     parentOf: (contents) =>
-      settingsWindow.owns(contents)
-        ? (settingsWindow.browserWindow ?? undefined)
-        : windows.find((window) => window.tabs.hasContents(contents))?.window,
+      settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : ownerOf(contents)?.window,
   });
   let current: YalqenWindow | null = null;
   let started = false;
@@ -458,7 +443,7 @@ function startBrowser(): void {
     selectedProfile.profile.name,
     () => {
       eachWindow((window) => window.updateProfileName());
-      broadcastSettings(settingsView());
+      broadcastSettings(settingsView);
       pushState();
     },
   );
@@ -468,7 +453,7 @@ function startBrowser(): void {
     daily,
     () => {
       pushState();
-      broadcastExtensions(extensions.list());
+      broadcastExtensions(() => extensions.list());
     },
     {
       automatic: () => settings.get().autoUpdateExtensions,
@@ -490,9 +475,8 @@ function startBrowser(): void {
     openWindow: (options) => openWindow(options),
   });
   const reloadPages = (prefix: string) => eachWindow((window) => window.tabs.reloadPages(prefix));
-  const windowOf = (contents: Electron.WebContents) =>
-    windows.find((window) => window.tabs.hasContents(contents)) ?? current;
-  const settingsParent = (contents: Electron.WebContents) =>
+  const windowOf = (contents: WebContents) => ownerOf(contents) ?? current;
+  const settingsParent = (contents: WebContents) =>
     settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : undefined;
   const extensionAccess = new ExtensionAccessController({
     extensions,
@@ -506,11 +490,9 @@ function startBrowser(): void {
             !contents.isDestroyed() &&
             contents.session === daily &&
             /^https?:/.test(contents.getURL()) &&
-            windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
+            inRegularWindow(contents),
         ),
-    approveReload: (contents) =>
-      windows.find((window) => window.tabs.hasContents(contents))?.tabs.approveExtensionReload(contents) ??
-      Promise.resolve(null),
+    approveReload: (contents) => ownerOf(contents)?.tabs.approveExtensionReload(contents) ?? Promise.resolve(null),
   });
   const windowsToSave = () =>
     windows
@@ -608,7 +590,7 @@ function startBrowser(): void {
     preload: preloadPath('prompt-preload'),
     page: rendererPath('prompt.html'),
     windowFor: (contents) => {
-      const owner = windows.find((window) => window.tabs.hasContents(contents));
+      const owner = ownerOf(contents);
       if (!owner || owner.window.isDestroyed()) return null;
       return {
         window: owner.window,
@@ -618,7 +600,7 @@ function startBrowser(): void {
         tint: owner.menuTint(),
       };
     },
-    changed: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.pushState(),
+    changed: (contents) => ownerOf(contents)?.pushState(),
     openSettings: () => settingsWindow.open('sites'),
   });
   const appLinks = new AppLinks({
@@ -689,7 +671,7 @@ function startBrowser(): void {
       privacyEnabled('passwordSavingEnabled') &&
       isRegularSession(sessions, contents.session) &&
       !certificates.hasException(contents.mainFrame.url) &&
-      windows.some((window) => window.tabs.hasContents(contents)),
+      owned(contents),
     parentOf: (contents) => settingsParent(contents) ?? windowOf(contents)?.window,
     isSettingsFrame,
     chooseAccount: (parent, choices, anchor, contents, filter) =>
@@ -710,14 +692,15 @@ function startBrowser(): void {
       }),
     onChange: () => broadcastPasswords((contents) => dataFor(contents)?.passwords.view() ?? null),
   });
+  const mayFill = (contents: WebContents) =>
+    isRegularSession(sessions, contents.session) &&
+    !certificates.hasException(contents.getURL()) &&
+    windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.activeContents() === contents);
   installAutofillHandlers({
     storeFor: (contents) => dataFor(contents)?.autofill ?? null,
-    allowed: (contents) =>
-      isRegularSession(sessions, contents.session) &&
-      !certificates.hasException(contents.getURL()) &&
-      windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.activeContents() === contents),
+    allowed: mayFill,
     enabled: (kind) => privacyEnabled(kind === 'card' ? 'autofillCreditCardEnabled' : 'autofillAddressEnabled'),
-    parentOf: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.window,
+    parentOf: (contents) => ownerOf(contents)?.window,
     changed: () => broadcastAutofill((contents) => dataFor(contents)?.autofill.view() ?? null),
     choose: (parent, origin, choices, anchor, contents) =>
       autofillPicker.choose({
@@ -737,19 +720,9 @@ function startBrowser(): void {
       }),
   });
   installOneTimeCodeHandlers({
-    allowed: (contents) =>
-      isRegularSession(sessions, contents.session) &&
-      !certificates.hasException(contents.getURL()) &&
-      windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.activeContents() === contents),
-    mailTabs: () =>
-      webContents
-        .getAllWebContents()
-        .filter(
-          (contents) =>
-            isRegularSession(sessions, contents.session) &&
-            windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents)),
-        ),
-    parentOf: (contents) => windows.find((window) => window.tabs.hasContents(contents))?.window,
+    allowed: mayFill,
+    mailTabs: () => webContents.getAllWebContents().filter(regularPage),
+    parentOf: (contents) => ownerOf(contents)?.window,
     choose: (parent, origin, codes, anchor, contents) =>
       autofillPicker.choose({
         window: parent,
@@ -919,7 +892,7 @@ function startBrowser(): void {
     managed: app.isPackaged && !bench && updatedByPackageManager(),
     automatic: () => settings.get().autoUpdate,
     onChange: () => {
-      broadcastSettings(settingsView());
+      broadcastSettings(settingsView);
       pushState();
       announceUpdate();
     },
@@ -976,7 +949,7 @@ function startBrowser(): void {
       )
         extensionBridge.privacyChanged(service);
     pushState();
-    broadcastSettings(settingsView());
+    broadcastSettings(settingsView);
     if (next.syncFolder !== previous.syncFolder) folderSync?.start();
     else folderSync?.changed();
     return next;
@@ -1021,7 +994,7 @@ function startBrowser(): void {
       settings.update({ defaultBrowserPromptDismissed: true });
       if (action === 'make') await makeDefaultBrowser();
       await refreshDefaultBrowser();
-      broadcastSettings(settingsView());
+      broadcastSettings(settingsView);
     },
     chatPreferences,
     downloads,
@@ -1134,7 +1107,7 @@ function startBrowser(): void {
     onWindowFocus: (window) => {
       current = window;
       folderSync?.check();
-      if (process.platform === 'win32') void refreshDefaultBrowser().then(() => broadcastSettings(settingsView()));
+      if (process.platform === 'win32') void refreshDefaultBrowser().then(() => broadcastSettings(settingsView));
     },
     onWindowClosing: (window) => {
       if (quit.isQuitting) return;
@@ -1199,7 +1172,6 @@ function startBrowser(): void {
         !isPrivate && !isDefaultBrowser() && !settings.get().defaultBrowserPromptDismissed,
       showRepoPrompt: () => !isPrivate && repoPrompt.take(),
       engine: () => searchEngine().label,
-      accent: () => accentHex(settings.get().accentColor),
       suggestions: (query) => {
         const matches = suggest(query, {
           tabs: [],
@@ -1342,14 +1314,16 @@ function startBrowser(): void {
     const window = settingsParent(contents) ?? windowOf(contents)?.window;
     if (!window) return;
     const firefox = firefoxProfiles();
-    const space = (windowOf(contents) ?? current)?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID;
+    const space = windowOf(contents)?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID;
     const menu =
       kind === 'bookmarks'
-        ? bookmarkImportMenu(
+        ? importMenu(
+            kind,
             [...chromiumProfiles('Bookmarks'), ...arcSidebarSources(), ...firefox],
             (file) => void importBookmarksWithDialog(window, (source) => context.importBookmarks(source, space), file),
           )
-        : historyImportMenu(
+        : importMenu(
+            kind,
             [...chromiumProfiles('History'), ...firefox],
             (file) => void importHistoryWithDialog(window, (source) => context.importHistory(source, space), file),
           );

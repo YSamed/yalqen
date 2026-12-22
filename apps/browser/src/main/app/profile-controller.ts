@@ -63,6 +63,12 @@ export class ProfileController {
     this.watcher = null;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    // A mark left behind makes the profile look open once another program gets this process id.
+    try {
+      this.registry.release();
+    } catch (error) {
+      console.warn('[profiles] could not clear the running mark:', error);
+    }
     this.registry.close();
   }
 

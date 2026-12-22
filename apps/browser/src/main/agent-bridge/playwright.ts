@@ -1,4 +1,5 @@
 import type { ErrorEpisode, TimelineEvent } from './timeline.js';
+import { isFailedResponse } from './verification.js';
 
 function quote(text: string): string {
   return `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
@@ -7,8 +8,7 @@ function quote(text: string): string {
 function failedRequests(events: readonly TimelineEvent[]): { method: string; path: string }[] {
   const seen = new Map<string, { method: string; path: string }>();
   for (const event of events) {
-    if (event.kind !== 'response' || !event.target) continue;
-    if (event.status !== 0 && (event.status ?? 0) < 400) continue;
+    if (!event.target || !isFailedResponse(event)) continue;
     const [method, ...rest] = event.target.split(' ');
     seen.set(event.target, { method, path: rest.join(' ') });
   }

@@ -7,6 +7,7 @@ import { isWebUrl, type HistoryChange, type HistoryStore, type VisitedPage } fro
 import type { Bookmark, BookmarkFolder, BookmarkStore } from '../library/bookmarks.js';
 import type { DownloadManager } from '../library/download-manager.js';
 import { isActive, type DownloadEntry, type DownloadStore } from '../library/downloads.js';
+import { listOf, objectOf } from '../../shared/untyped.js';
 
 export type LibraryNamespace = 'history' | 'bookmarks' | 'downloads';
 
@@ -29,8 +30,6 @@ const ROOT_ID = '0';
 const BAR_ID = '1';
 const MAX_BULK = 1000;
 
-type Details = Record<string, unknown>;
-const details = (value: unknown): Details => (typeof value === 'object' && value !== null ? (value as Details) : {});
 const optionalString = (value: unknown) => (typeof value === 'string' ? value : undefined);
 const time = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 
@@ -46,7 +45,7 @@ function historyItem(page: VisitedPage) {
 }
 
 export function searchHistory(store: HistoryStore, query: unknown, now: number) {
-  const { text, startTime, endTime, maxResults } = details(query);
+  const { text, startTime, endTime, maxResults } = objectOf(query);
   const start = time(startTime) ?? now - DAY_MS;
   const end = time(endTime) ?? Infinity;
   const limit =
@@ -103,14 +102,17 @@ export function bookmarkNodes(
   return nodes;
 }
 
-export function bookmarkTree(nodes: ReadonlyMap<string, BookmarkNode>, id: string): BookmarkNode {
+export function bookmarkTree(
+  nodes: ReadonlyMap<string, BookmarkNode>,
+  id: string,
+  byParent = Map.groupBy(nodes.values(), ({ parentId }) => parentId),
+): BookmarkNode {
   const node = nodes.get(id);
   if (!node) throw new Error("Can't find bookmark for id.");
   if (node.url !== undefined) return { ...node };
-  const children = [...nodes.values()]
-    .filter((child) => child.parentId === id)
+  const children = (byParent.get(id) ?? [])
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .map((child) => bookmarkTree(nodes, child.id));
+    .map((child) => bookmarkTree(nodes, child.id, byParent));
   return { ...node, children };
 }
 
@@ -216,14 +218,14 @@ export function downloadChanges(
 }
 
 export function matchesDownload(item: ChromeDownload, query: unknown): boolean {
-  const { id, url, filename, state, paused, query: terms } = details(query);
+  const { id, url, filename, state, paused, query: terms } = objectOf(query);
   if (id !== undefined && item.id !== id) return false;
   if (url !== undefined && item.url !== url) return false;
   if (filename !== undefined && item.filename !== filename) return false;
   if (state !== undefined && item.state !== state) return false;
   if (paused !== undefined && item.paused !== paused) return false;
   const text = `${item.url} ${item.filename}`.toLowerCase();
-  for (const term of Array.isArray(terms) ? terms : []) {
+  for (const term of listOf(terms)) {
     if (typeof term !== 'string' || !term) continue;
     const excluded = term.startsWith('-');
     if (text.includes((excluded ? term.slice(1) : term).toLowerCase()) === excluded) return false;
@@ -236,12 +238,12 @@ const safeFilename = (filename: unknown): filename is string =>
 
 // shortcut: conflictAction is ignored and names always uniquify, so an extension can never overwrite a file; honor 'prompt' if an extension needs it.
 export function suggestedFilename(suggestion: unknown): string | null {
-  const { filename } = details(suggestion);
+  const { filename } = objectOf(suggestion);
   return safeFilename(filename) ? path.basename(filename) || null : null;
 }
 
 export function downloadRequest(options: unknown) {
-  const { url, filename, method, headers } = details(options);
+  const { url, filename, method, headers } = objectOf(options);
   if (typeof url !== 'string') throw new Error('Download url is required');
   let protocol: string;
   try {
@@ -252,7 +254,7 @@ export function downloadRequest(options: unknown) {
   if (!['http:', 'https:', 'data:'].includes(protocol)) throw new Error(`Cannot download ${protocol} urls`);
   if (method !== undefined && method !== 'GET') throw new Error('Only GET downloads are supported');
   if (filename !== undefined && !safeFilename(filename)) throw new Error('Invalid filename');
-  const pairs = Array.isArray(headers) ? headers.map(details) : [];
+  const pairs = listOf(headers).map(objectOf);
   const record = Object.fromEntries(
     pairs
       .filter(({ name, value }) => typeof name === 'string' && typeof value === 'string')
@@ -328,7 +330,7 @@ export class ExtensionLibrary {
   private history(method: string, args: unknown[]): unknown {
     const store = this.stores.history;
     const [query] = args;
-    const { url, title } = details(query);
+    const { url, title } = objectOf(query);
     switch (method) {
       case 'search':
         return searchHistory(store, query, Date.now());
@@ -353,7 +355,7 @@ export class ExtensionLibrary {
         store.removeUrl(url);
         return undefined;
       case 'deleteRange': {
-        const { startTime, endTime } = details(query);
+        const { startTime, endTime } = objectOf(query);
         const start = time(startTime);
         const end = time(endTime);
         if (start === undefined || end === undefined) throw new Error('startTime and endTime are required');
@@ -424,7 +426,7 @@ export class ExtensionLibrary {
           .slice(0, count);
       }
       case 'search': {
-        const { query, url, title } = typeof first === 'string' ? { query: first } : details(first);
+        const { query, url, title } = typeof first === 'string' ? { query: first } : objectOf(first);
         const urlMatch = typeof url === 'string' ? url : undefined;
         const titleMatch = typeof title === 'string' ? title : undefined;
         return store
@@ -437,7 +439,7 @@ export class ExtensionLibrary {
           .map((item) => plain(nodes.get(item.id)!));
       }
       case 'create': {
-        const { parentId, title, url } = details(first);
+        const { parentId, title, url } = objectOf(first);
         const parent = folderId(parentId);
         const name = optionalString(title) ?? '';
         if (url === undefined) {
@@ -454,7 +456,7 @@ export class ExtensionLibrary {
       }
       case 'update': {
         const target = editable(first);
-        const { title, url } = details(second);
+        const { title, url } = objectOf(second);
         if (target.url === undefined) {
           if (url !== undefined) throw new Error("Can't set URL of a bookmark folder.");
           if (typeof title === 'string') store.renameFolder(target.id, title);
@@ -465,7 +467,7 @@ export class ExtensionLibrary {
       }
       case 'move': {
         const target = editable(first);
-        const parent = folderId(details(second).parentId ?? target.parentId);
+        const parent = folderId(objectOf(second).parentId ?? target.parentId);
         if (target.url !== undefined) store.move(target.id, parent);
         else if (
           parent !== (target.parentId === BAR_ID ? null : target.parentId) &&
@@ -555,7 +557,7 @@ export class ExtensionLibrary {
         return this.downloadId(id);
       }
       case 'search': {
-        const { limit } = details(first);
+        const { limit } = objectOf(first);
         const matches = items().filter((item) => matchesDownload(item, first));
         return Number.isInteger(limit) && (limit as number) > 0 ? matches.slice(0, limit as number) : matches;
       }
@@ -599,7 +601,7 @@ export class ExtensionLibrary {
         // shortcut: extensions can never override a threat-list block, add a user-confirmed path if a trusted extension needs it.
         throw new Error('Yalqen does not let extensions accept dangerous downloads.');
       case 'getFileIcon': {
-        const { size } = details(second);
+        const { size } = objectOf(second);
         const icon: NativeImage = await app.getFileIcon(entry(first).savePath, {
           size: size === 16 ? 'small' : 'normal',
         });

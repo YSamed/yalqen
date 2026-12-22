@@ -21,7 +21,7 @@ export const winBash = () => {
   return found;
 };
 
-let cacheDefaultShell: string;
+let cachedDefaultShell: string | undefined;
 
 const getDefaultShell = () => {
   if (IS_WIN) {
@@ -36,12 +36,7 @@ const getDefaultShell = () => {
   throw new Error(t('platform.unsupported'));
 };
 
-export const defaultShell = () => {
-  if (!cacheDefaultShell) {
-    cacheDefaultShell = getDefaultShell();
-  }
-  return cacheDefaultShell;
-};
+export const defaultShell = () => (cachedDefaultShell ??= getDefaultShell());
 
 export const openAsText = async (file: string): Promise<void> => {
   switch (true) {

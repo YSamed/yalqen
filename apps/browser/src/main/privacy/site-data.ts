@@ -1,6 +1,7 @@
 import type { Cookie, MenuItemConstructorOptions, Session } from 'electron';
 import { formatBytes } from '../../shared/format-bytes.js';
 import { t } from '../../shared/i18n.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export interface StorageUsage {
   localStorage: number;
@@ -41,7 +42,7 @@ function bytes(value: unknown): number {
 export function parseStorageUsage(raw: unknown): StorageUsage | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { localStorage, details } = raw as { localStorage?: unknown; details?: unknown };
-  const usage = typeof details === 'object' && details !== null ? (details as Record<string, unknown>) : {};
+  const usage = objectOf(details);
   return {
     localStorage: bytes(localStorage),
     indexedDb: bytes(usage.indexedDB),

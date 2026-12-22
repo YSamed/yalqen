@@ -16,6 +16,12 @@ async function chooseFile(window: BaseWindow, title: string): Promise<string | n
   return canceled ? null : (filePaths[0] ?? null);
 }
 
+function showExportFailure(window: BaseWindow, message: string, error: unknown): void {
+  if (window.isDestroyed()) return;
+  const detail = error instanceof Error ? error.message : String(error);
+  void dialog.showMessageBox(window, { type: 'error', message, detail });
+}
+
 export async function importBookmarksWithDialog(
   window: BaseWindow,
   importBookmarks: (file: string) => Promise<BookmarkImportResult>,
@@ -81,12 +87,7 @@ export async function exportBookmarksWithDialog(window: BaseWindow, store: Bookm
     await writeBookmarkHtml(filePath, store.folders(), store.bookmarks());
   } catch (error) {
     console.warn('[bookmarks] could not export:', error);
-    if (!window.isDestroyed())
-      void dialog.showMessageBox(window, {
-        type: 'error',
-        message: t('window.bookmarksExportFailed'),
-        detail: error instanceof Error ? error.message : String(error),
-      });
+    showExportFailure(window, t('window.bookmarksExportFailed'), error);
   }
 }
 
@@ -113,12 +114,7 @@ export async function exportSpaceWithDialog(window: BaseWindow, name: string, te
     await fs.promises.writeFile(filePath, text, { mode: 0o600 });
   } catch (error) {
     console.warn('[spaces] could not export:', error);
-    if (!window.isDestroyed())
-      void dialog.showMessageBox(window, {
-        type: 'error',
-        message: t('spaces.exportFailed'),
-        detail: error instanceof Error ? error.message : String(error),
-      });
+    showExportFailure(window, t('spaces.exportFailed'), error);
   }
 }
 
@@ -149,12 +145,7 @@ export async function exportSpacesWithDialog(
     }
   } catch (error) {
     console.warn('[spaces] could not export all:', error);
-    if (!window.isDestroyed())
-      void dialog.showMessageBox(window, {
-        type: 'error',
-        message: t('spaces.exportFailed'),
-        detail: error instanceof Error ? error.message : String(error),
-      });
+    showExportFailure(window, t('spaces.exportFailed'), error);
   }
 }
 

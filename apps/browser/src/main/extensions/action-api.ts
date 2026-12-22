@@ -8,6 +8,7 @@ import {
   type Manifest,
 } from './extension-manifest.js';
 import { ownPage } from './side-panel-api.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export interface ActionHost {
   openActionPopup(
@@ -46,9 +47,6 @@ const CHROME_BADGE_COLOR: Color = [0x5f, 0x63, 0x68, 255];
 const DOT_RADIUS = 3;
 const DEFAULT_BADGE_TEXT: Color = [255, 255, 255, 255];
 const IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-
-type Details = Record<string, unknown>;
-const details = (value: unknown): Details => (typeof value === 'object' && value !== null ? (value as Details) : {});
 
 function text(value: unknown, name: string): string {
   if (typeof value !== 'string' || value.length > MAX_TEXT) throw new Error(`Invalid ${name}.`);
@@ -96,7 +94,7 @@ export function withBadgeDot(
   return nativeImage.createFromBitmap(paintBadgeDot(bitmap, size, color ?? DEFAULT_BADGE_BACKGROUND), size);
 }
 
-export function iconSource(value: Details): string | null {
+export function iconSource(value: Record<string, unknown>): string | null {
   const raw = value.imageData ?? value.path;
   if (typeof raw === 'string') return raw || null;
   return sizedIcon(typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : null, ICON_SIZE);
@@ -142,7 +140,7 @@ export class ActionApi {
     const extension = this.session.extensions.getExtension(extensionId);
     if (!extension) throw new Error('Unknown extension');
     const [first] = args;
-    const options = ['enable', 'disable', 'isEnabled'].includes(method) ? { tabId: first } : details(first);
+    const options = ['enable', 'disable', 'isEnabled'].includes(method) ? { tabId: first } : objectOf(first);
     const { tabId } = options;
     if (tabId !== undefined && tabId !== null && typeof tabId !== 'number') throw new Error('Invalid tabId.');
     const tab = typeof tabId === 'number' ? this.tabContents(tabId) : null;
@@ -222,7 +220,7 @@ export class ActionApi {
     return extensionPage(extension.url, popupPage(extension.manifest as Manifest)) ?? '';
   }
 
-  private loadIcon(extension: Electron.Extension, options: Details): NativeImage {
+  private loadIcon(extension: Electron.Extension, options: Record<string, unknown>): NativeImage {
     const source = iconSource(options);
     if (!source) throw new Error('setIcon needs a path or imageData.');
     let image: NativeImage | null = null;

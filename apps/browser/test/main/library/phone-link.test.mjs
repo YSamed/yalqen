@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import phoneLink from '../../../dist/main/library/phone-link.js';
 import folderSync from '../../../dist/main/library/folder-sync.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { PhoneLink, SETTLE_MS, seal, unseal } = phoneLink;
 const { SYNC_DIRECTORY, syncFileText } = folderSync;
@@ -17,7 +17,7 @@ const cipher = {
 const NOW = 1_000_000;
 const state = { settings: {}, spaces: [], pins: {} };
 
-function computer(directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-phone-'))) {
+function computer(directory = tempFolder('phone')) {
   const box = { directory, visits: [], imported: [], files: 0, linkChanges: 0 };
   box.link = new PhoneLink({
     directory,

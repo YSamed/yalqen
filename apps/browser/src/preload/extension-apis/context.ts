@@ -30,31 +30,30 @@ export interface Bridge {
 }
 
 export type Listener = (...args: unknown[]) => void;
-export type Callback = ((value?: unknown) => void) | undefined;
+type Callback = ((value?: unknown) => void) | undefined;
+type Runtime = Record<string, unknown> & {
+  id: string;
+  dynamicId?: string;
+  getManifest(): {
+    update_url?: string;
+    permissions?: string[];
+    optional_permissions?: string[];
+    commands?: Record<string, { description?: string; suggested_key?: unknown }>;
+    omnibox?: { keyword?: unknown };
+  };
+};
 
 export type ApiContext = NonNullable<ReturnType<typeof createApiContext>>;
 
 export function createApiContext(api: Bridge) {
   const chromeApi = (globalThis as { chrome?: Record<string, unknown> }).chrome;
   const tabs = chromeApi?.tabs as Record<string, unknown> | undefined;
-  const runtime = chromeApi?.runtime as
-    | {
-        id: string;
-        dynamicId?: string;
-        getManifest(): {
-          update_url?: string;
-          permissions?: string[];
-          optional_permissions?: string[];
-          commands?: Record<string, { description?: string; suggested_key?: unknown }>;
-        };
-      }
-    | undefined;
+  const runtime = chromeApi?.runtime as Runtime | undefined;
   if (!chromeApi || !tabs || !runtime) return;
-  const manifestPermissions = runtime.getManifest().permissions ?? [];
+  const manifest = runtime.getManifest();
+  const permissions = [...(manifest.permissions ?? [])];
   // Matches the bridge, which treats an optional privacy permission as granted.
-  const permissions = (runtime.getManifest().optional_permissions ?? []).includes('privacy')
-    ? [...new Set([...manifestPermissions, 'privacy'])]
-    : manifestPermissions;
+  if (manifest.optional_permissions?.includes('privacy')) permissions.push('privacy');
 
   const settle = <T>(promise: Promise<T>, callback: Callback): Promise<T> | undefined => {
     if (typeof callback !== 'function') return promise;
@@ -67,11 +66,24 @@ export function createApiContext(api: Bridge) {
     );
     return undefined;
   };
-  const lastArgument = (args: unknown[]) => args.find((arg) => typeof arg === 'function') as Callback;
-  const event = (name?: ExtensionBridgeEvent) => {
+  // Every API call answers through a promise or a callback, and a callback cannot cross the bridge.
+  const relay =
+    <T>(send: (args: unknown[]) => Promise<T>) =>
+    (...args: unknown[]) =>
+      settle(
+        send(args.filter((arg) => typeof arg !== 'function')),
+        args.find((arg) => typeof arg === 'function') as Callback,
+      );
+  const emitter = () => {
     const listeners = new Set<Listener>();
-    if (name) {
-      api.subscribe(name, (...args) => {
+    return {
+      event: {
+        addListener: (listener: Listener) => void listeners.add(listener),
+        removeListener: (listener: Listener) => void listeners.delete(listener),
+        hasListener: (listener: Listener) => listeners.has(listener),
+        hasListeners: () => listeners.size > 0,
+      },
+      fire: (...args: unknown[]) => {
         for (const listener of [...listeners]) {
           try {
             listener(...args);
@@ -79,14 +91,13 @@ export function createApiContext(api: Bridge) {
             console.error(error);
           }
         }
-      });
-    }
-    return {
-      addListener: (listener: Listener) => void listeners.add(listener),
-      removeListener: (listener: Listener) => void listeners.delete(listener),
-      hasListener: (listener: Listener) => listeners.has(listener),
-      hasListeners: () => listeners.size > 0,
+      },
     };
+  };
+  const event = (name?: ExtensionBridgeEvent) => {
+    const { event, fire } = emitter();
+    if (name) api.subscribe(name, fire);
+    return event;
   };
   // Extensions such as uBlock Origin Lite read `self.browser || self.chrome`, and Electron defines both.
   const browserApi = (globalThis as { browser?: Record<string, unknown> }).browser;
@@ -103,5 +114,5 @@ export function createApiContext(api: Bridge) {
     }
   };
 
-  return { api, chromeApi, tabs, runtime, permissions, settle, lastArgument, event, define };
+  return { api, chromeApi, tabs, runtime, manifest, permissions, relay, emitter, event, define };
 }

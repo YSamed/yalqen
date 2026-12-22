@@ -66,32 +66,35 @@ async function findTarget(send: Send, selector: string): Promise<Target | null> 
   return { nodeId, x: (x1 + x3) / 2, y: (y1 + y3) / 2 };
 }
 
+async function pollTarget(
+  contents: WebContents,
+  selector: string,
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<Target | null> {
+  const send = sender(contents);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    throwIfStopped(signal);
+    const target = await findTarget(send, selector);
+    if (target || Date.now() >= deadline) return target;
+    await pause(POLL_MS, signal);
+  }
+}
+
 export async function waitForSelector(
   contents: WebContents,
   selector: string,
   timeoutMs: number,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const send = sender(contents);
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    throwIfStopped(signal);
-    if (await findTarget(send, selector)) return true;
-    if (Date.now() >= deadline) return false;
-    await pause(POLL_MS, signal);
-  }
+  return (await pollTarget(contents, selector, timeoutMs, signal)) !== null;
 }
 
 async function visibleTarget(contents: WebContents, selector: string, signal: AbortSignal): Promise<Target> {
-  const send = sender(contents);
-  const deadline = Date.now() + FIND_TIMEOUT_MS;
-  for (;;) {
-    throwIfStopped(signal);
-    const target = await findTarget(send, selector);
-    if (target) return target;
-    if (Date.now() >= deadline) throw new ActionFailed(`No visible element matches "${selector}".`);
-    await pause(POLL_MS, signal);
-  }
+  const target = await pollTarget(contents, selector, FIND_TIMEOUT_MS, signal);
+  if (!target) throw new ActionFailed(`No visible element matches "${selector}".`);
+  return target;
 }
 
 export async function click(contents: WebContents, selector: string, signal: AbortSignal): Promise<void> {

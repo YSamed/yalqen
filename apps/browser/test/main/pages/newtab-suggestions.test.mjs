@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { indexHistory } from '../../helpers/history-index.mjs';
@@ -9,6 +8,7 @@ import downloadsPage from '../../../dist/main/pages/downloads-page.js';
 import internalPages from '../../../dist/main/pages/internal-pages.js';
 import suggestionModule from '../../../dist/main/address-bar/suggestions.js';
 import i18n from '../../../dist/shared/i18n.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 i18n.setLocale('tr');
 
@@ -185,7 +185,7 @@ test('the bookmarks page loads its folder picker script from its own origin', as
 });
 
 test('the settings page and only its own assets are served under yalqen://settings', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-settings-'));
+  const dir = tempFolder('settings');
   fs.mkdirSync(path.join(dir, 'assets'));
   fs.writeFileSync(path.join(dir, 'settings.html'), '<title>Ayarlar</title>');
   fs.writeFileSync(path.join(dir, 'assets', 'settings.js'), 'export {};');

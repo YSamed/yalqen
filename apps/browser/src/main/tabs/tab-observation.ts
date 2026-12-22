@@ -5,7 +5,6 @@ import { newTraceparent } from '../agent-bridge/tracing.js';
 import { liveContents, type Tab } from './tab.js';
 import { observeTab, unobserveTab } from './tab-agent.js';
 import { highlightSelector } from './tab-picker.js';
-import { playwrightTest } from '../agent-bridge/playwright.js';
 import type { TabManagerOptions } from './tab-manager-options.js';
 
 interface ObservationHost {
@@ -53,19 +52,6 @@ export class TabObservation {
     if (!found?.tab.agent) return;
     found.tab.agent.rules = rules;
     await this.host.applyOverrides(found.tab, found.contents);
-    this.host.changed();
-  }
-
-  agentPlaywrightTest(episodeId: string): string | null {
-    const tab = this.host.active();
-    const episode = tab?.agent?.timeline.episodes.values().find((item) => item.id === episodeId);
-    return tab && episode ? playwrightTest(episode, tab.url) : null;
-  }
-
-  markAgentRead(id: TabId): void {
-    const tab = this.host.find(id);
-    if (!tab) return;
-    tab.agentReadAt = Date.now();
     this.host.changed();
   }
 

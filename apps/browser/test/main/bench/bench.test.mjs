@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import benchModule from '../../../dist/main/bench/bench.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { Bench, benchFromEnv, loopDelayMs } = benchModule;
 
-function tempFile() {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-bench-test-'));
-  return path.join(directory, 'nested', 'records.jsonl');
-}
+const tempFile = () => path.join(tempFolder('bench-test'), 'nested', 'records.jsonl');
 
 function readLines(file) {
   return fs

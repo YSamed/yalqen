@@ -1,12 +1,10 @@
 <script lang="ts">
-  import type { DownloadsSummary, TabId, TabSnapshot, ToolbarButtonId } from '../../shared/types';
+  import type { TabId, TabSnapshot, UiAction } from '../../shared/types';
   import type { AgentSessionState } from '../../shared/agent';
-  import { anchorRect } from './anchor';
   import { untrack } from 'svelte';
   import { t } from '../../shared/i18n';
   import { isNewTab, siteLabel } from './format';
   import { IS_MAC } from '../platform';
-  import Capsule from './Capsule.svelte';
   import Icon from '../ui/Icon.svelte';
   import NavigationButtons from './NavigationButtons.svelte';
   import PageActions from './PageActions.svelte';
@@ -17,17 +15,13 @@
   import TabModeSwitch from './TabModeSwitch.svelte';
 
   let {
-    sidebarMenu = false,
     panelCollapsed = false,
     panes = [],
     leadingWidth = 0,
     span = false,
     activeTab,
     developer,
-    downloads,
     ready,
-    extensions,
-    buttons,
     leadingInset,
     trailingInset,
     centerOffset,
@@ -36,20 +30,15 @@
     agentPanelOpen,
     agentStatus,
     modeSwitch = false,
-    bookmarksPanelOpen = false,
     sidePanelVisible = false,
   }: {
-    sidebarMenu?: boolean;
     panelCollapsed?: boolean;
     panes?: { tab: TabSnapshot | null; x: number; width: number }[];
     leadingWidth?: number;
     span?: boolean;
     activeTab: TabSnapshot | null;
     developer: boolean;
-    downloads: DownloadsSummary;
     ready: boolean;
-    extensions: boolean;
-    buttons: ToolbarButtonId[];
     leadingInset: number;
     trailingInset: number;
     centerOffset: number;
@@ -58,7 +47,6 @@
     agentPanelOpen: boolean;
     agentStatus: AgentSessionState['status'];
     modeSwitch?: boolean;
-    bookmarksPanelOpen?: boolean;
     sidePanelVisible?: boolean;
   } = $props();
 
@@ -68,15 +56,13 @@
   let trailing: HTMLElement | undefined = $state();
   let groupOffset = 0;
   const send = window.yalqen.send;
-  let dropKey = $state(0);
-  let seenStarts: number | null = null;
   const split = $derived(span && panes.length > 1);
   let trailingWidth = $state(0);
   const PANE_CLOSE_WIDTH = 36;
   // The address fills the toolbar, so without a gap beside the caption buttons there is nothing to drag the window by.
   const DRAG_GAP = IS_MAC ? 0 : 48;
 
-  function paneAction(id: TabId, action: Parameters<typeof send>[0]): void {
+  function paneAction(id: TabId, action: UiAction): void {
     if (id !== activeTab?.id) send({ type: 'activate-tab', id });
     send(action);
   }
@@ -91,17 +77,6 @@
     if (!IS_MAC) send({ type: 'set-titlebar-tone', tone: sidePanelVisible ? null : surfaceTone });
   });
   const chatPill = $derived(span && agentAvailable && activeTab !== null && !isNewTab(activeTab.url));
-
-  function openExtensionsMenu(event: MouseEvent & { currentTarget: HTMLElement }): void {
-    send({ type: 'open-extensions-menu', anchor: anchorRect(event.currentTarget) });
-  }
-
-  $effect(() => {
-    if (!ready) return;
-    const started = downloads.started;
-    if (seenStarts !== null && started > seenStarts) dropKey++;
-    seenStarts = started;
-  });
 
   let alignGroup: (() => void) | null = null;
   $effect(() => {
@@ -161,73 +136,21 @@
   }
 </script>
 
-{#snippet button(id: ToolbarButtonId)}
-  {#if id === 'home'}
-    <IconButton icon="home" label={t('toolbar.home')} onclick={() => send({ type: 'go-home' })} />
-  {:else if id === 'bookmarks'}
-    <IconButton
-      icon="bookmarks"
-      label={t('toolbar.bookmarks')}
-      aria-pressed={bookmarksPanelOpen}
-      onclick={() => send({ type: 'open-bookmarks-menu' })}
-    />
-  {:else if id === 'history'}
-    <IconButton
-      icon="history"
-      label={t('toolbar.history')}
-      title={t('toolbar.historyTitle')}
-      onclick={() => send({ type: 'open-history' })}
-    />
-  {:else if id === 'extensions'}
-    {#if extensions}
-      <IconButton icon="extensions" label={t('toolbar.extensions')} onclick={openExtensionsMenu} />
-    {/if}
-  {:else if id === 'profile'}
-    <IconButton icon="profile" label={t('toolbar.profile')} onclick={() => send({ type: 'open-profile-menu' })} />
-  {:else if id === 'settings'}
-    <IconButton
-      icon="settings"
-      label={t('toolbar.settings')}
-      title={t('toolbar.settingsTitle')}
-      onclick={() => send({ type: 'open-settings' })}
-    />
-  {:else if id === 'screenshot'}
-    <IconButton
-      icon="screenshot"
-      label={t('toolbar.fullPageScreenshot')}
-      title={t('toolbar.fullPageScreenshotTitle')}
-      disabled={!ready || !activeTab}
-      onclick={() => send({ type: 'dev-command', id: 'full-page-screenshot' })}
-    />
+{#snippet addressLabel(tab: TabSnapshot)}
+  {#if isNewTab(tab.url)}
+    <span class="label hint">{t('commandBar.placeholder')}</span>
   {:else}
-    <IconButton
-      icon="download"
-      tone={downloads.active > 0 ? 'accent' : 'default'}
-      label={downloads.active > 0 ? t('toolbar.downloadsActive', { count: downloads.active }) : t('toolbar.downloads')}
-      title={t('toolbar.downloads')}
-      onclick={(event) =>
-        send({ type: 'open-sidebar-menu', kind: 'downloads', anchor: anchorRect(event.currentTarget) })}
-    >
-      {#if downloads.active > 0}
-        <svg class="ring" class:indeterminate={downloads.progress === null} viewBox="0 0 28 28" aria-hidden="true">
-          <circle
-            cx="14"
-            cy="14"
-            r="12.5"
-            pathLength="100"
-            stroke-dasharray="{downloads.progress === null ? 25 : Math.max(2, downloads.progress * 100)} 100"
-          />
-        </svg>
-      {/if}
-      {#key dropKey}
-        {#if dropKey > 0}
-          <span class="drop-x" aria-hidden="true">
-            <span class="drop-y"><Icon name="download" size={12} /></span>
-          </span>
-          <span class="landing" aria-hidden="true"></span>
-        {/if}
-      {/key}
-    </IconButton>
+    <span class="label crumb">{siteLabel(tab)}</span>
+  {/if}
+{/snippet}
+
+{#snippet agentDot()}
+  {#if agentStatus === 'running' || agentStatus === 'starting' || agentStatus === 'error'}
+    <span
+      class="agent-dot"
+      class:error={agentStatus === 'error'}
+      aria-label={t(agentStatus === 'error' ? 'agentPanel.failed' : 'agentPanel.running')}
+    ></span>
   {/if}
 {/snippet}
 
@@ -240,7 +163,7 @@
   class:surface-dark={surfaceTone === 'dark'}
   style:--card-surface={surface}
   style:--drag-gap="{DRAG_GAP}px"
-  class:busy={downloads.active > 0 || agentStatus === 'running' || agentStatus === 'error'}
+  class:busy={agentStatus === 'running' || agentStatus === 'error'}
   bind:this={toolbar}
   style:padding-left="{leadingInset}px"
   style:padding-right="{trailingInset}px"
@@ -278,11 +201,7 @@
                 aria-current="page"
                 onclick={() => send({ type: 'open-address' })}
               >
-                {#if isNewTab(tab.url)}
-                  <span class="label hint">{t('commandBar.placeholder')}</span>
-                {:else}
-                  <span class="label crumb">{siteLabel(tab)}</span>
-                {/if}
+                {@render addressLabel(tab)}
               </button>
               {#if tab.prompt}<PromptChip badge={tab.prompt} />{/if}
               <PageActions {tab} />
@@ -309,29 +228,7 @@
       >
         {#if index === 0}<PanelToggle collapsed={panelCollapsed} />{/if}
         {#if tab}
-          <IconButton
-            size="lg"
-            variant="surface"
-            icon="nav-back"
-            label={t('toolbar.back')}
-            disabled={!tab.canGoBack}
-            onclick={() => paneAction(tab.id, { type: 'go-back' })}
-          />
-          <IconButton
-            size="lg"
-            variant="surface"
-            icon="nav-forward"
-            label={t('toolbar.forward')}
-            disabled={!tab.canGoForward}
-            onclick={() => paneAction(tab.id, { type: 'go-forward' })}
-          />
-          <IconButton
-            size="lg"
-            variant="surface"
-            icon={tab.loading ? 'close' : 'nav-reload'}
-            label={tab.loading ? t('toolbar.stop') : t('toolbar.reload')}
-            onclick={() => paneAction(tab.id, { type: tab.loading ? 'stop' : 'reload' })}
-          />
+          <NavigationButtons {tab} send={(action) => paneAction(tab.id, action)} />
           <div class="pane-pill">
             {#key tab.id}<LoadProgress loading={tab.loading} since={tab.loadingSince} />{/key}
             <button
@@ -339,14 +236,10 @@
               title={t('toolbar.addressTitle')}
               onclick={() => paneAction(tab.id, { type: 'open-address' })}
             >
-              {#if isNewTab(tab.url)}
-                <span class="label hint">{t('commandBar.placeholder')}</span>
-              {:else}
-                <span class="label crumb">{siteLabel(tab)}</span>
-              {/if}
+              {@render addressLabel(tab)}
             </button>
-            {#if tab.id === activeTab?.id && tab.prompt}<PromptChip badge={tab.prompt} />{/if}
             {#if tab.id === activeTab?.id}
+              {#if tab.prompt}<PromptChip badge={tab.prompt} />{/if}
               <PageActions {tab} />
             {/if}
           </div>
@@ -371,7 +264,7 @@
     bind:clientWidth={trailingWidth}
     style:margin-right="{split ? PANE_CLOSE_WIDTH : 0}px"
   >
-    <Capsule>
+    <div class="controls">
       {#if agentAvailable && !chatPill}
         <IconButton
           icon="sparkle"
@@ -383,22 +276,10 @@
           disabled={!ready}
           onclick={() => send({ type: 'toggle-agent-panel' })}
         >
-          {#if agentStatus === 'running' || agentStatus === 'starting' || agentStatus === 'error'}
-            <span
-              class="agent-dot"
-              class:error={agentStatus === 'error'}
-              aria-label={t(agentStatus === 'error' ? 'agentPanel.failed' : 'agentPanel.running')}
-            ></span>
-          {/if}
+          {@render agentDot()}
         </IconButton>
       {/if}
-      <!-- Like Dia, the card style keeps the toolbar to navigation; these actions live in the sidebar menu when it shows. -->
-      {#if !sidebarMenu}
-        {#each buttons as id (id)}
-          {@render button(id)}
-        {/each}
-      {/if}
-    </Capsule>
+    </div>
   </div>
 
   {#if chatPill}
@@ -415,13 +296,7 @@
       >
         <Icon name="sparkle" size={14} />
         <span>{t('newTab.chat')}</span>
-        {#if agentStatus === 'running' || agentStatus === 'starting' || agentStatus === 'error'}
-          <span
-            class="agent-dot"
-            class:error={agentStatus === 'error'}
-            aria-label={t(agentStatus === 'error' ? 'agentPanel.failed' : 'agentPanel.running')}
-          ></span>
-        {/if}
+        {@render agentDot()}
       </button>
     </div>
   {/if}
@@ -681,14 +556,19 @@
     overflow: hidden;
   }
 
-  .toolbar.card :global(.icon-btn.surface),
-  .toolbar.card :global(.capsule) {
+  .toolbar.card :global(.icon-btn.surface) {
     background: transparent;
     box-shadow: none;
   }
 
-  .toolbar.card :global(.capsule) {
-    padding: 0;
+  .controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: var(--chrome-control-size);
+    color: var(--text);
+    -webkit-app-region: no-drag;
   }
 
   .toolbar.card :global(.icon-btn:disabled) {
@@ -761,21 +641,12 @@
     display: flex;
     flex: 0 1 auto;
     align-items: center;
-    min-width: 40px;
-    max-width: 150px;
-    height: var(--chrome-control-size);
-    padding-right: 5px;
-    border-radius: var(--radius-pill);
-    transition: background var(--transition);
-    -webkit-app-region: no-drag;
-  }
-
-  .chip.active {
     gap: 6px;
     width: clamp(240px, 40vw, 520px);
-    max-width: none;
     min-width: 160px;
-    padding-right: 0;
+    height: var(--chrome-control-size);
+    border-radius: var(--radius-pill);
+    -webkit-app-region: no-drag;
   }
 
   .pill {
@@ -826,120 +697,6 @@
 
   .tab-group :global(.bookmark[aria-pressed='true'] path) {
     fill: currentColor;
-  }
-
-  .ring {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    transform: rotate(-90deg);
-    pointer-events: none;
-  }
-
-  .ring circle {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    transition: stroke-dasharray 0.25s linear;
-  }
-
-  .ring.indeterminate {
-    animation: spin 1s linear infinite;
-  }
-
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ring.indeterminate {
-      animation: none;
-    }
-  }
-
-  .drop-x,
-  .drop-y,
-  .landing {
-    position: absolute;
-    inset: 2px;
-    border-radius: var(--radius-round);
-    pointer-events: none;
-  }
-
-  .drop-x {
-    animation: drop-x 0.55s cubic-bezier(0.45, 0, 0.55, 1) both;
-  }
-
-  .drop-y {
-    display: grid;
-    place-items: center;
-    background: var(--accent);
-    color: #fff;
-    animation: drop-y 0.55s ease-out both;
-  }
-
-  .landing {
-    inset: 0;
-    border: 1.6px solid var(--accent);
-    opacity: 0;
-    animation: landing 0.5s ease-out 0.5s both;
-  }
-
-  @keyframes drop-x {
-    from {
-      transform: translateX(-190px);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes drop-y {
-    0% {
-      transform: translateY(6px) scale(1.25);
-      opacity: 0;
-    }
-    30% {
-      transform: translateY(-12px) scale(1.25);
-      opacity: 1;
-    }
-    85% {
-      transform: translateY(0) scale(1);
-      opacity: 1;
-    }
-    100% {
-      transform: translateY(0) scale(0.4);
-      opacity: 0;
-    }
-  }
-
-  @keyframes landing {
-    from {
-      transform: scale(0.8);
-      opacity: 0.9;
-    }
-    to {
-      transform: scale(1.5);
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .drop-x,
-    .drop-y {
-      animation-duration: 0.01s;
-    }
-
-    .landing {
-      animation: none;
-    }
   }
 
   .label {

@@ -65,25 +65,20 @@ export type UiAction =
   | { type: 'move-tab-to-new-window'; id: TabId; x?: number; y?: number }
   | { type: 'preview-tear-off'; id: TabId | null }
   | { type: 'navigate'; input: string }
-  | { type: 'go-home' }
   | { type: 'go-back' }
   | { type: 'go-forward' }
   | { type: 'reload' }
   | { type: 'resize-devtools'; position: number }
   | { type: 'resize-split'; index: number; x: number }
-  | { type: 'open-dev-menu' }
   | { type: 'dev-command'; id: DevCommandId }
   | { type: 'resize-device'; width: number; height: number }
   | { type: 'set-device-scale-factor'; value: number }
   | { type: 'set-titlebar-tone'; tone: 'light' | 'dark' | null }
   | { type: 'stop' }
-  | { type: 'reset-zoom' }
   | { type: 'open-site-info'; anchor?: AnchorRect }
   | { type: 'set-tab-mode'; mode: import('./tab-modes').TabMode }
-  | { type: 'open-blocked-popups' }
   | { type: 'toggle-bookmark' }
   | { type: 'toggle-site-dark' }
-  | { type: 'open-bookmarks-menu' }
   | { type: 'toggle-bookmarks-panel' }
   | { type: 'open-bookmark'; url: string }
   | { type: 'edit-bookmark'; id: string; title: string; url: string }

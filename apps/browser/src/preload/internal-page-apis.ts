@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
 import {
   AutofillChannel,
   ExtensionsChannel,
@@ -9,42 +9,16 @@ import {
   SETTINGS_URL,
   SettingsChannel as settingsChannel,
   SitePermissionsChannel,
-  type ClearDataRequest,
-  type ExtensionInfo,
-  type PasswordsView,
-  type PhoneLinkView,
-  type ManualPassword,
-  type PasswordTransferResult,
-  type ProfilesView,
-  type ProfilesResult,
-  type RequestRule,
   type SettingsApi,
-  type SettingsSaveResult,
-  type SettingsTransferResult,
-  type SettingsValues,
-  type SettingsView,
-  type SitePermissionsView,
 } from '../shared/types.js';
-import {
-  AgentBridgeChannel,
-  type AgentBridgeView,
-  type AgentSetupKind,
-  type AgentClientId,
-  type AgentConnections,
-  type AgentSetupResult,
-} from '../shared/agent.js';
+import { AgentBridgeChannel } from '../shared/agent.js';
 import { SiteStorageChannel } from '../shared/site-storage.js';
 import { READING_LIST_URL, ReadingListChannel, type ReadingListApi } from '../shared/reading-list.js';
 import { BOOSTS_URL, BoostChannel, type BoostApi } from '../shared/boosts.js';
 import { EASELS_URL, EaselChannel, type EaselApi } from '../shared/easels.js';
 import { WORKSPACES_URL, WorkspaceChannel, type WorkspaceApi } from '../shared/workspaces.js';
 import { accentHex } from '../shared/accent.js';
-
-function subscribe<T>(name: string, listener: (value: T) => void): () => void {
-  const handler = (_event: IpcRendererEvent, value: T) => listener(value);
-  ipcRenderer.on(name, handler);
-  return () => ipcRenderer.off(name, handler);
-}
+import { subscribe } from './subscribe.js';
 
 export function setupInternalPageApis(): void {
   if (location.href.split('#')[0] === NEW_TAB_URL && window === window.top) {
@@ -108,83 +82,65 @@ export function setupInternalPageApis(): void {
 export function setupSettingsApi(): void {
   if (location.href.startsWith(SETTINGS_URL) && window === window.top) {
     const api: SettingsApi = {
-      get: () => ipcRenderer.invoke(settingsChannel.get) as Promise<SettingsView>,
-      update: (patch: Partial<SettingsValues>) =>
-        ipcRenderer.invoke(settingsChannel.update, patch) as Promise<SettingsSaveResult>,
-      clearData: (request: ClearDataRequest) => ipcRenderer.invoke(settingsChannel.clearData, request) as Promise<void>,
-      makeDefault: () => ipcRenderer.invoke(settingsChannel.makeDefault) as Promise<SettingsView>,
-      relaunch: () => ipcRenderer.invoke(settingsChannel.relaunch) as Promise<void>,
-      checkForUpdates: () => ipcRenderer.invoke(settingsChannel.checkForUpdates) as Promise<void>,
-      installUpdate: () => ipcRenderer.invoke(settingsChannel.installUpdate) as Promise<void>,
-      chooseDownloadDirectory: () =>
-        ipcRenderer.invoke(settingsChannel.chooseDownloadDirectory) as Promise<SettingsSaveResult | null>,
-      chooseSyncFolder: () =>
-        ipcRenderer.invoke(settingsChannel.chooseSyncFolder) as Promise<SettingsSaveResult | null>,
-      phoneLink: (action) => ipcRenderer.invoke(settingsChannel.phoneLink, action) as Promise<PhoneLinkView>,
-      setSpaceTheme: (id, theme) =>
-        ipcRenderer.invoke(settingsChannel.setSpaceTheme, id, theme) as Promise<SettingsView>,
-      spaceAction: (action, id, value) =>
-        ipcRenderer.invoke(settingsChannel.spaceAction, action, id, value) as Promise<string | null>,
-      showImportMenu: (kind: 'bookmarks' | 'history') =>
-        ipcRenderer.invoke(settingsChannel.showImportMenu, kind) as Promise<void>,
-      showImportScreen: () => ipcRenderer.invoke(settingsChannel.showImportScreen) as Promise<void>,
-      transferSettings: (mode: 'import' | 'export') =>
-        ipcRenderer.invoke(settingsChannel.transfer, mode) as Promise<SettingsTransferResult>,
-      profiles: () => ipcRenderer.invoke(settingsChannel.profiles) as Promise<ProfilesView>,
-      profileAction: (action, id, name) =>
-        ipcRenderer.invoke(settingsChannel.profileAction, action, id, name) as Promise<ProfilesResult>,
-      requestRules: () => ipcRenderer.invoke(RequestRulesChannel.list) as Promise<RequestRule[]>,
-      saveRequestRules: (rules: RequestRule[]) =>
-        ipcRenderer.invoke(RequestRulesChannel.save, rules) as Promise<RequestRule[]>,
-      sitePermissions: () => ipcRenderer.invoke(SitePermissionsChannel.list) as Promise<SitePermissionsView>,
+      get: () => ipcRenderer.invoke(settingsChannel.get),
+      update: (patch) => ipcRenderer.invoke(settingsChannel.update, patch),
+      clearData: (request) => ipcRenderer.invoke(settingsChannel.clearData, request),
+      makeDefault: () => ipcRenderer.invoke(settingsChannel.makeDefault),
+      relaunch: () => ipcRenderer.invoke(settingsChannel.relaunch),
+      checkForUpdates: () => ipcRenderer.invoke(settingsChannel.checkForUpdates),
+      installUpdate: () => ipcRenderer.invoke(settingsChannel.installUpdate),
+      chooseDownloadDirectory: () => ipcRenderer.invoke(settingsChannel.chooseDownloadDirectory),
+      chooseSyncFolder: () => ipcRenderer.invoke(settingsChannel.chooseSyncFolder),
+      phoneLink: (action) => ipcRenderer.invoke(settingsChannel.phoneLink, action),
+      setSpaceTheme: (id, theme) => ipcRenderer.invoke(settingsChannel.setSpaceTheme, id, theme),
+      spaceAction: (action, id, value) => ipcRenderer.invoke(settingsChannel.spaceAction, action, id, value),
+      showImportMenu: (kind) => ipcRenderer.invoke(settingsChannel.showImportMenu, kind),
+      showImportScreen: () => ipcRenderer.invoke(settingsChannel.showImportScreen),
+      transferSettings: (mode) => ipcRenderer.invoke(settingsChannel.transfer, mode),
+      profiles: () => ipcRenderer.invoke(settingsChannel.profiles),
+      profileAction: (action, id, name) => ipcRenderer.invoke(settingsChannel.profileAction, action, id, name),
+      requestRules: () => ipcRenderer.invoke(RequestRulesChannel.list),
+      saveRequestRules: (rules) => ipcRenderer.invoke(RequestRulesChannel.save, rules),
+      sitePermissions: () => ipcRenderer.invoke(SitePermissionsChannel.list),
       setSitePermission: (origin, kind, decision) =>
-        ipcRenderer.invoke(SitePermissionsChannel.set, origin, kind, decision) as Promise<SitePermissionsView>,
-      forgetSitePermissions: (origin: string) =>
-        ipcRenderer.invoke(SitePermissionsChannel.forget, origin) as Promise<SitePermissionsView>,
-      siteIcons: (domains: string[]) =>
-        ipcRenderer.invoke(settingsChannel.siteIcons, domains) as Promise<Record<string, string>>,
-      openSystemSettings: (device) =>
-        ipcRenderer.invoke(SitePermissionsChannel.openSystemSettings, device) as Promise<void>,
-      extensions: () => ipcRenderer.invoke(ExtensionsChannel.list) as Promise<ExtensionInfo[]>,
-      checkExtensionUpdates: () => ipcRenderer.invoke(ExtensionsChannel.checkUpdates) as Promise<string | null>,
-      installExtension: () => ipcRenderer.invoke(ExtensionsChannel.install) as Promise<string | null>,
-      openExtensionStore: () => ipcRenderer.invoke(ExtensionsChannel.openStore) as Promise<void>,
-      removeExtension: (path: string) => ipcRenderer.invoke(ExtensionsChannel.remove, path) as Promise<void>,
-      setExtensionEnabled: (path: string, enabled: boolean) =>
-        ipcRenderer.invoke(ExtensionsChannel.setEnabled, path, enabled) as Promise<void>,
-      setExtensionAccess: (path, access) =>
-        ipcRenderer.invoke(ExtensionsChannel.setAccess, path, access) as Promise<string | null>,
-      openExtensionOptions: (path: string) => ipcRenderer.invoke(ExtensionsChannel.openOptions, path) as Promise<void>,
-      onChange: (listener) => subscribe<SettingsView>(settingsChannel.changed, listener),
-      onExtensionsChange: (listener) => subscribe<ExtensionInfo[]>(ExtensionsChannel.changed, listener),
-      savePassword: (value: ManualPassword) => ipcRenderer.invoke(PasswordsChannel.save, value) as Promise<boolean>,
-      generatePassword: () => ipcRenderer.invoke(PasswordsChannel.generate) as Promise<string | null>,
-      transferPasswords: (mode: 'import' | 'export') =>
-        ipcRenderer.invoke(PasswordsChannel.transfer, mode) as Promise<PasswordTransferResult>,
-      passwords: () => ipcRenderer.invoke(PasswordsChannel.list) as Promise<PasswordsView>,
-      revealPassword: (id: string) => ipcRenderer.invoke(PasswordsChannel.reveal, id) as Promise<string | null>,
-      copyPassword: (id: string) => ipcRenderer.invoke(PasswordsChannel.copy, id) as Promise<boolean>,
-      copyUsername: (id: string) => ipcRenderer.invoke(PasswordsChannel.copyUsername, id) as Promise<boolean>,
-      removePassword: (id: string) => ipcRenderer.invoke(PasswordsChannel.remove, id) as Promise<void>,
-      allowSaving: (origin: string) => ipcRenderer.invoke(PasswordsChannel.allowSaving, origin) as Promise<void>,
-      onPasswordsChange: (listener) => subscribe<PasswordsView>(PasswordsChannel.changed, listener),
+        ipcRenderer.invoke(SitePermissionsChannel.set, origin, kind, decision),
+      forgetSitePermissions: (origin) => ipcRenderer.invoke(SitePermissionsChannel.forget, origin),
+      siteIcons: (domains) => ipcRenderer.invoke(settingsChannel.siteIcons, domains),
+      openSystemSettings: (device) => ipcRenderer.invoke(SitePermissionsChannel.openSystemSettings, device),
+      extensions: () => ipcRenderer.invoke(ExtensionsChannel.list),
+      checkExtensionUpdates: () => ipcRenderer.invoke(ExtensionsChannel.checkUpdates),
+      installExtension: () => ipcRenderer.invoke(ExtensionsChannel.install),
+      openExtensionStore: () => ipcRenderer.invoke(ExtensionsChannel.openStore),
+      removeExtension: (path) => ipcRenderer.invoke(ExtensionsChannel.remove, path),
+      setExtensionEnabled: (path, enabled) => ipcRenderer.invoke(ExtensionsChannel.setEnabled, path, enabled),
+      setExtensionAccess: (path, access) => ipcRenderer.invoke(ExtensionsChannel.setAccess, path, access),
+      openExtensionOptions: (path) => ipcRenderer.invoke(ExtensionsChannel.openOptions, path),
+      onChange: (listener) => subscribe(settingsChannel.changed, listener),
+      onExtensionsChange: (listener) => subscribe(ExtensionsChannel.changed, listener),
+      savePassword: (value) => ipcRenderer.invoke(PasswordsChannel.save, value),
+      generatePassword: () => ipcRenderer.invoke(PasswordsChannel.generate),
+      transferPasswords: (mode) => ipcRenderer.invoke(PasswordsChannel.transfer, mode),
+      passwords: () => ipcRenderer.invoke(PasswordsChannel.list),
+      revealPassword: (id) => ipcRenderer.invoke(PasswordsChannel.reveal, id),
+      copyPassword: (id) => ipcRenderer.invoke(PasswordsChannel.copy, id),
+      copyUsername: (id) => ipcRenderer.invoke(PasswordsChannel.copyUsername, id),
+      removePassword: (id) => ipcRenderer.invoke(PasswordsChannel.remove, id),
+      allowSaving: (origin) => ipcRenderer.invoke(PasswordsChannel.allowSaving, origin),
+      onPasswordsChange: (listener) => subscribe(PasswordsChannel.changed, listener),
       autofill: () => ipcRenderer.invoke(AutofillChannel.list),
       saveAutofill: (value) => ipcRenderer.invoke(AutofillChannel.save, value),
       readAutofill: (id) => ipcRenderer.invoke(AutofillChannel.read, id),
       removeAutofill: (id) => ipcRenderer.invoke(AutofillChannel.remove, id),
-      onAutofillChange: (listener) =>
-        subscribe<import('../shared/autofill.js').AutofillView>(AutofillChannel.changed, listener),
+      onAutofillChange: (listener) => subscribe(AutofillChannel.changed, listener),
       siteStorage: (query, offset) => ipcRenderer.invoke(SiteStorageChannel.list, query, offset),
       clearSiteStorage: (domain) => ipcRenderer.invoke(SiteStorageChannel.clear, domain),
-      agentBridge: () => ipcRenderer.invoke(AgentBridgeChannel.status) as Promise<AgentBridgeView>,
-      copyAgentSetup: (kind: AgentSetupKind) => ipcRenderer.invoke(AgentBridgeChannel.copy, kind) as Promise<boolean>,
-      regenerateAgentToken: () => ipcRenderer.invoke(AgentBridgeChannel.regenerate) as Promise<AgentBridgeView>,
-      agentConnections: () => ipcRenderer.invoke(AgentBridgeChannel.connections) as Promise<AgentConnections | null>,
-      connectAgent: (id: AgentClientId) =>
-        ipcRenderer.invoke(AgentBridgeChannel.connect, id) as Promise<AgentSetupResult>,
-      disconnectAgent: (id: AgentClientId) =>
-        ipcRenderer.invoke(AgentBridgeChannel.disconnect, id) as Promise<AgentSetupResult>,
-      onAgentBridgeChange: (listener) => subscribe<AgentBridgeView>(AgentBridgeChannel.changed, listener),
+      agentBridge: () => ipcRenderer.invoke(AgentBridgeChannel.status),
+      copyAgentSetup: (kind) => ipcRenderer.invoke(AgentBridgeChannel.copy, kind),
+      regenerateAgentToken: () => ipcRenderer.invoke(AgentBridgeChannel.regenerate),
+      agentConnections: () => ipcRenderer.invoke(AgentBridgeChannel.connections),
+      connectAgent: (id) => ipcRenderer.invoke(AgentBridgeChannel.connect, id),
+      disconnectAgent: (id) => ipcRenderer.invoke(AgentBridgeChannel.disconnect, id),
+      onAgentBridgeChange: (listener) => subscribe(AgentBridgeChannel.changed, listener),
     };
     contextBridge.exposeInMainWorld('yalqenSettings', api);
   }

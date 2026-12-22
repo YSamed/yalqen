@@ -2,6 +2,7 @@
   import { t } from '../../shared/i18n';
   import type { DeviceFrame } from '../../shared/types';
   import Button from '../ui/Button.svelte';
+  import { deviceSize } from './format';
 
   const BREAKPOINTS = [320, 375, 768, 1024, 1280, 1440];
   const SCALE_FACTORS = [1, 2, 3];
@@ -73,11 +74,7 @@
 </script>
 
 <div class="controls" style:top="{device.y - bezel - 26}px">
-  <span class="size">
-    {device.width}×{device.height}{device.scale < 1
-      ? ` · ${t('deviceControls.scale', { percent: Math.round(device.scale * 100) })}`
-      : ''}
-  </span>
+  <span class="size">{deviceSize(device)}</span>
   <div class="group" role="group" aria-label={t('deviceControls.breakpoints')}>
     {#each BREAKPOINTS as width (width)}
       <Button

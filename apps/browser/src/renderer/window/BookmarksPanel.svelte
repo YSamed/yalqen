@@ -5,11 +5,13 @@
   import type { TabId, TabSnapshot } from '../../shared/types';
   import {
     bookmarkTree,
-    tabForBookmark,
+    pageKey,
+    tabsByPage,
     type BookmarkNode,
     type BookmarksPanelView,
     type PanelBookmark,
   } from '../../shared/bookmarks-panel';
+  import { stringsOf } from '../../shared/untyped';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -21,6 +23,7 @@
   const send = window.yalqen.send;
   const OPEN_FOLDERS_KEY = 'yalqen:bookmarks-panel-open';
   const tree = $derived(bookmarkTree(view));
+  const openPages = $derived(tabsByPage(tabs, activeTabId));
   const empty = $derived(view.bookmarks.length === 0 && view.folders.length === 0);
 
   const openFolders = new SvelteSet<string>(readOpenFolders());
@@ -30,8 +33,7 @@
 
   function readOpenFolders(): string[] {
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(OPEN_FOLDERS_KEY) ?? '[]');
-      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+      return stringsOf(JSON.parse(localStorage.getItem(OPEN_FOLDERS_KEY) ?? '[]'));
     } catch {
       return [];
     }
@@ -150,7 +152,7 @@
     {/if}
   {/each}
   {#each bookmarks as bookmark (bookmark.id)}
-    {@const tab = tabForBookmark(bookmark.url, tabs, activeTabId)}
+    {@const tab = openPages.get(pageKey(bookmark.url)) ?? null}
     {@const icon = iconOf(bookmark, tab)}
     <button
       class="row bookmark"

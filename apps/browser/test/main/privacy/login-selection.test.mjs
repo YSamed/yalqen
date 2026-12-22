@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import selection from '../../../dist/shared/login-selection.js';
-import loginMenu from '../../../dist/main/privacy/login-menu.js';
 import passwords from '../../../dist/main/privacy/passwords.js';
 
 test('multiple accounts require a choice; a typed username matches exactly', () => {
@@ -14,23 +13,6 @@ test('multiple accounts require a choice; a typed username matches exactly', () 
   assert.equal(selection.selectLogin(choices, ' ada ').id, 'a');
   assert.equal(selection.selectLogin([choices[0]], '').id, 'a');
   assert.equal(selection.selectLogin([], ''), undefined);
-});
-
-test('account menus select an id and contain no passwords', () => {
-  let picked;
-  const menu = loginMenu.loginMenuTemplate(
-    [
-      { id: 'a', username: 'ada' },
-      { id: 'b', username: '' },
-    ],
-    (id) => {
-      picked = id;
-    },
-  );
-  assert.equal(menu[0].label, 'ada');
-  assert.ok(menu[1].label.length > 0);
-  menu[1].click();
-  assert.equal(picked, 'b');
 });
 
 test('account metadata excludes secrets and filling verifies the exact origin', () => {

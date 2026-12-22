@@ -1,5 +1,6 @@
 import { WebContentsView, type Session, type WebContents } from 'electron';
 import { authRedirectExtension } from '../../shared/extension-bridge.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export const SILENT_AUTH_MAX_MS = 60_000;
 const INTERACTION_REQUIRED = 'User interaction required.';
@@ -13,9 +14,7 @@ interface SilentAuthOptions {
 }
 
 export function silentAuthOptions(details: unknown): SilentAuthOptions {
-  const { url, abortOnLoadForNonInteractive, timeoutMsForNonInteractive } = (
-    typeof details === 'object' && details !== null ? details : {}
-  ) as Record<string, unknown>;
+  const { url, abortOnLoadForNonInteractive, timeoutMsForNonInteractive } = objectOf(details);
   let parsed: URL | null;
   try {
     parsed = typeof url === 'string' ? new URL(url) : null;

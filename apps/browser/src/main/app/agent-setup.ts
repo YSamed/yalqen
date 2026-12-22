@@ -68,7 +68,7 @@ export function installAgentConnections({
     version: app.getVersion(),
     onChange: () => {
       eachWindow((window) => window.tabs.syncAgent());
-      broadcastAgentBridge(agentView());
+      broadcastAgentBridge(agentView);
       repairAgentConnections();
     },
     onTraces: (body) => {
@@ -86,7 +86,7 @@ export function installAgentConnections({
   let connectionsRevision = 0;
   const connectionsChanged = () => {
     connectionsRevision++;
-    broadcastAgentBridge(agentView());
+    broadcastAgentBridge(agentView);
   };
   let repairedFor = '';
   const repairAgentConnections = () => {
@@ -117,7 +117,7 @@ export function installAgentConnections({
     snippet: (kind) => agentBridge.snippet(kind),
     regenerateToken: () => {
       agentTokens.regenerate();
-      broadcastAgentBridge(agentView());
+      broadcastAgentBridge(agentView);
       repairAgentConnections();
     },
     connections: async () => {

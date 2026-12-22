@@ -5,8 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
+import profileController from '../../../dist/main/app/profile-controller.js';
 import profiles from '../../../dist/main/app/profiles.js';
 
+const { ProfileController } = profileController;
 const { ProfileRegistry, profileName, profileArguments, PROFILE_FLAG } = profiles;
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-profiles-'));
@@ -95,6 +97,19 @@ test('current, original and live profiles cannot be removed; inactive data is de
   registry.remove(work.id, 'default');
   assert.equal(fs.existsSync(path.join(root, 'profiles', work.id)), false);
   assert.equal(registry.activate([], () => false).profile.id, 'default');
+});
+
+test('a profile that quit is not reported as running, even while its process id is in use', (t) => {
+  const { root, registry } = fixture(t);
+  const work = registry.create('Work');
+  registry.activate([`${PROFILE_FLAG}${work.id}`], () => true);
+  new ProfileController(registry, work.id, 'Work', () => {}).stop();
+  const other = new ProfileRegistry(root, 'Personal');
+  try {
+    assert.equal(other.view('default').profiles.find(({ id }) => id === work.id).running, false);
+  } finally {
+    other.close();
+  }
 });
 
 test('profile directories cannot redirect operations through symbolic links', (t) => {

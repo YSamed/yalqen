@@ -186,11 +186,4 @@
     flex: 1;
     min-width: 160px;
   }
-  .hint {
-    color: var(--text-muted);
-    font-size: var(--text-sm);
-  }
-  .error {
-    color: var(--warn);
-  }
 </style>

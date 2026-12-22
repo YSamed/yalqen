@@ -44,7 +44,6 @@ export interface TabSnapshot {
   developer?: boolean;
   bookmarked: boolean;
   dark?: boolean;
-  blockedPopups: number;
   prompt?: SitePromptBadge | null;
   overrides: PageOverrides;
   translation: TabTranslation;
@@ -55,7 +54,6 @@ export interface TabSnapshot {
   canGoBack: boolean;
   canGoForward: boolean;
   agentObserved: boolean;
-  agentReadAt: number | null;
   agentEpisode: AgentEpisodePreview | null;
   agentRules: number;
 }

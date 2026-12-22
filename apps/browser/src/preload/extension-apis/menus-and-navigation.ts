@@ -1,52 +1,48 @@
-import type { ApiContext, Callback } from './context.js';
+import type { ApiContext } from './context.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export function installMenusAndNavigation({
   api,
   chromeApi,
   runtime,
+  manifest,
   permissions,
-  settle,
-  lastArgument,
+  relay,
   event,
   define,
 }: ApiContext): void {
   if (!chromeApi.contextMenus && permissions.includes('contextMenus')) {
     let nextId = Date.now();
-    const call = (method: string, args: unknown[], callback: Callback) =>
-      settle(api.contextMenus(method, args), callback);
+    const call = (method: string) => relay((args) => api.contextMenus(method, args));
+    const create = call('create');
     const plain = (properties: unknown) => {
-      const { onclick: _onclick, ...rest } = (
-        typeof properties === 'object' && properties !== null ? properties : {}
-      ) as Record<string, unknown>;
+      const { onclick: _onclick, ...rest } = objectOf(properties);
       return rest;
     };
     define(chromeApi, 'contextMenus', {
       ACTION_MENU_TOP_LEVEL_LIMIT: 6,
-      create: (properties: unknown, callback: Callback) => {
+      create: (properties: unknown, callback: unknown) => {
         const options = plain(properties);
         const id = options.id ?? ++nextId;
-        void call('create', [{ ...options, id }], callback ?? (() => {}));
+        void create({ ...options, id }, typeof callback === 'function' ? callback : () => {});
         return id;
       },
-      update: (id: unknown, properties: unknown, callback: Callback) =>
-        call('update', [id, plain(properties)], callback),
-      remove: (id: unknown, callback: Callback) => call('remove', [id], callback),
-      removeAll: (callback: Callback) => call('removeAll', [], callback),
+      update: relay(([id, properties]) => api.contextMenus('update', [id, plain(properties)])),
+      remove: call('remove'),
+      removeAll: call('removeAll'),
       onClicked: event('contextMenus.onClicked'),
     });
   }
 
   if (!chromeApi.notifications && permissions.includes('notifications')) {
-    const call = (method: string, args: unknown[], callback: Callback) =>
-      settle(api.notifications(method, args), callback);
+    const call = (method: string) => relay((args) => api.notifications(method, args));
     define(chromeApi, 'notifications', {
-      create: (...args: unknown[]) => {
-        const [id, options] = typeof args[0] === 'object' && args[0] !== null ? [undefined, args[0]] : args;
-        return call('create', [id, options], lastArgument(args));
-      },
-      clear: (id: unknown, callback: Callback) => call('clear', [id], callback),
-      getAll: (callback: Callback) => call('getAll', [], callback),
-      getPermissionLevel: (callback: Callback) => call('getPermissionLevel', [], callback),
+      create: relay((args) =>
+        api.notifications('create', typeof args[0] === 'object' && args[0] !== null ? [undefined, args[0]] : args),
+      ),
+      clear: call('clear'),
+      getAll: call('getAll'),
+      getPermissionLevel: call('getPermissionLevel'),
       onClicked: event('notifications.onClicked'),
       onButtonClicked: event('notifications.onButtonClicked'),
       onClosed: event('notifications.onClosed'),
@@ -66,15 +62,11 @@ export function installMenusAndNavigation({
       onReferenceFragmentUpdated: event('webNavigation.onReferenceFragmentUpdated'),
       onCreatedNavigationTarget: event(),
       onTabReplaced: event(),
-      getAllFrames: (details: { tabId?: unknown } | undefined, callback: Callback) =>
-        settle(api.frames(details?.tabId), callback),
-      getFrame: (details: { tabId?: unknown; frameId?: unknown } | undefined, callback: Callback) =>
-        settle(
-          api
-            .frames(details?.tabId)
-            .then((frames) => frames?.find(({ frameId }) => frameId === details?.frameId) ?? null),
-          callback,
-        ),
+      getAllFrames: relay(([details]) => api.frames(objectOf(details).tabId)),
+      getFrame: relay(async ([details]) => {
+        const { tabId, frameId } = objectOf(details);
+        return (await api.frames(tabId))?.find((frame) => frame.frameId === frameId) ?? null;
+      }),
     });
   }
 
@@ -84,22 +76,19 @@ export function installMenusAndNavigation({
     type Info = { id?: string; installType?: string; updateUrl?: string };
     const fromStore = (info: Info) =>
       info.installType === 'development' &&
-      (info.updateUrl ?? (info.id === runtime.id ? runtime.getManifest().update_url : undefined))
+      (info.updateUrl ?? (info.id === runtime.id ? manifest.update_url : undefined))
         ? { ...info, installType: 'normal' }
         : info;
     for (const name of ['getSelf', 'get', 'getAll']) {
       const original = management[name] as ((...args: unknown[]) => Promise<Info | Info[]>) | undefined;
       if (typeof original !== 'function') continue;
-      define(management, name, (...args: unknown[]) =>
-        settle(
-          original
-            .apply(
-              management,
-              args.filter((arg) => typeof arg !== 'function'),
-            )
-            .then((result) => (Array.isArray(result) ? result.map(fromStore) : fromStore(result))),
-          lastArgument(args),
-        ),
+      define(
+        management,
+        name,
+        relay(async (args) => {
+          const result = await original.apply(management, args);
+          return Array.isArray(result) ? result.map(fromStore) : fromStore(result);
+        }),
       );
     }
   }
@@ -107,6 +96,10 @@ export function installMenusAndNavigation({
   const extensionNamespace = chromeApi.extension as Record<string, unknown> | undefined;
   for (const name of ['isAllowedFileSchemeAccess', 'isAllowedIncognitoAccess']) {
     if (extensionNamespace && typeof extensionNamespace[name] !== 'function')
-      define(extensionNamespace, name, (callback: Callback) => settle(Promise.resolve(false), callback));
+      define(
+        extensionNamespace,
+        name,
+        relay(async () => false),
+      );
   }
 }

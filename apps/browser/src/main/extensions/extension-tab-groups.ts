@@ -11,7 +11,7 @@ function titleMatches(pattern: string, title: string): boolean {
 }
 
 interface GroupContext {
-  watched: ReadonlySet<WebContents>;
+  tabs(): WebContents[];
   targetTab(id: unknown, caller?: WebContents): WebContents;
   currentWindow(caller?: WebContents): number | undefined;
   checkPermission(id: string): void;
@@ -25,7 +25,7 @@ export class ExtensionTabGroups {
   private readonly knownGroups = new Map<number, Map<string, boolean>>();
 
   constructor(
-    private readonly host: Pick<ExtensionBridgeHost, 'groupControl' | 'tabControl' | 'windowId' | 'windows' | 'isTab'>,
+    private readonly host: Pick<ExtensionBridgeHost, 'groupControl' | 'tabControl' | 'windowId' | 'windows'>,
     private readonly context: GroupContext,
   ) {}
 
@@ -191,13 +191,12 @@ export class ExtensionTabGroups {
       const group = this.groupById(args[0]);
       const { index } = (args[1] ?? {}) as { index?: unknown };
       if (typeof index !== 'number') throw new Error('Move needs an index.');
-      const members = [...this.context.watched].filter(
-        (contents) =>
-          !contents.isDestroyed() &&
-          this.host.isTab(contents) &&
-          this.host.windowId(contents) === group.windowId &&
-          this.host.tabControl?.(contents)?.group === group.name,
-      );
+      const members = this.context
+        .tabs()
+        .filter(
+          (contents) =>
+            this.host.windowId(contents) === group.windowId && this.host.tabControl?.(contents)?.group === group.name,
+        );
       members.forEach((contents, offset) =>
         this.host.tabControl?.(contents)?.move(index === -1 ? Number.MAX_SAFE_INTEGER : index + offset),
       );

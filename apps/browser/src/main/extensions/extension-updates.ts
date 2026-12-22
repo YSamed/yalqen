@@ -1,4 +1,6 @@
+import { boundedBody } from '../app/bounded-body.js';
 import type { Manifest } from './extension-manifest.js';
+import { listOf, objectOf, stringsOf } from '../../shared/untyped.js';
 
 export const EXTENSION_FIRST_CHECK_MS = 60_000;
 export const EXTENSION_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -22,14 +24,10 @@ export function newerVersion(candidate: unknown, installed: unknown): boolean {
 }
 
 function permissions(manifest: Manifest, optional = false): Set<string> {
-  const strings = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
   if (optional)
-    return new Set([...strings(manifest.optional_permissions), ...strings(manifest.optional_host_permissions)]);
-  const matches = Array.isArray(manifest.content_scripts)
-    ? manifest.content_scripts.flatMap((script) => strings(script?.matches))
-    : [];
-  return new Set([...strings(manifest.permissions), ...strings(manifest.host_permissions), ...matches]);
+    return new Set([...stringsOf(manifest.optional_permissions), ...stringsOf(manifest.optional_host_permissions)]);
+  const matches = listOf(manifest.content_scripts).flatMap((script) => stringsOf(objectOf(script).matches));
+  return new Set([...stringsOf(manifest.permissions), ...stringsOf(manifest.host_permissions), ...matches]);
 }
 
 export function addedPermissions(previous: Manifest, next: Manifest): string[] {
@@ -97,23 +95,6 @@ export function parseStoreUpdate(xml: string, id: string, installed: string): St
 
 export async function readUpdateManifest(response: Response): Promise<string> {
   if (!response.ok) throw new Error(`Update check failed (${response.status})`);
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error('Empty update response');
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_UPDATE_MANIFEST_BYTES) throw new Error('Update manifest too large');
-      chunks.push(value);
-    }
-    return Buffer.concat(chunks).toString('utf8');
-  } catch (error) {
-    await reader.cancel().catch(() => {});
-    throw error;
-  } finally {
-    reader.releaseLock();
-  }
+  if (!response.body) throw new Error('Empty update response');
+  return (await boundedBody(response, MAX_UPDATE_MANIFEST_BYTES, 'Update manifest too large')).toString('utf8');
 }

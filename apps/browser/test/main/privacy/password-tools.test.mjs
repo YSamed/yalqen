@@ -93,7 +93,7 @@ test('CSV import preserves existing accounts, skips duplicates, and encrypts the
     ]),
     { added: 1, skipped: 2 },
   );
-  assert.equal(store.logins('https://example.com').find(({ username }) => username === 'ada').password, 'keep');
+  assert.equal(store.exportCredentials().find(({ username }) => username === 'ada').password, 'keep');
   const { store: failing } = fixture(t, {
     ...cipher,
     encrypt: (value) => {

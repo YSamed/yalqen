@@ -46,14 +46,15 @@ export class AdBlocker {
   setEnabled(enabled: boolean): void {
     if (this.destroyed) return;
     this.wanted = enabled;
-    this.applyRequestGate();
     if (!enabled && this.refreshTimer) {
       clearTimeout(this.refreshTimer);
       this.refreshTimer = null;
     }
     if (this.blocker) this.apply(this.blocker);
-    else if (!enabled) this.applyRequestGate();
-    else if (enabled) this.loading ??= this.load();
+    else {
+      this.applyRequestGate();
+      if (enabled) this.loading ??= this.load();
+    }
     if (enabled && this.stale) this.scheduleRefresh();
   }
 

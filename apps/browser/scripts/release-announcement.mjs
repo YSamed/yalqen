@@ -69,7 +69,7 @@ export function discussionPost(release) {
     ...(body.length ? body : ['Maintenance release.', '']),
     `Download: ${REPO_URL}/releases/tag/v${release.version}`,
     '',
-    'Already installed? Yalqen updates itself; the update button in the toolbar installs it right away.',
+    'Already installed? Yalqen updates itself; choose Restart on the update card to install it right away.',
   ].join('\n');
 }
 

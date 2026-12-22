@@ -9,20 +9,13 @@ import {
   canBookmark,
   type Bookmark,
   type BookmarkFolder,
-  type ImportedBookmark,
-  type ImportedBookmarkFolder,
 } from './bookmarks.js';
+import type { ParsedBookmarks } from './bookmark-import.js';
 
 export const MAX_BOOKMARK_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_NODES = 500_000;
 const MAX_DEPTH = 128;
 type Node = DefaultTreeAdapterMap['node'];
-
-export interface ParsedHtmlBookmarks {
-  bookmarks: ImportedBookmark[];
-  folders: ImportedBookmarkFolder[];
-  skipped: number;
-}
 
 function secondsToMs(value: string | undefined): number | null {
   if (!value || !/^\d+$/.test(value)) return null;
@@ -45,12 +38,12 @@ function textContent(node: Node): string {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
-export async function parseBookmarkHtml(html: string): Promise<ParsedHtmlBookmarks> {
+export async function parseBookmarkHtml(html: string): Promise<ParsedBookmarks> {
   if (Buffer.byteLength(html, 'utf8') > MAX_BOOKMARK_FILE_BYTES)
     throw new RangeError(t('browserImport.bookmarksTooLarge'));
   const { parse } = await import('parse5');
   const document = parse(html);
-  const result: ParsedHtmlBookmarks = { bookmarks: [], folders: [], skipped: 0 };
+  const result: ParsedBookmarks = { bookmarks: [], folders: [], skipped: 0 };
   const urls = new Set<string>();
   const folderTitles = new Set<string>();
   interface Context {

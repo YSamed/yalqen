@@ -40,7 +40,7 @@ test('actions reach the same tab and window calls the switch made', () => {
   runWindowAction(context, { type: 'activate-tab', id: 'tab-3' });
   runWindowAction(context, { type: 'go-back' });
   runWindowAction(context, { type: 'navigate', input: 'yalqen' });
-  runWindowAction(context, { type: 'reset-zoom' });
+  runWindowAction(context, { type: 'stop' });
   runWindowAction(context, { type: 'hide-tooltip' });
   runWindowAction(context, { type: 'create-space' });
   assert.deepEqual(calls, [
@@ -49,7 +49,7 @@ test('actions reach the same tab and window calls the switch made', () => {
     ['tabs.activate', 'tab-3', false],
     ['goInHistory', 'back'],
     ['openInput', 'yalqen'],
-    ['tabs.zoom', 0],
+    ['tabs.stop'],
     ['tooltip.hide'],
     ['createSpace'],
   ]);

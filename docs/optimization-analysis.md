@@ -942,3 +942,62 @@ Engelleyicinin kendisi ucuz. Asıl maliyet, `webRequest` dinleyicilerinin her is
 | Ölçüm | 50.000 ziyaret, ortanca. Silme ve ardından dizin: 36 → 0,3 ms. Eşleşmeyen arama: 15,5 → 2,5 ms. Eklenti araması: 26 → 0,1 ms. Site simgeleri: 11 → 1,8 ms. |
 | Bedel | Çok sonuçlu arama 1 → 4 ms. Dizin 20.000 sayfayla doluysa silme onu yine baştan kurar. |
 | Durum | Uygulandı |
+
+## 13. Dosya dosya temizlik (2026-12-22)
+
+`src`, `native` ve `scripts` klasörlerindeki dosyalar tek tek okundu. Testler tekrar, ölü alan ve kullanılmayan yardımcı taramasından geçti; taramanın bulduğu dosyalar okundu. Taban: `origin/main` @ `be9c93fe` (v0.5.31).
+
+#### OPT-39: Eklenti istek kuralları her istekte baştan taranmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `extensions/net-request-rules.ts` adresi her kural kümesi için yeniden parçalıyordu. İstek, yanıt ve başlık kurallarını birlikte tarıyor, alan adı listelerini tek tek karşılaştırıyordu. |
+| Değişiklik | İstek bir kez parçalanır. Kurallar üç gruba ayrılır (istek, yanıt, başlık) ve o aşamada kuralı olmayan küme atlanır. Alan adı listeleri `Set` oldu; istek alan adı olan kural yalnız o adlarda aday olur. |
+| Ölçüm | 2 eklenti, 16 kural kümesi × 2.500 kural: istek başına ana süreç işi ortanca 237 → 14 µs, 300 istekte 71 → 4 ms. |
+| Doğrulama | Rastgele kural ve isteklerle eski ve yeni eşleştirici karşılaştırıldı: 2 milyondan çok istekte karar ve başlık farkı 0. |
+| Durum | Uygulandı |
+
+#### OPT-40: Sık çalışan küçük yollar
+
+| Yol | Koşul | Önce | Sonra |
+| --- | --- | --- | --- |
+| Her durum gönderiminde arka plan sohbetleri (`agent-project.ts`) | 3 sohbet × 120 mesaj | 520 µs | 0,5 µs |
+| Eklentiler için yer imi ağacı (`extension-library.ts`) | 5.000 yer imi | 9,4 ms | 0,5 ms |
+| Yer imi panosunun ağacı (`shared/bookmarks-panel.ts`) | 5.000 yer imi | 4,6 ms | 0,1 ms |
+| Yer imlerini açık sekmelerle eşleme, her sekme değişikliğinde | 200 yer imi × 60 sekme | 3,8 ms | 0,1 ms |
+| Canlı klasör akışını okuma (`shared/live-folders.ts`) | 1,8 MB | 18,8 ms | 0,2 ms |
+| Sohbet anlık görüntüsünü karşılaştırma (`shared/chat-snapshot.ts`) | 200 mesaj | 0,51 ms | 0,09 ms |
+| Yerel sayfada metin kodlaması denetimi (`pages/local-pages.ts`) | 21,6 MB dosya | 32 ms | 1,6 ms |
+
+Çıktılar eski derlemeyle aynı. Ayrıca klasör eşitleme bu cihazın kendi dosyasını artık 30 saniyede bir okumaz. Ajanın her okuması da kimsenin kullanmadığı bir durum gönderimi başlatmaz.
+
+#### Düzeltilen hatalar
+
+- **Profil kilidi çıkışta bırakılmıyordu.** `ProfileController.stop()` kaydı silmiyordu. Süreç numarası sonradan başka bir programa geçerse kapalı profil "çalışıyor" görünebilir ve silinemezdi. `test/main/app/profiles.test.mjs` bunu sınar.
+- **Gizlenen doldurma düğmesi kaydırınca geri geliyordu.** Alan odağı kaybettikten sonra kaydırma artık düğmeyi göstermez.
+- **Cihaz etiketi her dilde `%62` yazıyordu.** Yüzde artık arayüz diline göre yazılır.
+- **Eklenti menüsü her dilde Türkçe sıralanıyordu.** Artık sistem diline göre sıralanır.
+- **Araç çubuğunda yenile düğmesi klavye odağını kaybediyordu.** Yenile ve durdur iki ayrı düğmeydi; yükleme başlayınca veya bitince odaktaki düğme siliniyordu. Artık aynı düğme kalır. Bölünmüş görünüm de bu düğmeyi kullanır ve ipucunda kısayolu gösterir.
+
+#### Kaldırılan ölü kod
+
+0.5.0 arayüz yenilemesinden beri ulaşılamayan parçalar: eklenti araç çubuğu düğmeleri (ana süreç hep boş liste gönderiyordu), kitaplık ve geliştirici menüleri, engellenen açılır pencere kaydı, kullanılmayan yenilik çizimleri ve dört dilde 41 çeviri anahtarı. Yalnız testlerin çağırdığı üyeler de gitti. Preload paketi 131 → 126 KB, `app` 486 → 477 KB, `settings` 127 → 121 KB, `index` 101 → 96 KB oldu.
+
+On bir çalışma zamanı testi pencere durumunun tamamını elle kopyalıyordu. Hepsi `test/helpers/interface-harness.mjs` yardımcısına geçti (`openTabs`). Eski ve yeni testler, bilerek bozulmuş üç derlemedeki 33 durumun tümünde aynı sonucu ve aynı hata metnini verdi.
+
+#### Test çalıştırma
+
+- **Birim testleri 6,4 sn yerine 4,4 sn sürer.** Bir indirme testi ad sorusunu yanıtsız bırakıyor ve bütün koşuyu 5 saniye bekletiyordu.
+- **Testler geçici klasör bırakmaz.** Birim koşusu 51, çalışma zamanı koşusu yaklaşık 70 klasör bırakıyordu. Depoların gecikmeli kaydı ve kapanan Chromium, silinen klasörü yeniden oluşturuyordu. Artık birim testleri `test/helpers/temp-folder.mjs` kullanır; `scripts/test-runtime.mjs` her teste kendi geçici klasörünü verir ve süreç kapanınca siler.
+
+#### Arayüzün değişmediğinin kanıtı
+
+Eski ve yeni derleme 63 ekran durumunda, açık ve koyu temada, üzerine gelme, basma ve odak hâlleriyle karşılaştırıldı (315 resim). Tek gerçek fark, düzeltilen cihaz etiketidir. Bir yenilik çiziminde iki çizginin sırası değiştiği için en çok 16 piksel farklıdır. Diğer farklar en çok 62 piksel ve 2 renk birimidir. Bölünmüş görünümün yenile düğmesi ipucunda artık kısayolu da gösterir.
+
+#### Bilerek bırakılanlar
+
+- **Tam ekran menü çubuğu yoklaması** (`menu-bar-watch.ts`): çağrı başına 1,9 µs.
+- **Katman görünümlerinin yaşam döngüsü** (komut çubuğu, bulma, ipucu, önizleme): benzer görünür, ama her birinin kapanma ve odak kuralı farklıdır.
+- **İç sayfaların ortak CSS'i** (`public/*.html`): sayfalar tek dosya olarak sunulur; birleştirme sunum yolunu değiştirir.
+- **`tab-drag.svelte.ts`**: davranışı yalnız gerçek fareyle doğrulanabilir.
+- **`await` sonrası `destroyed` denetimleri ve disk, IPC, eklenti ve sayfa verisi doğrulamaları**: linter gereksiz sayar, ama yarış ve bozuk veriye karşı gereklidir.

@@ -2,8 +2,7 @@
   import type { SettingsValues, SettingsView, UpdateStatus } from '../../shared/types';
   import { t } from '../../shared/i18n';
   import Button from '../ui/Button.svelte';
-  import Switch from '../ui/Switch.svelte';
-  import SettingRow from './SettingRow.svelte';
+  import SettingToggle from './SettingToggle.svelte';
 
   let { view, update }: { view: SettingsView; update: (patch: Partial<SettingsValues>) => Promise<void> } = $props();
 
@@ -58,13 +57,7 @@
   {/if}
 </div>
 {#if view.update.state !== 'managed'}
-  <SettingRow title={t('settings.autoUpdate')} hint={t('settings.autoUpdateHint')}>
-    <Switch
-      label={t('settings.autoUpdate')}
-      checked={values.autoUpdate}
-      onchange={(checked) => update({ autoUpdate: checked })}
-    />
-  </SettingRow>
+  <SettingToggle setting="autoUpdate" {values} {update} />
 {/if}
 
 <style>

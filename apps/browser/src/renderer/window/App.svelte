@@ -11,7 +11,7 @@
   import { syncRootTheme } from '../chrome/root-theme.svelte';
   import { onBrowserState } from '../chrome/browser-state';
   import { BrowserFields } from '../chrome/browser-fields.svelte';
-  import { isNewTab } from './format';
+  import { deviceSize, isNewTab } from './format';
   import { SidebarPeek } from './sidebar-peek.svelte';
   import DeviceControls from './DeviceControls.svelte';
   import BookmarksPanel from './BookmarksPanel.svelte';
@@ -30,6 +30,7 @@
     MIN_AGENT_PANEL_WIDTH,
     MIN_AGENT_PAGE_WIDTH,
     fitAgentPanelWidth,
+    isChatWorking,
   } from '../../shared/agent-panel';
   import Button from '../ui/Button.svelte';
   import { IS_MAC, IS_WINDOWS } from '../platform';
@@ -69,7 +70,6 @@
     activeSpaceId: '',
     sidebarVisible: true,
     media: null,
-    toolbarButtons: [],
     sidebarFooterItems: [],
     material: 'opaque',
     accent: accentHex(DEFAULT_ACCENT),
@@ -77,7 +77,6 @@
     zoom: 1,
     defaultZoom: 1,
     downloads: { active: 0, progress: null, started: 0 },
-    extensions: false,
     profile: 'personal',
     agentPanelOpen: false,
     agentSession: { ...EMPTY_AGENT_SESSION },
@@ -114,9 +113,7 @@
   const spaces = $derived(fields.get('spaces'));
   const activeSpaceId = $derived(fields.get('activeSpaceId'));
   const sidebarVisible = $derived(fields.get('sidebarVisible'));
-  const toolbarButtons = $derived(fields.get('toolbarButtons'));
   const downloads = $derived(fields.get('downloads'));
-  const extensions = $derived(fields.get('extensions'));
   const device = $derived(fields.get('device'));
   const agentPanelOpen = $derived(fields.get('agentPanelOpen'));
   const agentSession = $derived(fields.get('agentSession'));
@@ -143,7 +140,7 @@
   const agentStatus = $derived(
     agentChat.status === 'error'
       ? 'error'
-      : ['starting', 'thinking', 'approval', 'ready'].includes(agentChat.status)
+      : isChatWorking(agentChat.status) || agentChat.status === 'ready'
         ? 'running'
         : agentSession.status,
   );
@@ -419,21 +416,16 @@
       <div class="drag-strip"></div>
     {:else}
       <Toolbar
-        sidebarMenu={sidebarVisible && !tucked}
         panelCollapsed={collapsed}
         panes={splitPanes}
         {developer}
         modeSwitch={browser.modeSwitch ?? false}
-        bookmarksPanelOpen={bookmarksVisible}
         sidePanelVisible={sideVisible}
         {activeTab}
-        {downloads}
         ready={stateReceived}
-        {extensions}
         agentAvailable={profile === 'developer'}
         {agentPanelOpen}
         {agentStatus}
-        buttons={toolbarButtons}
         span={spanToolbar}
         leadingWidth={shownWidth - Math.max(wcoTbleftInset, menuInset) - PAGE_INSET}
         leadingInset={spanToolbar
@@ -550,9 +542,7 @@
             style:top="{device.y - DEVICE_BEZEL - 20}px"
             style:width="{device.viewWidth + 2 * DEVICE_BEZEL}px"
           >
-            {device.label} · {device.width}×{device.height}{device.scale < 1
-              ? ` · %${Math.round(device.scale * 100)}`
-              : ''}
+            {device.label} · {deviceSize(device)}
           </div>
         {/if}
         <div

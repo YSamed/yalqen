@@ -86,16 +86,14 @@
     { value: 'all' as const, label: t('passwordsPanel.all') },
     ...ISSUES.map((issue) => ({ value: issue, label: `${t(`passwordsPanel.${issue}`)} ${issueCount(issue)}` })),
   ]);
-  const sortOptions = $derived([
+  const sortOptions = [
     { value: 'site' as const, label: t('passwordsPanel.sortSite') },
     { value: 'changed' as const, label: t('passwordsPanel.sortChanged') },
-  ]);
+  ];
   const groups = $derived.by(() => {
-    const byHost: Record<string, SavedPasswordInfo[]> = {};
-    for (const entry of visible) (byHost[host(entry.origin)] ??= []).push(entry);
-    const list = Object.entries(byHost).map(([name, entries]) => ({
+    const list = [...Map.groupBy(visible, (entry) => host(entry.origin))].map(([name, entries]) => ({
       name,
-      entries: sort === 'changed' ? [...entries].sort((a, b) => b.updatedAt - a.updatedAt) : entries,
+      entries: sort === 'changed' ? entries.sort((a, b) => b.updatedAt - a.updatedAt) : entries,
     }));
     return list.sort((a, b) =>
       sort === 'changed' ? b.entries[0].updatedAt - a.entries[0].updatedAt : a.name.localeCompare(b.name),

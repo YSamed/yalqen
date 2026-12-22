@@ -9,7 +9,7 @@ import type {
 } from 'electron';
 import { HEADER_STAGE, setReceiveStage, setSendStage } from '../privacy/header-stages.js';
 import { JsonFile } from '../storage/json-file.js';
-import { extensionGrant, hostPermitted } from './extension-cookies.js';
+import { extensionGrant, hostPermitted, type ExtensionGrant } from './extension-cookies.js';
 import { extensionFile } from './extension-manifest.js';
 import {
   bestMatch,
@@ -21,8 +21,10 @@ import {
   validateRule,
   type NetRequest,
   type NetRule,
+  type RuleKind,
   type RuleMatch,
 } from './net-request-rules.js';
+import { listOf, objectOf, stringsOf } from '../../shared/untyped.js';
 
 const MAX_DYNAMIC_RULES = 30_000;
 const MAX_SESSION_RULES = 5_000;
@@ -61,6 +63,7 @@ interface Ruleset {
 }
 
 interface ExtensionRules {
+  grant: ExtensionGrant;
   rulesets: Ruleset[];
   enabled: Set<string>;
   loaded: Map<string, RuleIndex>;
@@ -69,8 +72,9 @@ interface ExtensionRules {
   session: NetRule[];
   dynamicIndex: RuleIndex;
   sessionIndex: RuleIndex;
+  indexes: RuleIndex[];
   allowsFrames: boolean;
-  ready: Promise<void>;
+  ready: Promise<unknown>;
 }
 
 export type NetRequestVerdict = { cancel: true } | { redirectURL: string };
@@ -134,10 +138,7 @@ function resourceListed(resources: unknown, path: string): boolean {
   );
 }
 
-const objectArg = (args: unknown[]) =>
-  (typeof args[0] === 'object' && args[0] !== null ? args[0] : {}) as Record<string, unknown>;
-const ids = (value: unknown) => (Array.isArray(value) ? value.filter((id) => typeof id === 'number') : []);
-const names = (value: unknown) => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []);
+const ids = (value: unknown) => listOf(value).filter((id) => typeof id === 'number');
 
 export class NetRequestRules {
   private readonly saved: Record<string, Saved>;
@@ -145,7 +146,9 @@ export class NetRequestRules {
   private readonly dynamicIds = new Map<string, string>();
   private readonly matched = new Map<string, MatchedRule[]>();
   private readonly store: JsonFile;
-  private headerStages = false;
+  private active: [extensionId: string, rules: ExtensionRules][] = [];
+  private sends = false;
+  private receives = false;
 
   constructor(
     private readonly session: Session,
@@ -156,32 +159,37 @@ export class NetRequestRules {
     session.extensions.on('extension-loaded', (_event, extension) => void this.attach(extension));
     session.extensions.on('extension-unloaded', (_event, { id }) => {
       this.rules.delete(id);
-      this.syncHeaderStages();
+      this.refreshActive();
     });
     for (const extension of session.extensions.getAllExtensions()) void this.attach(extension);
   }
 
-  // A header stage keeps a listener that sends every request through the main process, so the stages exist only
-  // while an extension has rules.
-  private syncHeaderStages(): void {
-    const active = this.rules.size > 0;
-    if (active === this.headerStages) return;
-    this.headerStages = active;
-    setSendStage(
-      this.session,
-      HEADER_STAGE.extensions,
-      active ? (details, headers) => this.requestHeaders(details, headers) : null,
-    );
-    setReceiveStage(
-      this.session,
-      HEADER_STAGE.extensions,
-      active ? (details, headers) => this.responseHeaders(details, headers) : null,
-    );
+  // An extension without rules costs nothing per request. A header stage keeps a listener that sends every request
+  // through the main process, so each stage exists only while an extension has rules for it.
+  private refreshActive(): void {
+    this.active = [...this.rules].filter(([, { indexes }]) => indexes.length > 0);
+    const has = (kind: RuleKind) => this.active.some(([, { indexes }]) => indexes.some((index) => index.has(kind)));
+    const sends = has('headers');
+    const receives = sends || has('response');
+    if (sends !== this.sends)
+      setSendStage(
+        this.session,
+        HEADER_STAGE.extensions,
+        sends ? (details, headers) => this.requestHeaders(details, headers) : null,
+      );
+    if (receives !== this.receives)
+      setReceiveStage(
+        this.session,
+        HEADER_STAGE.extensions,
+        receives ? (details, headers) => this.responseHeaders(details, headers) : null,
+      );
+    this.sends = sends;
+    this.receives = receives;
   }
 
   forget(extensionId: string): void {
     this.rules.delete(extensionId);
-    this.syncHeaderStages();
+    this.refreshActive();
     this.dynamicIds.delete(extensionId);
     this.matched.delete(extensionId);
     if (!(extensionId in this.saved)) return;
@@ -194,16 +202,15 @@ export class NetRequestRules {
   }
 
   decide(session: Session, details: OnBeforeRequestListenerDetails): NetRequestVerdict | null {
-    if (session !== this.session || this.rules.size === 0) return null;
+    if (session !== this.session || this.active.length === 0) return null;
     const context = this.requestOf(details);
     if (!context) return null;
     const { request, frame } = context;
     let redirect: string | null = null;
-    for (const [extensionId, rules] of this.rules) {
-      const access = this.access(extensionId, request.url);
+    for (const [extensionId, rules] of this.active) {
+      const access = this.access(rules, request.url);
       if (!access) continue;
-      const indexes = this.indexes(rules);
-      const match = this.finalMatch(rules, indexes, request, frame);
+      const match = this.finalMatch(rules, request, frame);
       if (!match) continue;
       const { type } = match.rule.action;
       if (type === 'allow' || type === 'allowAllRequests') {
@@ -238,9 +245,9 @@ export class NetRequestRules {
     const context = this.requestOf(details);
     if (!context) return null;
     const request = { ...context.request, responseHeaders: headers };
-    for (const [extensionId, rules] of this.rules) {
-      if (!this.access(extensionId, request.url)) continue;
-      const match = bestMatch(this.indexes(rules), request);
+    for (const [extensionId, rules] of this.active) {
+      if (!this.access(rules, request.url)) continue;
+      const match = bestMatch(rules.indexes, request);
       if (match?.rule.action.type !== 'block') continue;
       this.record(extensionId, match, request.tabId);
       return { cancel: true };
@@ -253,12 +260,11 @@ export class NetRequestRules {
   // An allow rule stops the same extension's lower priority header rules, as in Chrome.
   private headerMatches(request: NetRequest, frame: WebFrameMain | null): RuleMatch[] {
     const found: { extensionId: string; match: RuleMatch }[] = [];
-    for (const [extensionId, rules] of this.rules) {
-      if (this.access(extensionId, request.url) !== 'host') continue;
-      const indexes = this.indexes(rules);
-      const candidates = headerRules(indexes, request);
+    for (const [extensionId, rules] of this.active) {
+      if (this.access(rules, request.url) !== 'host') continue;
+      const candidates = headerRules(rules.indexes, request);
       if (candidates.length === 0) continue;
-      const decided = this.finalMatch(rules, indexes, { ...request, responseHeaders: undefined }, frame);
+      const decided = this.finalMatch(rules, { ...request, responseHeaders: undefined }, frame);
       const allowed =
         decided && ['allow', 'allowAllRequests'].includes(decided.rule.action.type) ? (decided.rule.priority ?? 1) : 0;
       for (const match of candidates) if ((match.rule.priority ?? 1) > allowed) found.push({ extensionId, match });
@@ -268,15 +274,10 @@ export class NetRequestRules {
     return found.map(({ match }) => match);
   }
 
-  private finalMatch(
-    rules: ExtensionRules,
-    indexes: RuleIndex[],
-    request: NetRequest,
-    frame: WebFrameMain | null,
-  ): RuleMatch | null {
-    const match = bestMatch(indexes, request);
+  private finalMatch(rules: ExtensionRules, request: NetRequest, frame: WebFrameMain | null): RuleMatch | null {
+    const match = bestMatch(rules.indexes, request);
     if (!match || !rules.allowsFrames) return match;
-    const framePriority = this.frameAllowed(indexes, request, frame, request.type);
+    const framePriority = this.frameAllowed(rules.indexes, request, frame, request.type);
     return framePriority >= (match.rule.priority ?? 1)
       ? {
           rule: { id: 0, priority: framePriority, action: { type: 'allowAllRequests' }, condition: {} },
@@ -287,8 +288,7 @@ export class NetRequestRules {
   }
 
   // "host" may block, redirect and change headers; "block" has only declarativeNetRequest without host access.
-  private access(extensionId: string, url: string): 'host' | 'block' | null {
-    const grant = extensionGrant(this.session.extensions.getExtension(extensionId)?.manifest);
+  private access({ grant }: ExtensionRules, url: string): 'host' | 'block' | null {
     if (hostPermitted(grant.hosts, url)) return 'host';
     return grant.permissions.includes('declarativeNetRequest') ? 'block' : null;
   }
@@ -319,8 +319,11 @@ export class NetRequestRules {
     this.matched.set(extensionId, list.slice(-MAX_MATCHED_RULES));
   }
 
-  private matchedRules(extensionId: string, options: Record<string, unknown>): { rulesMatchedInfo: MatchedRule[] } {
-    const grant = extensionGrant(this.session.extensions.getExtension(extensionId)?.manifest);
+  private matchedRules(
+    extensionId: string,
+    { grant }: ExtensionRules,
+    options: Record<string, unknown>,
+  ): { rulesMatchedInfo: MatchedRule[] } {
     if (!grant.permissions.includes('declarativeNetRequestFeedback'))
       throw new Error('The extension needs the declarativeNetRequestFeedback permission.');
     const since = typeof options.minTimeStamp === 'number' ? options.minTimeStamp : 0;
@@ -335,7 +338,7 @@ export class NetRequestRules {
     const rules = this.rules.get(extensionId) ?? (await this.attach(this.session.extensions.getExtension(extensionId)));
     if (!rules) throw new Error('Unknown extension');
     await rules.ready;
-    const options = objectArg(args);
+    const options = objectOf(args[0]);
     switch (method) {
       case 'getEnabledRulesets':
         return [...rules.enabled];
@@ -343,8 +346,8 @@ export class NetRequestRules {
         return this.updateEnabled(
           extensionId,
           rules,
-          names(options.disableRulesetIds),
-          names(options.enableRulesetIds),
+          stringsOf(options.disableRulesetIds),
+          stringsOf(options.enableRulesetIds),
         );
       case 'getAvailableStaticRuleCount':
         return Math.max(0, STATIC_RULE_LIMIT - [...rules.loaded.values()].reduce((sum, index) => sum + index.size, 0));
@@ -355,13 +358,13 @@ export class NetRequestRules {
       case 'updateDynamicRules':
         rules.dynamic = this.updated(rules.dynamic, options, MAX_DYNAMIC_RULES, rules.session);
         rules.dynamicIndex = new RuleIndex(rules.dynamic, '_dynamic');
-        this.refreshFrameRules(rules);
+        this.refresh(rules);
         this.save();
         return undefined;
       case 'updateSessionRules':
         rules.session = this.updated(rules.session, options, MAX_SESSION_RULES, rules.dynamic);
         rules.sessionIndex = new RuleIndex(rules.session, '_session');
-        this.refreshFrameRules(rules);
+        this.refresh(rules);
         return undefined;
       case 'updateStaticRules':
         return this.updateStatic(extensionId, rules, options);
@@ -370,7 +373,7 @@ export class NetRequestRules {
       case 'isRegexSupported':
         return regexSupported(options.regex, options.isCaseSensitive === true);
       case 'getMatchedRules':
-        return this.matchedRules(extensionId, options);
+        return this.matchedRules(extensionId, rules, options);
       case 'useDynamicId':
         if (typeof args[0] === 'string' && /^[0-9a-f-]{36}$/.test(args[0])) this.dynamicIds.set(extensionId, args[0]);
         return undefined;
@@ -401,6 +404,7 @@ export class NetRequestRules {
     const rulesets = staticRulesets(extension.manifest);
     const dynamic = validRules(saved.dynamic ?? [], true);
     const rules: ExtensionRules = {
+      grant: extensionGrant(extension.manifest),
       rulesets,
       enabled: new Set(saved.enabled ?? rulesets.filter((ruleset) => ruleset.enabled).map((ruleset) => ruleset.id)),
       loaded: new Map(),
@@ -409,14 +413,13 @@ export class NetRequestRules {
       session: [],
       dynamicIndex: new RuleIndex(dynamic, '_dynamic'),
       sessionIndex: new RuleIndex([], '_session'),
+      indexes: [],
       allowsFrames: false,
       ready: Promise.resolve(),
     };
     this.rules.set(extension.id, rules);
-    this.syncHeaderStages();
-    rules.ready = Promise.all([...rules.enabled].map((id) => this.loadRuleset(extension, rules, id))).then(() =>
-      this.refreshFrameRules(rules),
-    );
+    this.refresh(rules);
+    rules.ready = Promise.all([...rules.enabled].map((id) => this.loadRuleset(extension, rules, id)));
     await rules.ready;
     return rules;
   }
@@ -431,8 +434,9 @@ export class NetRequestRules {
     try {
       const all = validRules(JSON.parse(await fs.promises.readFile(file, 'utf8')), true);
       const disabled = rules.disabled.get(id);
-      if (rules.enabled.has(id))
-        rules.loaded.set(id, new RuleIndex(disabled ? all.filter((rule) => !disabled.has(rule.id)) : all, id));
+      if (!rules.enabled.has(id)) return;
+      rules.loaded.set(id, new RuleIndex(disabled ? all.filter((rule) => !disabled.has(rule.id)) : all, id));
+      this.refresh(rules);
     } catch (error) {
       console.warn(`[net-request] ruleset ${id} of ${extension.id} could not be read:`, error);
       rules.enabled.delete(id);
@@ -459,7 +463,7 @@ export class NetRequestRules {
     const added = enable.filter((id) => !rules.enabled.has(id));
     for (const id of added) rules.enabled.add(id);
     if (extension) await Promise.all(added.map((id) => this.loadRuleset(extension, rules, id)));
-    this.refreshFrameRules(rules);
+    this.refresh(rules);
     this.save();
   }
 
@@ -473,7 +477,6 @@ export class NetRequestRules {
     else rules.disabled.delete(id);
     const extension = this.session.extensions.getExtension(extensionId);
     if (extension && rules.enabled.has(id)) await this.loadRuleset(extension, rules, id);
-    this.refreshFrameRules(rules);
     this.save();
   }
 
@@ -496,12 +499,10 @@ export class NetRequestRules {
     return structuredClone(only ? list.filter((rule) => only.has(rule.id)) : list);
   }
 
-  private indexes(rules: ExtensionRules): RuleIndex[] {
-    return [...rules.loaded.values(), rules.dynamicIndex, rules.sessionIndex];
-  }
-
-  private refreshFrameRules(rules: ExtensionRules): void {
-    rules.allowsFrames = this.indexes(rules).some((index) => index.allowsFrames);
+  private refresh(rules: ExtensionRules): void {
+    rules.indexes = [...rules.loaded.values(), rules.dynamicIndex, rules.sessionIndex].filter(({ size }) => size > 0);
+    rules.allowsFrames = rules.indexes.some((index) => index.allowsFrames);
+    this.refreshActive();
   }
 
   private frameAllowed(indexes: RuleIndex[], request: NetRequest, frame: WebFrameMain | null, type: string): number {
@@ -558,8 +559,7 @@ export class NetRequestRules {
 
   private read(file: string): Record<string, Saved> {
     try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, Saved>) : {};
+      return objectOf(JSON.parse(fs.readFileSync(file, 'utf8'))) as Record<string, Saved>;
     } catch {
       return {};
     }

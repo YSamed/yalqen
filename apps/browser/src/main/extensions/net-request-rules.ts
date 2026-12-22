@@ -1,4 +1,5 @@
 import { getDomain } from 'tldts';
+import { stringsOf } from '../../shared/untyped.js';
 
 const CONDITION_KEYS = new Set([
   'urlFilter',
@@ -59,7 +60,7 @@ interface Compiled {
   rulesetId: string;
   priority: number;
   response: boolean;
-  test: (request: NetRequest, url: ParsedUrl) => boolean;
+  test: (request: NetRequest, parsed: ParsedRequest) => boolean;
   regex: () => RegExp | null;
 }
 
@@ -80,9 +81,8 @@ const valuePattern = (pattern: string) =>
 
 function headerConditionMet(conditions: unknown, headers: Record<string, string[]>): boolean {
   if (!Array.isArray(conditions)) return false;
-  const lower = Object.fromEntries(Object.entries(headers).map(([name, values]) => [name.toLowerCase(), values]));
   return conditions.some(({ header, values, excludedValues }: HeaderCondition) => {
-    const present = typeof header === 'string' ? lower[header.toLowerCase()] : undefined;
+    const present = typeof header === 'string' ? headers[header.toLowerCase()] : undefined;
     if (!present) return false;
     const matches = (list: unknown) =>
       (strings(list) ?? []).some((pattern) => present.some((value) => valuePattern(pattern).test(value)));
@@ -91,15 +91,17 @@ function headerConditionMet(conditions: unknown, headers: Record<string, string[
   });
 }
 
-interface ParsedUrl {
-  host: string;
-  domain: string | null;
-  initiatorHost: string | null;
-  initiatorDomain: string | null;
+/** What the rules compare, worked out once per request instead of once per rule. */
+interface ParsedRequest {
+  method: string;
+  thirdParty: boolean;
+  initiatorHosts: readonly string[];
+  hosts: readonly string[];
+  keys: readonly string[];
+  headers: Record<string, string[]> | null;
 }
 
-const strings = (value: unknown): string[] | null =>
-  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : null;
+const strings = (value: unknown): string[] | null => (Array.isArray(value) ? stringsOf(value) : null);
 const numbers = (value: unknown): number[] | null =>
   Array.isArray(value) ? value.filter((item): item is number => typeof item === 'number') : null;
 
@@ -112,12 +114,20 @@ const hostOf = (url: string | null): string | null => {
   }
 };
 
-const underDomain = (host: string | null, domains: string[]) =>
-  host !== null &&
-  domains.some((domain) => {
-    const wanted = domain.toLowerCase();
-    return host === wanted || host.endsWith(`.${wanted}`);
-  });
+/** The host and every domain above it: a.b.com, b.com, com. */
+function domainsOf(host: string): string[] {
+  const domains: string[] = [];
+  for (let rest = host; rest; rest = rest.slice(rest.indexOf('.') + 1)) {
+    domains.push(rest);
+    if (!rest.includes('.')) break;
+  }
+  return domains;
+}
+
+const domainSet = (value: unknown): ReadonlySet<string> | null => {
+  const domains = strings(value);
+  return domains && new Set(domains.map((domain) => domain.toLowerCase()));
+};
 
 export function urlFilterSource(filter: string): string {
   let rest = filter;
@@ -195,10 +205,10 @@ function compile(rule: NetRule, rulesetId: string): Compiled {
   const excludedTypes = strings(condition.excludedResourceTypes) ?? (types ? [] : ['main_frame']);
   const methods = strings(condition.requestMethods);
   const excludedMethods = strings(condition.excludedRequestMethods);
-  const requestDomains = strings(condition.requestDomains);
-  const excludedRequestDomains = strings(condition.excludedRequestDomains);
-  const initiatorDomains = strings(condition.initiatorDomains) ?? strings(condition.domains);
-  const excludedInitiatorDomains = strings(condition.excludedInitiatorDomains) ?? strings(condition.excludedDomains);
+  const excludedRequestDomains = domainSet(condition.excludedRequestDomains);
+  const initiatorDomains = domainSet(condition.initiatorDomains) ?? domainSet(condition.domains);
+  const excludedInitiatorDomains =
+    domainSet(condition.excludedInitiatorDomains) ?? domainSet(condition.excludedDomains);
   const tabIds = numbers(condition.tabIds);
   const excludedTabIds = numbers(condition.excludedTabIds);
   const domainType = condition.domainType;
@@ -211,31 +221,22 @@ function compile(rule: NetRule, rulesetId: string): Compiled {
     priority: rule.priority ?? 1,
     response,
     regex,
-    test: (request, url) => {
-      if (response) {
-        if (!request.responseHeaders) return false;
-        if (responseHeaders !== undefined && !headerConditionMet(responseHeaders, request.responseHeaders))
-          return false;
-        if (
-          excludedResponseHeaders !== undefined &&
-          headerConditionMet(excludedResponseHeaders, request.responseHeaders)
-        )
-          return false;
-      }
+    test: (request, { method, thirdParty, hosts, initiatorHosts, headers }) => {
       if (types && !types.includes(request.type)) return false;
       if (excludedTypes.includes(request.type)) return false;
-      const method = request.method.toLowerCase();
       if (methods && !methods.includes(method)) return false;
       if (excludedMethods?.includes(method)) return false;
       if (tabIds && !tabIds.includes(request.tabId)) return false;
       if (excludedTabIds?.includes(request.tabId)) return false;
-      if (requestDomains && !underDomain(url.host, requestDomains)) return false;
-      if (excludedRequestDomains && underDomain(url.host, excludedRequestDomains)) return false;
-      if (initiatorDomains && !underDomain(url.initiatorHost, initiatorDomains)) return false;
-      if (excludedInitiatorDomains && underDomain(url.initiatorHost, excludedInitiatorDomains)) return false;
-      if (domainType === 'firstParty' || domainType === 'thirdParty') {
-        const thirdParty = url.initiatorDomain !== null && url.initiatorDomain !== url.domain;
-        if (thirdParty !== (domainType === 'thirdParty')) return false;
+      if (excludedRequestDomains && hosts.some((host) => excludedRequestDomains.has(host))) return false;
+      if (initiatorDomains && !initiatorHosts.some((host) => initiatorDomains.has(host))) return false;
+      if (excludedInitiatorDomains && initiatorHosts.some((host) => excludedInitiatorDomains.has(host))) return false;
+      if (domainType === 'firstParty' && thirdParty) return false;
+      if (domainType === 'thirdParty' && !thirdParty) return false;
+      if (response) {
+        if (!headers) return false;
+        if (responseHeaders !== undefined && !headerConditionMet(responseHeaders, headers)) return false;
+        if (excludedResponseHeaders !== undefined && headerConditionMet(excludedResponseHeaders, headers)) return false;
       }
       return regex()?.test(request.url) ?? true;
     },
@@ -244,11 +245,15 @@ function compile(rule: NetRule, rulesetId: string): Compiled {
 
 const TOKEN = /[a-z0-9%]+/g;
 
-function indexKeys(rule: NetRule): string[] {
+/**
+ * The keys a rule is filed under; null when only a check of every request can find it. A rule with request domains
+ * is filed under each of them, so it is a candidate only on those domains and needs no check of its own.
+ */
+function indexKeys(rule: NetRule): string[] | null {
   const { requestDomains, urlFilter } = rule.condition;
   const domains = strings(requestDomains);
-  if (domains?.length) return domains.map((domain) => `d:${domain.toLowerCase()}`);
-  if (typeof urlFilter !== 'string') return [];
+  if (domains) return domains.map((domain) => `d:${domain.toLowerCase()}`);
+  if (typeof urlFilter !== 'string') return null;
   const filter = urlFilter.toLowerCase();
   if (filter.startsWith('||')) {
     const host = /^\|\|([a-z0-9.-]+)(?=[\^/:?|])/.exec(filter)?.[1];
@@ -264,12 +269,25 @@ function indexKeys(rule: NetRule): string[] {
     if (before === '*' || after === '*') continue;
     if (match[0].length > best.length) best = match[0];
   }
-  return best.length >= 3 ? [`t:${best}`] : [];
+  return best.length >= 3 ? [`t:${best}`] : null;
 }
 
+/** When a rule can act: before the request, once the response has headers, or on the headers themselves. */
+export type RuleKind = 'request' | 'response' | 'headers';
+
+interface RuleGroup {
+  generic: Compiled[];
+  keyed: Map<string, Compiled[]>;
+}
+
+const emptyGroup = (): RuleGroup => ({ generic: [], keyed: new Map() });
+
 export class RuleIndex {
-  private readonly buckets = new Map<string, Compiled[]>();
-  private readonly generic: Compiled[] = [];
+  private readonly groups: Record<RuleKind, RuleGroup> = {
+    request: emptyGroup(),
+    response: emptyGroup(),
+    headers: emptyGroup(),
+  };
   readonly size: number;
   readonly allowsFrames: boolean;
 
@@ -279,27 +297,28 @@ export class RuleIndex {
     for (const rule of rules) {
       if (!supported(rule)) continue;
       const compiled = compile(rule, rulesetId);
+      const kind = rule.action.type === 'modifyHeaders' ? 'headers' : compiled.response ? 'response' : 'request';
+      const { generic, keyed } = this.groups[kind];
       const keys = indexKeys(rule);
-      if (keys.length === 0) this.generic.push(compiled);
-      for (const key of keys) {
-        const bucket = this.buckets.get(key);
+      if (!keys) generic.push(compiled);
+      for (const key of keys ?? []) {
+        const bucket = keyed.get(key);
         if (bucket) bucket.push(compiled);
-        else this.buckets.set(key, [compiled]);
+        else keyed.set(key, [compiled]);
       }
     }
   }
 
-  candidates(url: string, host: string): Iterable<Compiled> {
-    const found = new Set<Compiled>(this.generic);
-    const add = (key: string) => {
-      for (const compiled of this.buckets.get(key) ?? []) found.add(compiled);
-    };
-    for (let rest = host; rest; rest = rest.slice(rest.indexOf('.') + 1)) {
-      add(`d:${rest}`);
-      if (!rest.includes('.')) break;
-    }
-    for (const token of new Set(url.toLowerCase().match(TOKEN) ?? [])) add(`t:${token}`);
-    return found;
+  has(kind: RuleKind): boolean {
+    const { generic, keyed } = this.groups[kind];
+    return generic.length > 0 || keyed.size > 0;
+  }
+
+  candidates(kind: RuleKind, keys: readonly string[]): readonly Compiled[] {
+    const { generic, keyed } = this.groups[kind];
+    const found = new Set<Compiled>();
+    for (const key of keys) for (const compiled of keyed.get(key) ?? []) found.add(compiled);
+    return found.size > 0 ? [...generic, ...found] : generic;
   }
 }
 
@@ -309,14 +328,21 @@ const better = (next: Compiled, current: Compiled | null) =>
   (next.priority === current.priority &&
     (ACTION_RANK[next.rule.action.type] ?? 9) < (ACTION_RANK[current.rule.action.type] ?? 9));
 
-function parseRequest(request: NetRequest): ParsedUrl {
-  const host = hostOf(request.url) ?? '';
-  const initiatorHost = hostOf(request.initiator);
+function parseRequest({ url, method, initiator, responseHeaders }: NetRequest): ParsedRequest {
+  const host = hostOf(url) ?? '';
+  const initiatorHost = hostOf(initiator);
+  const site = (name: string) => getDomain(name) ?? name;
+  const hosts = domainsOf(host);
+  const tokens = new Set(url.toLowerCase().match(TOKEN) ?? []);
   return {
-    host,
-    domain: getDomain(host) ?? host,
-    initiatorHost,
-    initiatorDomain: initiatorHost === null ? null : (getDomain(initiatorHost) ?? initiatorHost),
+    method: method.toLowerCase(),
+    thirdParty: initiatorHost !== null && site(initiatorHost) !== site(host),
+    initiatorHosts: domainsOf(initiatorHost ?? ''),
+    hosts,
+    keys: [...hosts.map((domain) => `d:${domain}`), ...[...tokens].map((token) => `t:${token}`)],
+    headers: responseHeaders
+      ? Object.fromEntries(Object.entries(responseHeaders).map(([name, values]) => [name.toLowerCase(), values]))
+      : null,
   };
 }
 
@@ -332,12 +358,13 @@ export function bestMatch(
   request: NetRequest,
   only?: (rule: NetRule) => boolean,
 ): RuleMatch | null {
+  const kind = request.responseHeaders ? 'response' : 'request';
+  const relevant = indexes.filter((index) => index.has(kind));
+  if (relevant.length === 0) return null;
   const parsed = parseRequest(request);
-  const atResponse = request.responseHeaders !== undefined;
   let best: Compiled | null = null;
-  for (const index of indexes) {
-    for (const compiled of index.candidates(request.url, parsed.host)) {
-      if (compiled.rule.action.type === 'modifyHeaders' || compiled.response !== atResponse) continue;
+  for (const index of relevant) {
+    for (const compiled of index.candidates(kind, parsed.keys)) {
       if (only && !only(compiled.rule)) continue;
       if (better(compiled, best) && compiled.test(request, parsed)) best = compiled;
     }
@@ -346,13 +373,12 @@ export function bestMatch(
 }
 
 export function headerRules(indexes: readonly RuleIndex[], request: NetRequest): RuleMatch[] {
+  const relevant = indexes.filter((index) => index.has('headers'));
+  if (relevant.length === 0) return [];
   const parsed = parseRequest(request);
-  const atResponse = request.responseHeaders !== undefined;
   const found: Compiled[] = [];
-  for (const index of indexes) {
-    for (const compiled of index.candidates(request.url, parsed.host)) {
-      if (compiled.rule.action.type !== 'modifyHeaders') continue;
-      if (compiled.response && !atResponse) continue;
+  for (const index of relevant) {
+    for (const compiled of index.candidates('headers', parsed.keys)) {
       if (compiled.test(request, parsed)) found.push(compiled);
     }
   }

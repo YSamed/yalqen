@@ -1,7 +1,7 @@
-import type { AgentChatMessage, AgentChatPart, AgentChatSession } from '../../shared/agent.js';
+import type { AgentChatMessage, AgentChatSession } from '../../shared/agent.js';
 import { normalizeAgentContexts } from '../../shared/agent-panel.js';
+import { MAX_TEXT, newMessage, newToolPart, textOf, type ToolPart } from './chat-transcript.js';
 
-const MAX_TEXT = 64 * 1024;
 const MAX_TITLE = 200;
 
 interface StoredMessage {
@@ -32,15 +32,6 @@ function blocksOf(message: unknown): { id: string | null; content: string | Bloc
   return { id: typeof id === 'string' ? id : null, content: content as string | Block[] };
 }
 
-function textOf(content: unknown): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((block) => block?.type === 'text' && typeof block.text === 'string')
-    .map((block) => block.text)
-    .join('\n');
-}
-
 function userText(text: string): string {
   return text.replace(/^\[The user reverted[^\]]*\]\n\n/, '').split('\n\nYalqen ')[0];
 }
@@ -55,21 +46,6 @@ function userContexts(text: string) {
   }
 }
 
-function message(id: string, role: AgentChatMessage['role'], parts: AgentChatPart[]): AgentChatMessage {
-  return {
-    id,
-    role,
-    parts,
-    context: null,
-    contexts: [],
-    elements: [],
-    episode: null,
-    images: [],
-    reverted: false,
-    workMode: 'normal',
-  };
-}
-
 export function sessionOf(session: StoredSession): AgentChatSession {
   const title = (session.customTitle || session.summary || session.firstPrompt || session.sessionId).trim();
   return {
@@ -82,7 +58,7 @@ export function sessionOf(session: StoredSession): AgentChatSession {
 
 export function historyMessages(stored: readonly StoredMessage[], limit: number): AgentChatMessage[] {
   const messages: AgentChatMessage[] = [];
-  const tools = new Map<string, Extract<AgentChatPart, { type: 'tool' }>>();
+  const tools = new Map<string, ToolPart>();
   for (const entry of stored) {
     if (entry.parent_tool_use_id) continue;
     const body = blocksOf(entry.message);
@@ -98,31 +74,20 @@ export function historyMessages(stored: readonly StoredMessage[], limit: number)
         }
       const prompt = textOf(body.content);
       const text = userText(prompt).trim();
-      if (text) {
-        const entryMessage = message(entry.uuid, 'user', [{ type: 'text', text: text.slice(0, MAX_TEXT) }]);
-        entryMessage.contexts = userContexts(prompt);
-        entryMessage.context = entryMessage.contexts[0] ?? null;
-        messages.push(entryMessage);
-      }
+      if (text)
+        messages.push({
+          ...newMessage(entry.uuid, 'user', [{ type: 'text', text: text.slice(0, MAX_TEXT) }]),
+          contexts: userContexts(prompt),
+        });
     } else if (entry.type === 'assistant' && Array.isArray(body.content)) {
       const id = body.id ?? entry.uuid;
       const previous = messages.at(-1);
-      const target = previous?.role === 'assistant' && previous.id === id ? previous : message(id, 'assistant', []);
+      const target = previous?.role === 'assistant' && previous.id === id ? previous : newMessage(id, 'assistant');
       for (const block of body.content) {
         if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim())
           target.parts.push({ type: 'text', text: block.text.slice(0, MAX_TEXT) });
         else if (block?.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
-          const part: Extract<AgentChatPart, { type: 'tool' }> = {
-            type: 'tool',
-            id: block.id,
-            name: block.name,
-            input: JSON.stringify(block.input, null, 2)?.slice(0, MAX_TEXT) ?? '',
-            output: '',
-            status: 'stopped',
-            verification: null,
-            task: null,
-            steps: [],
-          };
+          const part = newToolPart(block.id, block.name, block.input, 'stopped');
           tools.set(block.id, part);
           target.parts.push(part);
         }

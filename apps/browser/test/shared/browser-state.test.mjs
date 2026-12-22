@@ -15,7 +15,6 @@ const tab = (id) => ({
   security: 'secure',
   isPrivate: false,
   bookmarked: false,
-  blockedPopups: 0,
   overrides: {
     cacheDisabled: false,
     network: null,
@@ -32,7 +31,6 @@ const tab = (id) => ({
   canGoBack: false,
   canGoForward: false,
   agentObserved: false,
-  agentReadAt: null,
   agentEpisode: null,
   agentRules: 0,
 });
@@ -51,7 +49,7 @@ const fixture = () => ({
   activeSpaceId: '',
   sidebarVisible: true,
   media: null,
-  toolbarButtons: ['settings', 'downloads'],
+  sidebarFooterItems: ['settings', 'downloads'],
   material: 'opaque',
   accent: '#0a84ff',
   device: {
@@ -70,7 +68,6 @@ const fixture = () => ({
   zoom: 1,
   defaultZoom: 1,
   downloads: { active: 0, progress: null, started: 0 },
-  extensions: false,
   profile: 'personal',
   agentPanelOpen: false,
   agentSession: { id: null, directory: null, status: 'idle', exitCode: null, error: null },
@@ -216,7 +213,7 @@ test('all window fields and nested summaries remain current while tabs are reuse
   }
   for (const [key, value] of [
     ['device', null],
-    ['toolbarButtons', ['downloads', 'settings']],
+    ['sidebarFooterItems', ['downloads', 'settings']],
     [
       'media',
       {
@@ -300,7 +297,7 @@ test('removed and replaced fields do not survive from the previous state', () =>
   const next = structuredClone(previous);
   delete next.splitWeights;
   next.frameTheme = { colors: ['#fff'], texture: 'dots' };
-  next.toolbarButtons.pop();
+  next.sidebarFooterItems.pop();
   const result = reuseBrowserState(previous, freeze(next));
   assert.deepEqual(result, next);
   assert.equal(result.frameTheme.colors, previous.frameTheme.colors);

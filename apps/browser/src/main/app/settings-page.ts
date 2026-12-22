@@ -48,22 +48,16 @@ function broadcastEach(channel: string, valueFor: (contents: WebContents) => unk
   }
 }
 
-function broadcast(channel: string, value: unknown): void {
-  for (const contents of webContents.getAllWebContents()) {
-    if (!contents.isDestroyed() && isSettingsUrl(contents.mainFrame.url)) contents.send(channel, value);
-  }
+export function broadcastSettings(view: () => SettingsView): void {
+  broadcastEach(SettingsChannel.changed, view);
 }
 
-export function broadcastSettings(view: SettingsView): void {
-  broadcast(SettingsChannel.changed, view);
+export function broadcastExtensions(extensions: () => ExtensionInfo[]): void {
+  broadcastEach(ExtensionsChannel.changed, extensions);
 }
 
-export function broadcastExtensions(extensions: ExtensionInfo[]): void {
-  broadcast(ExtensionsChannel.changed, extensions);
-}
-
-export function broadcastAgentBridge(view: AgentBridgeView): void {
-  broadcast(AgentBridgeChannel.changed, view);
+export function broadcastAgentBridge(view: () => AgentBridgeView): void {
+  broadcastEach(AgentBridgeChannel.changed, view);
 }
 
 export function broadcastPasswords(viewFor: (contents: WebContents) => PasswordsView | null): void {

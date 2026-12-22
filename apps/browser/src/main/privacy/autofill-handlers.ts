@@ -1,11 +1,10 @@
-import { ipcMain, Menu, type BaseWindow, type WebContents, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type BaseWindow, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { AutofillChannel, PageChannel } from '../../shared/types.js';
 import type { AutofillInfo, AutofillKind } from '../../shared/autofill.js';
 import { handleSettingsCall, isSettingsFrame } from '../app/settings-page.js';
 import { confirmOwner, pageRect, type PageAnchor } from './password-handlers.js';
-import { passwordOrigin } from './passwords.js';
-import { choose as choosePage } from './page-choice.js';
+import { choose as choosePage, fillOrigin } from './page-choice.js';
 import type { AutofillStore } from './autofill.js';
 interface Host {
   storeFor(contents: WebContents): AutofillStore | null;
@@ -14,29 +13,13 @@ interface Host {
   parentOf(contents: WebContents): BaseWindow | undefined;
   changed(): void;
   authenticate?(reason: string): Promise<boolean>;
-  choose?(
+  choose(
     parent: BaseWindow,
     origin: string,
     choices: AutofillInfo[],
     anchor: PageAnchor | null,
     contents: WebContents,
   ): Promise<string | null>;
-}
-function chooseRecord(parent: BaseWindow, origin: string, choices: AutofillInfo[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    let id: string | null = null;
-    const menu = Menu.buildFromTemplate([
-      { label: t('autofill.fillOnSite', { host: new URL(origin).host }), enabled: false },
-      { type: 'separator' },
-      ...choices.map((choice) => ({
-        label: `${choice.label} — ${choice.detail}`,
-        click: () => {
-          id = choice.id;
-        },
-      })),
-    ]);
-    menu.popup({ window: parent, callback: () => setTimeout(() => resolve(id)) });
-  });
 }
 export function installAutofillHandlers({
   storeFor,
@@ -45,19 +28,9 @@ export function installAutofillHandlers({
   parentOf,
   changed,
   authenticate = confirmOwner,
-  choose = chooseRecord,
+  choose,
 }: Host): void {
-  const permitted = (event: IpcMainInvokeEvent): string | null => {
-    const frame = event.senderFrame;
-    if (!frame || frame !== event.sender.mainFrame || !allowed(event.sender)) return null;
-    try {
-      const url = new URL(frame.url);
-      if (url.username || url.password) return null;
-      return passwordOrigin(url.href);
-    } catch {
-      return null;
-    }
-  };
+  const permitted = (event: IpcMainInvokeEvent) => (allowed(event.sender) ? fillOrigin(event) : null);
   const choosing = new WeakSet<WebContents>();
   ipcMain.handle(PageChannel.autofillAvailable, (event) => {
     const choices = permitted(event) ? (storeFor(event.sender)?.choices() ?? []) : [];

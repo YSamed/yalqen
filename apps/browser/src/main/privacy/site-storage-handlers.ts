@@ -2,6 +2,7 @@ import { app, dialog, type BaseWindow, type Session, type WebContents } from 'el
 import { t } from '../../shared/i18n.js';
 import { SiteStorageChannel } from '../../shared/site-storage.js';
 import { handleSettingsCall, isSettingsFrame } from '../app/settings-page.js';
+import { choose } from './page-choice.js';
 import type { SiteStorageManager, StorageOrigins } from './site-storage.js';
 
 export function observeStorageOrigins(
@@ -39,31 +40,18 @@ export function installSiteStorageHandlers({ manager, parentOf, confirm = confir
   handleSettingsCall(SiteStorageChannel.clear, async (event, domain) => {
     if (domain !== null && (typeof domain !== 'string' || domain.length > 253)) return false;
     const contents = event.sender,
-      parent = parentOf(contents),
-      frame = event.senderFrame;
+      frame = event.senderFrame,
+      parent = parentOf(contents);
     if (!parent || clearing.has(contents)) return false;
-    let navigated = false;
-    const navigation = (event: Electron.Event & { isMainFrame: boolean }) => {
-      if (event.isMainFrame) navigated = true;
-    };
-    contents.on('did-start-navigation', navigation);
-    clearing.add(contents);
-    const current = () =>
-      !contents.isDestroyed() &&
-      !parent.isDestroyed() &&
-      !navigated &&
-      frame === contents.mainFrame &&
-      isSettingsFrame(event);
-    try {
-      if (domain !== null && !(await manager.groups()).groups.some((group) => group.domain === domain)) return false;
-      if (!current() || !(await confirm(parent, domain as string | null)) || !current()) return false;
-      return await manager.clear(domain as string | null, current);
-    } catch {
-      return false;
-    } finally {
-      contents.off('did-start-navigation', navigation);
-      clearing.delete(contents);
-    }
+    const cleared = await choose(
+      { contents, frame, parent, choosing: clearing, stillPermitted: () => isSettingsFrame(event) },
+      async (current) => {
+        if (domain !== null && !(await manager.groups()).groups.some((group) => group.domain === domain)) return false;
+        if (!current() || !(await confirm(parent, domain)) || !current()) return false;
+        return manager.clear(domain, current);
+      },
+    );
+    return cleared ?? false;
   });
 }
 async function confirmClear(parent: BaseWindow, domain: string | null): Promise<boolean> {

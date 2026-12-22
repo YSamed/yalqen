@@ -63,6 +63,11 @@ const highlightTimers = new WeakMap<WebContents, NodeJS.Timeout>();
 
 type Send = (method: string, params?: Record<string, unknown>) => Promise<unknown>;
 
+const sender =
+  (contents: WebContents): Send =>
+  (method, params) =>
+    contents.debugger.sendCommand(method, params);
+
 export interface PickSession {
   result: Promise<number | null>;
   cancel(): void;
@@ -114,7 +119,7 @@ export function startPicking(contents: WebContents): PickSession {
 
 export async function highlightSelector(contents: WebContents, selector: string): Promise<boolean> {
   if (!selector || contents.isDestroyed() || !contents.debugger.isAttached()) return false;
-  const send: Send = (method, params) => contents.debugger.sendCommand(method, params);
+  const send = sender(contents);
   const hide = () => {
     highlightTimers.delete(contents);
     if (contents.isDestroyed() || !contents.debugger.isAttached()) return;
@@ -143,7 +148,7 @@ export async function highlightSelector(contents: WebContents, selector: string)
 async function computedStyles(
   send: Send,
   backendNodeId: number,
-  pick: (computed: { name: string; value: string }[]) => Record<string, string> = layoutStyles,
+  pick: (computed: { name: string; value: string }[]) => Record<string, string>,
 ): Promise<Record<string, string>> {
   await send('DOM.getDocument', { depth: 0 });
   const { nodeIds } = (await send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds: [backendNodeId] })) as {
@@ -250,28 +255,26 @@ async function inspectComponent(contents: WebContents, send: Send, backendNodeId
   }
 }
 
-async function elementShot(send: Send, box: Box | null): Promise<string | null> {
+async function elementShot(
+  send: Send,
+  box: Box | null,
+  image: { format: 'png' | 'jpeg'; quality?: number },
+  area: (box: Box) => { width: number; height: number; scale: number },
+): Promise<string | null> {
   if (!box || box.width < 1 || box.height < 1) return null;
   const { cssVisualViewport } = (await send('Page.getLayoutMetrics')) as {
     cssVisualViewport: { pageX: number; pageY: number };
   };
   const { data } = (await send('Page.captureScreenshot', {
-    format: 'png',
+    ...image,
     captureBeyondViewport: true,
-    clip: {
-      x: box.x + cssVisualViewport.pageX,
-      y: box.y + cssVisualViewport.pageY,
-      width: Math.min(box.width, MAX_SHOT_SIDE),
-      height: Math.min(box.height, MAX_SHOT_SIDE),
-      scale: 1,
-    },
+    clip: { x: box.x + cssVisualViewport.pageX, y: box.y + cssVisualViewport.pageY, ...area(box) },
   })) as { data: string };
   return data;
 }
 
 export async function pickedSelector(contents: WebContents, backendNodeId: number): Promise<string> {
-  const send: Send = (method, params) => contents.debugger.sendCommand(method, params);
-  return (await describeInPage(send, backendNodeId)).selector;
+  return (await describeInPage(sender(contents), backendNodeId)).selector;
 }
 
 export interface ClipImage {
@@ -285,7 +288,7 @@ export async function captureClip(
   backendNodeId: number,
   view: { width: number; height: number },
 ): Promise<ClipImage | null> {
-  const send: Send = (method, params) => contents.debugger.sendCommand(method, params);
+  const send = sender(contents);
   const { model } = (await send('DOM.getBoxModel', { backendNodeId })) as { model: { border: number[] } };
   const { cssVisualViewport } = (await send('Page.getLayoutMetrics')) as {
     cssVisualViewport: { clientWidth: number };
@@ -316,24 +319,35 @@ const optional = <T>(promise: Promise<T>, fallback: T) => promise.catch(() => fa
 const REFERENCE_SHOT_WIDTH = 1280;
 const REFERENCE_SHOT_HEIGHT = 2400;
 
-async function referenceShot(send: Send, box: Box | null): Promise<string | null> {
-  if (!box || box.width < 1 || box.height < 1) return null;
-  const { cssVisualViewport } = (await send('Page.getLayoutMetrics')) as {
-    cssVisualViewport: { pageX: number; pageY: number };
-  };
-  const { data } = (await send('Page.captureScreenshot', {
-    format: 'jpeg',
-    quality: 80,
-    captureBeyondViewport: true,
-    clip: {
-      x: box.x + cssVisualViewport.pageX,
-      y: box.y + cssVisualViewport.pageY,
-      width: box.width,
-      height: Math.min(box.height, REFERENCE_SHOT_HEIGHT),
-      scale: Math.min(1, REFERENCE_SHOT_WIDTH / box.width),
-    },
-  })) as { data: string };
-  return data;
+interface PickedNode {
+  tag: string;
+  attributes: Record<string, string>;
+  box: Box | null;
+}
+
+async function withPickedNode<T>(
+  contents: WebContents,
+  backendNodeId: number,
+  capture: (send: Send, node: PickedNode) => Promise<T>,
+): Promise<T> {
+  const send = sender(contents);
+  try {
+    const { node } = (await send('DOM.describeNode', { backendNodeId })) as {
+      node: { localName: string; nodeName: string; attributes?: string[] };
+    };
+    const { model } = (await optional(send('DOM.getBoxModel', { backendNodeId }), { model: null })) as {
+      model: { border: number[] } | null;
+    };
+    return await capture(send, {
+      tag: node.localName || node.nodeName.toLowerCase(),
+      attributes: attributeMap(node.attributes),
+      box: boxFromQuad(model?.border),
+    });
+  } finally {
+    for (const method of ['CSS.disable', 'Overlay.disable', 'DOM.disable']) {
+      await send(method).catch(() => undefined);
+    }
+  }
 }
 
 interface DescribedReference {
@@ -342,32 +356,30 @@ interface DescribedReference {
   html: string;
 }
 
-export async function captureReference(
+export function captureReference(
   contents: WebContents,
   backendNodeId: number,
   page: { url: string; title: string },
 ): Promise<ReferenceCapture> {
-  const send: Send = (method, params) => contents.debugger.sendCommand(method, params);
-  try {
-    const { node } = (await send('DOM.describeNode', { backendNodeId })) as {
-      node: { localName: string; nodeName: string; attributes?: string[] };
-    };
-    const { model } = (await optional(send('DOM.getBoxModel', { backendNodeId }), { model: null })) as {
-      model: { border: number[] } | null;
-    };
-    const box = boxFromQuad(model?.border);
+  return withPickedNode(contents, backendNodeId, async (send, { tag, attributes, box }) => {
     const [described, styles, details, screenshot] = await Promise.all([
       optional(describeInPage(send, backendNodeId), { text: '', selector: '', ancestors: [] }),
       optional(computedStyles(send, backendNodeId, referenceStyles), {}),
       optional(callOnNode<DescribedReference>(send, backendNodeId, DESCRIBE_REFERENCE), undefined),
-      optional(referenceShot(send, box), null),
+      optional(
+        elementShot(send, box, { format: 'jpeg', quality: 80 }, ({ width, height }) => ({
+          width,
+          height: Math.min(height, REFERENCE_SHOT_HEIGHT),
+          scale: Math.min(1, REFERENCE_SHOT_WIDTH / width),
+        })),
+        null,
+      ),
     ]);
-    const tag = node.localName || node.nodeName.toLowerCase();
     return {
       id: newReferenceId(),
       url: page.url,
       title: page.title,
-      label: elementLabel(tag, attributeMap(node.attributes), described.text),
+      label: elementLabel(tag, attributes, described.text),
       tag,
       selector: described.selector,
       box,
@@ -377,37 +389,30 @@ export async function captureReference(
       html: truncateBytes(details?.html ?? '', REFERENCE_HTML_LIMIT),
       screenshot,
     };
-  } finally {
-    for (const method of ['CSS.disable', 'Overlay.disable', 'DOM.disable']) {
-      await send(method).catch(() => undefined);
-    }
-  }
+  });
 }
 
-export async function captureSelection(
+export function captureSelection(
   contents: WebContents,
   backendNodeId: number,
   tab: { id: string; url: string },
 ): Promise<ElementSelection> {
-  const send: Send = (method, params) => contents.debugger.sendCommand(method, params);
-  try {
-    const { node } = (await send('DOM.describeNode', { backendNodeId })) as {
-      node: { localName: string; nodeName: string; attributes?: string[] };
-    };
+  return withPickedNode(contents, backendNodeId, async (send, { tag, attributes, box }) => {
     const { outerHTML } = (await send('DOM.getOuterHTML', { backendNodeId })) as { outerHTML: string };
-    const { model } = (await optional(send('DOM.getBoxModel', { backendNodeId }), { model: null })) as {
-      model: { border: number[] } | null;
-    };
-    const box = boxFromQuad(model?.border);
     const [page, styles, accessibility, screenshot, component] = await Promise.all([
       optional(describeInPage(send, backendNodeId), { text: '', selector: '', ancestors: [] }),
-      optional(computedStyles(send, backendNodeId), {}),
+      optional(computedStyles(send, backendNodeId, layoutStyles), {}),
       optional(accessibleName(send, backendNodeId), { role: null, name: null }),
-      optional(elementShot(send, box), null),
+      optional(
+        elementShot(send, box, { format: 'png' }, ({ width, height }) => ({
+          width: Math.min(width, MAX_SHOT_SIDE),
+          height: Math.min(height, MAX_SHOT_SIDE),
+          scale: 1,
+        })),
+        null,
+      ),
       optional(inspectComponent(contents, send, backendNodeId), NO_COMPONENT),
     ]);
-    const tag = node.localName || node.nodeName.toLowerCase();
-    const attributes = attributeMap(node.attributes);
     return {
       id: newSelectionId(),
       tabId: tab.id,
@@ -427,9 +432,5 @@ export async function captureSelection(
       screenshot,
       component,
     };
-  } finally {
-    for (const method of ['CSS.disable', 'Overlay.disable', 'DOM.disable']) {
-      await send(method).catch(() => undefined);
-    }
-  }
+  });
 }

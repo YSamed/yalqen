@@ -9,7 +9,7 @@
     AgentSessionState,
     ProjectRunState,
   } from '../../shared/agent';
-  import { AGENT_LABELS, DEFAULT_AGENT_PANEL_WIDTH, SIGN_IN_PROVIDERS } from '../../shared/agent-panel';
+  import { AGENT_LABELS, DEFAULT_AGENT_PANEL_WIDTH, SIGN_IN_PROVIDERS, isChatWorking } from '../../shared/agent-panel';
   import { t } from '../../shared/i18n';
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -58,9 +58,8 @@
   let requesting = $state(false);
   let historyOpen = $state(false);
   const draft = $derived(window.yalqen.getAgentDraft(projectId, conversationId));
-  const chatBusy = $derived(['starting', 'thinking', 'approval'].includes(chat.status));
-  const PROVIDER_LABELS = AGENT_LABELS;
-  const providerOptions = $derived(providers.map((value) => ({ value, label: PROVIDER_LABELS[value] })));
+  const chatBusy = $derived(isChatWorking(chat.status));
+  const providerOptions = $derived(providers.map((value) => ({ value, label: AGENT_LABELS[value] })));
   const providerLocked = $derived(chatBusy || chat.status === 'ready');
   let preferredView = $state<'chat' | 'terminal'>('chat');
   let TerminalView = $state.raw<typeof import('./AgentTerminal.svelte').default | null>(null);
@@ -94,9 +93,7 @@
   const showStatus = $derived(
     view === 'terminal' ? session.status !== 'idle' : chat.status !== 'idle' && chat.status !== 'ready',
   );
-  const sessionOpen = $derived(
-    view === 'terminal' ? active : ['starting', 'thinking', 'approval', 'ready'].includes(chat.status),
-  );
+  const sessionOpen = $derived(view === 'terminal' ? active : providerLocked);
 
   async function chooseProject(): Promise<boolean> {
     requesting = true;
@@ -210,7 +207,7 @@
       {/if}
       {#if view === 'chat' && providers.length > 1 && !floating}
         {#if providerLocked}
-          <span class="provider" title={t('agentChat.provider')}>{PROVIDER_LABELS[chat.provider]}</span>
+          <span class="provider" title={t('agentChat.provider')}>{AGENT_LABELS[chat.provider]}</span>
         {:else}
           <Select
             variant="ghost"
@@ -234,7 +231,7 @@
       {#if !floating && view === 'chat' && SIGN_IN_PROVIDERS.includes(chat.provider) && chat.error !== 'authentication-required'}
         <IconButton
           icon="profile"
-          label={t('agentChat.signOutOf', { agent: PROVIDER_LABELS[chat.provider] })}
+          label={t('agentChat.signOutOf', { agent: AGENT_LABELS[chat.provider] })}
           disabled={chatBusy}
           onclick={() => void window.yalqen.signOutAgent().catch(() => false)}
         />
@@ -258,12 +255,7 @@
           class="project"
           variant="tonal"
           icon="folder"
-          title={[
-            session.directory ?? t('agentPanel.chooseProject'),
-            projectLocked ? t('agentChat.changeProjectHint') : null,
-          ]
-            .filter(Boolean)
-            .join('\n')}
+          title={projectLocked ? `${session.directory}\n${t('agentChat.changeProjectHint')}` : session.directory}
           disabled={projectLocked || requesting}
           onclick={chooseProject}
         >

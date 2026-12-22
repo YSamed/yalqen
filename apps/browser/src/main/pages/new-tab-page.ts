@@ -22,7 +22,6 @@ export interface NewTabSources {
   showDefaultBrowserPrompt?: () => boolean;
   showRepoPrompt: () => boolean;
   engine?: () => string;
-  accent?: () => string;
   suggestions: (query: string) => AddressSuggestion[];
 }
 
@@ -70,11 +69,7 @@ export function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSourc
         [DEFAULT_BROWSER_MARKER, defaultBar ? renderDefaultBrowserBar() : ''],
         [REPO_PROMPT_MARKER, !defaultBar && sources.showRepoPrompt() ? renderRepoPrompt() : ''],
       ];
-      const accent = sources.accent?.();
-      const template = accent
-        ? assets.template.replace('<html ', `<html style="--accent: ${escapeHtml(accent)}" `)
-        : assets.template;
-      const body = slots.reduce((page, [marker, content]) => fillSlot(page, marker, content), template);
+      const body = slots.reduce((page, [marker, content]) => fillSlot(page, marker, content), assets.template);
       return htmlResponse(body, NEW_TAB_CSP, false);
     }
     default:

@@ -1,7 +1,7 @@
-import { app, dialog, type BaseWindow, type MessageBoxOptions, type Session, type WebContents } from 'electron';
+import { app, type BaseWindow, type Session, type WebContents } from 'electron';
 import { t } from '../../shared/i18n.js';
-import type { SitePromptRequest } from '../../shared/types.js';
-import { INTERNAL_SCHEME } from '../../shared/types.js';
+import { INTERNAL_SCHEME, type SitePromptRequest } from '../../shared/types.js';
+import { showMessageBox } from '../app/message-box.js';
 import { permissionOrigin, type PermissionStore } from './permissions.js';
 import { LOCAL_SCHEME } from '../pages/local-pages.js';
 
@@ -106,7 +106,8 @@ function appForUrl(url: string): string {
 
 export function confirmAppLink(parentOf: (contents: WebContents) => BaseWindow | undefined) {
   return async (prompt: AppLinkPrompt, contents: WebContents | null): Promise<{ open: boolean; always: boolean }> => {
-    const options: MessageBoxOptions = {
+    const parent = contents && !contents.isDestroyed() ? parentOf(contents) : undefined;
+    const { response, checkboxChecked } = await showMessageBox(parent, {
       type: 'question',
       message: t('appLinks.question', { app: prompt.app }),
       detail: prompt.host ? t('appLinks.detail', { host: prompt.host }) : t('appLinks.detailPage'),
@@ -115,11 +116,7 @@ export function confirmAppLink(parentOf: (contents: WebContents) => BaseWindow |
       cancelId: 1,
       noLink: true,
       ...(prompt.host ? { checkboxLabel: t('appLinks.always', { host: prompt.host }), checkboxChecked: false } : {}),
-    };
-    const parent = contents && !contents.isDestroyed() ? parentOf(contents) : undefined;
-    const { response, checkboxChecked } = parent
-      ? await dialog.showMessageBox(parent, options)
-      : await dialog.showMessageBox(options);
+    });
     return { open: response === 0, always: checkboxChecked };
   };
 }

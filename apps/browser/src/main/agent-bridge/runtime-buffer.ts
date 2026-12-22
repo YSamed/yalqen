@@ -4,6 +4,7 @@ import { CappedMap, RingBuffer } from './ring-buffer.js';
 import { SELECTION_LIMIT, type ElementSelection } from './selection.js';
 import { Timeline, type PageAction } from './timeline.js';
 import { isNotable, type BackendSpan } from './tracing.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export const CONSOLE_LIMIT = 200;
 export const NETWORK_LIMIT = 300;
@@ -80,13 +81,6 @@ export class TabRuntime {
     const action = parsePageAction(payload);
     if (action) this.timeline.action(action);
   }
-
-  clear(): void {
-    this.console.clear();
-    this.network.clear();
-    this.selections.clear();
-    this.timeline.clear();
-  }
 }
 
 const ACTION_KINDS = new Set(['click', 'submit', 'input', 'key']);
@@ -98,10 +92,7 @@ export function parsePageAction(payload: string): PageAction | null {
   } catch {
     return null;
   }
-  const target = (typeof data.target === 'object' && data.target !== null ? data.target : {}) as Record<
-    string,
-    unknown
-  >;
+  const target = objectOf(data.target);
   const text = (value: unknown) => (typeof value === 'string' && value ? value.slice(0, 200) : undefined);
   if ((data.phase !== 'start' && data.phase !== 'end') || !ACTION_KINDS.has(data.kind as string)) return null;
   return {

@@ -1,7 +1,15 @@
 import { ipcRenderer } from 'electron';
 import { PageChannel, type SavedLoginsView, type SubmittedCredential } from '../shared/types.js';
 import { selectLogin } from '../shared/login-selection.js';
-import { anchorOf, pickerIsOpen, stylePickerButton, withPicker } from './autofill.js';
+import {
+  anchorOf,
+  createPickerButton,
+  pickerIsOpen,
+  placePickerButton,
+  setValue,
+  stylePickerButton,
+  withPicker,
+} from './autofill.js';
 
 const USERNAME_TYPES = new Set(['text', 'email', 'tel']);
 const SUBMISSION_WATCH_MS = 10_000;
@@ -90,12 +98,6 @@ function loginFields(target?: HTMLInputElement): LoginFields | null {
   return { username, password };
 }
 
-function setValue(input: HTMLInputElement, value: string): void {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
 let savedLogins: Promise<SavedLoginsView> | null = null;
 const filledPasswords = new WeakSet<HTMLInputElement>();
 let pickerHost: HTMLElement | null = null;
@@ -105,19 +107,16 @@ let pickerMode: 'login' | 'generate' = 'login';
 let picking = false;
 let pickerObserver: ResizeObserver | null = null;
 
+function currentLogins(): Promise<SavedLoginsView> {
+  return (savedLogins ??= (ipcRenderer.invoke(PageChannel.savedLogins) as Promise<SavedLoginsView>).catch(() => ({
+    choices: [],
+    chooseLabel: '',
+  })));
+}
+
 function positionPicker(): void {
   if (!pickerHost || !pickerFields) return;
-  const input = pickerFields.password;
-  const rect = input.getBoundingClientRect();
-  pickerHost.hidden =
-    !isFillable(input) || rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth;
-  pickerHost.style.setProperty('display', pickerHost.hidden ? 'none' : 'block', 'important');
-  pickerHost.style.setProperty('left', `${Math.max(0, Math.min(rect.right + 6, innerWidth - 32))}px`, 'important');
-  pickerHost.style.setProperty(
-    'top',
-    `${Math.max(0, Math.min(rect.top + (rect.height - 28) / 2, innerHeight - 28))}px`,
-    'important',
-  );
+  placePickerButton(pickerHost, isFillable(pickerFields.password) ? pickerFields.password : null);
 }
 
 function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generate' = 'login'): void {
@@ -128,56 +127,10 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
     pickerObserver.observe(fields.password);
   }
   pickerFields = fields;
-  if (!pickerHost) {
-    pickerHost = document.createElement('div');
-    pickerHost.dataset.yalqenLoginPicker = '';
-    pickerHost.style.cssText =
-      'all: initial !important; position: fixed !important; z-index: 2147483647 !important; width: 28px !important; height: 28px !important;';
-    const shadow = pickerHost.attachShadow({ mode: 'closed' });
-    pickerButton = document.createElement('button');
-    pickerButton.type = 'button';
-    pickerButton.addEventListener('click', async (event) => {
-      if (!event.isTrusted || picking || !pickerFields) return;
-      const fields = pickerFields;
-      const mode = pickerMode;
-      const generation = mode === 'generate' ? generationFields(fields.password) : null;
-      const values = generation?.inputs.map((input) => input.value);
-      picking = true;
-      pickerButton!.disabled = true;
-      try {
-        if (mode === 'generate') {
-          if (!generation) return;
-          const generated = (await ipcRenderer.invoke(PageChannel.generatePassword, generation.length)) as
-            string | null;
-          const current = generationFields(fields.password);
-          if (
-            !generated ||
-            !current ||
-            current.password !== fields.password ||
-            current.length !== generation.length ||
-            current.inputs.length !== generation.inputs.length ||
-            current.inputs.some((input, index) => input !== generation.inputs[index] || input.value !== values?.[index])
-          )
-            return;
-          for (const input of current.inputs) setValue(input, generated);
-          return;
-        }
-        await chooseLogin(fields, pickerButton!);
-      } catch {
-      } finally {
-        picking = false;
-        if (pickerButton) pickerButton.disabled = false;
-      }
-    });
-    shadow.append(pickerButton);
-    document.documentElement.append(pickerHost);
-    document.addEventListener('scroll', positionPicker, { capture: true, passive: true });
-    window.addEventListener('resize', positionPicker, { passive: true });
-  }
-  delete pickerHost!.dataset.yalqenLoginPicker;
-  delete pickerHost!.dataset.yalqenPasswordGenerator;
-  if (mode === 'login') pickerHost!.dataset.yalqenLoginPicker = '';
-  else pickerHost!.dataset.yalqenPasswordGenerator = '';
+  if (!pickerHost)
+    ({ host: pickerHost, button: pickerButton } = createPickerButton(() => void pickFromButton(), positionPicker));
+  pickerHost.toggleAttribute('data-yalqen-login-picker', mode === 'login');
+  pickerHost.toggleAttribute('data-yalqen-password-generator', mode === 'generate');
   stylePickerButton(pickerButton!, mode === 'generate' ? 'sparkle' : 'key');
   pickerButton!.ariaLabel = label;
   pickerButton!.title = label;
@@ -187,9 +140,39 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
 function hidePicker(): void {
   pickerObserver?.disconnect();
   pickerFields = null;
-  if (!pickerHost) return;
-  pickerHost.hidden = true;
-  pickerHost.style.setProperty('display', 'none', 'important');
+  if (pickerHost) placePickerButton(pickerHost, null);
+}
+
+async function pickFromButton(): Promise<void> {
+  if (picking || !pickerFields) return;
+  picking = true;
+  pickerButton!.disabled = true;
+  try {
+    if (pickerMode === 'generate') await fillGenerated(pickerFields.password);
+    else await chooseLogin(pickerFields, pickerButton!);
+  } catch {
+  } finally {
+    picking = false;
+    pickerButton!.disabled = false;
+  }
+}
+
+async function fillGenerated(password: HTMLInputElement): Promise<void> {
+  const before = generationFields(password);
+  if (!before) return;
+  const values = before.inputs.map((input) => input.value);
+  const generated = (await ipcRenderer.invoke(PageChannel.generatePassword, before.length)) as string | null;
+  const current = generationFields(password);
+  if (
+    !generated ||
+    !current ||
+    current.password !== password ||
+    current.length !== before.length ||
+    current.inputs.length !== before.inputs.length ||
+    current.inputs.some((input, index) => input !== before.inputs[index] || input.value !== values[index])
+  )
+    return;
+  for (const input of current.inputs) setValue(input, generated);
 }
 
 async function openLoginChoice(fields: LoginFields, anchor: Element): Promise<void> {
@@ -264,11 +247,7 @@ async function fillLogin(target?: HTMLInputElement, byUser = false, openChoice =
   target ??= document.activeElement instanceof HTMLInputElement ? document.activeElement : undefined;
   const generation = generationFields(target);
   if (generation) {
-    savedLogins ??= (ipcRenderer.invoke(PageChannel.savedLogins) as Promise<SavedLoginsView>).catch(() => ({
-      choices: [],
-      chooseLabel: '',
-    }));
-    const { generateLabel } = await savedLogins;
+    const { generateLabel } = await currentLogins();
     const current = generationFields(generation.password);
     if (generateLabel && current?.password === generation.password)
       showPicker({ username: null, password: generation.password }, generateLabel, 'generate');
@@ -276,18 +255,8 @@ async function fillLogin(target?: HTMLInputElement, byUser = false, openChoice =
     return;
   }
   const before = loginFields(target);
-  if (!before) {
-    if (pickerHost) {
-      pickerHost.hidden = true;
-      pickerHost.style.setProperty('display', 'none', 'important');
-    }
-    return;
-  }
-  savedLogins ??= (ipcRenderer.invoke(PageChannel.savedLogins) as Promise<SavedLoginsView>).catch(() => ({
-    choices: [],
-    chooseLabel: '',
-  }));
-  const { choices, chooseLabel } = await savedLogins;
+  if (!before) return hidePicker();
+  const { choices, chooseLabel } = await currentLogins();
   const fields = loginFields(before.password);
   if (!fields || fields.password !== before.password) return;
   if (choices.length === 0) {

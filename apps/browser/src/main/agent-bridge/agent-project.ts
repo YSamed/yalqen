@@ -4,7 +4,6 @@ import path from 'node:path';
 import { app } from 'electron';
 import type {
   AgentBackgroundChat,
-  AgentChatState,
   AgentProjectSummary,
   AgentProviderId,
   AgentTerminalOutput,
@@ -36,11 +35,6 @@ interface Conversation {
 }
 
 const MAX_BACKGROUND_CHATS = 5;
-const WORKING: readonly AgentChatState['status'][] = ['starting', 'thinking', 'approval'];
-
-function isWorking(chat: AgentChat): boolean {
-  return WORKING.includes(chat.state().status);
-}
 
 export class AgentProject {
   readonly id = randomUUID();
@@ -110,10 +104,6 @@ export class AgentProject {
       conversation.draft = draft.text || draft.attachments.length || draft.images.length ? draft : undefined;
       return;
     }
-  }
-
-  get providerId(): AgentProviderId {
-    return this.conversation.provider;
   }
 
   focusTab(tabId: string): boolean {
@@ -196,10 +186,8 @@ export class AgentProject {
 
   backgroundChats(): AgentBackgroundChat[] {
     return this.conversation.background.map((chat) => {
-      const state = chat.state();
-      const first = chat.snapshot().messages.find((message) => message.role === 'user');
-      const title = first?.parts.find((part) => part.type === 'text')?.text ?? '';
-      return { id: state.id ?? '', title: title.slice(0, 80), status: state.status };
+      const { id, status } = chat.state();
+      return { id: id ?? '', title: chat.title.slice(0, 80), status };
     });
   }
 
@@ -210,9 +198,9 @@ export class AgentProject {
   setAsideChat(): boolean {
     const conversation = this.conversation;
     const chat = conversation.chats.get(conversation.provider);
-    if (!chat || (!isWorking(chat) && chat.snapshot().messages.length === 0)) return false;
+    if (!chat?.inUse) return false;
     if (conversation.background.length >= MAX_BACKGROUND_CHATS) {
-      const oldest = conversation.background.find((candidate) => !isWorking(candidate));
+      const oldest = conversation.background.find((candidate) => !candidate.working);
       if (!oldest) return false;
       conversation.background.splice(conversation.background.indexOf(oldest), 1);
       oldest.dispose();
@@ -231,7 +219,7 @@ export class AgentProject {
     conversation.background.splice(conversation.background.indexOf(chat), 1);
     const provider = chat.state().provider;
     const shown = conversation.chats.get(provider);
-    if (shown && (isWorking(shown) || shown.snapshot().messages.length > 0)) conversation.background.push(shown);
+    if (shown?.inUse) conversation.background.push(shown);
     else shown?.dispose();
     conversation.chats.set(provider, chat);
     conversation.provider = provider;
@@ -243,7 +231,7 @@ export class AgentProject {
   dismissBackgroundChat(id: string): boolean {
     const conversation = this.conversation;
     const chat = conversation.background.find((candidate) => candidate.state().id === id);
-    if (!chat || isWorking(chat)) return false;
+    if (!chat || chat.working) return false;
     conversation.background.splice(conversation.background.indexOf(chat), 1);
     chat.dispose();
     return true;

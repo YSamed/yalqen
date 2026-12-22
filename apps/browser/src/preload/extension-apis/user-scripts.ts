@@ -1,6 +1,7 @@
-import type { ApiContext, Callback } from './context.js';
+import type { ApiContext } from './context.js';
+import { objectOf } from '../../shared/untyped.js';
 
-export function installUserScripts({ api, chromeApi, permissions, settle, lastArgument, define }: ApiContext): void {
+export function installUserScripts({ api, chromeApi, permissions, relay, define }: ApiContext): void {
   type ContentScript = { id: string } & Record<string, unknown>;
   const scripting = chromeApi.scripting as Record<string, (...args: unknown[]) => Promise<unknown>> | undefined;
   // shortcut: needs the scripting permission too, since user scripts ride on Electron's registered content scripts.
@@ -44,66 +45,51 @@ export function installUserScripts({ api, chromeApi, permissions, settle, lastAr
       }
       await call('settle', [token]);
     };
-    const run = (task: () => Promise<unknown>, callback: Callback) => settle(ready.then(task), callback);
+    const run = (task: (args: unknown[]) => Promise<unknown>) => relay((args) => ready.then(() => task(args)));
     define(chromeApi, 'userScripts', {
       ExecutionWorld: { MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
-      register: (scripts: unknown, callback: Callback) => settle(apply('register', scripts), callback),
-      update: (scripts: unknown, callback: Callback) => settle(apply('update', scripts), callback),
-      getScripts: (filter: unknown, callback: Callback) =>
-        run(
-          () => call('getScripts', [typeof filter === 'function' ? undefined : filter]),
-          lastArgument([filter, callback]),
-        ),
-      unregister: (filter: unknown, callback: Callback) =>
-        run(
-          async () => {
-            const removed = (await call('unregister', [typeof filter === 'function' ? undefined : filter])) as string[];
-            const have = new Set((await native.get()).map(({ id }) => id));
-            const present = removed.filter((id) => have.has(id));
-            if (present.length) await native.unregister(present);
-          },
-          lastArgument([filter, callback]),
-        ),
-      configureWorld: (properties: unknown, callback: Callback) =>
-        run(() => call('configureWorld', [properties]), callback),
-      getWorldConfigurations: (callback: Callback) => run(() => call('getWorldConfigurations'), callback),
-      resetWorldConfiguration: (worldId: unknown, callback: Callback) =>
-        run(
-          () => call('resetWorldConfiguration', [typeof worldId === 'string' ? worldId : undefined]),
-          lastArgument([worldId, callback]),
-        ),
-      execute: (injection: unknown, callback: Callback) =>
-        run(async () => {
-          const { target, world, injectImmediately } = (injection ?? {}) as Record<string, unknown>;
-          const files = await call('executeFiles', [injection]);
-          return native.execute({
-            target,
-            files,
-            world: world === 'MAIN' ? 'MAIN' : 'ISOLATED',
-            ...(typeof injectImmediately === 'boolean' ? { injectImmediately } : {}),
-          });
-        }, callback),
+      register: relay(([scripts]) => apply('register', scripts)),
+      update: relay(([scripts]) => apply('update', scripts)),
+      getScripts: run(([filter]) => call('getScripts', [filter])),
+      unregister: run(async ([filter]) => {
+        const removed = (await call('unregister', [filter])) as string[];
+        const have = new Set((await native.get()).map(({ id }) => id));
+        const present = removed.filter((id) => have.has(id));
+        if (present.length) await native.unregister(present);
+      }),
+      configureWorld: run(([properties]) => call('configureWorld', [properties])),
+      getWorldConfigurations: run(() => call('getWorldConfigurations')),
+      resetWorldConfiguration: run(([worldId]) =>
+        call('resetWorldConfiguration', [typeof worldId === 'string' ? worldId : undefined]),
+      ),
+      execute: run(async ([injection]) => {
+        const { target, world, injectImmediately } = objectOf(injection);
+        const files = await call('executeFiles', [injection]);
+        return native.execute({
+          target,
+          files,
+          world: world === 'MAIN' ? 'MAIN' : 'ISOLATED',
+          ...(typeof injectImmediately === 'boolean' ? { injectImmediately } : {}),
+        });
+      }),
     });
     // The extension's own scripting calls must not see or drop the content scripts behind its user scripts.
-    define(scripting, 'getRegisteredContentScripts', (filter: unknown, callback: Callback) =>
-      settle(
-        native
-          .get(typeof filter === 'function' ? undefined : filter)
-          .then((list) => list.filter(({ id }) => !ours(id))),
-        lastArgument([filter, callback]),
-      ),
+    const theirs = async (filter?: unknown) => (await native.get(filter)).filter(({ id }) => !ours(id));
+    define(
+      scripting,
+      'getRegisteredContentScripts',
+      relay(([filter]) => theirs(filter)),
     );
-    define(scripting, 'unregisterContentScripts', (filter: unknown, callback: Callback) =>
-      settle(
-        (async () => {
-          const wanted = (typeof filter === 'object' && filter !== null ? filter : {}) as { ids?: unknown };
-          const ids = Array.isArray(wanted.ids)
-            ? (wanted.ids as string[]).filter((id) => !ours(id))
-            : (await native.get()).map(({ id }) => id).filter((id) => !ours(id));
-          if (ids.length) await native.unregister(ids);
-        })(),
-        lastArgument([filter, callback]),
-      ),
+    define(
+      scripting,
+      'unregisterContentScripts',
+      relay(async ([filter]) => {
+        const wanted = objectOf(filter);
+        const ids = Array.isArray(wanted.ids)
+          ? (wanted.ids as string[]).filter((id) => !ours(id))
+          : (await theirs()).map(({ id }) => id);
+        if (ids.length) await native.unregister(ids);
+      }),
     );
   }
 }

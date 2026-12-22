@@ -7,8 +7,6 @@ import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../hel
 import bookmarks from '../../../dist/main/library/bookmarks.js';
 import browserImport from '../../../dist/main/library/browser-import.js';
 import importDialogs from '../../../dist/main/window/import-dialogs.js';
-import windowMenus from '../../../dist/main/window/window-menus.js';
-import i18n from '../../../dist/shared/i18n.js';
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-bookmark-transfer-'));
 app.setPath('userData', profile);
@@ -20,7 +18,6 @@ const deadline = setTimeout(() => app.exit(1), 30_000);
 app
   .whenReady()
   .then(async () => {
-    i18n.setLocale('tr');
     window = new BrowserWindow({ show: false });
     store = new bookmarks.BookmarkStore(profile);
     const folder = store.addFolder('İş & araştırma');
@@ -66,20 +63,6 @@ app
       ['İş & araştırma', 'Boş klasör'],
     );
     assert.equal(messages.at(-1).type, 'info');
-    let exported = false;
-    const menu = windowMenus.libraryMenuTemplate(store, {
-      open() {},
-      showAll() {},
-      importBookmarks() {},
-      importHistory() {},
-      exportBookmarks: () => {
-        exported = true;
-      },
-    });
-    const exportAction = menu.find(({ label }) => label === 'Yer imlerini HTML olarak dışa aktar…');
-    assert.ok(exportAction);
-    exportAction.click();
-    assert.equal(exported, true);
     await fs.promises.rm(destination, { retryDelay: 250, maxRetries: 10 });
     fs.mkdirSync(destination);
     await importDialogs.exportBookmarksWithDialog(window, store);

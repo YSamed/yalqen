@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import passwords from '../../../dist/main/privacy/passwords.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { PasswordStore, passwordOrigin, sanitizeCredential } = passwords;
 const SITE = 'https://github.com';
@@ -14,14 +14,7 @@ const cipher = {
   decrypt: (secret) => Buffer.from(secret, 'base64').reverse().toString(),
 };
 
-function withStore(run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-passwords-'));
-  try {
-    run(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
+const withStore = (run) => run(tempFolder('passwords'));
 
 test('only secure pages and local servers can save passwords', () => {
   assert.equal(passwordOrigin('https://github.com/login?return_to=/'), SITE);
@@ -70,17 +63,20 @@ test('a new login is offered for saving, a known one only when its password chan
   });
 });
 
-test('logins for a site come back decrypted, most recently used first', () => {
+test('accounts for a site are offered most recently used first and come back decrypted', () => {
   withStore((dir) => {
     const store = new PasswordStore(dir, cipher);
     store.save(SITE, { username: 'ada', password: 'first' }, 1);
     store.save(SITE, { username: 'grace', password: 'second' }, 2);
     store.save('https://gitlab.com', { username: 'linus', password: 'third' }, 3);
-    assert.deepEqual(store.logins(SITE), [
-      { username: 'grace', password: 'second' },
-      { username: 'ada', password: 'first' },
-    ]);
-    assert.deepEqual(store.logins('https://example.com'), []);
+    assert.deepEqual(
+      store.choices(SITE).map(({ id }) => store.login(SITE, id)),
+      [
+        { username: 'grace', password: 'second' },
+        { username: 'ada', password: 'first' },
+      ],
+    );
+    assert.deepEqual(store.choices('https://example.com'), []);
   });
 });
 

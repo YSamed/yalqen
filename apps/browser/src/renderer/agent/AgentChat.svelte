@@ -1,16 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { t } from '../../shared/i18n';
-  import { EMPTY_AGENT_CHAT, SIGN_IN_PROVIDERS } from '../../shared/agent-panel';
+  import { AGENT_LABELS, EMPTY_AGENT_CHAT, SIGN_IN_PROVIDERS, isChatWorking } from '../../shared/agent-panel';
   import type { AgentChatComposer } from '../../shared/agent-panel';
   import type { TabSnapshot } from '../../shared/types';
-  import type {
-    AgentChatMessage,
-    AgentChatPermission,
-    AgentChatSnapshot,
-    AgentElementRef,
-    AgentWorkMode,
-  } from '../../shared/agent';
+  import type { AgentChatPermission, AgentChatSnapshot, AgentElementRef, AgentWorkMode } from '../../shared/agent';
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -60,7 +54,6 @@
     queue: [],
     permissions: [],
   });
-  const AGENT_NAMES = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' } as const;
   const SETUP_GUIDES = {
     claude: 'https://code.claude.com/docs/en/setup',
     codex: 'https://github.com/zed-industries/codex-acp',
@@ -78,7 +71,8 @@
   let scroller: HTMLDivElement;
   let follow = $state(true);
   let destroyed = false;
-  const busy = $derived(['starting', 'thinking', 'approval'].includes(snapshot.state.status));
+  const busy = $derived(isChatWorking(snapshot.state.status));
+  const blocked = $derived(loading || sending || snapshot.state.status === 'starting' || snapshot.queue.length >= 5);
   const workModeLabels: Record<AgentWorkMode, string> = {
     normal: t('agentChat.workNormal'),
     verify: t('agentChat.workVerify'),
@@ -86,10 +80,7 @@
     design: t('agentChat.workDesign'),
   };
 
-  function contextsOf(message: AgentChatMessage) {
-    return message.contexts ?? (message.context ? [message.context] : []);
-  }
-  const agentName = $derived(AGENT_NAMES[snapshot.state.provider]);
+  const agentName = $derived(AGENT_LABELS[snapshot.state.provider]);
   const editedAfter = $derived.by(() => {
     const edited: string[] = [];
     let seen = false;
@@ -179,7 +170,7 @@
   }
 
   async function reviewComparison(review: VisualComparisonReview): Promise<boolean> {
-    if (loading || sending || snapshot.state.status === 'starting' || snapshot.queue.length >= 5) return false;
+    if (blocked) return false;
     sending = true;
     try {
       const accepted = await window.yalqen.sendAgentChat(snapshot.state.id, review.text, [review.tabId], review.images);
@@ -256,7 +247,7 @@
   >
     {#if snapshot.messages.length === 0}
       <div class="welcome">
-        <span class="welcome-mark"><ProviderMark mark={snapshot.state.provider} activity="idle" /></span>
+        <span class="welcome-mark"><ProviderMark provider={snapshot.state.provider} /></span>
         <h2>{t('agentChat.welcome')}</h2>
         <p class="intro">{t('agentChat.intro')}</p>
         {#if !directory}
@@ -281,7 +272,7 @@
             aria-label={message.role === 'user' ? t('agentChat.you') : agentName}
           >
             <div class="message-content">
-              {#each contextsOf(message) as context (context.id)}
+              {#each message.contexts as context (context.id)}
                 <div class="message-context" title={context.url}>
                   <Icon name="globe" size={12} /><span>{context.title}</span>
                 </div>
@@ -388,7 +379,7 @@
     {#key directory}<VisualComparison
         {activeTab}
         {developer}
-        disabled={loading || sending || snapshot.state.status === 'starting' || snapshot.queue.length >= 5}
+        disabled={blocked}
         onreview={reviewComparison}
         onclose={() => (comparisonOpen = false)}
       />{/key}
@@ -397,7 +388,7 @@
     {#key directory}<BrowserChecks
         {activeTab}
         {developer}
-        disabled={loading || sending || busy || snapshot.queue.length >= 5}
+        disabled={blocked || busy}
         flowDisabled={snapshot.state.workMode === 'review'}
         onrequest={reviewComparison}
         onclose={() => (checksOpen = false)}
@@ -411,7 +402,7 @@
     {snapshot}
     {agentName}
     {loading}
-    {sending}
+    {blocked}
     {busy}
     {activeTab}
     {tabs}
@@ -459,14 +450,10 @@
   }
   .welcome-mark {
     display: grid;
+    place-items: center;
     width: 32px;
     height: 32px;
     margin: 0 0 14px;
-  }
-  .welcome-mark :global(.glyph) {
-    width: 28px;
-    height: 28px;
-    opacity: 1;
   }
   .hint {
     max-width: 320px;
@@ -560,10 +547,8 @@
     gap: 6px;
     min-width: 0;
     color: var(--accent);
-    font-size: var(--ai-meta);
-  }
-  .message-context {
     margin-bottom: 4px;
+    font-size: var(--ai-meta);
   }
   .message-context span {
     overflow: hidden;

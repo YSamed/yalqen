@@ -78,7 +78,7 @@ export function sanitizeAutofill(value: unknown): AutofillData | null {
 export class AutofillStore {
   readonly file: string;
   private records: SavedRecord[] = [];
-  private summaries = new Map<string, import('../../shared/autofill.js').AutofillInfo | null>();
+  private summaries = new Map<string, AutofillInfo | null>();
   constructor(
     directory: string,
     private readonly cipher: Cipher,

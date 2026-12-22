@@ -6,12 +6,12 @@ import { INTERNAL_SCHEME } from '../../shared/types.js';
 import { LOCAL_SCHEME } from './local-pages.js';
 import { serveArchive } from './archive-page.js';
 import type { SavedTab } from '../tabs/persistence.js';
-import { serveBookmarks, type BookmarksPageAssets } from './bookmarks-page.js';
-import { serveDownloads, type DownloadsPageAssets, type DownloadsPageSource } from './downloads-page.js';
+import { serveBookmarks } from './bookmarks-page.js';
+import { serveDownloads, type DownloadsPageSource } from './downloads-page.js';
 import { serveHistory, type HistorySource, type PhoneTabs } from './history-page.js';
 import { escapeHtml, fillSlot } from './html.js';
 import { serveNewTab, type NewTabAssets, type NewTabSources } from './new-tab-page.js';
-import { htmlResponse, notFound, scriptResponse } from './responses.js';
+import { htmlResponse, notFound, scriptResponse, type PageAssets } from './responses.js';
 import type { Bookmark, BookmarkFolder } from '../library/bookmarks.js';
 
 const SETTINGS_CSP =
@@ -58,12 +58,12 @@ interface InternalPages {
   newTab: NewTabAssets;
   history: string;
   archive: string;
-  downloads: DownloadsPageAssets;
-  bookmarks: BookmarksPageAssets;
-  readingList?: { template: string; script: string };
-  workspaces?: { template: string; script: string };
-  boosts?: { template: string; script: string };
-  easels?: { template: string; script: string };
+  downloads: PageAssets;
+  bookmarks: PageAssets;
+  readingList?: PageAssets;
+  workspaces?: PageAssets;
+  boosts?: PageAssets;
+  easels?: PageAssets;
   settings: { template: string; asset: (name: string) => Buffer<ArrayBuffer> | null };
 }
 
@@ -79,34 +79,29 @@ export function loadInternalPages(files: InternalPageFiles): InternalPages {
     .map((name) => fs.readFileSync(path.join(publicDir, name), 'utf8'))
     .join('\n');
   const fillPage = (page: string) => localizePage(fillSlot(page, STYLES_MARKER, sharedCss));
-  const readPage = (file: string) => fillPage(fs.readFileSync(file, 'utf8'));
   const historyPage = fs.readFileSync(files.history, 'utf8');
-  const readScript = (page: string, name: string) => fs.readFileSync(path.join(path.dirname(page), name), 'utf8');
+  // Each page keeps its script next to it, under the same name.
+  const readPage = (file: string): PageAssets => ({
+    template: fillPage(fs.readFileSync(file, 'utf8')),
+    script: fs.readFileSync(file.replace(/\.html$/, '.js'), 'utf8'),
+  });
   const settingsAssets = path.join(path.dirname(files.settings), 'assets');
   const assetCache = new Map<string, Buffer<ArrayBuffer>>();
   return {
     newTab: {
-      template: readPage(files.newTab),
+      template: fillPage(fs.readFileSync(files.newTab, 'utf8')),
       script: fs.readFileSync(files.newTabScript, 'utf8'),
       mark: fs.readFileSync(path.join(publicDir, 'newtab-mark.png')),
     },
     history: fillPage(historyPage),
     // The tab archive is the history page with its own title and rows.
     archive: fillPage(historyPage.replaceAll('{{historyPage.title}}', '{{archivePage.title}}')),
-    downloads: { template: readPage(files.downloads), script: readScript(files.downloads, 'downloads.js') },
-    bookmarks: { template: readPage(files.bookmarks), script: readScript(files.bookmarks, 'bookmarks.js') },
-    readingList: files.readingList
-      ? { template: readPage(files.readingList), script: readScript(files.readingList, 'reading-list.js') }
-      : undefined,
-    workspaces: files.workspaces
-      ? { template: readPage(files.workspaces), script: readScript(files.workspaces, 'workspaces.js') }
-      : undefined,
-    boosts: files.boosts
-      ? { template: readPage(files.boosts), script: readScript(files.boosts, 'boosts.js') }
-      : undefined,
-    easels: files.easels
-      ? { template: readPage(files.easels), script: readScript(files.easels, 'easels.js') }
-      : undefined,
+    downloads: readPage(files.downloads),
+    bookmarks: readPage(files.bookmarks),
+    readingList: files.readingList ? readPage(files.readingList) : undefined,
+    workspaces: files.workspaces ? readPage(files.workspaces) : undefined,
+    boosts: files.boosts ? readPage(files.boosts) : undefined,
+    easels: files.easels ? readPage(files.easels) : undefined,
     settings: {
       template: localizePage(fs.readFileSync(files.settings, 'utf8')),
       asset: (name) => {
@@ -135,7 +130,7 @@ function serveSettings(pathname: string, settings: InternalPages['settings']): R
 
 const PAGE_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
-function servePage(url: URL, name: string, page: { template: string; script: string } | undefined, csp: string) {
+function servePage(url: URL, name: string, page: PageAssets | undefined, csp = PAGE_CSP) {
   if (!page) return notFound();
   if (url.pathname === `/${name}.js`) return scriptResponse(page.script);
   return url.pathname === '/' ? htmlResponse(page.template, csp) : notFound();
@@ -158,25 +153,11 @@ export function serveInternalPages(session: Session, pages: InternalPages, sourc
       case 'bookmarks':
         return serveBookmarks(url, pages.bookmarks, sources.bookmarks);
       case 'reading-list':
-        if (!pages.readingList) return notFound();
-        if (url.pathname === '/reading-list.js') return scriptResponse(pages.readingList.script);
-        return url.pathname === '/'
-          ? htmlResponse(
-              pages.readingList.template,
-              "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
-            )
-          : notFound();
+        return servePage(url, 'reading-list', pages.readingList);
       case 'workspaces':
-        if (!pages.workspaces) return notFound();
-        if (url.pathname === '/workspaces.js') return scriptResponse(pages.workspaces.script);
-        return url.pathname === '/'
-          ? htmlResponse(
-              pages.workspaces.template,
-              "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
-            )
-          : notFound();
+        return servePage(url, 'workspaces', pages.workspaces);
       case 'boosts':
-        return servePage(url, 'boosts', pages.boosts, PAGE_CSP);
+        return servePage(url, 'boosts', pages.boosts);
       case 'easels':
         return servePage(url, 'easels', pages.easels, `${PAGE_CSP}; img-src data:`);
       default:

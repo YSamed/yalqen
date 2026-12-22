@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EMPTY_PROJECT_RUN } from '../../shared/agent-panel.js';
 import { IS_WIN, defaultShell } from '../platform.js';
+import { childEnv } from './shell-command.js';
 import type { ProjectRunState } from '../../shared/agent.js';
 
 const SCRIPT_NAMES = ['dev', 'start', 'serve', 'preview'];
@@ -115,10 +116,7 @@ export class ProjectRunner {
     const { command } = this;
     const directory = this.view.directory;
     if (this.disposed || this.active || !command || !directory) return false;
-    const env = { ...(this.options.env ?? process.env) };
-    delete env.ELECTRON_RUN_AS_NODE;
-    delete env.ELECTRON_NO_ASAR;
-    delete env.CLAUDECODE;
+    const env = childEnv(this.options.env);
     env.BROWSER = 'none';
     env.FORCE_COLOR = '0';
     env.PYTHONUNBUFFERED = '1';

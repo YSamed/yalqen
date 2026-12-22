@@ -201,10 +201,10 @@ const { contextBridge } = require('electron');
 const tab = (index) => ({
   id: 'tab-' + index, title: 'Page ' + index, url: 'https://site' + index + '.example/', faviconUrl: null,
   live: index === 0, frozen: false, loading: index === 2, pinned: index === 1, security: 'secure', isPrivate: false,
-  bookmarked: false, blockedPopups: 0,
+  bookmarked: false,
   overrides: { cacheDisabled: false, network: null, colorScheme: null, reducedMotion: false, printMedia: false, userAgent: null, requestRules: false },
   translation: { status: 'idle', available: false }, autoReloadSeconds: null, audible: false, muted: false,
-  canGoBack: index === 0, canGoForward: false, agentObserved: index === 0, agentReadAt: null, agentEpisode: null, agentRules: 0,
+  canGoBack: index === 0, canGoForward: false, agentObserved: index === 0, agentEpisode: null, agentRules: 0,
 });
 const state = {
   tabs: [0, 1, 2, 3, 4].map(tab), listOrder: ['tab-0', 'tab-1', 'tab-2', 'tab-3', 'tab-4'], developer: false,
@@ -212,9 +212,9 @@ const state = {
   panelCollapsed: false, favorites: [], sidebarVisible: true, splitTabIds: [],
   activeSpaceId: '', spaces: [{ id: '', name: 'Default', icon: null }], sidebarFooterItems: ['downloads'],
   media: { tabId: 'tab-3', title: 'Page 3', duration: 200, position: 80, playing: false, canPrevious: true, canNext: true, updatedAt: 0 },
-  toolbarButtons: ['bookmarks', 'history', 'settings', 'downloads'], material: ${JSON.stringify(material)}, device: null,
+  material: ${JSON.stringify(material)}, device: null,
   accent: '#f28c28',
-  zoom: 1, defaultZoom: 1, downloads: { active: 1, progress: 0.4, started: 1 }, extensions: false, profile: 'personal',
+  zoom: 1, defaultZoom: 1, downloads: { active: 1, progress: 0.4, started: 1 }, profile: 'personal',
   agentPanelOpen: false, agentSession: { id: null, directory: null, status: 'idle', exitCode: null, error: null },
   agentChat: { id: null, directory: null, status: 'idle', model: null, error: null }, agentProviders: ['claude'],
   projectRun: { directory: null, command: null, status: 'idle', url: null, exitCode: null },
@@ -236,7 +236,7 @@ Object.assign(state, {
   tabGroups: [{ name: 'Work', collapsed: false, count: 2, parent: null }, { name: 'Notes', collapsed: false, count: 1, parent: 'Work' }, { name: 'Later', collapsed: true, count: 1, parent: null }],
   spaces: [{ id: '', name: 'Default', icon: null }, { id: 'side', name: 'Side', icon: '🌿' }],
   sidebarFooterItems: ['history', 'bookmarks', 'spaces', 'downloads', 'settings'],
-  selectedTabIds: ['tab-3', 'tab-4'], tabCleanup: true, updateReady: true,
+  selectedTabIds: ['tab-3', 'tab-4'],
   agentProjects: [{ id: 'p', directory: '/work/site', busy: true, waiting: true }],
 });
 state.tabs[2].group = 'Work'; state.tabs[3].group = 'Notes'; state.tabs[4].group = 'Later';
@@ -259,12 +259,12 @@ const chatState = {
   commands: [{ name: 'review', description: 'Review the diff', argumentHint: '' }],
   usage: { cost: 0.42, contextTokens: 52000, contextLimit: 200000 }, error: null,
 };
-const message = (id, role, parts, extra = {}) => ({ id, role, parts, context: null, elements: [], episode: null, images: [], reverted: false, workMode: 'normal', ...extra });
+const message = (id, role, parts, extra = {}) => ({ id, role, parts, contexts: [], elements: [], episode: null, images: [], reverted: false, workMode: 'normal', ...extra });
 const tool = (id, name, input, output, status = 'done') => ({ type: 'tool', id, name, input: JSON.stringify(input), output, status, verification: null, task: null, steps: [] });
 const snapshot = {
   state: chatState, revision: 3,
   messages: [
-    message('m1', 'user', [{ type: 'text', text: 'Why does the header overlap the page?' }], { context: { id: 'tab-0', title: 'Page 0', url: 'https://site0.example/', local: false } }),
+    message('m1', 'user', [{ type: 'text', text: 'Why does the header overlap the page?' }], { contexts: [{ id: 'tab-0', title: 'Page 0', url: 'https://site0.example/', local: false }] }),
     message('m2', 'assistant', [
       { type: 'text', text: '## Cause\\n\\nThe header uses **position: fixed** and the page has no top padding.\\n\\n- Fix the \\\`padding-top\\\`\\n- Keep the height in one token\\n\\n| File | Change |\\n|---|---|\\n| Header.tsx | sticky |\\n\\n\\\`\\\`\\\`css\\n.page { padding-top: 64px; }\\n\\\`\\\`\\\`' },
       tool('t1', 'Read', { file_path: '/work/site/src/Header.tsx' }, '12 lines'),

@@ -12,7 +12,7 @@ function reuseArray<T>(previous: T[], next: T[]): T[] {
 
 // Keeps every unchanged object and array of `previous`, at any depth, so Svelte skips what did not change.
 // A copy is made only from the first difference on, because most pushes change one value.
-function reuse<T>(previous: unknown, next: T): T {
+export function reuse<T>(previous: unknown, next: T): T {
   if (previous === next || !isJson(previous) || !isJson(next)) return next;
   if (Array.isArray(next)) {
     if (!Array.isArray(previous)) return next;

@@ -12,7 +12,7 @@ import { appLinkScheme } from '../privacy/app-links.js';
 import { PROCEED_URL } from '../privacy/certificates.js';
 import { PROCEED_HTTP_URL } from '../privacy/https-only.js';
 import { PROCEED_THREAT_URL } from '../privacy/threat-guard.js';
-import { isActivation, mayOpenWindow, opensInPlace, opensPeek, recordBlocked } from './popups.js';
+import { isActivation, mayOpenWindow, opensInPlace, opensPeek } from './popups.js';
 import { answerPausedRequest, needsDebugger, rulesFor } from './tab-overrides.js';
 import { pageWebPreferences } from './page-view.js';
 import { captureHistory, liveContents, type Tab } from './tab.js';
@@ -200,21 +200,22 @@ export function listenForPageChrome(c: TabListenerContext, tab: Tab, view: WebCo
   });
 }
 
+/** Cancels a navigation that the app handles itself, or that would take a pinned tab off its site. */
+function diverted(c: TabListenerContext, tab: Tab, event: { url: string; preventDefault(): void }): boolean {
+  const routed = c.routeAppNavigation(tab, event.url);
+  if (!routed && !c.pins.keepsPinnedHome(tab, event.url)) return false;
+  event.preventDefault();
+  if (!routed) c.pins.leavePinned(tab, event.url);
+  return true;
+}
+
 function listenForWindowRequests(c: TabListenerContext, tab: Tab, contents: WebContents, listen: Listen): void {
   listen('will-prevent-unload', (event) => {
     if (event.defaultPrevented) return;
     if (!tab.interacted || c.options.confirmUnload(tab)) event.preventDefault();
   });
   listen('will-navigate', (event) => {
-    if (c.routeAppNavigation(tab, event.url)) {
-      event.preventDefault();
-      return;
-    }
-    if (c.pins.keepsPinnedHome(tab, event.url)) {
-      event.preventDefault();
-      c.pins.leavePinned(tab, event.url);
-      return;
-    }
+    if (diverted(c, tab, event)) return;
     // Only a click peeks: a favorite that sends itself to a login page must load it in place.
     if (mayOpenWindow(tab.activatedAt, Date.now(), false) && c.pins.peeksFromFavorite(tab, event.url)) {
       event.preventDefault();
@@ -285,8 +286,6 @@ export function answerWindowOpen(
     c.open(url, { isPrivate: tab.isPrivate, developer: tab.developer, openedBy: { id: tab.id, kind: 'child' } });
     return { action: 'deny' };
   }
-  tab.blockedPopups = recordBlocked(tab.blockedPopups, url);
-  c.changed();
   return { action: 'deny' };
 }
 
@@ -361,9 +360,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
     c.observation.syncAgentFor(tab, url);
     const hadTranslationState = tab.translation !== 'idle' || tab.pageLanguage !== null;
     c.translation.reset(tab);
-    if (tab.blockedPopups.length === 0 && !hadTranslationState) return;
-    tab.blockedPopups = [];
-    c.changed();
+    if (hadTranslationState) c.changed();
   });
 }
 
@@ -376,16 +373,7 @@ function listenForLoads(
 ): void {
   const contents = view.webContents;
   listen('will-redirect', (event) => {
-    if (!event.isMainFrame) return;
-    if (c.routeAppNavigation(tab, event.url)) {
-      event.preventDefault();
-      return;
-    }
-    if (c.pins.keepsPinnedHome(tab, event.url)) {
-      event.preventDefault();
-      c.pins.leavePinned(tab, event.url);
-      return;
-    }
+    if (!event.isMainFrame || diverted(c, tab, event)) return;
     if (!c.options.upgradeHttp(event.url)) return;
     event.preventDefault();
     const http = event.url;

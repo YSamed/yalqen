@@ -1,6 +1,7 @@
 import { validAnchor, validTheme, type OverlayShadow, type TooltipTheme } from './tooltip.js';
 import type { AnchorRect } from './types.js';
 import type { MessageKey } from './locales/en.js';
+import { decodeEntities, elementOf } from './xml.js';
 
 export const PREVIEW_PAD = 14;
 export const PREVIEW_SHADOW: OverlayShadow = { y: 4, blur: 10 };
@@ -56,20 +57,7 @@ export function gmailFeedUrl(rawUrl: string): string {
   return `https://mail.google.com/mail/u/${account}/feed/atom`;
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function decode(text: string): string {
-  return text
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-      if (name[0] === '#') {
-        const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-        return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-      }
-      return ENTITIES[name.toLowerCase()] ?? whole;
-    })
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+const decode = (text: string): string => decodeEntities(text).replace(/\s+/g, ' ').trim();
 
 function gmailLink(entry: string): string | null {
   const href = /<link\b[^>]*\bhref="([^"]+)"/.exec(entry)?.[1];
@@ -82,20 +70,17 @@ function gmailLink(entry: string): string | null {
   }
 }
 
-function tag(xml: string, name: string): string | null {
-  const match = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(xml);
-  return match ? decode(match[1]) : null;
-}
+const tag = (xml: string, name: string): string => decode(elementOf(xml, name));
 
 export function parseGmailFeed(xml: string): PreviewContent | null {
   if (!/<feed[\s>]/.test(xml)) return null;
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((match) => match[1]);
   const messages = entries.slice(0, PREVIEW_MESSAGES).map((entry): MailMessage => {
-    const author = /<author>([\s\S]*?)<\/author>/.exec(entry)?.[1] ?? '';
-    const issued = Date.parse(tag(entry, 'issued') ?? '');
+    const author = elementOf(entry, 'author');
+    const issued = Date.parse(tag(entry, 'issued'));
     return {
-      from: tag(author, 'name') || tag(author, 'email') || '',
-      subject: tag(entry, 'title') ?? '',
+      from: tag(author, 'name') || tag(author, 'email'),
+      subject: tag(entry, 'title'),
       at: Number.isFinite(issued) ? issued : null,
       link: gmailLink(entry),
     };

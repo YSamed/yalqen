@@ -15,6 +15,7 @@ import type { ExtensionManager } from './extensions.js';
 import type { Manifest } from './extension-manifest.js';
 import { permissionLines } from './permission-text.js';
 import type { ConfirmRequest } from '../../shared/types.js';
+import { listOf, objectOf, stringsOf } from '../../shared/untyped.js';
 
 const MIN_MANIFEST_VERSION = 3;
 const MAX_NAME_LENGTH = 100;
@@ -30,14 +31,6 @@ interface WebStoreHost {
 interface BeginInstallOutcome {
   result: string;
   message?: string;
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
-function strings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
 export function parseManifest(json: unknown): Manifest | null {
@@ -57,12 +50,10 @@ export function isSupportedManifest(manifest: Manifest): boolean {
 }
 
 export function permissionSummary(manifest: Manifest): string[] {
-  const contentScriptSites = (Array.isArray(manifest.content_scripts) ? manifest.content_scripts : []).flatMap(
-    (script) => strings(record(script).matches),
-  );
+  const contentScriptSites = listOf(manifest.content_scripts).flatMap((script) => stringsOf(objectOf(script).matches));
   return permissionLines([
-    ...strings(manifest.permissions),
-    ...strings(manifest.host_permissions),
+    ...stringsOf(manifest.permissions),
+    ...stringsOf(manifest.host_permissions),
     ...contentScriptSites,
   ]);
 }
@@ -112,13 +103,13 @@ export function installPrompt(
 }
 
 export function extensionInfo(extension: { id: string; manifest: unknown }, enabled: boolean): Record<string, unknown> {
-  const manifest = record(extension.manifest);
+  const manifest = objectOf(extension.manifest);
   const name = typeof manifest.name === 'string' ? manifest.name : extension.id;
   return {
     description: typeof manifest.description === 'string' ? manifest.description : '',
     enabled,
     homepageUrl: typeof manifest.homepage_url === 'string' ? manifest.homepage_url : '',
-    hostPermissions: strings(manifest.host_permissions),
+    hostPermissions: stringsOf(manifest.host_permissions),
     icons: [],
     id: extension.id,
     installType: 'normal',
@@ -127,7 +118,7 @@ export function extensionInfo(extension: { id: string; manifest: unknown }, enab
     name,
     offlineEnabled: false,
     optionsUrl: '',
-    permissions: strings(manifest.permissions),
+    permissions: stringsOf(manifest.permissions),
     shortName: typeof manifest.short_name === 'string' ? manifest.short_name : name,
     type: 'extension',
     updateUrl: '',
@@ -162,7 +153,7 @@ export function registerWebStoreApi(host: WebStoreHost): void {
   const storeId = (value: unknown): string | null => (typeof value === 'string' ? parseStoreId(value) : null);
 
   const beginInstall = async (event: IpcMainInvokeEvent, input: unknown): Promise<BeginInstallOutcome> => {
-    const details = record(input);
+    const details = objectOf(input);
     const id = storeId(details.id);
     if (!id) return { result: WebStoreResult.INVALID_ID };
     if (event.sender.session !== host.daily) return { result: WebStoreResult.FEATURE_DISABLED };
@@ -197,7 +188,7 @@ export function registerWebStoreApi(host: WebStoreHost): void {
   const uninstall = async (event: IpcMainInvokeEvent, idInput: unknown, optionsInput: unknown): Promise<string> => {
     const id = storeId(idInput);
     if (!id || host.extensions.storeStatus(id) !== 'installed') return WebStoreResult.UNKNOWN_ERROR;
-    if (record(optionsInput).showConfirmDialog === true) {
+    if (objectOf(optionsInput).showConfirmDialog === true) {
       const confirmed = await ask(event.sender, {
         icon: 'trash',
         title: t('webStoreApi.removePrompt'),
@@ -229,7 +220,7 @@ export function registerWebStoreApi(host: WebStoreHost): void {
 
   ipcMain.handle(WEB_STORE_CALL, async (event, method: unknown, rawArgs: unknown) => {
     if (!isStoreFrame(event) || typeof method !== 'string') return null;
-    const args = Array.isArray(rawArgs) ? rawArgs : [];
+    const args = listOf(rawArgs);
     switch (method) {
       case 'beginInstall':
         return beginInstall(event, args[0]);

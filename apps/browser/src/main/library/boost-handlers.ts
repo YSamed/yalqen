@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { app, ipcMain, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { BOOSTS_URL, BoostChannel, DARK_BACKGROUND, DARK_WORLD, type DarkStart } from '../../shared/boosts.js';
 import { pageScriptPath } from '../app/paths.js';
-import { isLibraryFrame } from './reading-list-handlers.js';
+import { isLibraryFrame, notifyPages } from './reading-list-handlers.js';
 import { boostOrigin, boostStyles, fetchDarkResource, type BoostStore } from './boosts.js';
 
 const MAX_TONES = 200;
@@ -89,14 +89,10 @@ export function installBoosts(host: Host): { hide(origin: string, selector: stri
   const refreshAll = () => {
     for (const contents of webContents.getAllWebContents()) void apply(contents, true);
   };
-  const changed = () => {
-    for (const contents of webContents.getAllWebContents())
-      if (!contents.isDestroyed() && contents.getURL().startsWith(BOOSTS_URL)) contents.send(BoostChannel.changed);
-  };
   const committed = (origin: unknown, saved: boolean) => {
     if (saved) {
       refresh(boostOrigin(origin)!);
-      changed();
+      notifyPages(BOOSTS_URL, BoostChannel.changed);
     }
     return saved;
   };

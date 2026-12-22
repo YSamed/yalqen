@@ -33,7 +33,6 @@ export interface Tab {
   inactiveSince: number;
   edited: boolean;
   interacted: boolean;
-  blockedPopups: string[];
   overrides: PageOverrides;
   autoReload: { seconds: number; dueAt: number } | null;
   pageLanguage: string | null;
@@ -55,7 +54,6 @@ export interface Tab {
   // Kept across restarts for tab organizing only; openerId also steers close and freeze behavior.
   openedBy: OpenedBy | null;
   agent: TabRuntime | null;
-  agentReadAt: number | null;
   devTools: WebContentsView | null;
   devToolsShown: boolean;
   unread: number | null;
@@ -92,7 +90,6 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     inactiveSince: restoredInactiveSince(saved.inactiveSince),
     edited: false,
     interacted: false,
-    blockedPopups: [],
     overrides: NO_OVERRIDES,
     autoReload: null,
     pageLanguage: null,
@@ -112,7 +109,6 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     openerId: null,
     openedBy: saved.id ? parseOpenedBy(saved.openedBy) : null,
     agent: null,
-    agentReadAt: null,
     devTools: null,
     devToolsShown: false,
     unread: null,

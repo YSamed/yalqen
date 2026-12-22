@@ -7,6 +7,7 @@ import { readingUrl, type ReadingEntry } from '../../shared/reading-list.js';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
 import type { ReadingListStore } from '../library/reading-list.js';
 import type { SavedTab } from '../tabs/persistence.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export const MAX_SESSION_RESULTS = 25;
 const MAX_TOP_SITES = 20;
@@ -35,9 +36,6 @@ export interface BrowserApiHost {
   clearCache(): Promise<void>;
   clearStorage(storages: string[], origins: string[] | null): Promise<void>;
 }
-
-type Details = Record<string, unknown>;
-const details = (value: unknown): Details => (typeof value === 'object' && value !== null ? (value as Details) : {});
 
 export function closedSessions(tabs: readonly SavedTab[], seesUrls: boolean, max = MAX_SESSION_RESULTS) {
   return [...tabs]
@@ -103,9 +101,9 @@ interface RemovalPlan {
 // Electron clears cookies and site storage without a time filter, so a ranged request for them is refused rather
 // than widened to everything the user has.
 export function removalPlan(options: unknown, dataToRemove: unknown): RemovalPlan {
-  const { since: rawSince, origins: rawOrigins, excludeOrigins } = details(options);
+  const { since: rawSince, origins: rawOrigins, excludeOrigins } = objectOf(options);
   const since = typeof rawSince === 'number' && Number.isFinite(rawSince) && rawSince > 0 ? rawSince : 0;
-  const types = details(dataToRemove);
+  const types = objectOf(dataToRemove);
   for (const key of Object.keys(types))
     if (types[key] === true && !DATA_TYPES.includes(key)) throw new Error(`Yalqen cannot remove ${key} data.`);
   const storages = Object.keys(STORAGE_TYPES)
@@ -181,7 +179,7 @@ export class ExtensionBrowserApis {
 
   private sessions(method: string, args: unknown[], context: { seesUrls: boolean; tab(c: WebContents): unknown }) {
     if (method === 'getRecentlyClosed') {
-      const { maxResults } = details(args[0]);
+      const { maxResults } = objectOf(args[0]);
       const max = typeof maxResults === 'number' ? maxResults : MAX_SESSION_RESULTS;
       return closedSessions(this.host.closedTabs(), context.seesUrls, max);
     }
@@ -199,7 +197,7 @@ export class ExtensionBrowserApis {
 
   private readingList(method: string, args: unknown[]) {
     const store = this.host.readingList;
-    const { url: rawUrl, title, hasBeenRead } = details(args[0]);
+    const { url: rawUrl, title, hasBeenRead } = objectOf(args[0]);
     const url = rawUrl === undefined ? undefined : readingUrl(rawUrl);
     if (rawUrl !== undefined && !url) throw new Error('URL is not valid.');
     const entry = url ? store.list().find((item) => item.url === url) : undefined;

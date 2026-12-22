@@ -169,13 +169,6 @@ export class WindowAgentProjects {
     return project;
   }
 
-  selectAgentProject(id: unknown): boolean {
-    if (typeof id !== 'string' || !this.projectById(id)) return false;
-    this.projectTabs.bind(this.owner.tabs.snapshotFor(), id, this.owner.isDeveloper);
-    this.activateAgentProject(id);
-    return true;
-  }
-
   syncAgentProjectWithTab(): void {
     this.closeAbandonedProjects();
     const tab = this.owner.tabs.snapshotFor();
@@ -189,7 +182,7 @@ export class WindowAgentProjects {
     if (this.owner.isPrivate && !this.owner.isDeveloper) return;
     const chat = this.agentProject.chat;
     if (this.agentProject.setAsideChat()) this.showAgentChat();
-    else if (!['starting', 'thinking', 'approval'].includes(chat.state().status)) chat.reset(chat.state().id);
+    else if (!chat.working) chat.reset(chat.state().id);
   }
 
   async continueAgentChatInProject(id: unknown): Promise<boolean> {
@@ -276,17 +269,6 @@ export class WindowAgentProjects {
     this.activeProjectId = id;
     this.agentProject.focusTab(this.owner.tabs.activeTabId ?? '');
     this.showAgentChat();
-  }
-
-  closeAgentProject(id: unknown): boolean {
-    const project = this.agentProjects.find((candidate) => candidate.id === id);
-    if (!project || project.busy || this.agentProjects.length === 1) return false;
-    const index = this.agentProjects.indexOf(project);
-    this.disposeProject(project);
-    if (this.activeProjectId === project.id)
-      return this.selectAgentProject(this.agentProjects[Math.min(index, this.agentProjects.length - 1)].id);
-    this.owner.pushState();
-    return true;
   }
 
   private disposeProject(project: AgentProject): void {

@@ -99,7 +99,6 @@ export class TabPins {
     tab.history = null;
     tab.failed = false;
     tab.upgrade = null;
-    tab.blockedPopups = [];
     if (this.manager.activeTabId !== tab.id) {
       this.host.showVisible();
       this.host.changed(true);

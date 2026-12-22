@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import library from '../../../dist/main/extensions/extension-library.js';
 import historyModule from '../../../dist/main/library/history.js';
 import bookmarksModule from '../../../dist/main/library/bookmarks.js';
 import downloadsModule from '../../../dist/main/library/downloads.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const {
   ExtensionLibrary,
@@ -22,7 +22,7 @@ const {
 } = library;
 
 test('history search groups visits by url inside the time range', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const directory = tempFolder('extension-library');
   const history = new historyModule.HistoryStore(directory);
   try {
     for (const [url, visitedAt] of [
@@ -44,7 +44,6 @@ test('history search groups visits by url inside the time range', () => {
     assert.equal(search({ startTime: 0, maxResults: 1 }).length, 1);
   } finally {
     history.close();
-    fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -145,7 +144,7 @@ test('extension download requests are checked before they start', () => {
 });
 
 test('extension bookmark and history calls edit the stores and emit Chrome events', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const directory = tempFolder('extension-library');
   const history = new historyModule.HistoryStore(directory);
   try {
     const bookmarks = new bookmarksModule.BookmarkStore(directory);
@@ -206,12 +205,11 @@ test('extension bookmark and history calls edit the stores and emit Chrome event
     assert.throws(() => api.call('history', 'addUrl', [{ url: 'file:///x' }], []), /invalid/);
   } finally {
     history.close();
-    fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
 test('history changes made while no extension listens stay unreported, and later ones still arrive', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const directory = tempFolder('extension-library');
   const history = new historyModule.HistoryStore(directory);
   try {
     history.visit('https://old.test/', 'Old');
@@ -256,12 +254,11 @@ test('history changes made while no extension listens stay unreported, and later
     assert.deepEqual(events.at(-1), ['history.onVisitRemoved', [{ allHistory: true, urls: [] }]]);
   } finally {
     history.close();
-    fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 
 test('extensions remove only completed download files and cannot accept dangerous downloads', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-library-'));
+  const directory = tempFolder('extension-library');
   const history = new historyModule.HistoryStore(directory);
   try {
     const downloads = new downloadsModule.DownloadStore(directory);
@@ -323,7 +320,6 @@ test('extensions remove only completed download files and cannot accept dangerou
     await assert.rejects(remove('done.txt'), /already deleted/);
   } finally {
     history.close();
-    fs.rmSync(directory, { recursive: true, force: true });
   }
 });
 

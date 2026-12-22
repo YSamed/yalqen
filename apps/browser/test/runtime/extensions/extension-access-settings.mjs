@@ -76,7 +76,7 @@ app
       JSON.stringify({ manifest_version: 3, name: 'Access UI test', version: '1.0', host_permissions: ['<all_urls>'] }),
     );
     manager = new extensions.ExtensionManager(profile, browsing, () =>
-      settingsPage.broadcastExtensions(manager.list()),
+      settingsPage.broadcastExtensions(() => manager.list()),
     );
     assert.equal(await manager.install(source), null);
     const access = new controllers.ExtensionAccessController({

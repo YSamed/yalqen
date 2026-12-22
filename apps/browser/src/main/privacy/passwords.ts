@@ -148,7 +148,7 @@ export class PasswordStore {
       additions.push({
         id: randomUUID(),
         origin,
-        ...{ username: credential.username },
+        username: credential.username,
         secret,
         createdAt: now,
         updatedAt: now,
@@ -187,16 +187,6 @@ export class PasswordStore {
     if (this.passwords.length === count) return;
     this.json?.forgetCopies();
     this.persist();
-  }
-
-  logins(origin: string): SubmittedCredential[] {
-    return this.passwords
-      .filter((entry) => entry.origin === origin)
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .flatMap((entry) => {
-        const password = this.decrypt(entry);
-        return password === null ? [] : [{ username: entry.username, password }];
-      });
   }
 
   choices(origin: string): { id: string; username: string }[] {

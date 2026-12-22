@@ -1,15 +1,14 @@
 <script lang="ts">
   import { t } from '../../shared/i18n';
   import type { AgentBackgroundChat } from '../../shared/agent';
+  import { isChatWorking } from '../../shared/agent-panel';
   import IconButton from '../ui/IconButton.svelte';
 
   let { chats }: { chats: AgentBackgroundChat[] } = $props();
 
-  const working = (chat: AgentBackgroundChat) => ['starting', 'thinking', 'approval'].includes(chat.status);
-
   function statusOf(chat: AgentBackgroundChat): string {
     if (chat.status === 'approval') return t('backgroundChats.waiting');
-    if (working(chat)) return t('backgroundChats.working');
+    if (isChatWorking(chat.status)) return t('backgroundChats.working');
     if (chat.status === 'error') return t('backgroundChats.failed');
     return t('backgroundChats.done');
   }
@@ -23,7 +22,7 @@
         title={chat.title}
         onclick={() => void window.yalqen.showBackgroundAgentChat(chat.id).catch(() => false)}
       >
-        <span class="dot" class:active={working(chat)} class:waiting={chat.status === 'approval'}></span>
+        <span class="dot" class:active={isChatWorking(chat.status)} class:waiting={chat.status === 'approval'}></span>
         <span class="title">{chat.title || t('backgroundChats.untitled')}</span>
         <span class="state">{statusOf(chat)}</span>
       </button>
@@ -39,7 +38,7 @@
         label={t('backgroundChats.openInTab')}
         onclick={() => void window.yalqen.openBackgroundAgentChatInTab(chat.id).catch(() => false)}
       />
-      {#if !working(chat)}
+      {#if !isChatWorking(chat.status)}
         <IconButton
           size="sm"
           icon="close"

@@ -11,14 +11,6 @@ export class RingBuffer<T> {
   values(): readonly T[] {
     return this.items;
   }
-
-  clear(): void {
-    this.items = [];
-  }
-
-  get size(): number {
-    return this.items.length;
-  }
 }
 
 export class CappedMap<K, V> {
@@ -44,13 +36,5 @@ export class CappedMap<K, V> {
 
   pairs(): [K, V][] {
     return [...this.entries.entries()];
-  }
-
-  clear(): void {
-    this.entries.clear();
-  }
-
-  get size(): number {
-    return this.entries.size;
   }
 }

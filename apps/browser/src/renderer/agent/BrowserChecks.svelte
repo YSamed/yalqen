@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { t } from '../../shared/i18n';
-  import { isDevelopmentHost } from '../../shared/hosts';
   import type { TabSnapshot } from '../../shared/types';
   import type { VisualComparisonReview } from '../../shared/visual-comparison';
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
+  import { isLocalPage } from './local-page';
   import ResponsiveScan from './ResponsiveScan.svelte';
 
   let {
@@ -33,15 +33,7 @@
   let error = $state('');
   let destroyed = false;
   const fieldId = $props.id();
-  const local = $derived.by(() => {
-    if (!activeTab?.agentObserved || (activeTab.isPrivate && !developer) || activeTab.loading) return false;
-    try {
-      const url = new URL(activeTab.url);
-      return ['http:', 'https:'].includes(url.protocol) && isDevelopmentHost(url.hostname);
-    } catch {
-      return false;
-    }
-  });
+  const local = $derived(isLocalPage(activeTab, developer));
 
   async function verify(): Promise<void> {
     if (!activeTab || !local || disabled || flowDisabled || pending || !scenario.trim() || !expected.trim()) return;

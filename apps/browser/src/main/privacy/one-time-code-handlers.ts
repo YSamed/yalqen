@@ -1,9 +1,8 @@
-import { ipcMain, Menu, type BaseWindow, type WebContents, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type BaseWindow, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { PageChannel } from '../../shared/types.js';
 import { findOneTimeCodes, isWebmail, MAIL_TEXT_SCRIPT, type OneTimeCode } from '../../shared/one-time-code.js';
-import { passwordOrigin } from './passwords.js';
-import { choose as choosePage } from './page-choice.js';
+import { choose as choosePage, fillOrigin } from './page-choice.js';
 import { pageRect, type PageAnchor } from './password-handlers.js';
 
 const MAIL_WORLD_ID = 1040;
@@ -15,7 +14,7 @@ interface Host {
   parentOf(contents: WebContents): BaseWindow | undefined;
   isMail?(url: string): boolean;
   read?(contents: WebContents): Promise<string>;
-  choose?(
+  choose(
     parent: BaseWindow,
     origin: string,
     codes: OneTimeCode[],
@@ -41,47 +40,17 @@ async function readMail(contents: WebContents): Promise<string> {
   }
 }
 
-function chooseCode(parent: BaseWindow, origin: string, codes: OneTimeCode[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    let code: string | null = null;
-    const menu = Menu.buildFromTemplate([
-      { label: t('autofill.fillOnSite', { host: new URL(origin).host }), enabled: false },
-      { type: 'separator' },
-      ...(codes.length
-        ? [
-            { label: t('oneTimeCode.fromMail'), enabled: false },
-            ...codes.map((item) => ({
-              label: `${item.code} — ${item.context}`,
-              sublabel: item.source,
-              click: () => {
-                code = item.code;
-              },
-            })),
-          ]
-        : [{ label: t('oneTimeCode.none'), enabled: false }]),
-    ]);
-    menu.popup({ window: parent, callback: () => setTimeout(() => resolve(code)) });
-  });
-}
-
 export function installOneTimeCodeHandlers({
   allowed,
   mailTabs,
   parentOf,
   isMail = isWebmail,
   read = readMail,
-  choose = chooseCode,
+  choose,
 }: Host): void {
   const permitted = (event: IpcMainInvokeEvent): string | null => {
-    const frame = event.senderFrame;
-    if (!frame || frame !== event.sender.mainFrame || !allowed(event.sender)) return null;
-    try {
-      const url = new URL(frame.url);
-      if (url.username || url.password || isMail(url.href)) return null;
-      return passwordOrigin(url.href);
-    } catch {
-      return null;
-    }
+    const origin = allowed(event.sender) ? fillOrigin(event) : null;
+    return origin && !isMail(event.senderFrame!.url) ? origin : null;
   };
   const sources = (contents: WebContents) =>
     mailTabs(contents).filter(

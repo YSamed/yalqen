@@ -174,11 +174,7 @@ export class BookmarkStore {
   }
 
   remove(id: string): void {
-    const before = this.bookmarkList.length;
-    this.bookmarkList = this.bookmarkList.filter((bookmark) => bookmark.id !== id);
-    if (this.bookmarkList.length === before) return;
-    this.json.forgetCopies();
-    this.save();
+    this.removeMany([id]);
   }
 
   rename(id: string, title: string): void {
@@ -380,24 +376,11 @@ export function bookmarkFolderPaths(folders: readonly BookmarkFolder[]): Map<str
 
 export function bookmarkFoldersByParent(folders: readonly BookmarkFolder[]): Map<string | null, BookmarkFolder[]> {
   const ids = new Set(folders.map((folder) => folder.id));
-  const groups = new Map<string | null, BookmarkFolder[]>();
-  for (const folder of folders) {
-    const parent = ids.has(folder.parentId ?? '') ? folder.parentId : null;
-    const group = groups.get(parent);
-    if (group) group.push(folder);
-    else groups.set(parent, [folder]);
-  }
-  return groups;
+  return Map.groupBy(folders, ({ parentId }) => (ids.has(parentId ?? '') ? parentId : null));
 }
 
 export function bookmarksByFolder(bookmarks: readonly Bookmark[]): Map<string | null, Bookmark[]> {
-  const groups = new Map<string | null, Bookmark[]>();
-  for (const bookmark of bookmarks) {
-    const group = groups.get(bookmark.folderId);
-    if (group) group.push(bookmark);
-    else groups.set(bookmark.folderId, [bookmark]);
-  }
-  return groups;
+  return Map.groupBy(bookmarks, ({ folderId }) => folderId);
 }
 
 export function runBookmarksCommand(store: BookmarkStore, command: string, params: URLSearchParams): boolean {
@@ -437,63 +420,23 @@ export function menuTitle(title: string): string {
   return title.length > MENU_TITLE ? `${title.slice(0, MENU_TITLE - 1)}…` : title;
 }
 
-interface BookmarksMenuActions {
-  open(url: string): void;
-  showAll(): void;
-  importFrom(file?: string): void;
-}
-
-export function bookmarksMenuTemplate(
-  folders: readonly BookmarkFolder[],
-  bookmarks: readonly Bookmark[],
-  actions: BookmarksMenuActions,
-  importSources: readonly ImportSource[] = [],
-): MenuItemConstructorOptions[] {
-  const groups = bookmarksByFolder(bookmarks);
-  const item = (bookmark: Bookmark): MenuItemConstructorOptions => ({
-    label: menuTitle(bookmark.title),
-    click: () => actions.open(bookmark.url),
-  });
-  const folderGroups = bookmarkFoldersByParent(folders);
-  const seen = new Set<string>();
-  const folderMenu = (folder: BookmarkFolder, depth = 0): MenuItemConstructorOptions => {
-    seen.add(folder.id);
-    const entries =
-      depth >= MAX_FOLDER_DEPTH
-        ? []
-        : (folderGroups.get(folder.id) ?? [])
-            .filter((child) => !seen.has(child.id))
-            .map((child) => folderMenu(child, depth + 1));
-    entries.push(...(groups.get(folder.id) ?? []).map(item));
-    return {
-      label: menuTitle(folder.title),
-      submenu: entries.length ? entries : [{ label: t('bookmarks.menuEmpty'), enabled: false }],
-    };
-  };
-  const inFolders = (folderGroups.get(null) ?? []).map((folder) => folderMenu(folder));
-  const loose = (groups.get(null) ?? []).map(item);
-  const entries = [...inFolders, ...loose];
-  return [
-    ...(entries.length > 0 ? entries : [{ label: t('bookmarks.menuNone'), enabled: false }]),
-    { type: 'separator' },
-    { label: t('bookmarks.menuAll'), click: actions.showAll },
-    bookmarkImportMenu(importSources, actions.importFrom),
-  ];
-}
-
-export function bookmarkImportMenu(
+export function importMenu(
+  kind: 'bookmarks' | 'history',
   sources: readonly ImportSource[],
   importFrom: (file?: string) => void,
 ): MenuItemConstructorOptions & { submenu: MenuItemConstructorOptions[] } {
   return {
-    label: t('bookmarks.menuImport'),
+    label: t(kind === 'history' ? 'browserImport.historyMenu' : 'bookmarks.menuImport'),
     submenu: [
       ...sources.map((source): MenuItemConstructorOptions => ({
         label: menuTitle(source.label),
         click: () => importFrom(source.file),
       })),
       ...(sources.length > 0 ? [{ type: 'separator' as const }] : []),
-      { label: t('bookmarks.menuImportFile'), click: () => importFrom() },
+      {
+        label: t(kind === 'history' ? 'browserImport.historyMenuFile' : 'bookmarks.menuImportFile'),
+        click: () => importFrom(),
+      },
     ],
   };
 }

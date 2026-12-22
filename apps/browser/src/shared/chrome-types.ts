@@ -11,18 +11,6 @@ import type { DeviceFrame, Favorite, TabId, TabSnapshot } from './tab-types.js';
 
 export type WindowMaterial = 'glass' | 'opaque';
 
-export const TOOLBAR_BUTTON_IDS = [
-  'home',
-  'bookmarks',
-  'history',
-  'extensions',
-  'profile',
-  'settings',
-  'screenshot',
-  'downloads',
-] as const;
-export type ToolbarButtonId = (typeof TOOLBAR_BUTTON_IDS)[number];
-
 const SIDEBAR_FOOTER_ITEMS = [
   'history',
   'bookmarks',
@@ -100,7 +88,6 @@ export interface BrowserState {
   favorites: Favorite[];
   sidebarVisible: boolean;
   media: import('./sidebar-widgets').MediaInfo | null;
-  toolbarButtons: ToolbarButtonId[];
   sidebarFooterItems: SidebarFooterItem[];
   material: WindowMaterial;
   frameTheme?: import('./frame-theme').FrameTheme;
@@ -109,7 +96,6 @@ export interface BrowserState {
   zoom: number;
   defaultZoom: number;
   downloads: DownloadsSummary;
-  extensions: boolean;
   profile: ProfileKind;
   agentPanelOpen: boolean;
   sidePanelWidth?: number;

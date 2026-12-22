@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import downloads from '../../../dist/main/library/downloads.js';
 import formatBytesModule from '../../../dist/shared/format-bytes.js';
 import downloadsPage from '../../../dist/main/pages/downloads-page.js';
 import i18n from '../../../dist/shared/i18n.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 i18n.setLocale('tr');
 
@@ -26,14 +25,7 @@ const entry = (overrides = {}) => ({
   ...overrides,
 });
 
-function withDir(run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-downloads-'));
-  try {
-    run(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
+const withDir = (run) => run(tempFolder('downloads'));
 
 test('taken names are numbered and paths cannot leave the folder', () => {
   const taken = new Set([path.join('/d', 'a.zip'), path.join('/d', 'a (1).zip')]);
@@ -162,9 +154,8 @@ test('downloads of private tabs are listed but never saved', () => {
   });
 });
 
-test('each space profile lists, counts and clears only its own downloads', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-downloads-profile-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+test('each space profile lists, counts and clears only its own downloads', () => {
+  const root = tempFolder('downloads-profile');
   const store = new DownloadStore(root);
   store.add(entry({ id: 'shared' }));
   store.add(entry({ id: 'space', profile: 'p1' }));

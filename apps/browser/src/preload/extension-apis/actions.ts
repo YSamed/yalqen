@@ -1,16 +1,8 @@
-import type { ApiContext, Callback, Listener } from './context.js';
+import type { ApiContext, Listener } from './context.js';
+import { objectOf } from '../../shared/untyped.js';
 
-export function installActions({ api, chromeApi, permissions, settle, lastArgument, event, define }: ApiContext): void {
-  const sidePanelCall =
-    (method: string) =>
-    (...args: unknown[]) =>
-      settle(
-        api.sidePanel(
-          method,
-          args.filter((arg) => typeof arg !== 'function'),
-        ),
-        lastArgument(args),
-      );
+export function installActions({ api, chromeApi, permissions, relay, event, define }: ApiContext): void {
+  const sidePanelCall = (method: string) => relay((args) => api.sidePanel(method, args));
   if (!chromeApi.sidePanel && permissions.includes('sidePanel')) {
     define(chromeApi, 'sidePanel', {
       setOptions: sidePanelCall('setOptions'),
@@ -45,16 +37,7 @@ export function installActions({ api, chromeApi, permissions, settle, lastArgume
       );
       return Object.fromEntries(entries);
     };
-    const call =
-      (method: string) =>
-      (...args: unknown[]) =>
-        settle(
-          api.action(
-            method,
-            args.filter((arg) => typeof arg !== 'function'),
-          ),
-          lastArgument(args),
-        );
+    const call = (method: string) => relay((args) => api.action(method, args));
     const clicked = event('action.onClicked');
     const actionApi = {
       ...Object.fromEntries(
@@ -75,18 +58,12 @@ export function installActions({ api, chromeApi, permissions, settle, lastArgume
           'openPopup',
         ].map((method) => [method, call(method)]),
       ),
-      setIcon: (details: unknown, callback: Callback) => {
-        const { imageData: raw, ...rest } = (typeof details === 'object' && details !== null ? details : {}) as {
-          imageData?: unknown;
-        };
-        return settle(
-          imageData(raw).then((converted) =>
-            api.action('setIcon', [converted === undefined ? rest : { ...rest, imageData: converted }]),
-          ),
-          callback,
-        );
-      },
-      getUserSettings: (callback: Callback) => settle(Promise.resolve({ isOnToolbar: true }), callback),
+      setIcon: relay(async ([details]) => {
+        const { imageData: raw, ...rest } = objectOf(details);
+        const converted = await imageData(raw);
+        return api.action('setIcon', [converted === undefined ? rest : { ...rest, imageData: converted }]);
+      }),
+      getUserSettings: relay(async () => ({ isOnToolbar: true })),
       onClicked: {
         ...clicked,
         addListener: (listener: Listener) => {

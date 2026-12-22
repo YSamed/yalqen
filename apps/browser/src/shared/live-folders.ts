@@ -1,4 +1,5 @@
-import { readingUrl } from './reading-list';
+import { readingUrl } from './reading-list.js';
+import { decodeEntities, elementOf } from './xml.js';
 
 export const LIVE_FOLDER_KINDS = ['feed', 'releases', 'commits', 'tags'] as const;
 export type LiveFolderKind = (typeof LIVE_FOLDER_KINDS)[number];
@@ -52,20 +53,10 @@ export function liveFolderSource(kind: LiveFolderKind, input: unknown): { url: s
   return { url: `https://github.com/${match[1]}/${match[2]}/${kind}.atom`, name: `${match[1]}/${match[2]}` };
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function decode(text: string): string {
-  return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (_match, dec, hex, name) => {
-    if (name) return ENTITIES[name.toLowerCase()];
-    const code = dec ? Number(dec) : parseInt(hex, 16);
-    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : '';
-  });
-}
-
 function plain(raw: string): string {
   const text = raw
     .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
-    .map((part, index) => (index % 2 ? part.slice(9, -3) : decode(part)))
+    .map((part, index) => (index % 2 ? part.slice(9, -3) : decodeEntities(part)))
     .join('');
   return text
     .replace(/<[^>]*>/g, ' ')
@@ -74,29 +65,21 @@ function plain(raw: string): string {
     .slice(0, MAX_TITLE);
 }
 
-function element(block: string, name: string): string {
-  return new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}\\s*>`, 'i').exec(block)?.[1] ?? '';
-}
-
 function attribute(attributes: string, name: string): string | null {
   const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(attributes);
   return match ? (match[1] ?? match[2]) : null;
 }
 
 function blocks(xml: string, tag: string): string[] {
-  const lower = xml.replace(/[A-Z]/g, (char) => char.toLowerCase());
+  const open = new RegExp(`<${tag}[\\s>]`, 'gi');
+  const close = new RegExp(`</${tag}`, 'gi');
   const found: string[] = [];
-  for (let from = 0; found.length < MAX_FEED_ITEMS * 2;) {
-    const start = lower.indexOf(`<${tag}`, from);
-    if (start < 0) break;
-    if (!/[\s>]/.test(lower[start + tag.length + 1] ?? '')) {
-      from = start + 1;
-      continue;
-    }
-    const end = lower.indexOf(`</${tag}`, start);
-    if (end < 0) break;
-    found.push(xml.slice(start, Math.min(end, start + MAX_BLOCK)));
-    from = end;
+  for (let start = open.exec(xml); start && found.length < MAX_FEED_ITEMS * 2; start = open.exec(xml)) {
+    close.lastIndex = start.index;
+    const end = close.exec(xml);
+    if (!end) break;
+    found.push(xml.slice(start.index, Math.min(end.index, start.index + MAX_BLOCK)));
+    open.lastIndex = end.index;
   }
   return found;
 }
@@ -107,7 +90,7 @@ function itemUrl(block: string, base: string): string | null {
     if (rel !== null && rel.toLowerCase() !== 'alternate') continue;
     const href = attribute(match[1], 'href');
     try {
-      const url = readingUrl(new URL(href !== null ? decode(href) : plain(match[2] ?? ''), base).href);
+      const url = readingUrl(new URL(href !== null ? decodeEntities(href) : plain(match[2] ?? ''), base).href);
       if (url) return url;
     } catch {}
   }
@@ -124,11 +107,11 @@ export function parseFeed(text: string, base: string): ParsedFeed | null {
   for (const block of entries) {
     const url = itemUrl(block, base);
     if (!url) continue;
-    const id = (plain(element(block, 'guid') || element(block, 'id')) || url).slice(0, MAX_ID);
+    const id = (plain(elementOf(block, 'guid') || elementOf(block, 'id')) || url).slice(0, MAX_ID);
     if (seen.has(id)) continue;
     seen.add(id);
-    items.push({ id, title: plain(element(block, 'title')) || url, url });
+    items.push({ id, title: plain(elementOf(block, 'title')) || url, url });
     if (items.length >= MAX_FEED_ITEMS) break;
   }
-  return { title: plain(element(text.slice(0, first < 0 ? MAX_BLOCK : Math.min(first, MAX_BLOCK)), 'title')), items };
+  return { title: plain(elementOf(text.slice(0, first < 0 ? MAX_BLOCK : Math.min(first, MAX_BLOCK)), 'title')), items };
 }

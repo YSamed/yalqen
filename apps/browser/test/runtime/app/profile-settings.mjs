@@ -61,7 +61,7 @@ app
       registry,
       'default',
       'Personal',
-      () => settingsPage.broadcastSettings(view()),
+      () => settingsPage.broadcastSettings(view),
       async (id) => {
         launches.push(id);
       },

@@ -1,27 +1,30 @@
-import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-
-export class InputStream implements AsyncIterable<SDKUserMessage> {
-  private items: SDKUserMessage[] = [];
-  private waiter: ((value: IteratorResult<SDKUserMessage>) => void) | null = null;
+/** Hands messages to whoever iterates it, and waits while there are none. */
+export class MessageStream<T> implements AsyncIterable<T> {
+  private items: T[] = [];
+  private waiter: ((result: IteratorResult<T>) => void) | null = null;
   private ended = false;
 
-  push(message: SDKUserMessage): void {
+  push(message: T): void {
     if (this.ended) return;
     if (this.waiter) {
-      const waiter = this.waiter;
+      this.waiter({ value: message, done: false });
       this.waiter = null;
-      waiter({ value: message, done: false });
     } else this.items.push(message);
   }
 
-  close(): void {
+  /** Lets the reader finish the waiting messages first. */
+  end(): void {
     this.ended = true;
-    this.items = [];
     this.waiter?.({ value: undefined, done: true });
     this.waiter = null;
   }
 
-  [Symbol.asyncIterator](): AsyncIterator<SDKUserMessage> {
+  close(): void {
+    this.items = [];
+    this.end();
+  }
+
+  [Symbol.asyncIterator](): AsyncIterator<T> {
     return {
       next: () => {
         const value = this.items.shift();

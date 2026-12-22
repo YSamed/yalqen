@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import bookmarks from '../../../dist/main/library/bookmarks.js';
 import browserImport from '../../../dist/main/library/browser-import.js';
 import workspaces from '../../../dist/main/library/workspaces.js';
 import i18n from '../../../dist/shared/i18n.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 i18n.setLocale('tr');
 
@@ -116,26 +116,22 @@ test('each Arc space becomes a workspace of its pinned tabs, repeated across spa
 });
 
 test('importing the sidebar saves pinned workspace tabs once per space name', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-arc-'));
-  try {
-    const file = path.join(dir, 'StorableSidebar.json');
-    fs.writeFileSync(file, JSON.stringify(sidebar()));
-    const store = new BookmarkStore(path.join(dir, 'profile'));
-    const spaces = new WorkspaceStore(path.join(dir, 'profile'));
-    assert.equal((await importArcSidebar(store, file, spaces)).workspaces, 2);
-    assert.deepEqual(
-      spaces.list().map(({ name, count }) => [name, count]),
-      [
-        ['Alan 1', 2],
-        ['İş', 4],
-      ],
-    );
-    const opened = spaces.open(spaces.list().find(({ name }) => name === 'İş').id);
-    assert.ok(opened.tabs.every((tab) => tab.pinnedUrl === tab.url));
-    assert.equal((await importArcSidebar(store, file, spaces)).workspaces, 0);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  const dir = tempFolder('arc');
+  const file = path.join(dir, 'StorableSidebar.json');
+  fs.writeFileSync(file, JSON.stringify(sidebar()));
+  const store = new BookmarkStore(path.join(dir, 'profile'));
+  const spaces = new WorkspaceStore(path.join(dir, 'profile'));
+  assert.equal((await importArcSidebar(store, file, spaces)).workspaces, 2);
+  assert.deepEqual(
+    spaces.list().map(({ name, count }) => [name, count]),
+    [
+      ['Alan 1', 2],
+      ['İş', 4],
+    ],
+  );
+  const opened = spaces.open(spaces.list().find(({ name }) => name === 'İş').id);
+  assert.ok(opened.tabs.every((tab) => tab.pinnedUrl === tab.url));
+  assert.equal((await importArcSidebar(store, file, spaces)).workspaces, 0);
 });
 
 test('items without childrenIds are found by parentID', () => {
@@ -153,26 +149,22 @@ test('a file without the Arc sidebar layout is rejected', () => {
 });
 
 test('the sidebar file is imported read-only and a half-written file asks to close Arc', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-arc-'));
-  try {
-    const file = path.join(dir, 'Arc', 'StorableSidebar.json');
-    assert.deepEqual(arcSidebarSources(importPlace('darwin', dir)), []);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const content = JSON.stringify(sidebar());
-    fs.writeFileSync(file, content);
-    assert.deepEqual(arcSidebarSources(importPlace('darwin', dir)), [{ label: 'Arc — Kenar çubuğu', file }]);
-    assert.ok(isArcSidebar(file));
+  const dir = tempFolder('arc');
+  const file = path.join(dir, 'Arc', 'StorableSidebar.json');
+  assert.deepEqual(arcSidebarSources(importPlace('darwin', dir)), []);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const content = JSON.stringify(sidebar());
+  fs.writeFileSync(file, content);
+  assert.deepEqual(arcSidebarSources(importPlace('darwin', dir)), [{ label: 'Arc — Kenar çubuğu', file }]);
+  assert.ok(isArcSidebar(file));
 
-    const store = new BookmarkStore(path.join(dir, 'profile'));
-    const result = await importBookmarkFile(store, file);
-    assert.deepEqual(result, { bookmarks: 6, folders: 5, skipped: 3, workspaces: 0 });
-    assert.equal(fs.readFileSync(file, 'utf8'), content);
-    assert.deepEqual((await importArcSidebar(store, file)).bookmarks, 0);
+  const store = new BookmarkStore(path.join(dir, 'profile'));
+  const result = await importBookmarkFile(store, file);
+  assert.deepEqual(result, { bookmarks: 6, folders: 5, skipped: 3, workspaces: 0 });
+  assert.equal(fs.readFileSync(file, 'utf8'), content);
+  assert.deepEqual((await importArcSidebar(store, file)).bookmarks, 0);
 
-    fs.writeFileSync(file, content.slice(0, 40));
-    const error = await importArcSidebar(store, file).catch((caught) => caught);
-    assert.equal(importErrorMessage(error), i18n.t('browserImport.bookmarksUnreadable'));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  fs.writeFileSync(file, content.slice(0, 40));
+  const error = await importArcSidebar(store, file).catch((caught) => caught);
+  assert.equal(importErrorMessage(error), i18n.t('browserImport.bookmarksUnreadable'));
 });

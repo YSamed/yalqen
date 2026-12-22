@@ -29,19 +29,17 @@ export function pageKey(url: string): string {
   return key.endsWith('/') ? key.slice(0, -1) : key;
 }
 
-export function tabForBookmark<T extends { id: string; url: string }>(
-  url: string,
+/** The open tab that shows each page: the active one when it does, otherwise the first. */
+export function tabsByPage<T extends { id: string; url: string }>(
   tabs: readonly T[],
   activeId: string | null,
-): T | null {
-  const key = pageKey(url);
-  let found: T | null = null;
+): Map<string, T> {
+  const pages = new Map<string, T>();
   for (const tab of tabs) {
-    if (pageKey(tab.url) !== key) continue;
-    if (tab.id === activeId) return tab;
-    found ??= tab;
+    const key = pageKey(tab.url);
+    if (tab.id === activeId || !pages.has(key)) pages.set(key, tab);
   }
-  return found;
+  return pages;
 }
 
 export interface BookmarkNode {
@@ -52,16 +50,9 @@ export interface BookmarkNode {
 
 export function bookmarkTree(view: BookmarksPanelView): { folders: BookmarkNode[]; bookmarks: PanelBookmark[] } {
   const known = new Set(view.folders.map((folder) => folder.id));
-  const childFolders = new Map<string | null, PanelFolder[]>();
-  for (const folder of view.folders) {
-    const parent = folder.parentId && known.has(folder.parentId) ? folder.parentId : null;
-    childFolders.set(parent, [...(childFolders.get(parent) ?? []), folder]);
-  }
-  const childBookmarks = new Map<string | null, PanelBookmark[]>();
-  for (const bookmark of view.bookmarks) {
-    const folder = bookmark.folderId && known.has(bookmark.folderId) ? bookmark.folderId : null;
-    childBookmarks.set(folder, [...(childBookmarks.get(folder) ?? []), bookmark]);
-  }
+  const parentOf = (id: string | null) => (id && known.has(id) ? id : null);
+  const childFolders = Map.groupBy(view.folders, (folder) => parentOf(folder.parentId));
+  const childBookmarks = Map.groupBy(view.bookmarks, (bookmark) => parentOf(bookmark.folderId));
   const seen = new Set<string>();
   const build = (folder: PanelFolder): BookmarkNode => {
     seen.add(folder.id);

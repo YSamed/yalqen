@@ -6,6 +6,7 @@ import { extensionSite } from '../../shared/extension-sites.js';
 import { t } from '../../shared/i18n.js';
 import { extensionIdOfKey } from './chrome-web-store.js';
 import type { Manifest } from './extension-manifest.js';
+import { stringsOf } from '../../shared/untyped.js';
 
 function intersect(pattern: string, site: string): string | null {
   const selected = new URL(site);
@@ -28,9 +29,6 @@ function intersect(pattern: string, site: string): string | null {
 function hostPattern(value: string): boolean {
   return value === '<all_urls>' || /^(\*|[a-z]+):\/\//i.test(value);
 }
-function strings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-}
 
 export function restrictedManifest(
   original: Manifest,
@@ -43,10 +41,10 @@ export function restrictedManifest(
       ? access.sites
       : temporarySites.map(extensionSite).filter((site): site is string => site !== null);
   const narrow = (patterns: unknown) => [
-    ...new Set(strings(patterns).flatMap((pattern) => sites.flatMap((site) => intersect(pattern, site) ?? []))),
+    ...new Set(stringsOf(patterns).flatMap((pattern) => sites.flatMap((site) => intersect(pattern, site) ?? []))),
   ];
   const permissions = (value: unknown) =>
-    strings(value).flatMap((permission) =>
+    stringsOf(value).flatMap((permission) =>
       permission === 'activeTab' ? [] : hostPattern(permission) ? narrow([permission]) : [permission],
     );
   const result: Manifest = { ...original };

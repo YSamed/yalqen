@@ -233,7 +233,7 @@ export const PAGE_STRUCTURE_EXPRESSION = `(() => {
         ...(element.form && { form: selectorOf(element.form) })
       };
     }),
-    truncated: nodes.length > 1000 || shown.length > 120,
+    truncated: nodes.length > ${MAX_SCANNED_NODES} || shown.length > ${MAX_STRUCTURE_ELEMENTS},
     note: 'Visible controls, fields and headings only; field values, hidden fields and scripts are omitted. Selectors address the main document, not iframes or shadow roots.'
   };
 })()`;
@@ -297,7 +297,7 @@ export function assertionResult(assertion: FlowAssertion, observed: FlowObservat
     missing: assertion.kind !== 'url' && observed.count === 0,
     summary: `${assertion.kind} ${'selector' in assertion ? assertion.selector : assertion.expected}: ${passed ? 'passed' : 'failed'}`,
     ...(error && { error }),
-    ...((observed.truncated || (typeof actual === 'string' && actual.length > 512)) && { truncated: true }),
+    ...((observed.truncated || (typeof actual === 'string' && actual.length > MAX_MESSAGE)) && { truncated: true }),
   };
 }
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import userScripts from '../../../dist/main/extensions/user-scripts.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 const { UserScriptFiles, UserScriptStore, globGuard, parseUserScript, planScripts, registrationFor } = userScripts;
 const empty = () => ({ version: '1', scripts: [], worlds: [], files: {} });
@@ -71,7 +71,7 @@ test('the glob guard runs a script only where its globs allow', () => {
 });
 
 test('files are written by content hash and pruned when no script uses them', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'yalqen-user-scripts-'));
+  const root = tempFolder('user-scripts');
   await writeFile(join(root, 'own.js'), 'own();');
   const files = new UserScriptFiles(root);
   const [first] = await files.files({ id: 'a', js: [{ code: 'one();' }] });
@@ -85,7 +85,7 @@ test('files are written by content hash and pruned when no script uses them', as
 });
 
 test('the store forgets scripts saved for another extension version', async () => {
-  const store = new UserScriptStore(await mkdtemp(join(tmpdir(), 'yalqen-user-script-store-')));
+  const store = new UserScriptStore(tempFolder('user-script-store'));
   await store.save('ext', { ...empty(), scripts: [{ id: 'a' }] });
   assert.deepEqual((await store.load('ext', '1')).scripts, [{ id: 'a' }]);
   assert.deepEqual((await store.load('ext', '2')).scripts, []);

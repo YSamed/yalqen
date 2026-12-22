@@ -67,6 +67,10 @@ export function resolveAgentContexts(
   return contexts;
 }
 
+export function isChatWorking(status: AgentChatState['status']): boolean {
+  return status === 'starting' || status === 'thinking' || status === 'approval';
+}
+
 export const EMPTY_AGENT_CHAT: AgentChatState = {
   id: null,
   provider: 'claude',
