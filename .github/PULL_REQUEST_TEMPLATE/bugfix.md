@@ -13,4 +13,4 @@
 ## Testing
 
 - [ ] Added a test that fails without this fix
-- [ ] `npm run check` passes
+- [ ] `npm run check:static` and my system's tests (`npm run test:macos`, `test:windows` or `test:linux`) pass

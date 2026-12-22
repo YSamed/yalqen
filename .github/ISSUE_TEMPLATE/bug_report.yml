@@ -23,17 +23,20 @@ body:
     id: version
     attributes:
       label: Yalqen version
-      placeholder: e.g. 0.1.0
+      description: Shown in Settings › About.
+      placeholder: e.g. 0.5.31
     validations:
       required: true
   - type: input
-    id: macos
+    id: system
     attributes:
-      label: macOS version
-      placeholder: e.g. macOS 15.2, Apple Silicon
+      label: Operating system
+      description: Name, version and processor. On Linux, add the desktop environment and whether it runs Wayland or X11.
+      placeholder: e.g. macOS 15.2 on Apple Silicon, Windows 11 24H2 x64, Ubuntu 24.04 x64 with GNOME on Wayland
     validations:
       required: true
   - type: textarea
     id: extra
     attributes:
       label: Screenshots or logs
+      description: After a crash, attach crash-log.txt; View › Show Crash Log opens its folder. It names no sites. Do not attach .dmp files, and hide private data in screenshots.

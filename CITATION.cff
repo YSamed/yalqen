@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: If you use Yalqen, please cite it as below.
 title: Yalqen
-abstract: Open-source, Chromium-based browser for developers on macOS, with Windows and Linux previews. Vertical tabs, keyboard-first command bar, built-in ad blocking.
+abstract: Open-source, Chromium-based desktop browser with spaces, vertical tabs, split view, an AI side panel and built-in ad and tracker blocking. For macOS, with Windows and Linux previews.
 type: software
 authors:
   - family-names: Erol

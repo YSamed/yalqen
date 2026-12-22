@@ -1,6 +1,6 @@
 # Linux packages
 
-Distribution packages that repackage the official AppImages from GitHub Releases, for x86_64 and aarch64. The files here are templates for the latest release without an arm64 AppImage; the release workflow fills in the version and checksums.
+Distribution packages that repackage the official AppImages from GitHub Releases, for x86_64 and aarch64. The files here are templates: they name version 0.5.24, which had no arm64 AppImage, so their arm64 checksums are placeholders. For the AUR, the release workflow fills in the current version and checksums; on Flathub, its update checker does.
 
 Outside an AppImage, Yalqen's own updater stays off and Settings › About says that the package manager updates it.
 

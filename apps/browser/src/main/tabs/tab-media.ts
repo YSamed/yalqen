@@ -4,6 +4,7 @@ import type { TabId } from '../../shared/types.js';
 import { liveContents, type Tab } from './tab.js';
 import type { MediaInfo, MediaSkip } from '../../shared/sidebar-widgets.js';
 import {
+  MEDIA_CHANGED_SCRIPT,
   MEDIA_READ_SCRIPT,
   MEDIA_TOGGLE_SCRIPT,
   MEDIA_WORLD_ID,
@@ -18,6 +19,8 @@ import {
 } from './media.js';
 import { pageScriptPath } from '../app/paths.js';
 
+const WATCH_DELAY_MS = 250;
+
 let miniPlayerScript: string | undefined;
 
 interface MediaHost {
@@ -30,6 +33,8 @@ interface MediaHost {
 export class TabMedia {
   private media: { tabId: TabId; info: PageMedia | null; updatedAt: number } | null = null;
 
+  private watch: object | null = null;
+
   constructor(private readonly host: MediaHost) {}
 
   forget(id: TabId): void {
@@ -37,7 +42,7 @@ export class TabMedia {
   }
 
   audioChanged(id: TabId, audible: boolean): Promise<void> {
-    if (audible) this.media = { tabId: id, info: null, updatedAt: Date.now() };
+    if (audible && this.media?.tabId !== id) this.media = { tabId: id, info: null, updatedAt: Date.now() };
     return this.refreshIfCurrent(id);
   }
 
@@ -73,6 +78,7 @@ export class TabMedia {
       duration: info?.duration ?? null,
       position: info?.position ?? null,
       playing: info && info.position !== null ? !info.paused : audible,
+      rate: info?.rate ?? 1,
       canPrevious: info?.canPrevious ?? false,
       canNext: info?.canNext ?? false,
       updatedAt: this.media.updatedAt,
@@ -123,6 +129,18 @@ export class TabMedia {
     return contents.executeJavaScriptInIsolatedWorld(MEDIA_WORLD_ID, [{ code }], userGesture);
   }
 
+  private watchMedia(id: TabId, contents: WebContents, frame: WebFrameMain): void {
+    const watch = (this.watch = {});
+    void this.runInMediaFrame(contents, frame, MEDIA_CHANGED_SCRIPT, false)
+      .then(async (changed) => {
+        if (changed !== true) return;
+        // Live players change speed all the time, so a burst of changes becomes one read.
+        await new Promise((resolve) => setTimeout(resolve, WATCH_DELAY_MS));
+        if (this.watch === watch) return this.refreshIfCurrent(id);
+      })
+      .catch(() => {});
+  }
+
   private refreshMedia(id: TabId): Promise<void> {
     const tab = this.host.find(id);
     const contents = liveContents(tab);
@@ -134,16 +152,20 @@ export class TabMedia {
         this.runInMediaFrame(contents, frame, MEDIA_READ_SCRIPT, false).catch(() => null),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
       ]),
+      readAt: Date.now(),
     });
     return Promise.all(contents.mainFrame.framesInSubtree.map(read))
       .then((found) => {
         if (this.media?.tabId !== id || contents.isDestroyed()) return;
         const picked = pickFrameMedia(found, tab.mediaFrame);
+        const readAt = picked?.readAt ?? Date.now();
+        if (readAt < this.media.updatedAt) return;
         const info = parsePageMedia(picked?.raw);
         tab.mediaFrame = info && info.position !== null ? (picked?.frame ?? null) : null;
         if (info && info.position === null && info.paused && !contents.isCurrentlyAudible()) this.media = null;
-        else this.media = { tabId: id, info, updatedAt: Date.now() };
+        else this.media = { tabId: id, info, updatedAt: readAt };
         this.host.changed();
+        if (picked && tab.mediaFrame) this.watchMedia(id, contents, picked.frame);
       })
       .catch(() => {});
   }
