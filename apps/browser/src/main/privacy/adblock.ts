@@ -1,6 +1,7 @@
 import type { ElectronBlocker } from '@ghostery/adblocker-electron';
 import { ipcMain, powerMonitor, type OnBeforeRequestListenerDetails, type Session, type WebContents } from 'electron';
 import { ADBLOCK_SCRIPTLETS_CHANNEL } from '../../shared/adblock.js';
+import { browserFetch } from '../app/browser-fetch.js';
 import { preloadPath } from '../app/paths.js';
 import type { NetRequestVerdict } from '../extensions/net-request.js';
 import { HEADER_STAGE, setReceiveStage } from './header-stages.js';
@@ -130,7 +131,7 @@ export class AdBlocker {
   private async refresh(): Promise<void> {
     this.refreshing = true;
     try {
-      const next = await engineModule().fetchEngine(this.cacheFile);
+      const next = await engineModule().fetchEngine(this.cacheFile, browserFetch);
       if (this.destroyed) return;
       for (const session of this.sessions) {
         if (this.blocker?.isBlockingEnabled(session)) this.blocker.disableBlockingInSession(session);
@@ -192,5 +193,5 @@ export class AdBlocker {
 }
 
 export function loadEngine(cacheFile: string): Promise<{ blocker: ElectronBlocker; stale: boolean }> {
-  return engineModule().loadEngine(cacheFile);
+  return engineModule().loadEngine(cacheFile, browserFetch);
 }
