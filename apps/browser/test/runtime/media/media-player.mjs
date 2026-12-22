@@ -118,6 +118,7 @@ app
       duration: 240,
       position: 60,
       playing: true,
+      rate: 1,
       canPrevious: false,
       canNext: false,
       updatedAt: Date.now(),
@@ -158,6 +159,23 @@ app
     await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Play'");
     push({ media: { ...song, updatedAt: Date.now() } });
     await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Pause'");
+
+    const time = () =>
+      window.webContents.executeJavaScript("document.querySelector('.player .time').textContent.trim()");
+    push({ media: { ...song, playing: false, updatedAt: Date.now() - 30_000 } });
+    await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Play'");
+    await click('.player .play');
+    await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Pause'");
+    assert.equal(await time(), '1:00', 'play does not add the paused time');
+    push({ media: { ...song, updatedAt: Date.now() - 30_000 } });
+    await eventually("document.querySelector('.player .time')?.textContent.trim() === '1:30'");
+    await click('.player .play');
+    await eventually("document.querySelector('.player .play')?.getAttribute('aria-label') === 'Play'");
+    assert.match(await time(), /^1:3[0-2]$/, 'pause does not go back to the last read');
+    push({ media: { ...song, rate: 2, updatedAt: Date.now() - 30_000 } });
+    await eventually("document.querySelector('.player .time')?.textContent.trim() === '2:00'");
+    push({ media: { ...song, updatedAt: Date.now() } });
+    await eventually("document.querySelector('.player .time')?.textContent.trim() === '1:00'");
 
     const seeksBefore = actions.filter((action) => action.type === 'seek-media').length;
     await click('.player .open');

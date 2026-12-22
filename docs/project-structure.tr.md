@@ -83,7 +83,7 @@ Electron, `executeInMainWorld` ile aktarılan işlevin dışındaki değişkenle
 | [apps/browser/vendor](../apps/browser/vendor/) | `node-gyp` için yerel `tar` uyumluluk katmanı |
 | [packaging](../packaging/) | AUR ve Flatpak dağıtım dosyaları |
 | [assets](../assets/) | Marka, README, ekran görüntüleri ve sosyal medya kartları |
-| [docs](./) | [Mimari](architecture.md), [tasarım sistemi](design-system.md), [önceki performans ölçümleri](optimization-analysis.md), [planlar](plans/) ve [araştırmalar](research/tab-organization/README.tr.md) |
+| [docs](./) | [Mimari](architecture.md), [tasarım sistemi](design-system.md) ve [önceki performans ölçümleri](optimization-analysis.md) |
 | [.github](../.github/) | Katkı kuralları, iş akışları, hata ve pull request şablonları |
 | [.husky](../.husky/) ve [scripts](../scripts/) | Git kancaları ve commit mesajı denetimi |
 

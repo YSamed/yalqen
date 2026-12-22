@@ -740,7 +740,8 @@ export const pt: Record<MessageKey, string> = {
   'extensionsPanel.loadFromFolder': 'Carregar de uma pasta…',
 
   'passwordsPanel.title': 'Senhas',
-  'passwordsPanel.unavailable': 'A criptografia não está disponível neste Mac, então as senhas não podem ser salvas.',
+  'passwordsPanel.unavailable':
+    'A criptografia não está disponível neste computador, então as senhas não podem ser salvas.',
   'passwordsPanel.searchPlaceholder': 'Pesquisar por site ou nome de usuário',
   'passwordsPanel.searchLabel': 'Pesquisar senhas',
   'passwordsPanel.noUsername': 'Sem nome de usuário',
@@ -773,7 +774,7 @@ export const pt: Record<MessageKey, string> = {
     'Adiciona uma aba Terminal ao painel de IA para a experiência completa do Claude Code, incluindo os comandos com barra. O chat basta para a maior parte do trabalho.',
   'agentBridge.toggle': 'Conexão do agente (experimental)',
   'agentBridge.toggleHint':
-    'Deixa o Claude Code ou o Codex ver suas abas de localhost. Janelas privadas nunca são compartilhadas, e nada sai do seu Mac.',
+    'Deixa o Claude Code ou o Codex ver abas de localhost e dos endereços que você adicionar, e enviar o que lê ao próprio provedor de IA. Janelas privadas nunca são compartilhadas.',
   'agentBridge.ready': 'Pronto, esperando um agente',
   'agentBridge.connected': '{client} conectado',
   'agentBridge.someAgent': 'Um agente',
@@ -989,7 +990,7 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.historyTitle': 'Histórico sem limite de visitas',
   'whatsNew.historyBody': 'O limite de 5.000 visitas acabou. Escolha o prazo em Configurações › Privacidade.',
   'whatsNew.subtitlesTitle': 'Legendas no miniplayer',
-  'whatsNew.subtitlesBody': 'As legendas seguem o vídeo flutuante. Ative o Miniplayer em Configurações › Geral.',
+  'whatsNew.subtitlesBody': 'As legendas seguem o vídeo flutuante. Ative o Miniplayer em Configurações › Abas.',
   'whatsNew.proxyTitle': 'Um servidor proxy para todas as abas',
   'whatsNew.proxyBody': 'Defina em Configurações › Avançado › Rede. Se ele cair, as páginas não usam a conexão normal.',
   'whatsNew.playerTitle': 'Um novo player na barra lateral',
@@ -1036,7 +1037,7 @@ export const pt: Record<MessageKey, string> = {
     'Espaços, abas fixadas, histórico e abas abertas sincronizam direto pelo Wi-Fi, com criptografia e sem servidor. As senhas não sincronizam. Os dois apps precisam estar abertos.',
   'settings.turnOffSync': 'Desativar',
   'settings.settingsFileHint':
-    'Leve suas configurações para outro Mac com um arquivo. O acesso de agentes de IA, a pasta de downloads e a contagem de uso ficam neste Mac.',
+    'Leve suas configurações para outro computador com um arquivo. O acesso de agentes de IA, o servidor proxy e as pastas de downloads e de sincronização ficam neste computador.',
   'settings.settingsFileFailed': 'Não foi possível ler ou salvar este arquivo.',
   'settings.settingsImported': 'Configurações importadas.',
   'settings.settingsExported': 'Configurações exportadas.',
@@ -1860,7 +1861,7 @@ export const pt: Record<MessageKey, string> = {
   'picker.cancelHint': 'Aperte Esc para cancelar',
   'picker.selected': 'Selecionado: {label}',
   'picker.copied': '{id} copiado para a área de transferência',
-  'picker.off': 'Ative antes a conexão do agente em Configurações → Desenvolvedor',
+  'picker.off': 'Ative antes a conexão do agente em Configurações › Avançado',
   'picker.notLocal': 'Não é possível selecionar elementos nesta página',
   'picker.failed': 'Não foi possível ler o elemento',
   'picker.referenced': 'Referência adicionada: {label}',

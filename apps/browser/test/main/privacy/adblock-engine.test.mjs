@@ -31,16 +31,14 @@ test('the parsed filter lists match an engine built in the main process', () => 
 test('fresh filter lists are parsed off the main thread and cached', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-engine-'));
   const cache = path.join(dir, 'nested', 'filters.bin');
-  const originalFetch = globalThis.fetch;
   const originalParse = FiltersEngine.parse;
   const { urls, fetchStub } = listServer('||ads.example^');
   try {
-    globalThis.fetch = fetchStub;
     FiltersEngine.parse = () => {
       throw new Error('filter lists were parsed on the main thread');
     };
 
-    const blocker = await engine.fetchEngine(cache);
+    const blocker = await engine.fetchEngine(cache, fetchStub);
     FiltersEngine.parse = originalParse;
 
     assert.ok(
@@ -54,12 +52,11 @@ test('fresh filter lists are parsed off the main thread and cached', async () =>
       new Uint8Array(fs.readFileSync(cache)),
       new Uint8Array(ElectronBlocker.deserialize(fs.readFileSync(cache)).serialize()),
     );
-    const reloaded = await engine.loadEngine(cache);
+    const reloaded = await engine.loadEngine(cache, fetchStub);
     assert.equal(reloaded.stale, false);
     const again = reloaded.blocker.match(Request.fromRawDetails({ url: 'https://ads.example/x.js', type: 'script' }));
     assert.equal(again.match, true);
   } finally {
-    globalThis.fetch = originalFetch;
     FiltersEngine.parse = originalParse;
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -68,17 +65,15 @@ test('fresh filter lists are parsed off the main thread and cached', async () =>
 test('a failed list download leaves the previous cache in place', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-engine-'));
   const cache = path.join(dir, 'filters.bin');
-  const originalFetch = globalThis.fetch;
+  const offline = async () => {
+    throw new Error('offline');
+  };
   try {
     const previous = ElectronBlocker.empty().serialize();
     fs.writeFileSync(cache, previous);
-    globalThis.fetch = async () => {
-      throw new Error('offline');
-    };
-    await assert.rejects(engine.fetchEngine(cache));
+    await assert.rejects(engine.fetchEngine(cache, offline));
     assert.deepEqual(new Uint8Array(fs.readFileSync(cache)), new Uint8Array(previous));
   } finally {
-    globalThis.fetch = originalFetch;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

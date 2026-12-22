@@ -9,6 +9,7 @@ export interface MediaInfo {
   duration: number | null;
   position: number | null;
   playing: boolean;
+  rate: number;
   canPrevious: boolean;
   canNext: boolean;
   updatedAt: number;

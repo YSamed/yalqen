@@ -11,6 +11,7 @@ import {
   type NormalizedDomains,
 } from './threat-domains.js';
 import type { ThreatListsView } from '../../shared/types.js';
+import type { BrowserFetch } from '../app/browser-fetch.js';
 
 export const DOMAIN_FEED = 'https://hole.cert.pl/domains/v2/domains.txt';
 // Pinned to one reviewed signature-base commit so a change to the upstream branch cannot alter what ships.
@@ -119,8 +120,8 @@ export class LocalThreatLists {
   constructor(
     private readonly directory: string,
     private readonly enabled: () => boolean,
-    private readonly changed: () => void = () => {},
-    private readonly fetcher: typeof fetch = fetch,
+    private readonly changed: () => void,
+    private readonly fetcher: BrowserFetch,
   ) {
     for (const kind of ['domains', 'hashes'] as const) {
       try {

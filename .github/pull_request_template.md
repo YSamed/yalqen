@@ -6,5 +6,5 @@
 
 <!-- How did you verify it? -->
 
-- [ ] `npm run check` passes
+- [ ] `npm run check:static` and my system's tests (`npm run test:macos`, `test:windows` or `test:linux`) pass
 - [ ] Tests added or updated for behavior changes

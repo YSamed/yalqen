@@ -316,7 +316,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
   };
 }
 
-// Left out of settings files: AI agent access and usage consent must be granted on each Mac, and the rest are
+// Left out of settings files: AI agent access must be granted on each computer, and the rest are
 // tied to this machine (a folder path, the Keychain group, a proxy that may only run here, a dismissed update or
 // default-browser prompt).
 const LOCAL_ONLY_KEYS = [
