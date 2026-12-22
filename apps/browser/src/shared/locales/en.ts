@@ -728,7 +728,7 @@ export const en = {
   'extensionsPanel.loadFromFolder': 'Load from folder…',
 
   'passwordsPanel.title': 'Passwords',
-  'passwordsPanel.unavailable': "Encryption isn't available on this Mac, so passwords can't be saved.",
+  'passwordsPanel.unavailable': "Encryption isn't available on this computer, so passwords can't be saved.",
   'passwordsPanel.searchPlaceholder': 'Search by site or username',
   'passwordsPanel.searchLabel': 'Search passwords',
   'passwordsPanel.noUsername': 'No username',
@@ -761,7 +761,7 @@ export const en = {
     'Adds a Terminal tab to the AI panel for the full Claude Code experience, including slash commands. Chat is enough for most work.',
   'agentBridge.toggle': 'Agent connection (experimental)',
   'agentBridge.toggleHint':
-    'Lets Claude Code or Codex see your localhost tabs. Private windows are never shared, and nothing leaves your Mac.',
+    'Lets Claude Code or Codex see tabs on localhost and the addresses you add, and send what it reads to its AI provider. Private windows are never shared.',
   'agentBridge.ready': 'Ready, waiting for an agent',
   'agentBridge.connected': '{client} connected',
   'agentBridge.someAgent': 'An agent',
@@ -973,7 +973,7 @@ export const en = {
   'whatsNew.historyTitle': 'History without a visit limit',
   'whatsNew.historyBody': 'The 5,000-visit limit is gone. Choose how long to keep history in Settings › Privacy.',
   'whatsNew.subtitlesTitle': 'Subtitles in the mini player',
-  'whatsNew.subtitlesBody': 'Subtitles stay with the video when it floats. Turn on Mini player in Settings › General.',
+  'whatsNew.subtitlesBody': 'Subtitles stay with the video when it floats. Turn on Mini player in Settings › Tabs.',
   'whatsNew.proxyTitle': 'A proxy server for every tab',
   'whatsNew.proxyBody':
     'Set one in Settings › Advanced › Network. If it goes down, pages fail instead of going direct.',
@@ -1022,7 +1022,7 @@ export const en = {
     'Spaces, pinned tabs, history and open tabs sync directly over Wi-Fi, encrypted and without a server. Passwords do not sync. Both apps must be open.',
   'settings.turnOffSync': 'Turn off',
   'settings.settingsFileHint':
-    'Move your settings to another Mac with a file. AI agent access, the download folder and usage counting stay on this Mac.',
+    'Move your settings to another computer with a file. AI agent access, the proxy server, and the download and sync folders stay on this computer.',
   'settings.settingsFileFailed': 'This file could not be read or saved.',
   'settings.settingsImported': 'Settings imported.',
   'settings.settingsExported': 'Settings exported.',
@@ -1827,7 +1827,7 @@ export const en = {
   'picker.cancelHint': 'Press Esc to cancel',
   'picker.selected': 'Selected: {label}',
   'picker.copied': '{id} copied to clipboard',
-  'picker.off': 'Turn on the agent connection in Settings → Developer first',
+  'picker.off': 'Turn on the agent connection in Settings › Advanced first',
   'picker.notLocal': 'Elements cannot be selected on this page',
   'picker.failed': 'The element could not be read',
   'picker.referenced': 'Reference added: {label}',
