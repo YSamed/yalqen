@@ -6,9 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, session, webContents } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
+import answers from '../../../dist/main/address-bar/answers.js';
+import browserFetchModule from '../../../dist/main/app/browser-fetch.js';
+import adblock from '../../../dist/main/privacy/adblock.js';
 import proxyModule from '../../../dist/main/privacy/proxy.js';
+import lists from '../../../dist/main/privacy/threat-lists.js';
 
 const { ProxyControl, ProxySwitch } = proxyModule;
+const { browserFetch } = browserFetchModule;
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-proxy-')));
 app.setPath('userData', path.join(profile, 'profile'));
 const deadline = setTimeout(() => app.exit(1), 40000);
@@ -29,6 +34,18 @@ const httpProxy = http.createServer((request, response) => {
   response.setHeader('Content-Type', 'text/html');
   response.end('<p>via http proxy</p>');
 });
+// Refuses every tunnel, so the browser's own downloads need no network here, and one that works went around the proxy.
+let tunnels = [];
+httpProxy.on('connect', (request, socket) => {
+  tunnels.push(request.url);
+  socket.on('error', () => {});
+  socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+});
+async function assertProxied(name, hosts, download) {
+  tunnels = [];
+  await download();
+  for (const host of hosts) assert.ok(tunnels.includes(`${host}:443`), `${name}: ${host} is reached through the proxy`);
+}
 
 // A SOCKS5 proxy that records the address it was asked for, then answers as the site itself.
 const socksTargets = [];
@@ -106,6 +123,7 @@ app
       { ...socks, enabled: false },
       { contents: () => webContents.getAllWebContents(), proxySwitch: new ProxySwitch(app.commandLine) },
     );
+    control.addSession(session.defaultSession);
     app.on('session-created', (created) => control.addSession(created));
     app.on('web-contents-created', (_event, contents) => control.addContents(contents));
     const before = session.fromPartition('proxy-before');
@@ -148,6 +166,32 @@ app
     assert.equal(await pageText(contents), 'via http proxy');
     assert.deepEqual(siteRequests(), [SITE]);
 
+    await eventually(
+      async () => (await session.defaultSession.resolveProxy(SITE)) === `PROXY 127.0.0.1:${httpPort}`,
+      "the session for the browser's own downloads follows",
+    );
+    await assertProxied('threat lists', ['hole.cert.pl', 'raw.githubusercontent.com'], async () => {
+      const threatLists = new lists.LocalThreatLists(
+        profile,
+        () => true,
+        () => {},
+        browserFetch,
+      );
+      await threatLists.update(true);
+      assert.equal(threatLists.view().failed, true);
+    });
+    await assertProxied('exchange rates', ['api.frankfurter.dev'], async () => {
+      const rates = new answers.ExchangeRates({ endpoint: answers.RATES_ENDPOINT, send: browserFetch });
+      rates.refresh(() => {});
+      await eventually(() => tunnels.length > 0, 'the exchange rates are asked for');
+    });
+    await assertProxied('ad blocker lists', ['raw.githubusercontent.com', 'filters.adtidy.org'], async () => {
+      const blocker = new adblock.AdBlocker([], path.join(profile, 'filters.bin'));
+      blocker.setEnabled(true);
+      await blocker.whenReady();
+      blocker.destroy();
+    });
+
     control.apply({ ...socks, scheme: 'http', port: deadPort });
     await eventually(
       async () => (await browsing.resolveProxy(SITE)) === `PROXY 127.0.0.1:${deadPort}`,
@@ -168,7 +212,7 @@ app
     assert.equal(contents.getWebRTCIPHandlingPolicy(), 'default');
     await contents.loadURL('data:text/html,<p>off</p>');
     assert.ok((await iceCandidates(contents)).length > 0, 'WebRTC finds addresses again once the proxy is off');
-    console.log('PASS: tabs use only the proxy, names are looked up by it, and WebRTC stays inside it');
+    console.log('PASS: tabs and downloads use only the proxy, names are looked up by it, and WebRTC stays inside it');
   })
   .catch((error) => {
     console.error(error);
