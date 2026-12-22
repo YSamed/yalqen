@@ -244,6 +244,9 @@ export class YalqenWindow {
         },
         spaceIds: () => this.spaces().map((space) => space.id),
         onChange: (persist) => this.onTabsChanged(persist),
+        onCleaning: (ids) => {
+          if (!this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.tabsCleaned, ids);
+        },
         onPageSwipe: (distance) => this.historySwipe.fromPage(distance),
         onNewTabSearch: (query, engine) => {
           if (query.trim() === '') this.openAddress();
@@ -545,6 +548,7 @@ export class YalqenWindow {
       liveFolders: this.webApp || this.isPrivate ? [] : this.app.liveFolders.view(),
       sidebarVisible: !this.webApp,
       media: !this.webApp && this.app.settings.get().sidebarWidgets.includes('media') ? this.tabs.mediaState() : null,
+      pet: !this.webApp && this.app.settings.get().sidebarWidgets.includes('pet'),
       sidebarFooterItems: this.app.settings.get().sidebarFooterItems,
       material: this.material(),
       frameTheme: this.app.settings.get().frameTheme,

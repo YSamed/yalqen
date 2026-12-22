@@ -88,6 +88,7 @@ export interface BrowserState {
   favorites: Favorite[];
   sidebarVisible: boolean;
   media: import('./sidebar-widgets').MediaInfo | null;
+  pet?: boolean;
   sidebarFooterItems: SidebarFooterItem[];
   material: WindowMaterial;
   frameTheme?: import('./frame-theme').FrameTheme;

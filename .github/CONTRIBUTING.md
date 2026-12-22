@@ -51,7 +51,7 @@ When reporting a Windows issue, include your Windows version and build, CPU arch
 
 1. Fork the repository and create a branch from `main`.
 2. Keep each pull request focused on a single change.
-3. Add or update tests in `apps/browser/test` for behavior changes.
+3. Add or update tests in `apps/browser/test` for behavior changes. Add a feature that users can see to the [What’s New card](../apps/browser/RELEASING.md#whats-new-card) of the next version.
 4. In `apps/browser`, run `npm run format`, then `npm run check:static` (lint, format and types) and your system's tests: `npm run test:macos`, `npm run test:windows` or `npm run test:linux`. On macOS, `npm run check` runs all of it at once.
 5. Open a pull request and fill in the template. Pull requests are squashed into one commit on `main`. It takes your commit's title when there is only one commit, and the pull request's title otherwise, so write both by the [commit message rules](#commit-messages). Type-specific templates are available for [bug fixes](PULL_REQUEST_TEMPLATE/bugfix.md), [features](PULL_REQUEST_TEMPLATE/feature.md) and [refactors](PULL_REQUEST_TEMPLATE/refactor.md); append `?template=feature.md` to the pull request URL to use one.
 

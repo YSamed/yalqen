@@ -8,3 +8,4 @@
 
 - [ ] `npm run check:static` and my system's tests (`npm run test:macos`, `test:windows` or `test:linux`) pass
 - [ ] Tests added or updated for behavior changes
+- [ ] A feature that users can see has its place on the What’s New card (`src/shared/whats-new.ts`)
