@@ -30,6 +30,15 @@ export default defineConfig(
     },
   },
   {
+    files: ['src/main/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Use browserFetch or net.fetch: Node’s fetch ignores the proxy setting.' },
+      ],
+    },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-empty': ['error', { allowEmptyCatch: true }],

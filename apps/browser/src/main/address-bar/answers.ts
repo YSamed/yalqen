@@ -1,5 +1,6 @@
 import { t, type Locale } from '../../shared/i18n.js';
 import type { AddressSuggestion } from '../../shared/types.js';
+import type { BrowserFetch } from '../app/browser-fetch.js';
 
 export const RATES_ENDPOINT = 'https://api.frankfurter.dev/v1/latest';
 const RATES_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -222,7 +223,7 @@ function rateTableOf(data: unknown): RateTable | null {
 interface ExchangeRatesOptions {
   endpoint: string | null;
   now?: () => number;
-  send?: typeof fetch;
+  send: BrowserFetch;
 }
 
 export class ExchangeRates {
@@ -251,7 +252,7 @@ export class ExchangeRates {
 
   private async load(endpoint: string, now: number): Promise<boolean> {
     try {
-      const response = await (this.options.send ?? fetch)(endpoint, {
+      const response = await this.options.send(endpoint, {
         credentials: 'omit',
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { ElectronBlocker, adsLists, fetchLists, fetchResources } from '@ghostery/adblocker-electron';
 import { parse } from 'tldts';
+import type { BrowserFetch } from '../app/browser-fetch.js';
 import { parseFilterLists, type FilterListsText } from './adblock-filters.js';
 
 const FILTER_LISTS = [
@@ -50,19 +51,22 @@ export function pageScriptlets(blocker: ElectronBlocker, url: string): string {
   return blocker instanceof ScopedScriptletBlocker ? blocker.scriptletsFor(url) : '';
 }
 
-export async function loadEngine(cacheFile: string): Promise<{ blocker: ElectronBlocker; stale: boolean }> {
+export async function loadEngine(
+  cacheFile: string,
+  fetcher: BrowserFetch,
+): Promise<{ blocker: ElectronBlocker; stale: boolean }> {
   try {
     const { mtimeMs } = await fs.stat(cacheFile);
     const blocker = ScopedScriptletBlocker.deserialize(await fs.readFile(cacheFile));
     const listsChanged = (await fs.readFile(listsFile(cacheFile), 'utf8').catch(() => '')) !== LISTS_SIGNATURE;
     return { blocker, stale: listsChanged || Date.now() - mtimeMs > CACHE_MAX_AGE_MS };
   } catch {
-    return { blocker: await fetchEngine(cacheFile), stale: false };
+    return { blocker: await fetchEngine(cacheFile, fetcher), stale: false };
   }
 }
 
-export async function fetchEngine(cacheFile: string): Promise<ElectronBlocker> {
-  const [lists, resources] = await Promise.all([fetchLists(fetch, FILTER_LISTS), fetchResources(fetch)]);
+export async function fetchEngine(cacheFile: string, fetcher: BrowserFetch): Promise<ElectronBlocker> {
+  const [lists, resources] = await Promise.all([fetchLists(fetcher, FILTER_LISTS), fetchResources(fetcher)]);
   const bytes = await parseInWorker({ lists: lists.join('\n'), resources });
   const blocker = ScopedScriptletBlocker.deserialize(bytes);
   const temp = `${cacheFile}.tmp`;
