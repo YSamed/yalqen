@@ -16,6 +16,7 @@ type WindowTabEvents = Pick<
   | 'onPagePress'
   | 'spaceIds'
   | 'onChange'
+  | 'onCleaning'
   | 'onPageSwipe'
   | 'onNewTabSearch'
   | 'onHtmlFullScreenChange'

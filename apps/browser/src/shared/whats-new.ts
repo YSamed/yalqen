@@ -1,6 +1,6 @@
 import type { MessageKey } from './i18n.js';
 
-export type WhatsNewArt = 'split' | 'subtitles' | 'translate' | 'proxy' | 'player' | 'update';
+export type WhatsNewArt = 'split' | 'subtitles' | 'translate' | 'proxy' | 'player' | 'pet' | 'update';
 
 interface WhatsNewItem {
   art: WhatsNewArt;
@@ -14,8 +14,15 @@ export interface WhatsNewRelease {
   items: WhatsNewItem[];
 }
 
-/** Newest first. A release without an entry shows no card. */
+/**
+ * Newest first. A feature that users can see adds its card in the same change, under the next patch version;
+ * see RELEASING.md. A release that lists features without a card fails whats-new.test.mjs.
+ */
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
+  {
+    version: '0.5.33',
+    items: [{ art: 'pet', title: 'whatsNew.petTitle', body: 'whatsNew.petBody' }],
+  },
   {
     version: '0.5.30',
     items: [

@@ -191,6 +191,11 @@ test('the sidebar media player is on by default and stays off once turned off', 
   assert.deepEqual(sanitizeSettings({ sidebarWidgets: ['clock', 'media', 'media', 3] }).sidebarWidgets, ['media']);
 });
 
+test('the sidebar pet is off by default and kept next to the media player once turned on', () => {
+  assert.equal(sanitizeSettings(null).sidebarWidgets.includes('pet'), false);
+  assert.deepEqual(sanitizeSettings({ sidebarWidgets: ['media', 'pet'] }).sidebarWidgets, ['media', 'pet']);
+});
+
 test('asking before quit is on by default and stays off once turned off', () => {
   assert.equal(sanitizeSettings(null).confirmQuit, true);
   assert.equal(sanitizeSettings({ confirmQuit: false }).confirmQuit, false);

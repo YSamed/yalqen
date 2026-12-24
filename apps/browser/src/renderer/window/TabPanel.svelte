@@ -24,6 +24,7 @@
   import NewTabButton from './NewTabButton.svelte';
   import OrganizeHint from './OrganizeHint.svelte';
   import MediaPlayer from './MediaPlayer.svelte';
+  import SidebarPet from '../pet/SidebarPet.svelte';
   import LiveFolders from './LiveFolders.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { createHoverPreviews } from './hover-previews';
@@ -55,6 +56,7 @@
     spaces,
     activeSpaceId,
     media,
+    pet = false,
     pageRect,
     onSplitDrop,
     agents = { waiting: 0, working: 0 },
@@ -81,6 +83,7 @@
     spaces: SpaceView[];
     activeSpaceId: string;
     media: MediaInfo | null;
+    pet?: boolean;
     pageRect?: () => DOMRect | undefined;
     onSplitDrop?: (side: SplitSide | null) => void;
     agents?: { waiting: number; working: number };
@@ -477,7 +480,11 @@
       <LiveFolders folders={liveFolders} bind:adding={addingLiveFolder} bind:kind={liveFolderKind} />
     {/if}
 
-    <div class="spacer"></div>
+    {#if pet}
+      <SidebarPet playing={tabs.some((tab) => tab.audible && !tab.muted)} downloading={downloads.active > 0} />
+    {:else}
+      <div class="spacer"></div>
+    {/if}
 
     {#if media}
       <MediaPlayer {media} />

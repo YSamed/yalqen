@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import whatsNew from '../../../dist/shared/whats-new.js';
 import log from '../../../dist/main/app/whats-new-log.js';
 import card from '../../../dist/main/window/whats-new-card.js';
@@ -56,6 +57,39 @@ test('the list is newest first and every system gets one to six features', () =>
     const count = itemsFor(WHATS_NEW[0], platform).length;
     assert.ok(count >= 1 && count <= 6);
   }
+});
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const CARDS_SINCE = '0.5.33';
+const isBefore = (version, other) => version.localeCompare(other, 'en', { numeric: true }) < 0;
+
+function hasFeatures(changelog, version) {
+  const notes = changelog.split(/^## /m).find((section) => section.startsWith(`[${version}]`)) ?? '';
+  return /^### Features$/m.test(notes);
+}
+
+test('features are found only in the notes of the asked version', () => {
+  const changelog = '# Changelog\n\n## [1.0.1](x)\n\n### Bug Fixes\n\n* a\n\n## [1.0.0](x)\n\n### Features\n\n* b\n';
+  assert.equal(hasFeatures(changelog, '1.0.0'), true);
+  assert.equal(hasFeatures(changelog, '1.0.1'), false);
+  assert.equal(hasFeatures(changelog, '1.0.2'), false);
+});
+
+// Release Please writes the version and the changelog in its pull request, so this stops a release there.
+test('a release with new features has a card', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+  if (isBefore(version, CARDS_SINCE) || !hasFeatures(changelog, version)) return;
+  assert.ok(
+    WHATS_NEW.some((release) => release.version === version),
+    `${version} has features in CHANGELOG.md but no entry in src/shared/whats-new.ts. See RELEASING.md.`,
+  );
+});
+
+test('a card waits for the next patch version at most, or it would never be shown', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const next = version.replace(/\d+$/, (patch) => Number(patch) + 1);
+  assert.equal(isBefore(next, WHATS_NEW[0].version), false, `${WHATS_NEW[0].version} is after ${next}`);
 });
 
 test('the card keeps to the bottom right corner and shrinks with the page', () => {

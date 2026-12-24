@@ -109,6 +109,7 @@
   const developer = $derived(fields.get('developer'));
   const profile = $derived(fields.get('profile'));
   const media = $derived(fields.get('media'));
+  const pet = $derived(fields.get('pet'));
   const favorites = $derived(fields.get('favorites'));
   const spaces = $derived(fields.get('spaces'));
   const activeSpaceId = $derived(fields.get('activeSpaceId'));
@@ -329,7 +330,12 @@
   // which stays open until the pointer leaves. The sidebar button instead hides the sidebar with no hover peek.
   function toggleSidebarByDoubleClick(event: MouseEvent): void {
     if (!sidebarVisible || tooNarrowForPanel || pageFullScreen || event.clientX >= shownWidth) return;
-    if ((event.target as Element | null)?.closest('.row, button, a, input, textarea, [contenteditable="true"]')) return;
+    if (
+      (event.target as Element | null)?.closest(
+        '.row, button, [role="button"], a, input, textarea, [contenteditable="true"]',
+      )
+    )
+      return;
     if (tucked) return;
     if (!collapsed) sidebarPeek.hold();
     window.yalqen.send({ type: 'toggle-panel', opensOnHover: true });
@@ -409,6 +415,7 @@
         {spaces}
         {activeSpaceId}
         {media}
+        {pet}
         tabOf={(id) => fields.tab(id)}
       />
     {/if}

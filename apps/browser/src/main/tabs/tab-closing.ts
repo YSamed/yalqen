@@ -76,7 +76,7 @@ export class TabClosing {
     >,
     private readonly options: Pick<
       TabManagerOptions,
-      'closed' | 'confirmUnresponsive' | 'onClosedChanged' | 'privateWindow'
+      'closed' | 'confirmUnresponsive' | 'onClosedChanged' | 'onCleaning' | 'privateWindow'
     >,
     private readonly host: CloseHost,
   ) {}
@@ -122,7 +122,12 @@ export class TabClosing {
 
   async cleanTabs(): Promise<boolean> {
     const targets = this.cleanableTabs();
-    return this.closeGroup(targets, undefined, () => sameTabs(this.cleanableTabs(), targets));
+    return this.closeGroup(
+      targets,
+      undefined,
+      () => sameTabs(this.cleanableTabs(), targets),
+      () => this.options.onCleaning?.(targets.map((tab) => tab.id)),
+    );
   }
 
   private bulkTargets(id: TabId, mode: BulkCloseMode): Tab[] {
@@ -146,7 +151,12 @@ export class TabClosing {
     });
   }
 
-  private async closeGroup(targets: Tab[], keepId: TabId | undefined, unchanged: () => boolean): Promise<boolean> {
+  private async closeGroup(
+    targets: Tab[],
+    keepId: TabId | undefined,
+    unchanged: () => boolean,
+    onApproved?: () => void,
+  ): Promise<boolean> {
     const { closing } = this.host;
     if ((keepId && closing.has(keepId)) || !targets.length || targets.some((tab) => closing.has(tab.id))) return false;
     const pagesUnchanged = this.watchClosingPages(targets);
@@ -156,6 +166,7 @@ export class TabClosing {
     try {
       for (const tab of targets) if (!(await this.host.confirmClose(tab, unresponsive))) return false;
       if (!unchanged() || !pagesUnchanged()) return false;
+      onApproved?.();
       if (targets.some((tab) => tab.id === this.manager.activeTabId)) {
         const retained = keepId ? this.host.find(keepId) : this.host.listOrder().find((tab) => !targets.includes(tab));
         if (retained) this.manager.activate(retained.id);

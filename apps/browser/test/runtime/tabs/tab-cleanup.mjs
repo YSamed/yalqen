@@ -3,6 +3,7 @@ import { finish, loadedView, openTabs, settle } from '../../helpers/interface-ha
 
 finish(
   (async () => {
+    const cleaned = [];
     const { manager, run, eventually, click, show } = await openTabs('tab-cleanup', {
       records: [
         ...['a', 's', 'm', 'b', 'c', 'd'].map((id) => ({ id })),
@@ -17,6 +18,7 @@ finish(
         const hidden = manager.createRecord({ id: 'r', url: 'https://r.example/', title: 'Private' }, true);
         manager.tabs.splice(-1, 0, hidden);
         manager.splits.push(['a', 's']);
+        manager.options.onCleaning = (ids) => cleaned.push(ids.filter((id) => manager.find(id)));
       },
       onAction: (action, manager) => {
         if (action.type === 'clean-tabs') void manager.cleanTabs();
@@ -33,12 +35,14 @@ finish(
     );
     assert.deepEqual(manager.options.closed.map(({ id }) => id).sort(), ['b', 'c', 'd']);
     assert.equal(manager.activeId, 'a');
+    assert.deepEqual(cleaned, [['b', 'c', 'd']], 'the window hears about a cleanup before its tabs close');
 
     await eventually(`document.querySelector('${cleanButton}').getAttribute('aria-label') === 'No tab to clean'`);
     assert.equal(await run(`document.querySelector('${cleanButton}').disabled`), false);
     await click(cleanButton);
     await settle(200);
     assert.equal(manager.tabs.length, 5);
+    assert.equal(cleaned.length, 1);
 
     manager.tabs.push(manager.createRecord({ id: 'e', url: 'https://e.example/', title: 'Tab e' }));
     show();

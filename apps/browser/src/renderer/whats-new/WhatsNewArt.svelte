@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { WhatsNewArt } from '../../shared/whats-new';
+  import { PET_COLORS, PET_SPRITES, type PetSprite } from '../pet/sprites';
 
   let { name }: { name: WhatsNewArt } = $props();
 
@@ -17,6 +18,16 @@
     <rect class="side" {width} {height} rx={radius} transform={plane(x, y + offset)} />
   {/each}
   <rect class="face" {width} {height} rx={radius} transform={plane(x, y)} />
+{/snippet}
+
+{#snippet pixels(sprite: PetSprite, dx = 0, dy = 0)}
+  {#each sprite.rows as row, y (y)}
+    {#each row as color, x (x)}
+      {#if color !== '.'}
+        <rect x={sprite.x + dx + x} y={sprite.y + dy + y} width="1" height="1" fill={PET_COLORS[color]} />
+      {/if}
+    {/each}
+  {/each}
 {/snippet}
 
 {#snippet titlebar(width = 206)}
@@ -135,6 +146,32 @@
           <circle class="caption" cx="86" cy="48" r="4.5" />
         </g>
       </g>
+    {:else if name === 'pet'}
+      <!-- Drawn from the front: the pixel art looks pasted on when the window under it is tilted. -->
+      <g transform="translate(86 26)">
+        <rect class="edge" width="172" height="230" rx="14" />
+        <rect class="face" width="172" height="230" rx="14" />
+        {#each [14, 26, 38] as cx (cx)}
+          <circle class="dot" {cx} cy="15" r="3.4" />
+        {/each}
+        <rect class="tint" x="10" y="30" width="152" height="24" rx="7" />
+        {#each [42, 68, 90] as cy (cy)}
+          <circle class="line" cx="25" {cy} r="4.5" />
+        {/each}
+        <path class="line soft" d="M40 42H112M40 68H96M40 90H120M10 172H162" />
+      </g>
+      <g class="float">
+        <g class="pixels" transform="translate(126 132) scale(3)">
+          {@render pixels(PET_SPRITES.farLeg)}
+          {@render pixels(PET_SPRITES.farLeg, 9)}
+          {@render pixels(PET_SPRITES.tail)}
+          {@render pixels(PET_SPRITES.headHappy)}
+          {@render pixels(PET_SPRITES.nearLeg)}
+          {@render pixels(PET_SPRITES.nearLeg, 16)}
+          {@render pixels(PET_SPRITES.shell)}
+          {@render pixels(PET_SPRITES.heart, 0, -2)}
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
@@ -188,6 +225,10 @@
 
   .drawing * {
     vector-effect: non-scaling-stroke;
+  }
+
+  .pixels {
+    shape-rendering: crispEdges;
   }
 
   .edge {
