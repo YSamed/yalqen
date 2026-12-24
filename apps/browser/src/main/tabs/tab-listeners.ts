@@ -27,7 +27,8 @@ import type { TabManager } from './tabs.js';
 export type Listen = WebContents['on'];
 
 const MAX_PINCH_ZOOM = 3;
-const NO_PAGE_DRAG_CSS = '* { -webkit-app-region: no-drag !important; }';
+// Not no-drag: that makes every element a region the page collects and sends to the main process on each layout.
+const NO_PAGE_DRAG_CSS = '* { -webkit-app-region: initial !important; }';
 // Samples at most this often while the page scrolls, plus once after it stops.
 const SCROLL_COLOR_INTERVAL_MS = 120;
 const SCROLL_COLOR_SETTLE_MS = 200;

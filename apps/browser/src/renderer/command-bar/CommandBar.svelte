@@ -251,6 +251,7 @@
       style:--area-width={area ? `${area.width}px` : null}
       style:--area-height={area ? `${area.height}px` : null}
     >
+      {#if aiMode}<span class="ring" aria-hidden="true"></span>{/if}
       <form class="search" role="search" onsubmit={submit}>
         {#if aiMode}<span class="ai-icon"><ChatgptLogo /></span>{:else}<Icon name="search" size={16} />{/if}
         <input
@@ -280,9 +281,10 @@
             onmousedown={(event) => event.preventDefault()}
             onclick={enterChatgpt}
           >
-            <span class="ai-icon"><ChatgptLogo size={14} /></span><span class="ai-label">ChatGPT</span><kbd>
-              {askShortcut}
-            </kbd>
+            <span class="ring" aria-hidden="true"></span>
+            <span class="ai-icon"><ChatgptLogo size={14} /></span>
+            <span class="ai-label">ChatGPT<span class="shine" aria-hidden="true"><span>ChatGPT</span></span></span>
+            <kbd>{askShortcut}</kbd>
           </button>{/if}
       </form>
       {#if suggestions.length > 0}
@@ -363,24 +365,40 @@
       0 18px 48px rgb(0 0 0 / 0.32);
   }
 
-  .panel.ai::before {
+  .ring {
     position: absolute;
     inset: 0;
-    padding: 1.5px;
+    padding: 1px;
     border-radius: inherit;
-    background: conic-gradient(
-      from var(--ai-angle),
-      transparent 0deg,
-      var(--ai-silver) 40deg,
-      transparent 90deg,
-      transparent 360deg
-    );
-    content: '';
+    background: light-dark(rgb(16 18 24 / 0.12), rgb(255 255 255 / 0.12));
+    container-type: size;
     mask:
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
     pointer-events: none;
-    animation: ai-spin 4s linear infinite;
+  }
+
+  /* A turning square, not a turning gradient angle: the compositor moves it, so an open bar repaints nothing. */
+  .ring::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100cqw + 100cqh);
+    aspect-ratio: 1;
+    background: conic-gradient(transparent 0deg, var(--ai-silver) 60deg, transparent 120deg);
+    content: '';
+    translate: -50% -50%;
+    animation: ai-spin 3s linear infinite;
+  }
+
+  .panel > .ring {
+    padding: 1.5px;
+    background: none;
+  }
+
+  .panel > .ring::before {
+    background: conic-gradient(transparent 0deg, var(--ai-silver) 40deg, transparent 90deg);
+    animation-duration: 4s;
   }
 
   .ai-icon {
@@ -390,13 +408,34 @@
   }
 
   .ai-label {
-    background: linear-gradient(90deg, var(--text-muted) 20%, light-dark(#111, #fff) 50%, var(--text-muted) 80%);
-    background-size: 200% 100%;
-    background-clip: text;
-    color: transparent;
+    position: relative;
+    overflow: hidden;
+    color: var(--text-muted);
     font-weight: var(--weight-semibold);
     white-space: nowrap;
-    animation: ai-shimmer 3s linear infinite;
+  }
+
+  /* The soft window slides over a bright copy of the label while the copy slides back, so the text stays in place. */
+  .shine {
+    --shift: calc(-200% / 3);
+
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 300%;
+    mask: linear-gradient(90deg, transparent 20%, #000 50%, transparent 80%) 0 0 / calc(200% / 3) 100%;
+  }
+
+  .shine > span {
+    --shift: 200%;
+
+    display: block;
+    width: calc(100% / 3);
+    color: light-dark(#111, #fff);
+  }
+
+  .shine,
+  .shine > span {
+    animation: ai-shine 3s linear infinite;
   }
 
   .engine.ai-chip {
@@ -429,28 +468,6 @@
     background: var(--menu-hover);
   }
 
-  .ask-pill::before {
-    position: absolute;
-    inset: 0;
-    padding: 1px;
-    border-radius: inherit;
-    background:
-      conic-gradient(
-        from var(--ai-angle),
-        transparent 0deg,
-        var(--ai-silver) 60deg,
-        transparent 120deg,
-        transparent 360deg
-      ),
-      light-dark(rgb(16 18 24 / 0.12), rgb(255 255 255 / 0.12));
-    content: '';
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-    pointer-events: none;
-    animation: ai-spin 3s linear infinite;
-  }
-
   .ask-pill kbd {
     padding: 0 4px;
     border: 0.5px solid var(--menu-line);
@@ -460,24 +477,15 @@
     font-size: var(--text-xs);
   }
 
-  @property --ai-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-  }
-
   @keyframes ai-spin {
     to {
-      --ai-angle: 360deg;
+      rotate: 1turn;
     }
   }
 
-  @keyframes ai-shimmer {
+  @keyframes ai-shine {
     from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: 0 0;
+      transform: translateX(var(--shift));
     }
   }
 
@@ -574,9 +582,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .panel,
-    .panel.ai::before,
-    .ask-pill::before,
-    .ai-label {
+    .ring::before,
+    .shine,
+    .shine > span {
       animation: none;
     }
   }

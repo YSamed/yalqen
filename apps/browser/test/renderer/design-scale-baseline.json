@@ -23,9 +23,9 @@
   },
   "command-bar/CommandBar.svelte": {
     "animation: menu-in 140ms var(--ease-out)": 1,
-    "animation: ai-spin 4s linear infinite": 1,
-    "animation: ai-shimmer 3s linear infinite": 1,
     "animation: ai-spin 3s linear infinite": 1,
+    "animation-duration: 4s": 1,
+    "animation: ai-shine 3s linear infinite": 1,
     "border-radius: 5px": 1
   },
   "command-bar/SidebarMenu.svelte": {

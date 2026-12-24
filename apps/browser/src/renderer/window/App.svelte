@@ -12,6 +12,7 @@
   import { onBrowserState } from '../chrome/browser-state';
   import { BrowserFields } from '../chrome/browser-fields.svelte';
   import { deviceSize, isNewTab } from './format';
+  import { moveSidebar } from './sidebar-motion';
   import { SidebarPeek } from './sidebar-peek.svelte';
   import DeviceControls from './DeviceControls.svelte';
   import BookmarksPanel from './BookmarksPanel.svelte';
@@ -177,12 +178,14 @@
   const pageRightInset = $derived(IS_WINDOWS ? (sideVisible ? CARD_PAGE_INSET : 0) : edgeInset);
   let shownWidth = $state(PANEL_WIDTH);
   let panelSlide = $state(0);
+  // The slide of the page view, sent one frame ahead of the interface's own.
+  let pageSlide = $state(0);
   // A hover peek resizes the page every frame so its right edge stays put while the sidebar slides in.
   let panelReflow = $state(false);
   let panelMode = '';
   let modeCollapsed = false;
   let animateModeChanges = false;
-  let panelAnimation = 0;
+  let stopPanelMotion = (): void => {};
   let contentCollapsed = $state(untrack(() => browser.panelCollapsed));
 
   let wcoVisible = $state(false);
@@ -240,35 +243,35 @@
     const byPeek = modeChanged && collapsed === modeCollapsed;
     panelMode = mode;
     modeCollapsed = collapsed;
-    cancelAnimationFrame(panelAnimation);
+    stopPanelMotion();
     const from = untrack(() => shownWidth);
     if (!modeChanged || !animateModeChanges || untrack(() => prefersReducedMotion.current) || from === target) {
       shownWidth = target;
-      panelSlide = 0;
+      panelSlide = pageSlide = 0;
       panelReflow = false;
       contentCollapsed = tucked;
       return;
     }
     const slides = untrack(() => device === null);
-    const duration = byPeek ? PEEK_ANIMATION_MS : TUCK_ANIMATION_MS;
-    const ease = byPeek
-      ? (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
-      : (t: number) => 1 - (1 - t) ** 3;
-    const start = performance.now();
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
-      shownWidth = Math.round(from + (target - from) * ease(progress));
-      panelSlide = slides ? shownWidth - target : 0;
-      if (progress < 1) panelAnimation = requestAnimationFrame(step);
-      else {
-        panelReflow = false;
-        contentCollapsed = tucked;
-      }
-    };
-    panelSlide = slides ? from - target : 0;
+    const slideAt = (width: number) => (slides ? width - target : 0);
+    panelSlide = pageSlide = slideAt(from);
     panelReflow = byPeek;
     if (!tucked) contentCollapsed = false;
-    panelAnimation = requestAnimationFrame(step);
+    stopPanelMotion = moveSidebar({
+      from,
+      to: target,
+      duration: byPeek ? PEEK_ANIMATION_MS : TUCK_ANIMATION_MS,
+      ease: byPeek ? (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2) : (t) => 1 - (1 - t) ** 3,
+      draw: (width) => {
+        shownWidth = width;
+        panelSlide = slideAt(width);
+      },
+      send: (width) => (pageSlide = slideAt(width)),
+      done: () => {
+        panelReflow = false;
+        contentCollapsed = tucked;
+      },
+    });
   });
   const spanToolbar = $derived(sidebarVisible);
   const pageLeft = $derived(panelWidth + panelSlide);
@@ -311,7 +314,7 @@
     if (!stateReceived) return;
     window.yalqen.setLayout({
       panelWidth,
-      panelSlide,
+      panelSlide: pageSlide,
       chromeHeight,
       pageInset: edgeInset,
       pageRightInset,
