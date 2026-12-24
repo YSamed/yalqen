@@ -721,7 +721,7 @@ Ana süreç boştayken 4 saniyelik CPU profili neredeyse tamamen boştu; boşta 
 | --- | --- |
 | Kanıt | Açılış profilinde ana süreç ~630 ms meşgul; bunun ~217 ms'i modül yükleme, ~87 ms'i derleme (`wrapSafe`). |
 | Ölçüm | 6 çift dönüşümlü açılış, `modules-loaded` medyanı ~220 ms → ~192 ms (-%13), `app-ready` ~271 ms → ~252 ms. 4 Aralık'ta hızlı bir Mac'te kazanç ~7 ms ölçülmüştü; yavaş disk ve işlemcide kazanç büyüyor. |
-| Değişiklik | `app/compile-cache.ts`, `main.ts`'in ilk importu: `module.enableCompileCache(<userData>/Compile Cache)`, 10 sn sonra `flushCompileCache`. Paylaşılan geçici klasör kullanılmadı: Linux'ta başka kullanıcının oluşturduğu `/tmp/node-compile-cache` önbelleği sessizce kapatıyordu. |
+| Değişiklik | `app/compile-cache.ts`, `main.ts`'in ilk importu: `module.enableCompileCache(<userData>/Compile Cache)`, 10 sn sonra `flushCompileCache` (bu zamanlı yazmayı OPT-45 kaldırdı). Paylaşılan geçici klasör kullanılmadı: Linux'ta başka kullanıcının oluşturduğu `/tmp/node-compile-cache` önbelleği sessizce kapatıyordu. |
 | Risk | Önbellek açılamazsa kendini kapatır. Paketlenmiş (asar) uygulamada ayrıca doğrulanmalı. |
 | Durum | Uygulandı |
 
@@ -1066,3 +1066,94 @@ Karşılaştırma araçları bilerek bozulmuş kodla sınandı ve 62 hatanın 51
 - **`tabs.ts` içindeki görünüm yaşam döngüsü**: beş test dosyası bu üyeleri doğrudan kullanır.
 - **`window.ts`, `App.svelte`, `TabPanel.svelte`**: aynı günlerde Bay Morfi çalışması bu dosyaları değiştiriyordu.
 - **`tools.ts`, `password-handlers.ts`, `menu.ts`**: uzun ama düz listelerdir; bölmek yalnız parametre taşır.
+
+## 15. Ana ekranın akıcılığı (2026-12-24)
+
+Kullanıcı ana ekranın ve genel işlerin daha akıcı ve daha hızlı olmasını istedi. Gerçek uygulama görünmeyen bir pencerede çalıştırıldı ve kareleri Chromium izlemesiyle ölçüldü: kenar çubuğunu açıp kapatma, kenardan gösterme, sekme geçişi, yeni sekme, komut çubuğu, yazma, kaydırma, boyutlandırma ve boşta bekleme. Dört sorun bulundu ve düzeltildi. İki sorunu daha (OPT-46, OPT-47) CI'da düşen bir test gösterdi. Arayüzün görünümü değişmedi.
+
+#### OPT-42: Kenar çubuğu ile sayfa aynı karede hareket eder
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Arayüzü ve sayfayı ekrana iki ayrı çizici taşır. Arayüz, sayfanın konumunu karenin başında gönderiyordu. Bu konumun o karede mi yoksa sonrakinde mi çizileceği şansa bağlıydı ve bir kez kayan sayfa hareketin sonuna kadar bir kare ayrı kalıyordu. Kenar çubuğu ile sayfa arasında 44-51 piksellik bir boşluk görünüyordu. |
+| Değişiklik | `renderer/window/sidebar-motion.ts`: sayfaya sonraki karedeki konumu, karenin %40'ında gönderilir. Arayüz sonraki karede aynı konumu çizer. İlk kare geç kalırsa hareket ikinci kareyle başlar. |
+| Neden %40 | %35-%70 arasındaki her nokta 32 geçişin hepsinde boşluksuz çalıştı. %80'de 8 geçişin 3'ünde boşluk oldu, çünkü macOS zamanlayıcıları 1,4-4,5 ms geç çalışır. %40, 120 Hz ekranda da bu gecikmeye yer bırakır. |
+| Bedel | Bir harekette arayüzün işi 31 → 38 ms (25 kare, kare başına en çok 3,5 ms). Düşen kare iki sürümde de 0. |
+| Sınır | Apple M4 ve 60 Hz ekranda ölçüldü. 120 Hz yalnız birim testinde denendi. Windows ve Linux ölçülmedi. |
+| Durum | Uygulandı |
+
+| Arayüze eklenen yük (kare başına) | Eş kareler | En büyük boşluk |
+| --- | --- | --- |
+| Yok, açma ve kapama | %54 → %100 | 51 → 0 px |
+| 10 ms | %76 → %92 | 51 → 51 px |
+| 22 ms | %56 → %79 | 115 → 32 px |
+
+Kenardan gösterme ve gizleme de 20 hareketin 20'sinde 0 piksel farkla ilerledi.
+
+#### OPT-43: Sayfanın öğeleri sürükleme alanı olarak toplanmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Sayfaların pencereyi sürükleyen alan açmasını engelleyen kural `* { app-region: no-drag }` idi. Chromium bu değeri taşıyan her öğeyi bir alan sayar, her yerleşimde hepsini toplar ve listeyi ana sürece gönderir. |
+| Değişiklik | Kural `initial` değerini kullanır. Sayfanın kendi sürükleme alanı yine kapanır ve liste boş kalır. |
+| Ölçüm, 4.906 öğe | Yerleşim başına ana süreç 1,17 → 0,07 ms, gönderilen veri 264 KB → 0, sayfanın işi 4,73 → 4,17 ms. |
+| Ölçüm, 20.306 öğe | Yerleşim başına ana süreç 2,68 → 0,06 ms, gönderilen veri 1.092 KB → 0, sayfanın işi 9,04 → 7,38 ms. |
+| Risk | `test/runtime/tabs/page-drag-regions.mjs` sayfanın `!important` ile bile alan açamadığını denetler. Kullanıcı gerçek fareyle de denedi (2026-12-24): ChatGPT'nin üst düğmeleri, pencereyi araç çubuğundan sürükleme ve araç çubuğuna çift tıklama sorunsuz çalıştı. |
+| Durum | Uygulandı |
+
+#### OPT-44: ChatGPT ışığı ekranı her karede yeniden boyamaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Komut çubuğundaki ve yeni sekmedeki dönen ışık, renk geçişinin açısını değiştiriyordu. Tarayıcı bu yüzden saniyede 60 kez yeniden boyuyordu, kullanıcı hiçbir şey yapmasa bile. |
+| Değişiklik | Işık artık dönen bir karedir ve metindeki parıltı kayan bir maskedir. İkisini de çizici hareket ettirir. Klasör düzenleme ışığı aynı yöntemi zaten kullanıyordu. |
+| Yazma | Komut çubuğunda bir tuşun ana iş parçacığı süresi 10,9 → 4,7 ms. |
+| Görünüm | 70 ekran görüntüsü karşılaştırıldı. Fark yalnız harf kenarlarında ve ışığın ince geçişinde. Bir ekranda en çok 44 piksel, 255 seviyenin 24'ünden fazla değişti. |
+| Durum | Uygulandı |
+
+| Ekran (milyon işlemci komutu/sn) | Sayfa süreci | GPU süreci | Toplam |
+| --- | --- | --- | --- |
+| Komut çubuğu | 97 → 25 | 165 → 162 | -%29 |
+| Komut çubuğu, ChatGPT modu | 85 → 20 | 273 → 109 | -%64 |
+| Yeni sekme, metin varken | 95 → 19 | 161 → 107 | -%50 |
+| Yeni sekme, ChatGPT modu | 85 → 19 | 281 → 103 | -%67 |
+
+#### OPT-45: Derleme önbelleği uygulama çalışırken yazılmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | OPT-02 önbelleği açılıştan 10 sn sonra diske yazıyordu. Her güncellemeden sonraki ilk açılışta bu yazma ana süreci 57-85 ms durduruyordu ve o anda süren hareket takılıyordu. Sonraki açılışlarda 0,2 ms sürüyordu. |
+| Değişiklik | Zamanlı yazma kalktı. Node önbelleği uygulama kapanırken kendisi yazar. Gerçek uygulama normal kapatıldığında 502 dosya diskteydi ve sonraki açılış onları kullandı: `app-ready` 159 → 149 ms (3 çift, ortanca). |
+| Bedel | Uygulama güncellemeden sonra hiç normal kapanmazsa sonraki açılış kodu yeniden derler (OPT-02 bu kazancı ~28 ms ölçmüştü). |
+| Durum | Uygulandı |
+
+#### OPT-46: Sekme geçişinin animasyonu artık atlanmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Sekme değişince sayfaya iki ayrı haber gider: "görünür oldun" ve "geçişi oynat". İkincisi önce ulaşırsa sayfa animasyonu atlıyordu. Arka planda yüklenen bir sekmenin ilk gösterilişinde bu her zaman oluyordu; sayfa geçişten 13 ms sonra görünür oluyordu. |
+| CI | `tabs/tab-transition.mjs` son 40 koşuda Linux arm64'te 36 işin 5'inde, x64'te 34 işin 1'inde ilk denemede `Tab animation did not start` iletisiyle düştü. Test artık art arda 20 geçişin hepsinde animasyon ister. |
+| Değişiklik | `preload/tab-transition.ts`: haber erken gelirse sayfa bekler ve 140 ms içinde görünür olunca animasyonu oynatır. |
+| Ölçüm | 60 geçişte animasyon 59 → 60. |
+| Durum | Uygulandı |
+
+#### OPT-47: Renk örneği arka plandaki sayfayı uyandırmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Araç çubuğunun rengi için sayfanın üst kenarı, sekme geçişinden 300 ve 1.500 ms sonra `capturePage` ile okunur. Sekme bu sırada arka plana geçtiyse Chromium sayfaya "görünür oldun" der. macOS'ta bu yaklaşık 20 ms sürdü. |
+| CI | OPT-46 düzeltmesinden sonra `tabs/tab-transition.mjs` Linux'ta `Tab view visibility never settled` iletisiyle düştü: arka plandaki sayfa 5 saniye görünür kaldı. Nedenin bu çağrı olduğu zamanlamadan çıkarıldı, Linux'ta ayrıca ölçülmedi. |
+| Değişiklik | `main/tabs/page-color-sampler.ts`: `capturePage` çağrısı `stayHidden: true` ile yapılır. Görüntü yine gelir. |
+| Test | `tab-transition.mjs` arka plandaki bir sayfadan renk örneği alır ve sayfanın görünürlüğünün değişmediğini denetler. Eski kodla macOS'ta da düşer. |
+| Durum | Uygulandı |
+
+#### Denenip bırakılanlar
+
+- **Hareketin saatini ilk kareyle başlatmak.** Eş kareler %34-%55 arasında kaldı. Sorun saatte değil, konumun karenin başında gönderilmesindeydi.
+- **Kapalı komut çubuğunu pencereyle birlikte boyutlandırmamak.** Uygulamanın gerçek ayarlarıyla bu iş 0,5 ms sürer ve hiç kare çizmez.
+- **"Yeni sekme 1 saniyede çiziliyor."** Ölçüm yanılgısıydı: başka bir pencerenin örttüğü pencereyi Chromium saniyede bir çizer. Görünen pencerede sayfanın ilk karesi 76-87 ms, arayüzün ilk karesi 55-60 ms sürer.
+- **Teknoloji değişikliği.** Electron 45, Svelte 5, Vite 8, ESLint 10 ve TypeScript 6 günceldir. TypeScript 7 için `typescript-eslint` desteği hâlâ beklenir (bölüm 14).
+
+#### Yeniden ölçmek için
+
+`--remote-debugging-port=0` ile açılan uygulamada CDP `Tracing` kullanın; `contentTracing` bu Electron sürümünde JSON yazmaz. `PipelineReporter` olayları her karenin ekrana çıktığı anı verir. İzlemede çok sayıda `ThrottleUndrawnFrames` varsa pencere örtülüdür ve o koşu geçersizdir. İşlemci süresi yerine `proc_pid_rusage` komut sayısını karşılaştırın; süre, çekirdeğin hızına göre iki kat oynar.

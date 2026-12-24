@@ -30,7 +30,8 @@ export class PageColorSampler {
     if (tab.view !== view || contents.isDestroyed() || tab.url === NEW_TAB_URL) return undefined;
     const width = this.width();
     if (width <= 0) return undefined;
-    const image = await contents.capturePage({ x: 0, y: 0, width, height: 4 }).catch(() => null);
+    // Without stayHidden, a capture tells a page in the background that it is visible.
+    const image = await contents.capturePage({ x: 0, y: 0, width, height: 4 }, { stayHidden: true }).catch(() => null);
     if (!image || image.isEmpty() || tab.view !== view) return undefined;
     const size = image.getSize();
     const bitmap = image.toBitmap();

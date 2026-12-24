@@ -65,10 +65,10 @@ app
         `['home', 'forced'].map((id) => getComputedStyle(document.getElementById(id)).getPropertyValue('-webkit-app-region')).concat(getComputedStyle(document.querySelector('header')).getPropertyValue('-webkit-app-region'))`,
       );
     await eventually(
-      async () => !contents.isLoading() && (await regions()).every((region) => region === 'no-drag'),
+      async () => !contents.isLoading() && (await regions()).every((region) => region === 'none'),
       'page drag regions turned off',
     );
-    assert.deepEqual(await regions(), ['no-drag', 'no-drag', 'no-drag']);
+    assert.deepEqual(await regions(), ['none', 'none', 'none']);
 
     console.log('PASS: page styles cannot turn tab content into a window drag area, even with !important');
   })
