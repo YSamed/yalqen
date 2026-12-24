@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.33](https://github.com/YSamed/yalqen/compare/v0.5.32...v0.5.33) (2026-12-24)
+
+
+### Features
+
+* add bay morfi, a pixel tortoise that lives in the sidebar ([#760](https://github.com/YSamed/yalqen/issues/760)) ([d1936ac](https://github.com/YSamed/yalqen/commit/d1936ac157e82b033761749298e129409c8cc697))
+
+
+### Bug Fixes
+
+* fade a tab in even when the switch arrives before the page is visible ([#762](https://github.com/YSamed/yalqen/issues/762)) ([71352cb](https://github.com/YSamed/yalqen/commit/71352cb0b83c7a0f7142052daa54d29fffc5a6ad))
+* keep background pages hidden while the toolbar samples their color ([#762](https://github.com/YSamed/yalqen/issues/762)) ([71352cb](https://github.com/YSamed/yalqen/commit/71352cb0b83c7a0f7142052daa54d29fffc5a6ad))
+
+
+### Performance
+
+* keep the sidebar and page in step while the sidebar slides ([#762](https://github.com/YSamed/yalqen/issues/762)) ([71352cb](https://github.com/YSamed/yalqen/commit/71352cb0b83c7a0f7142052daa54d29fffc5a6ad))
+* speed up page layout by collecting no drag regions from web pages ([#762](https://github.com/YSamed/yalqen/issues/762)) ([71352cb](https://github.com/YSamed/yalqen/commit/71352cb0b83c7a0f7142052daa54d29fffc5a6ad))
+* stop idle repaints in the command bar and new tab ([#762](https://github.com/YSamed/yalqen/issues/762)) ([71352cb](https://github.com/YSamed/yalqen/commit/71352cb0b83c7a0f7142052daa54d29fffc5a6ad))
+
 ## [0.5.32](https://github.com/YSamed/yalqen/compare/v0.5.31...v0.5.32) (2026-12-22)
 
 
