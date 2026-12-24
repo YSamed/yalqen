@@ -86,6 +86,12 @@ finish(
     ui.window.webContents.send(IpcChannel.tabsCleaned, ['t1', 't2', 't3', 't4']);
     ui.push(state(1));
     await ui.eventually(`document.querySelectorAll('.stage .leaf:not([hidden])').length === 3`, 'three leaves');
+    // CI draws a hidden window about once a second and the pet moves 0.1 s per frame at most, so it eats on a fast clock.
+    await ui.run(`{
+      let time = performance.now();
+      window.requestAnimationFrame = (draw) => setTimeout(() => draw((time += 100)));
+      undefined;
+    }`);
     await ui.eventually(
       `document.querySelectorAll('.stage .leaf:not([hidden])').length === 0`,
       'the leaves to be eaten',
