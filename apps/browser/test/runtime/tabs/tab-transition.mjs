@@ -61,7 +61,10 @@ app
     const waitHidden = async (hidden) => {
       const until = Date.now() + 5000;
       while ((await contents.executeJavaScript('document.hidden')) !== hidden) {
-        if (Date.now() > until) throw new Error(`Tab view visibility never settled (expected hidden=${hidden})`);
+        if (Date.now() > until) {
+          const changes = await contents.executeJavaScript('JSON.stringify(changes.slice(-6))');
+          throw new Error(`Tab view visibility never settled (expected hidden=${hidden}): ${changes}`);
+        }
         await delay(25);
       }
     };
@@ -93,6 +96,15 @@ app
       await waitHidden(true);
     }
     contents.debugger.off('message', countFade);
+    stage = 'the colour sample of a background page';
+    await contents.executeJavaScript('changes.length = 0');
+    await Promise.race([manager.colors.readPageColor(b, b.view), delay(1000)]);
+    await delay(100);
+    assert.equal(
+      await contents.executeJavaScript('changes.length'),
+      0,
+      'a colour sample must not wake a background page',
+    );
     let paused;
     let resolveStarted;
     const started = new Promise((resolve) => {

@@ -1069,7 +1069,7 @@ Karşılaştırma araçları bilerek bozulmuş kodla sınandı ve 62 hatanın 51
 
 ## 15. Ana ekranın akıcılığı (2026-12-24)
 
-Kullanıcı ana ekranın ve genel işlerin daha akıcı ve daha hızlı olmasını istedi. Gerçek uygulama görünmeyen bir pencerede çalıştırıldı ve kareleri Chromium izlemesiyle ölçüldü: kenar çubuğunu açıp kapatma, kenardan gösterme, sekme geçişi, yeni sekme, komut çubuğu, yazma, kaydırma, boyutlandırma ve boşta bekleme. Dört sorun bulundu ve düzeltildi. Beşincisini (OPT-46) CI'da düşen bir test gösterdi. Arayüzün görünümü değişmedi.
+Kullanıcı ana ekranın ve genel işlerin daha akıcı ve daha hızlı olmasını istedi. Gerçek uygulama görünmeyen bir pencerede çalıştırıldı ve kareleri Chromium izlemesiyle ölçüldü: kenar çubuğunu açıp kapatma, kenardan gösterme, sekme geçişi, yeni sekme, komut çubuğu, yazma, kaydırma, boyutlandırma ve boşta bekleme. Dört sorun bulundu ve düzeltildi. İki sorunu daha (OPT-46, OPT-47) CI'da düşen bir test gösterdi. Arayüzün görünümü değişmedi.
 
 #### OPT-42: Kenar çubuğu ile sayfa aynı karede hareket eder
 
@@ -1135,6 +1135,16 @@ Kenardan gösterme ve gizleme de 20 hareketin 20'sinde 0 piksel farkla ilerledi.
 | CI | `tabs/tab-transition.mjs` son 40 koşuda Linux arm64'te 36 işin 5'inde, x64'te 34 işin 1'inde ilk denemede `Tab animation did not start` iletisiyle düştü. Test artık art arda 20 geçişin hepsinde animasyon ister. |
 | Değişiklik | `preload/tab-transition.ts`: haber erken gelirse sayfa bekler ve 140 ms içinde görünür olunca animasyonu oynatır. |
 | Ölçüm | 60 geçişte animasyon 59 → 60. |
+| Durum | Uygulandı |
+
+#### OPT-47: Renk örneği arka plandaki sayfayı uyandırmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Araç çubuğunun rengi için sayfanın üst kenarı, sekme geçişinden 300 ve 1.500 ms sonra `capturePage` ile okunur. Sekme bu sırada arka plana geçtiyse Chromium sayfaya "görünür oldun" der. macOS'ta bu yaklaşık 20 ms sürdü. |
+| CI | OPT-46 düzeltmesinden sonra `tabs/tab-transition.mjs` Linux'ta `Tab view visibility never settled` iletisiyle düştü: arka plandaki sayfa 5 saniye görünür kaldı. Nedenin bu çağrı olduğu zamanlamadan çıkarıldı, Linux'ta ayrıca ölçülmedi. |
+| Değişiklik | `main/tabs/page-color-sampler.ts`: `capturePage` çağrısı `stayHidden: true` ile yapılır. Görüntü yine gelir. |
+| Test | `tab-transition.mjs` arka plandaki bir sayfadan renk örneği alır ve sayfanın görünürlüğünün değişmediğini denetler. Eski kodla macOS'ta da düşer. |
 | Durum | Uygulandı |
 
 #### Denenip bırakılanlar
