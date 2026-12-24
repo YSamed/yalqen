@@ -86,6 +86,28 @@ test('reduced motion, loading, background and stale requests do not animate', ()
   assert.equal(p.animations.length, 0);
 });
 
+test('a switch that reaches the page before it turns visible fades once it does, unless it was replaced or is late', () => {
+  const p = page();
+  const setHidden = (hidden) => {
+    p.document.hidden = hidden;
+    p.events.get('visibilitychange')();
+  };
+  p.document.hidden = true;
+  p.send();
+  assert.equal(p.animations.length, 0);
+  setHidden(false);
+  assert.equal(p.animations.length, 1);
+  setHidden(true);
+  assert.equal(p.animations[0].cancelled, true);
+  p.send();
+  p.send(null);
+  setHidden(false);
+  setHidden(true);
+  p.send(Date.now() - 1000);
+  setHidden(false);
+  assert.equal(p.animations.length, 1);
+});
+
 test('hiding the page and changing the motion preference cancel an in-flight effect', () => {
   const p = page();
   p.send();

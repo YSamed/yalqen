@@ -44,6 +44,7 @@ app
         `data:text/html,${encodeURIComponent(`
       <style>html { opacity: 0.7; background: #182532; } button { position: fixed; left: 40px; top: 40px; width: 120px; height: 50px; }</style>
       <button onclick="window.clicked=true">Tab ${id}</button>
+      <script>changes = []; document.onvisibilitychange = () => changes.push([Date.now(), document.hidden]);</script>
     `)}`,
       );
     }
@@ -64,34 +65,55 @@ app
         await delay(25);
       }
     };
-    manager.activate('b');
-    await waitHidden(false);
-    manager.activate('a');
-    await waitHidden(true);
-    await delay(100);
+    const isFade = (method, params) =>
+      method === 'Animation.animationStarted' && params.animation.name === 'yalqen-tab-transition';
+    const notStarted = async (switchedAt) => {
+      const state = await contents.executeJavaScript(
+        `JSON.stringify({ready:document.readyState,hidden:document.hidden,motion:matchMedia("(prefers-reduced-motion: reduce)").matches,
+          changes:changes.filter(([at]) => at >= ${switchedAt}).map(([at, hidden]) => [at - ${switchedAt}, hidden])})`,
+      );
+      return new Error(`Tab animation did not start: ${state}`);
+    };
+    // The switch and the news that the page is visible race each other, so one switch proves little. The first one
+    // is the hardest, because this page was never visible before.
+    let fades = 0;
+    const countFade = (_event, method, params) => {
+      if (isFade(method, params)) fades += 1;
+    };
+    contents.debugger.on('message', countFade);
+    stage = 'every switch to fade';
+    for (let turn = 1; turn <= 20; turn++) {
+      const switchedAt = Date.now();
+      manager.activate('b', true);
+      while (fades < turn) {
+        if (Date.now() - switchedAt > 5000) throw await notStarted(switchedAt);
+        await delay(10);
+      }
+      manager.activate('a');
+      await waitHidden(true);
+    }
+    contents.debugger.off('message', countFade);
     let paused;
     let resolveStarted;
     const started = new Promise((resolve) => {
       resolveStarted = resolve;
     });
     contents.debugger.on('message', (_event, method, params) => {
-      if (method !== 'Animation.animationStarted' || params.animation.name !== 'yalqen-tab-transition') return;
+      if (!isFade(method, params)) return;
       paused = contents.debugger.sendCommand('Animation.setPaused', {
         animations: [params.animation.id],
         paused: true,
       });
       resolveStarted(params.animation.id);
     });
+    const switchedAt = Date.now();
     manager.activate('b', true);
     assert.equal(manager.activeTabId, 'b');
     stage = 'tab animation to start';
     const animationId = await Promise.race([
       started,
       delay(5000).then(async () => {
-        const state = await contents.executeJavaScript(
-          'JSON.stringify({ready:document.readyState,hidden:document.hidden,motion:matchMedia("(prefers-reduced-motion: reduce)").matches})',
-        );
-        throw new Error(`Tab animation did not start: ${state}`);
+        throw await notStarted(switchedAt);
       }),
     ]);
     await paused;
@@ -128,7 +150,7 @@ app
       0,
     );
     console.log(
-      'PASS: real tab switch fades for 140ms, accepts clicks during motion, preserves fixed layout and site opacity, cancels on fast switches and respects reduced motion',
+      'PASS: every real tab switch fades for 140ms, also the first one to a page, accepts clicks during motion, preserves fixed layout and site opacity, cancels on fast switches and respects reduced motion',
     );
   })
   .catch((error) => {

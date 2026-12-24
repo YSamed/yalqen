@@ -1069,7 +1069,7 @@ Karşılaştırma araçları bilerek bozulmuş kodla sınandı ve 62 hatanın 51
 
 ## 15. Ana ekranın akıcılığı (2026-12-24)
 
-Kullanıcı ana ekranın ve genel işlerin daha akıcı ve daha hızlı olmasını istedi. Gerçek uygulama görünmeyen bir pencerede çalıştırıldı ve kareleri Chromium izlemesiyle ölçüldü: kenar çubuğunu açıp kapatma, kenardan gösterme, sekme geçişi, yeni sekme, komut çubuğu, yazma, kaydırma, boyutlandırma ve boşta bekleme. Dört sorun bulundu ve düzeltildi. Arayüzün görünümü değişmedi.
+Kullanıcı ana ekranın ve genel işlerin daha akıcı ve daha hızlı olmasını istedi. Gerçek uygulama görünmeyen bir pencerede çalıştırıldı ve kareleri Chromium izlemesiyle ölçüldü: kenar çubuğunu açıp kapatma, kenardan gösterme, sekme geçişi, yeni sekme, komut çubuğu, yazma, kaydırma, boyutlandırma ve boşta bekleme. Dört sorun bulundu ve düzeltildi. Beşincisini (OPT-46) CI'da düşen bir test gösterdi. Arayüzün görünümü değişmedi.
 
 #### OPT-42: Kenar çubuğu ile sayfa aynı karede hareket eder
 
@@ -1125,6 +1125,16 @@ Kenardan gösterme ve gizleme de 20 hareketin 20'sinde 0 piksel farkla ilerledi.
 | Kanıt | OPT-02 önbelleği açılıştan 10 sn sonra diske yazıyordu. Her güncellemeden sonraki ilk açılışta bu yazma ana süreci 57-85 ms durduruyordu ve o anda süren hareket takılıyordu. Sonraki açılışlarda 0,2 ms sürüyordu. |
 | Değişiklik | Zamanlı yazma kalktı. Node önbelleği uygulama kapanırken kendisi yazar. Gerçek uygulama normal kapatıldığında 502 dosya diskteydi ve sonraki açılış onları kullandı: `app-ready` 159 → 149 ms (3 çift, ortanca). |
 | Bedel | Uygulama güncellemeden sonra hiç normal kapanmazsa sonraki açılış kodu yeniden derler (OPT-02 bu kazancı ~28 ms ölçmüştü). |
+| Durum | Uygulandı |
+
+#### OPT-46: Sekme geçişinin animasyonu artık atlanmaz
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Sekme değişince sayfaya iki ayrı haber gider: "görünür oldun" ve "geçişi oynat". İkincisi önce ulaşırsa sayfa animasyonu atlıyordu. Arka planda yüklenen bir sekmenin ilk gösterilişinde bu her zaman oluyordu; sayfa geçişten 13 ms sonra görünür oluyordu. |
+| CI | `tabs/tab-transition.mjs` son 40 koşuda Linux arm64'te 36 işin 5'inde, x64'te 34 işin 1'inde ilk denemede `Tab animation did not start` iletisiyle düştü. Test artık art arda 20 geçişin hepsinde animasyon ister. |
+| Değişiklik | `preload/tab-transition.ts`: haber erken gelirse sayfa bekler ve 140 ms içinde görünür olunca animasyonu oynatır. |
+| Ölçüm | 60 geçişte animasyon 59 → 60. |
 | Durum | Uygulandı |
 
 #### Denenip bırakılanlar
