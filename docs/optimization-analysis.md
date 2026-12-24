@@ -1001,3 +1001,68 @@ Eski ve yeni derleme 63 ekran durumunda, açık ve koyu temada, üzerine gelme, 
 - **İç sayfaların ortak CSS'i** (`public/*.html`): sayfalar tek dosya olarak sunulur; birleştirme sunum yolunu değiştirir.
 - **`tab-drag.svelte.ts`**: davranışı yalnız gerçek fareyle doğrulanabilir.
 - **`await` sonrası `destroyed` denetimleri ve disk, IPC, eklenti ve sayfa verisi doğrulamaları**: linter gereksiz sayar, ama yarış ve bozuk veriye karşı gereklidir.
+
+## 14. Bugünün araçlarıyla yeniden bakış (2026-12-24)
+
+Soru: Proje bugün baştan yazılsaydı ne farklı olurdu? Büyük fikirler önce ölçüldü. Taban: `origin/main` @ `425f6913` (v0.5.32).
+
+Sonuç: çalışma hızında ölçülebilir bir kazanç kalmamış. Kazanç kodun yapısında ve geliştirme komutlarının süresinde.
+
+#### Uzun dosyalar modüllere ayrıldı
+
+| Dosya | Önce (satır) | Sonra | Ayrılan işler |
+| --- | --- | --- | --- |
+| `main.ts` | 1.512 | 884 | `main/app/` altında 16 modül: depolar, ayar değişiklikleri, pencere kaydı, çıkış, izinler, form doldurma |
+| `extensions/extension-bridge.ts` | 1.214 | 474 | API ailesi başına bir modül, ayrıca alıcılar, izinler ve olaylar |
+| `extensions/extension-library.ts` | 616 | 75 | Geçmiş, yer imleri ve indirmeler |
+| `extensions/extensions.ts` | 676 | 437 | Güncelleme ve eklenti menüsü |
+| `agent-bridge/agent-chat.ts` | 696 | 551 | İstemciyi yükleme ve oturum seçenekleri |
+| `pages/local-pages.ts` | 576 | 197 | Belge türleri, açılan dosyaların kaydı, erişim kuralları |
+| `tabs/tabs.ts` | 1.693 | 1.652 | Sekme modları |
+| `preload/autofill.ts` | 429 | 201 | Alan okuma, seçici ve alandaki düğme |
+| `renderer/agent/ChatComposer.svelte` | 818 | 492 | Sohbet ayarları, eklenen bağlam, bekleyen mesajlar |
+| `renderer/agent/AgentChat.svelte` | 666 | 469 | Tek mesaj ve karşılama ekranı |
+| `renderer/settings/Sites.svelte` | 614 | 244 | Site satırı, macOS izinleri, liste hesabı |
+
+53 yeni modülün en uzunu 285 satırdır. Modüller arasında döngüsel bağımlılık yoktur. 42 yeni ana süreç dosyası açılışı yavaşlatmaz: pencerenin görünmesi 360 → 361 ms, ana süreç belleği 212 → 212 MB (9 koşu, ortanca).
+
+#### OPT-41: Derleme ve denetimler aynı anda çalışır
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `npm run build`, `typecheck` ve `check:static` birbirinden bağımsız adımları sırayla çalıştırıyordu. ESLint ve Prettier her koşuda değişmeyen dosyaları da yeniden okuyordu. |
+| Değişiklik | `scripts/run-parallel.mjs` adımları aynı anda çalıştırır, her adımın çıktısını tek parça yazar ve biri başarısızsa hata verir. Üç yerel modül de aynı anda derlenir. ESLint ve Prettier sonuçlarını `node_modules/.cache` altında saklar. |
+| Ölçüm | İki koşu, 10 çekirdekli makine. `build`: 6,6-7,2 → 3,5-3,8 sn. `typecheck`: 6,0 → 3,3-3,6 sn. `check:static`: 17,6 → 9,6-10,0 sn, önbellek doluyken 3,8-4,5 sn. Derleme çıktısı eskisiyle aynı. |
+| Bedel | Prettier önbelleği eklenti sürümünü izlemez. `prettier-plugin-svelte` güncellenince `node_modules/.cache/prettier` klasörünü silin; `npm ci` bunu kendisi yapar. |
+| Durum | Uygulandı |
+
+#### Denenip bırakılanlar
+
+- **Ana süreci tek dosyada paketlemek (OPT-02'nin ikinci fikri).** Paket 11,1 → 6,8 MB ve bellek 213 → 206 MB oldu. Açılış hızlanmadı: pencere iki sürümde de 360 ms'de göründü. Paketleme ayrıca testlerin denediği dosyalarla dağıtılan dosyayı ayırır.
+- **Geri ve ileri önbelleği (BFCache).** Electron onu gömülü uygulamalar için kapatır (`BackForwardCacheDisabledForDelegate`). Komut satırı bayrağı bunu değiştirmez.
+- **Yanıt başlığı dinleyicisini yalnız belgelere daraltmak.** 300 istekte ana süreç işi 154 → 140 ms. Electron'un süzgeci `other` türünü kabul etmez; hizmet çalışanlarının istekleri bu türdedir ve denetimsiz kalırdı.
+- **TypeScript 7.** Ana süreç derlemesi 2,8 → 0,3 sn, JavaScript çıktısı aynı. `typescript-eslint` henüz 6.1 ve üstünü desteklemediği için iki TypeScript sürümünü yan yana tutmak gerekir. Destek gelince tek sürüme geçmek yeterlidir.
+
+#### Davranışın değişmediğinin kanıtı
+
+| Karşılaştırma | Kapsam | Fark |
+| --- | --- | --- |
+| Eklenti köprüsü, eski ve yeni kod | 6 rastgele dizi × 12.000 işlem | 0 |
+| Yapay zekâ sohbeti, eski ve yeni kod | 23 rastgele dizi × 8.000 adım | 0 |
+| Yerel sayfalar, eski ve yeni kod | 10 rastgele dizi × 6.000 adım | 0 |
+| Bütün uygulama: IPC kanalları, oturumlar, menüler, ayarlar | 122 adım, 6'şar koşu | 0 |
+| Arayüz: stil, konum, metin ve piksel | 28 ekran, açık ve koyu tema | 0 |
+
+Bütün uygulama karşılaştırmasında rastgele kimlikler, saatler ve adres çubuğu önerilerinin sırası dışarıda tutuldu. Sınama üç sayfayı aynı anda açtığı için bu sıra iki sürümde de değişir: 24 koşuda eskisinde 7, yenisinde 5 kez.
+
+Eklenti köprüsünde bilerek bırakılan iki iç fark vardır. `nativeMessaging` izni artık sayfaya dinleyici eklenmeden önce denetlenir. `downloads.removeFile` ise dosya yolunu işlemin başında sabitler.
+
+Karşılaştırma araçları bilerek bozulmuş kodla sınandı ve 62 hatanın 51'ini buldu. Kalanlar birim testlerinin yakaladığı, başka bir kuralın zaten karşıladığı veya aynen taşınan satırlardır. `scripts/capture-ui.mjs` eksik sahte veri yüzünden pencereyi ve parola ekranını boş çekiyordu; düzeltildi.
+
+#### Bilerek bölünmeyenler
+
+- **`Toolbar.svelte`**: stilleri üst öğenin durumuna ve pencere sürükleme alanlarına bağlıdır.
+- **`CommandBar.svelte`**: tek bir giriş alanı ve imleç mantığıdır.
+- **`tabs.ts` içindeki görünüm yaşam döngüsü**: beş test dosyası bu üyeleri doğrudan kullanır.
+- **`window.ts`, `App.svelte`, `TabPanel.svelte`**: aynı günlerde Bay Morfi çalışması bu dosyaları değiştiriyordu.
+- **`tools.ts`, `password-handlers.ts`, `menu.ts`**: uzun ama düz listelerdir; bölmek yalnız parametre taşır.

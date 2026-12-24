@@ -7,11 +7,12 @@ import { app, BrowserWindow, protocol } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
 import sessions from '../../../dist/main/app/sessions.js';
 import localFiles from '../../../dist/main/privacy/local-files.js';
-import * as localPages from '../../../dist/main/pages/local-pages.js';
+import { localPageGate } from '../../../dist/main/pages/local-page-gate.js';
+import { LOCAL_SCHEME } from '../../../dist/main/pages/local-page-store.js';
 
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: localPages.LOCAL_SCHEME,
+    scheme: LOCAL_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
 ]);
@@ -108,7 +109,7 @@ app
       // local document redirect first and otherwise falls through to the threat guard.
       const threatBlocked = () => false;
       session.webRequest.onBeforeRequest((details, callback) =>
-        callback(localPages.localPageGate(details, true, threatBlocked(details))),
+        callback(localPageGate(details, true, threatBlocked(details))),
       );
       await window.loadURL(page);
       const run = (script) => window.webContents.executeJavaScript(script, true);

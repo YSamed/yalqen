@@ -1,15 +1,9 @@
 import { ipcRenderer } from 'electron';
 import { PageChannel, type SavedLoginsView, type SubmittedCredential } from '../shared/types.js';
 import { selectLogin } from '../shared/login-selection.js';
-import {
-  anchorOf,
-  createPickerButton,
-  pickerIsOpen,
-  placePickerButton,
-  setValue,
-  stylePickerButton,
-  withPicker,
-} from './autofill.js';
+import { setValue } from './autofill-fields.js';
+import { anchorOf, pickerIsOpen, withPicker } from './field-picker.js';
+import { createPickerButton, placePickerButton, stylePickerButton } from './picker-button.js';
 
 const USERNAME_TYPES = new Set(['text', 'email', 'tel']);
 const SUBMISSION_WATCH_MS = 10_000;

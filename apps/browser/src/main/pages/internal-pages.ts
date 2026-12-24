@@ -3,7 +3,7 @@ import path from 'node:path';
 import { protocol, type Session } from 'electron';
 import { getLocale, t, type MessageKey } from '../../shared/i18n.js';
 import { INTERNAL_SCHEME } from '../../shared/types.js';
-import { LOCAL_SCHEME } from './local-pages.js';
+import { LOCAL_SCHEME } from './local-page-store.js';
 import { serveArchive } from './archive-page.js';
 import type { SavedTab } from '../tabs/persistence.js';
 import { serveBookmarks } from './bookmarks-page.js';

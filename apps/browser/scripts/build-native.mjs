@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 if (process.platform !== 'darwin') process.exit(0);
 
@@ -14,17 +15,13 @@ if (!fs.existsSync(path.join(headers, 'node_api.h'))) {
 }
 
 fs.mkdirSync(path.join(project, 'dist/native'), { recursive: true });
-for (const name of ['fullscreen-titlebar', 'scroll-gesture', 'system-passkeys']) {
-  const source = path.join(project, `native/${name}.mm`);
-  const output = path.join(project, `dist/native/${name}.node`);
-  execFileSync(
-    'clang++',
-    [
-      ...['-std=c++17', '-fobjc-arc', '-O2', '-bundle', '-undefined', 'dynamic_lookup'],
-      ...['-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0'],
-      ...['-I', headers, '-framework', 'AppKit', '-framework', 'AuthenticationServices', '-framework', 'Security'],
-      ...['-o', output, source],
-    ],
-    { stdio: 'inherit' },
-  );
-}
+const compile = async (name) => {
+  const { stderr } = await promisify(execFile)('clang++', [
+    ...['-std=c++17', '-fobjc-arc', '-O2', '-bundle', '-undefined', 'dynamic_lookup'],
+    ...['-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0'],
+    ...['-I', headers, '-framework', 'AppKit', '-framework', 'AuthenticationServices', '-framework', 'Security'],
+    ...['-o', path.join(project, `dist/native/${name}.node`), path.join(project, `native/${name}.mm`)],
+  ]);
+  process.stderr.write(stderr);
+};
+await Promise.all(['fullscreen-titlebar', 'scroll-gesture', 'system-passkeys'].map(compile));

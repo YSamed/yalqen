@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type { ExtensionSiteAccess } from '../../shared/types.js';
 import { parseExtensionAccess } from '../../shared/extension-sites.js';
@@ -21,6 +22,18 @@ function record(value: unknown): Record<string, unknown> | null {
 
 function nonEmpty(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+export function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+export function readManifest(directory: string): Manifest | null {
+  return readJson(path.join(directory, 'manifest.json')) as Manifest | null;
 }
 
 export function sanitizeSavedExtensions(raw: unknown): SavedExtension[] {

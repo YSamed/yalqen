@@ -541,6 +541,14 @@ test('queues messages sent while Claude works and delivers them in order after e
   assert.equal(chat.state().status, 'ready');
 });
 
+test('refuses another message once five are waiting', async (t) => {
+  const { chat } = fixture(t);
+  await chat.send(null, 'First');
+  for (let index = 0; index < 5; index++) assert.equal(await chat.send(chat.state().id, `Waiting ${index}`), true);
+  assert.equal(await chat.send(chat.state().id, 'Too many'), false);
+  assert.equal(chat.snapshot().queue.length, 5);
+});
+
 test('always-allow keeps permission updates scoped to the session and syncs a mode change', async (t) => {
   const { chat, calls } = fixture(t);
   await chat.send(null, 'Edit');
@@ -794,6 +802,22 @@ test('lists past conversations and resumes or forks one', async (t) => {
   await chat.send(chat.state().id, 'Again');
   assert.equal(calls.queries[1].params.options.forkSession, undefined);
   assert.equal(calls.queries[1].params.options.resume, 'old-1');
+});
+
+test('forks a past conversation only for the first message after opening it', async (t) => {
+  const { chat, calls } = fixture(t, {
+    loadSessions: async () => ({ listSessions: async () => [], getSessionMessages: async () => [] }),
+  });
+  assert.equal(await chat.open('old-1', true), true);
+  await chat.send(chat.state().id, 'Continue');
+  calls.queries[0].close();
+  await tick();
+  assert.equal(chat.state().status, 'stopped');
+  await chat.send(chat.state().id, 'Again');
+  assert.deepEqual(
+    calls.queries.map((client) => client.params.options.forkSession),
+    [true, undefined],
+  );
 });
 
 test('deletes a past conversation and clears it when it is the open one', async (t) => {

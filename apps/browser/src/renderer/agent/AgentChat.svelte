@@ -8,15 +8,13 @@
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import Icon from '../ui/Icon.svelte';
-  import AgentMarkdown from './AgentMarkdown.svelte';
   import AgentRewind from './AgentRewind.svelte';
   import PermissionRequest from './PermissionRequest.svelte';
-  import AgentToolCard from './AgentToolCard.svelte';
   import ChatComposer from './ChatComposer.svelte';
+  import ChatMessage from './ChatMessage.svelte';
+  import ChatWelcome from './ChatWelcome.svelte';
   import { reuseChatSnapshot } from '../../shared/chat-snapshot';
   import { FILE_EDIT_TOOLS } from '../../shared/file-change';
-  import ElementChip from './ElementChip.svelte';
-  import ProviderMark from './ProviderMark.svelte';
   import VisualComparison from './VisualComparison.svelte';
   import BrowserChecks from './BrowserChecks.svelte';
   import type { VisualComparisonReview } from '../../shared/visual-comparison';
@@ -103,11 +101,6 @@
     const handled = [...snapshot.messages, ...snapshot.queue].some((message) => message.episode?.id === candidate.id);
     return handled ? null : candidate;
   });
-  const prompts = [
-    { title: t('agentChat.suggestionProject'), prompt: t('agentChat.promptProject'), icon: 'folder' as const },
-    { title: t('agentChat.suggestionErrors'), prompt: t('agentChat.promptErrors'), icon: 'warning' as const },
-    { title: t('agentChat.suggestionDesign'), prompt: t('agentChat.promptDesign'), icon: 'sparkle' as const },
-  ];
   const errors = {
     'claude-not-found': '',
     'invalid-directory': t('agentPanel.invalidDirectory'),
@@ -246,68 +239,25 @@
     onscroll={() => (follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64)}
   >
     {#if snapshot.messages.length === 0}
-      <div class="welcome">
-        <span class="welcome-mark"><ProviderMark provider={snapshot.state.provider} /></span>
-        <h2>{t('agentChat.welcome')}</h2>
-        <p class="intro">{t('agentChat.intro')}</p>
-        {#if !directory}
-          <Button variant="primary" icon="folder" onclick={onchoose}>{t('agentPanel.chooseProject')}</Button>
-          <p class="hint">{t('agentChat.noProjectHint')}</p>
-        {:else}
-          <div class="suggestions">
-            {#each prompts as prompt (prompt.title)}
-              <button class="suggestion" onclick={() => chatComposer?.suggest(prompt.prompt)}>
-                <Icon name={prompt.icon} size={14} /><span>{prompt.title}</span><Icon name="forward" size={12} />
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </div>
+      <ChatWelcome
+        provider={snapshot.state.provider}
+        hasProject={directory !== null}
+        {onchoose}
+        onsuggest={(prompt) => chatComposer?.suggest(prompt)}
+      />
     {:else}
       <div class="messages" role="log" aria-label={t('agentChat.conversation')} aria-live="off">
         {#each snapshot.messages as message (message.id)}
-          <article
-            class="message"
-            class:user={message.role === 'user'}
-            aria-label={message.role === 'user' ? t('agentChat.you') : agentName}
-          >
-            <div class="message-content">
-              {#each message.contexts as context (context.id)}
-                <div class="message-context" title={context.url}>
-                  <Icon name="globe" size={12} /><span>{context.title}</span>
-                </div>
-              {/each}
-              {#if message.workMode !== 'normal'}<div class="message-context work-mode">
-                  <Icon name="sparkle" size={12} /><span>{workModeLabels[message.workMode]}</span>
-                </div>{/if}
-              {#if message.episode}<div class="message-context episode-ref">
-                  <Icon name="warning" size={12} /><span>{message.episode.id}</span>
-                </div>{/if}
-              {#if message.elements.length}<div class="chips">
-                  {#each message.elements as element (element.id)}<ElementChip {element} />{/each}
-                </div>{/if}
-              {#if message.images.length}<div class="thumbnails">
-                  {#each message.images as image, index (index)}<img src={image} alt="" />{/each}
-                </div>{/if}
-              {#each message.parts as part, index (index)}
-                {#if part.type === 'text'}
-                  {#if message.role === 'user'}<p class="user-text">{part.text}</p>{:else}<AgentMarkdown
-                      text={part.text}
-                    />{/if}
-                {:else}
-                  <AgentToolCard {part} {directory} />
-                {/if}
-              {/each}
-              {#if message.role === 'user' && snapshot.state.id && editedAfter.includes(message.id)}
-                <AgentRewind
-                  sessionId={snapshot.state.id}
-                  messageId={message.id}
-                  reverted={message.reverted}
-                  disabled={snapshot.state.status !== 'ready'}
-                />
-              {/if}
-            </div>
-          </article>
+          <ChatMessage {message} {agentName} {directory} {workModeLabels}>
+            {#if message.role === 'user' && snapshot.state.id && editedAfter.includes(message.id)}
+              <AgentRewind
+                sessionId={snapshot.state.id}
+                messageId={message.id}
+                reverted={message.reverted}
+                disabled={snapshot.state.status !== 'ready'}
+              />
+            {/if}
+          </ChatMessage>
         {/each}
       </div>
     {/if}
@@ -439,121 +389,10 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
-  .welcome {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100%;
-    padding: 16px 0 32px;
-    text-align: center;
-  }
-  .welcome-mark {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    margin: 0 0 14px;
-  }
-  .hint {
-    max-width: 320px;
-    margin: 14px auto 0;
-    color: var(--text-muted);
-    font-size: var(--ai-small);
-    line-height: 1.5;
-    opacity: 0.8;
-  }
-  h2 {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-semibold);
-    line-height: 1.25;
-    letter-spacing: -0.1px;
-    text-wrap: balance;
-  }
-  .intro {
-    max-width: 320px;
-    margin: 6px auto 18px;
-    color: var(--text-muted);
-    font-size: var(--ai-text);
-    line-height: 1.55;
-  }
-  .suggestions {
-    display: grid;
-    gap: 6px;
-  }
-  .suggestion {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--ai-radius);
-    background: none;
-    color: var(--text);
-    font: inherit;
-    font-size: var(--ai-text);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background var(--transition),
-      border-color var(--transition);
-  }
-  .suggestion > :global(svg) {
-    flex: none;
-    color: var(--text-muted);
-  }
-  .suggestion > :global(svg:first-child) {
-    color: var(--accent);
-  }
-  .suggestion span {
-    flex: 1;
-    min-width: 0;
-  }
-  .suggestion:hover {
-    border-color: transparent;
-    background: var(--surface-hover);
-  }
   .messages {
     display: grid;
     gap: 20px;
     padding-top: 8px;
-  }
-  .message {
-    min-width: 0;
-  }
-  .message.user {
-    display: flex;
-    justify-content: flex-end;
-  }
-  .message.user .message-content {
-    max-width: 85%;
-    padding: 8px 12px;
-    border-radius: var(--radius-2xl);
-    background: var(--surface-hover);
-  }
-  .user-text {
-    margin: 0;
-    font-size: var(--ai-text);
-    line-height: 1.55;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-    user-select: text;
-  }
-  .message-context {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    color: var(--accent);
-    margin-bottom: 4px;
-    font-size: var(--ai-meta);
-  }
-  .message-context span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .working {
     display: flex;
@@ -621,44 +460,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .episode-ref {
-    color: var(--warn);
-  }
-  .work-mode {
-    color: var(--accent);
-  }
-  .thumbnails {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .thumbnails img {
-    display: block;
-    width: 56px;
-    height: 56px;
-    border-radius: var(--radius-md);
-    object-fit: cover;
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 8px;
-  }
-  .message-content > .chips {
-    margin: 0 0 6px;
-  }
-  button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
 
   @media (prefers-reduced-motion: reduce) {
-    .suggestion {
-      transition: none;
-    }
     .working-dot {
       animation: none;
     }

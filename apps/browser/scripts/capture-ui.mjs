@@ -115,6 +115,7 @@ async function capture() {
 
   const now = Date.UTC(2026, 9, 3, 12);
   const settingsView = {
+    privacyControllers: {},
     downloadDirectory: path.join(profile, 'Downloads'),
     values: (({ version: _version, ...rest }) => rest)(
       sanitizeSettings({
@@ -225,7 +226,8 @@ const state = {
 const api = {};
 ${extra}
 contextBridge.exposeInMainWorld('yalqen', {
-  getState: async () => state, onState: () => () => {}, onAddLiveFolder: () => () => {}, setLayout: () => {}, send: () => {},
+  getState: async () => state, onState: () => () => {}, onAddLiveFolder: () => () => {}, onTabsOrganized: () => () => {},
+  setLayout: () => {}, send: () => {},
   ...api,
 });`,
   };

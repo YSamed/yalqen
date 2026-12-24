@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
 import { t } from '../../shared/i18n.js';
-import type { ExtensionBridgeHost } from './extension-bridge.js';
+import type { ExtensionBridgeHost } from './extension-bridge-host.js';
 
 const GROUP_COLORS = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
 

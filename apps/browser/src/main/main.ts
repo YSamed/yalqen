@@ -8,11 +8,8 @@ import {
   app,
   dialog,
   ipcMain,
-  Menu,
-  nativeImage,
   nativeTheme,
   net,
-  powerMonitor,
   session,
   shell,
   webContents,
@@ -20,14 +17,7 @@ import {
   type WebContents,
 } from 'electron';
 import { ExtensionAccessController } from './extensions/extension-access-controller.js';
-import {
-  BOOKMARKS_URL,
-  HISTORY_URL,
-  NEW_TAB_URL,
-  type ClearDataRequest,
-  type ConfirmRequest,
-  type SettingsView,
-} from '../shared/types.js';
+import { BOOKMARKS_URL } from '../shared/types.js';
 import { AdBlocker } from './privacy/adblock.js';
 import { SiteProtections } from './privacy/site-protections.js';
 import { LocalThreatLists } from './privacy/threat-lists.js';
@@ -35,30 +25,31 @@ import { ThreatGuard } from './privacy/threat-guard.js';
 import { installAgentConnections } from './app/agent-setup.js';
 import { browserFetch } from './app/browser-fetch.js';
 import { benchPlanFromEnv, prepareBenchApp, runBench } from './bench/bench-driver.js';
-import { BookmarkStore, importMenu, runBookmarksCommand } from './library/bookmarks.js';
-import {
-  arcSidebarSources,
-  chromiumProfiles,
-  firefoxProfiles,
-  importableBrowsers,
-  importBookmarkFile,
-  importChromiumHistory,
-  importFirefoxHistory,
-  isFirefoxPlaces,
-} from './library/browser-import.js';
-import { importBookmarksWithDialog, importHistoryWithDialog } from './window/import-dialogs.js';
+import { importableBrowsers } from './library/browser-import.js';
 import { createWindowOverlays } from './app/window-overlays.js';
-import { WhatsNewLog } from './app/whats-new-log.js';
-import { WHATS_NEW, releaseToAnnounce } from '../shared/whats-new.js';
+import { createReleaseNotices } from './app/release-notices.js';
+import { createWindowRegistry } from './app/window-registry.js';
+import { createWindowLifecycle } from './app/window-lifecycle.js';
+import { createProfileAccess } from './app/profile-access.js';
+import { createPrivacyServices } from './app/privacy-services.js';
+import { createQuit, offerRestart } from './app/quit-setup.js';
+import { createFieldPicker, installFormFilling } from './app/form-filling.js';
+import { installSitePermissions } from './app/site-permissions.js';
+import { connectExtensionServices } from './app/extension-services.js';
+import { createDataClearing, createImportChoices, createLibraryActions } from './app/library-actions.js';
+import { createInternalPageServer } from './app/internal-page-data.js';
+import { createPageActions } from './app/page-actions.js';
+import { createSettingsUpdater } from './app/settings-updates.js';
+import { settingsViewOf } from './app/settings-view.js';
+import { runSpaceAction } from './app/space-actions.js';
+import { openStores, saveStores } from './app/stores.js';
 import { registerWindowIpc } from './window/window-ipc.js';
 import { registerAgentPanelIpc } from './window/agent-panel-ipc.js';
 import { setPageAccent } from './pages/responses.js';
 import { accentHex } from '../shared/accent.js';
 import { CertificateExceptions, handleCertificateErrors } from './privacy/certificates.js';
-import { clearSince } from './library/clear-data.js';
 import { DEFAULT_DEVICE_ID } from './devtools/devices.js';
 import { DownloadManager } from './library/download-manager.js';
-import { DownloadStore } from './library/downloads.js';
 import { ScreenshotWatcher } from './library/screenshot-watcher.js';
 import { createExtensionHost } from './app/extension-host.js';
 import { NetRequestRules } from './extensions/net-request.js';
@@ -67,11 +58,10 @@ import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
 import { serveInterface } from './pages/interface-pages.js';
-import { clearLocalPages, localPageGate, localPageVerdict, initializeLocalPages } from './pages/local-pages.js';
-import { loadInternalPages, registerInternalScheme, serveInternalPages } from './pages/internal-pages.js';
+import { localPageGate, localPageVerdict } from './pages/local-page-gate.js';
+import { initializeLocalPages } from './pages/local-page-store.js';
+import { registerInternalScheme } from './pages/internal-pages.js';
 import { createBrowserSync } from './app/browser-sync.js';
-import { HistoryStore } from './library/history.js';
-import { RepoPrompt } from './app/repo-prompt.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
 import { ProxyControl, ProxySwitch, webRtcPolicy } from './privacy/proxy.js';
 import { activeProxyServer } from '../shared/proxy.js';
@@ -83,65 +73,32 @@ import { removeWidevine, widevineReady } from './app/widevine.js';
 import { startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
 import { relayMemoryPressure } from './app/memory-pressure-relay.js';
-import { LAZY_SAVE_DELAY_MS, takeDamagedFiles } from './storage/json-file.js';
+import { takeDamagedFiles } from './storage/json-file.js';
 import { startCrashLog } from './app/crash-log.js';
 import { installAppMenu, type AppMenuHost } from './app/app-menu.js';
 import { getLocale, pickLocale, setLocale, t } from '../shared/i18n.js';
 import { quarantineFile } from './platform.js';
-import { installPasswordHandlers, safeStorageCipher } from './privacy/password-handlers.js';
-import { PasswordStore } from './privacy/passwords.js';
-import { AutofillStore } from './privacy/autofill.js';
-import { installAutofillHandlers } from './privacy/autofill-handlers.js';
-import {
-  PRIVACY_SERVICES,
-  levelOfControl,
-  privacyServiceValue,
-  type PrivacyOverrides,
-  type PrivacyService,
-} from '../shared/privacy-services.js';
-import { installOneTimeCodeHandlers } from './privacy/one-time-code-handlers.js';
-import { StorageOrigins, SiteStorageManager } from './privacy/site-storage.js';
+import { safeStorageCipher } from './privacy/password-handlers.js';
+import { SiteStorageManager } from './privacy/site-storage.js';
 import { installSiteStorageHandlers, observeStorageOrigins } from './privacy/site-storage-handlers.js';
-import { ReadingListStore, saveReadingPage } from './library/reading-list.js';
 import { installReadingListHandlers, notifyPages } from './library/reading-list-handlers.js';
 import { WorkspaceStore } from './library/workspaces.js';
-import { FavoriteStore } from './library/favorites.js';
-import { LiveFolderRefresher, LiveFolderStore } from './library/live-folders.js';
+import { LiveFolderRefresher } from './library/live-folders.js';
 import { installWorkspaceHandlers } from './library/workspace-handlers.js';
 import { READING_LIST_URL, ReadingListChannel } from '../shared/reading-list.js';
 import { DEFAULT_SPACE_ID, WorkspaceChannel, WORKSPACES_URL } from '../shared/workspaces.js';
-import { deleteSpacePrompt } from './window/space-menus.js';
-import { WebAppStore } from './library/web-apps.js';
-import { BoostStore, boostOrigin, darkApplies, migrateDarkOptOuts } from './library/boosts.js';
+import { darkApplies, migrateDarkOptOuts } from './library/boosts.js';
 import { installBoosts } from './library/boost-handlers.js';
-import { EaselStore } from './library/easels.js';
 import { installEasels } from './library/easel-handlers.js';
-import { captureClip, pickedSelector } from './tabs/tab-picker.js';
 import { WebAppController } from './app/web-app-controller.js';
-import { installDisplayMediaHandler } from './privacy/display-media.js';
-import { AppLinks, confirmAppLink, promptAppLink } from './privacy/app-links.js';
-import { SitePrompts } from './window/site-prompts.js';
-import { enablePasskeys, pickAccountWithDialog, watchAccountChoices } from './privacy/passkeys.js';
-import { installSystemPasskeys } from './privacy/system-passkeys.js';
-import { installPermissionHandlers } from './privacy/permission-handlers.js';
 import { PermissionStore } from './privacy/permissions.js';
-import { RequestRuleStore } from './devtools/request-rules.js';
-import { SessionStore, pinnedOnly, type SavedSession } from './tabs/persistence.js';
-import { ClosedTabStore } from './tabs/closed-tabs.js';
-import { SEARCH_ENGINES, buildSearchUrl, isValidSearchTemplate, resolveSearchEngine } from './address-bar/search.js';
+import { resolveSearchEngine } from './address-bar/search.js';
 import { SettingsStore } from './app/settings.js';
 import type { FolderSync } from './library/folder-sync.js';
 import { ProfileRegistry, profileArguments, initializeProfile } from './app/profiles.js';
 import { ProfileController } from './app/profile-controller.js';
-import {
-  broadcastExtensions,
-  broadcastPasswords,
-  broadcastAutofill,
-  broadcastSettings,
-  isSettingsFrame,
-  settingsSpace,
-} from './app/settings-page.js';
-import { partitionDataProfile, ProfileStores, type ProfileData } from './privacy/profile-stores.js';
+import { broadcastExtensions, broadcastSettings } from './app/settings-page.js';
+import { partitionDataProfile } from './privacy/profile-stores.js';
 import { registerSettingsIpc } from './app/settings-ipc.js';
 import {
   applyCookieBlocking,
@@ -152,17 +109,14 @@ import {
   openBrowsingSessions,
   openSpaceSession,
 } from './app/sessions.js';
-import { isDefaultBrowser, makeDefaultBrowser, refreshDefaultBrowser } from './app/default-browser.js';
-import { EMPTY_HISTORY_INDEX, suggest } from './address-bar/suggestions.js';
-import { ExchangeRates, RATES_ENDPOINT, answerFor, conversionOf } from './address-bar/answers.js';
+import { makeDefaultBrowser, refreshDefaultBrowser } from './app/default-browser.js';
+import { ExchangeRates, RATES_ENDPOINT } from './address-bar/answers.js';
 import { appIconPath, preloadPath, rendererPath } from './app/paths.js';
 import { Updater, loadAutoUpdater, updatedByPackageManager } from './app/updater.js';
-import { QuitController } from './app/quit.js';
-import { ChatPreferenceStore } from './agent-bridge/chat-preferences.js';
 import { YalqenWindow, type AppContext, type WindowOptions } from './window/window.js';
 import { SharedTabs } from './tabs/shared-tabs.js';
 import type { TabManager } from './tabs/tabs.js';
-import { openStartupWindows } from './app/startup-windows.js';
+import { openStartupWindows, reportDamagedFiles } from './app/startup-windows.js';
 import { SettingsWindow } from './window/settings-window.js';
 import { ZoomStore } from './tabs/zoom.js';
 
@@ -222,7 +176,7 @@ function startBrowser(): void {
   const proxy = new ProxyControl(settings.get().proxy, {
     contents: () => webContents.getAllWebContents(),
     proxySwitch,
-    onStatus: () => broadcastSettings(settingsView),
+    onStatus: () => broadcastView(),
   });
   proxy.addSession(app);
   proxy.addSession(session.defaultSession);
@@ -235,7 +189,7 @@ function startBrowser(): void {
   const threatLists = new LocalThreatLists(
     userData,
     () => settings.get().threatProtection,
-    () => broadcastSettings(settingsView),
+    () => broadcastView(),
     browserFetch,
   );
   const threatGuard = new ThreatGuard(threatLists);
@@ -248,16 +202,14 @@ function startBrowser(): void {
     () => settings.get(),
     (patch) => updateSettings(patch),
   );
-  const cookiesAllowed = (url: string, isPrivate: boolean) =>
-    siteProtections.isAllowed('blockThirdPartyCookies', url, isPrivate);
+  const blockCookies = (blocked: boolean) =>
+    applyCookieBlocking(sessions, blocked, (url, isPrivate) =>
+      siteProtections.isAllowed('blockThirdPartyCookies', url, isPrivate),
+    );
   const { interfaceLanguage } = settings.get();
   if (interfaceLanguage !== 'system') setLocale(interfaceLanguage);
-  const history = new HistoryStore(userData, () => settings.get().historyMonths);
-  const repoPrompt = new RepoPrompt(userData);
-  const chatPreferences = new ChatPreferenceStore(userData);
-  const downloads = new DownloadStore(userData);
-  const bookmarks = new BookmarkStore(userData);
-  const readingList = new ReadingListStore(userData);
+  const stores = openStores(userData, settings);
+  const { history, downloads, liveFolders, profileStores, closedTabStore, storageOrigins } = stores;
   const partitionSession = (partition: string) => sessions.spaces.get(partition) ?? session.fromPartition(partition);
   const workspaces = new WorkspaceStore(userData, (partition) => {
     forgetSessionData(partitionSession(partition));
@@ -268,85 +220,36 @@ function startBrowser(): void {
     downloads.removeProfile(profile);
   });
   const regularSessions = () => [daily, ...workspaces.storedPartitions().map(partitionSession)];
-  const favorites = new FavoriteStore(userData);
-  const liveFolders = new LiveFolderStore(userData);
-  const webAppStore = new WebAppStore(userData);
   const webApps = new WebAppController({
-    store: webAppStore,
+    store: stores.webAppStore,
     askMessage: (contents, options, look) => sitePrompts.askMessage(contents, options, look),
     open: (webApp) => {
       openWindow({ url: webApp.startUrl, webApp });
     },
   });
-  const store = new SessionStore(userData);
-  const defaultZoom = () => settings.get().defaultZoom;
-  const zoom = new ZoomStore(userData, defaultZoom);
-  const permissions = new PermissionStore(userData);
-  const passwords = new PasswordStore(userData, safeStorageCipher);
-  const autofill = new AutofillStore(userData, safeStorageCipher);
-  const requestRules = new RequestRuleStore(userData);
   const certificates = new CertificateExceptions();
   const httpsOnly = new HttpsOnly(() => settings.get().httpsOnly);
   app.configureHostResolver(hostResolverOptions(settings.get().secureDns));
   bench?.mark('stores-loaded');
-  const closedTabStore = new ClosedTabStore(userData);
-  const closedTabs = closedTabStore.tabs;
   let privatePermissions = new PermissionStore(null);
-  let privateZoom = new ZoomStore(null, defaultZoom);
-  const profileStores = new ProfileStores(
-    userData,
-    safeStorageCipher,
-    { passwords, autofill, permissions, history, bookmarks, readingList },
-    () => settings.get().historyMonths,
-  );
-  // undefined means the session or settings scope belongs to no known profile, so it gets no data at all.
-  const dataProfileOf = (contents: WebContents): string | null | undefined => {
-    const space = settingsSpace(contents);
-    if (space !== null)
-      return space === DEFAULT_SPACE_ID || workspaces.spaces().some(({ id }) => id === space)
-        ? workspaces.profile(space)
-        : undefined;
-    return sessionDataProfile(contents.session);
-  };
-  const sessionDataProfile = (browsing: Session): string | null | undefined => {
-    if (browsing === sessions.daily) return null;
-    const partition = [...sessions.spaces].find(([, candidate]) => candidate === browsing)?.[0];
-    return partition === undefined ? undefined : (partitionDataProfile(partition) ?? undefined);
-  };
-  const dataFor = (contents: WebContents) => {
-    const profile = dataProfileOf(contents);
-    return profile === undefined ? null : profileStores.get(profile);
-  };
-  // Private and developer sessions belong to no profile; they read the shared pool, as before profiles had their own.
-  const libraryFor = (browsing: Session | null): ProfileData =>
-    profileStores.get((browsing && sessionDataProfile(browsing)) ?? null) ?? profileStores.shared;
-  const libraryForSpace = (space: string): ProfileData =>
-    profileStores.get(workspaces.profile(space)) ?? profileStores.shared;
-  const knownLibraries = (): ProfileData[] => [
-    profileStores.shared,
-    ...workspaces.storedPartitions().flatMap((partition) => {
-      const profile = partitionDataProfile(partition);
-      return (profile && profileStores.get(profile)) || [];
-    }),
-  ];
-  const permissionsFor = (browsing: Session | null, isPrivate: boolean) => {
-    if (isPrivate) return privatePermissions;
-    const profile = browsing ? sessionDataProfile(browsing) : undefined;
-    return profile === undefined ? null : (profileStores.get(profile)?.permissions ?? null);
-  };
+  let privateZoom = new ZoomStore(null, () => settings.get().defaultZoom);
+  const profiles = createProfileAccess({
+    sessions,
+    workspaces,
+    profileStores,
+    privatePermissions: () => privatePermissions,
+  });
+  const { dataFor, libraryFor, libraryForSpace, permissionsFor } = profiles;
 
-  const windows: YalqenWindow[] = [];
+  const registry = createWindowRegistry();
+  const { windows, ownerOf, owned, windowOf, mainWindow, pushState, reloadPages } = registry;
   const sharedTabs = new SharedTabs<TabManager>(
     () => windows.filter((window) => !window.isPrivate && !window.webApp).map((window) => window.tabs),
     () => settings.get().sameTabsEveryWindow && !quit.isQuitting,
   );
   let folderSync: FolderSync | null = null;
-  const ownerOf = (contents: WebContents) => windows.find((window) => window.tabs.hasContents(contents));
-  const owned = (contents: WebContents) => ownerOf(contents) !== undefined;
-  const inRegularWindow = (contents: WebContents) =>
-    windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.hasContents(contents));
   const regularPage = (contents: WebContents) =>
-    isRegularSession(sessions, contents.session) && inRegularWindow(contents);
+    isRegularSession(sessions, contents.session) && registry.inRegularWindow(contents);
   const readingListChanged = () => {
     notifyPages(READING_LIST_URL, ReadingListChannel.changed);
     extensionBridge.readingListChanged();
@@ -357,43 +260,24 @@ function startBrowser(): void {
     writable: regularPage,
     changed: readingListChanged,
   });
-  const boostStore = new BoostStore(userData);
-  migrateDarkOptOuts(boostStore, settings);
+  migrateDarkOptOuts(stores.boostStore, settings);
   const boosts = installBoosts({
-    store: boostStore,
+    store: stores.boostStore,
     owned,
     writable: regularPage,
     styled: regularPage,
     darkSite: (url) => darkApplies(settings.get(), url),
   });
   const easels = installEasels({
-    store: new EaselStore(userData),
+    store: stores.easelStore,
     owned,
     writable: regularPage,
     defaultName: () => t('easels.defaultName'),
   });
-  const storageOrigins = new StorageOrigins(userData);
-  const runSpaceAction = async (action: unknown, id: unknown, value: unknown): Promise<string | null> => {
-    if (action === 'create') {
-      const names = new Set(workspaces.spaces().map(({ name }) => name));
-      let number = 1;
-      while (names.has(t('spaces.newName', { number }))) number++;
-      return workspaces.create(t('spaces.newName', { number }));
-    }
-    if (typeof id !== 'string') return null;
-    if (action === 'rename') return workspaces.rename(id, value) ? id : null;
-    if (action === 'share')
-      return (value === null || typeof value === 'string') && workspaces.setProfile(id, value) ? id : null;
-    if (action !== 'remove') return null;
-    const space = workspaces.spaces().find((entry) => entry.id === id);
-    if (!space) return null;
-    const { response } = await dialog.showMessageBox(deleteSpacePrompt(space.name));
-    return response === 1 && workspaces.remove(id) ? id : null;
-  };
   const workspacesChanged = () => {
     notifyPages(WORKSPACES_URL, WorkspaceChannel.changed);
     for (const window of windows) window.spacesChanged();
-    broadcastSettings(settingsView);
+    broadcastView();
     folderSync?.changed();
   };
   installWorkspaceHandlers({
@@ -419,19 +303,15 @@ function startBrowser(): void {
       window.focus();
     },
   });
+  const settingsParent = (contents: WebContents) =>
+    settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : undefined;
   const siteStorage = new SiteStorageManager(daily, storageOrigins, () => history.origins());
-  observeStorageOrigins(daily, storageOrigins, inRegularWindow);
+  observeStorageOrigins(daily, storageOrigins, registry.inRegularWindow);
   installSiteStorageHandlers({
     manager: siteStorage,
-    parentOf: (contents) =>
-      settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : ownerOf(contents)?.window,
+    parentOf: (contents) => (settingsWindow.owns(contents) ? settingsParent(contents) : ownerOf(contents)?.window),
   });
-  let current: YalqenWindow | null = null;
   let started = false;
-  const eachWindow = (run: (window: YalqenWindow) => void) => {
-    for (const window of [...windows]) run(window);
-  };
-  const pushState = () => eachWindow((window) => window.pushState());
   const liveFolderRefresher = new LiveFolderRefresher({
     store: liveFolders,
     fetch: (url, init) => net.fetch(url, init),
@@ -442,12 +322,18 @@ function startBrowser(): void {
     selectedProfile.profile.id,
     selectedProfile.profile.name,
     () => {
-      eachWindow((window) => window.updateProfileName());
-      broadcastSettings(settingsView);
+      registry.each((window) => window.updateProfileName());
+      broadcastView();
       pushState();
     },
   );
   persistentProfiles.start();
+  const privacyServices = createPrivacyServices({
+    daily,
+    settings,
+    updateSettings: (patch) => updateSettings(patch),
+    webRtcPolicy: () => webRtcPolicy(settings.get().proxy),
+  });
   const extensions = new ExtensionManager(
     userData,
     daily,
@@ -458,26 +344,20 @@ function startBrowser(): void {
     {
       automatic: () => settings.get().autoUpdateExtensions,
       removed: (id) => {
-        forgetPrivacyOverrides(id);
+        privacyServices.forget(id);
         netRequest.forget(id);
         installEvents.forget(id);
         extensionBridge.forgetUserScripts(id);
       },
     },
   );
-  const mainWindow = () =>
-    focusedFirst().find((window) => !window.isPrivate && !window.isDeveloper && window.webApp === null) ?? null;
   const { extensionPopup, extensionBridge, watchExtensionWindow } = createExtensionHost({
     daily,
     windows,
     mainWindow,
-    focusedFirst: () => focusedFirst(),
+    focusedFirst: registry.focusedFirst,
     openWindow: (options) => openWindow(options),
   });
-  const reloadPages = (prefix: string) => eachWindow((window) => window.tabs.reloadPages(prefix));
-  const windowOf = (contents: WebContents) => ownerOf(contents) ?? current;
-  const settingsParent = (contents: WebContents) =>
-    settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : undefined;
   const extensionAccess = new ExtensionAccessController({
     extensions,
     askMessage: (contents, options, look) => sitePrompts.askMessage(contents, options, look),
@@ -490,264 +370,53 @@ function startBrowser(): void {
             !contents.isDestroyed() &&
             contents.session === daily &&
             /^https?:/.test(contents.getURL()) &&
-            inRegularWindow(contents),
+            registry.inRegularWindow(contents),
         ),
     approveReload: (contents) => ownerOf(contents)?.tabs.approveExtensionReload(contents) ?? Promise.resolve(null),
   });
-  const windowsToSave = () =>
-    windows
-      .filter((window) => !window.isPrivate)
-      .map((window) => ({ ...window.tabs.toSavedWindow(), ...(window.webApp && { webAppId: window.webApp.id }) }));
-  const sessionSnapshot = (): SavedSession => {
-    const saved = windowsToSave();
-    return {
-      version: 2,
-      windows:
-        settings.get().startupBehavior === 'restore'
-          ? saved
-          : saved.map(pinnedOnly).filter((window) => window.tabs.length > 0),
-    };
-  };
-  let systemShutdown = false;
-  if (process.platform === 'darwin') {
-    powerMonitor.on('shutdown', () => {
-      systemShutdown = true;
-    });
-  }
-  const bringToFront = (window: YalqenWindow): void => {
-    app.focus({ steal: true });
-    if (window.window.isMinimized()) window.window.restore();
-    window.focus();
-  };
-  const confirmQuit = async (): Promise<boolean> => {
-    const window = current ?? windows.at(-1);
-    // Only macOS has a Quit command; elsewhere a quit request comes from a signal.
-    if (process.platform !== 'darwin' || systemShutdown || bench || !window || !settings.get().confirmQuit) return true;
-    bringToFront(window);
-    const answer = await confirmDialog.ask(
-      window.window,
-      {
-        icon: 'close',
-        image: nativeImage.createFromPath(appIcon).resize({ width: 128 }).toDataURL(),
-        title: t('quit.title'),
-        message: t('quit.message'),
-        items: [],
-        confirmLabel: t('quit.confirm'),
-        cancelLabel: t('quit.cancel'),
-        alwaysLabel: t('quit.always'),
-        danger: true,
-      },
-      window.tabs.activeContents() ?? undefined,
-    );
-    if (answer === 'always') updateSettings({ confirmQuit: false });
-    return answer !== false;
-  };
-  // Nobody can answer during a system shutdown or a bench run, so the quit goes ahead.
-  const confirmWhileQuitting = (request: ConfirmRequest): Promise<boolean> => {
-    if (systemShutdown || bench) return Promise.resolve(true);
-    const window = current ?? windows.at(-1);
-    if (window) bringToFront(window);
-    return confirmDialog.confirm(window?.window, request, window?.tabs.activeContents() ?? undefined);
-  };
-  const quit = new QuitController({
-    windows,
-    confirmQuit,
-    confirmUnresponsive: (title) =>
-      confirmWhileQuitting({
-        icon: 'close',
-        title: t('quit.unresponsiveTitle'),
-        message: t('quit.unresponsiveMessage'),
-        items: [title],
-        confirmLabel: t('quit.anyway'),
-        cancelLabel: t('quit.cancel'),
-        danger: true,
-      }),
-    confirmRetry: () =>
-      confirmWhileQuitting({
-        icon: 'close',
-        title: t('quit.changedTitle'),
-        message: t('quit.changedMessage'),
-        items: [],
-        confirmLabel: t('quit.retry'),
-        cancelLabel: t('quit.cancel'),
-      }),
-    beforeClose: async () => {
-      if (!settings.get().clearOnExit) return;
-      storageOrigins.clear();
-      clearLocalPages();
-      await Promise.allSettled(
-        regularSessions().flatMap((browsing) => [browsing.clearStorageData(), browsing.clearCache()]),
-      );
-    },
-    saveSession: (resume) =>
-      store.saveNow(resume ? { version: 2, windows: windowsToSave(), resume: true } : sessionSnapshot()),
-    quit: () => app.quit(),
+  const { quit, sessionSnapshot } = createQuit({
+    registry,
+    settings,
+    store: stores.sessionStore,
+    storageOrigins,
+    icon: appIcon,
+    unattended: bench !== null,
+    confirmDialog: () => confirmDialog,
+    regularSessions,
+    updateSettings: (patch) => updateSettings(patch),
   });
 
   applyPageLanguage(sessions, getLocale());
-  applyCookieBlocking(sessions, settings.get().blockThirdPartyCookies, cookiesAllowed);
-  const sitePrompts = new SitePrompts({
-    preload: preloadPath('prompt-preload'),
-    page: rendererPath('prompt.html'),
-    windowFor: (contents) => {
-      const owner = ownerOf(contents);
-      if (!owner || owner.window.isDestroyed()) return null;
-      return {
-        window: owner.window,
-        active: owner.tabs.activeContents() === contents && owner.window.isVisible(),
-        pageArea: owner.pageBounds,
-        favicon: owner.tabs.snapshotFor()?.faviconUrl ?? null,
-        tint: owner.menuTint(),
-      };
-    },
-    changed: (contents) => ownerOf(contents)?.pushState(),
-    openSettings: () => settingsWindow.open('sites'),
+  blockCookies(settings.get().blockThirdPartyCookies);
+  const chooseField = createFieldPicker(() => autofillPicker, windowOf);
+  const { sitePrompts, appLinks, addSpaceSession } = installSitePermissions({
+    sessions,
+    registry,
+    settings,
+    settingsWindow,
+    permissionsFor,
+    chooseField,
   });
-  const appLinks = new AppLinks({
-    storeFor: permissionsFor,
-    confirm: promptAppLink(
-      sitePrompts,
-      confirmAppLink((contents) => windowOf(contents)?.window),
-    ),
-  });
-  // Touch ID passkeys are turned on once at startup, when the setting is on and the release is signed for them.
-  enablePasskeys(settings.get().touchIdPasskeys);
-  const pickAccount = pickAccountWithDialog((contents) => windowOf(contents)?.window, sitePrompts.askMessage);
-  // With the browser passkey entitlement, pages get the macOS passkey sheet (iCloud Keychain, password managers, phones,
-  // security keys), and passkey autofill in the same card as saved passwords.
-  const routeSystemPasskeys = installSystemPasskeys({
-    windowFor: (contents) => windowOf(contents)?.window,
-    chooseAccount: (contents, anchor, title, items) => {
-      const window = windowOf(contents)?.window;
-      return window
-        ? autofillPicker.choose({ window, contents, anchor: pickerAnchor(contents, anchor), title, items })
-        : Promise.resolve(null);
-    },
-  });
-  for (const browsing of eachSession(sessions)) {
-    watchAccountChoices(browsing, pickAccount);
-    routeSystemPasskeys?.(browsing);
-  }
-  const addPermissionHandlers = installPermissionHandlers({
-    sessions: [
-      [daily, false],
-      [privateBrowsing, true],
-      [developer, true],
-    ],
-    storeFor: permissionsFor,
-    parentOf: (contents) => windowOf(contents)?.window,
-    blockedRequests: () => settings.get().blockedPermissionRequests,
-    appLinks,
-    prompt: (contents, request) => sitePrompts.ask(contents, request),
-  });
-  const addDisplayMediaHandler = installDisplayMediaHandler({
-    sessions: [daily, privateBrowsing, developer],
-    parentOf: (contents) => windowOf(contents)?.window,
-  });
-  const pickerAnchor = (contents: Electron.WebContents, anchor: Electron.Rectangle | null): Electron.Rectangle => {
-    const page = windowOf(contents)?.pageBounds;
-    const zoom = contents.getZoomFactor();
-    // shortcut: assumes the page fills its area unscaled; device emulation can misplace the card until it reports its offset.
-    return page && anchor
-      ? {
-          x: page.x + anchor.x * zoom,
-          y: page.y + anchor.y * zoom,
-          width: anchor.width * zoom,
-          height: anchor.height * zoom,
-        }
-      : { x: 0, y: 0, width: 0, height: 0 };
-  };
-  const extensionLoaded = (id: string) => !!daily.extensions.getExtension(id);
-  const privacyEnabled = (service: PrivacyService) => privacyServiceValue(settings.get(), service, extensionLoaded);
-  const forgetPrivacyOverrides = (id: string) => {
-    const overrides = settings.get().privacyOverrides;
-    const kept = Object.fromEntries(Object.entries(overrides).filter(([, override]) => override.extensionId !== id));
-    if (Object.keys(kept).length < Object.keys(overrides).length) updateSettings({ privacyOverrides: kept });
-  };
-  installPasswordHandlers({
+  installFormFilling({
+    registry,
+    choose: chooseField,
+    dataFor,
+    privacyEnabled: privacyServices.enabled,
+    certificates,
+    settingsWindow,
     askMessage: sitePrompts.askMessage,
-    storeFor: (contents) => dataFor(contents)?.passwords ?? null,
-    savesPasswords: (contents) =>
-      privacyEnabled('passwordSavingEnabled') &&
-      isRegularSession(sessions, contents.session) &&
-      !certificates.hasException(contents.mainFrame.url) &&
-      owned(contents),
-    parentOf: (contents) => settingsParent(contents) ?? windowOf(contents)?.window,
-    isSettingsFrame,
-    chooseAccount: (parent, choices, anchor, contents, filter) =>
-      autofillPicker.choose({
-        window: parent,
-        contents,
-        anchor: pickerAnchor(contents, anchor),
-        focus: anchor?.focus,
-        title: t('loginPicker.title', { host: new URL(contents.mainFrame.url).host }),
-        items: choices.map(({ id, username }) => ({
-          id,
-          title: username || t('passwordsPanel.noUsername'),
-          muted: !username,
-        })),
-        filter,
-        manageLabel: t('loginPicker.manage'),
-        manage: () => settingsWindow.open('passwords'),
-      }),
-    onChange: () => broadcastPasswords((contents) => dataFor(contents)?.passwords.view() ?? null),
-  });
-  const mayFill = (contents: WebContents) =>
-    isRegularSession(sessions, contents.session) &&
-    !certificates.hasException(contents.getURL()) &&
-    windows.some((window) => !window.isPrivate && !window.isDeveloper && window.tabs.activeContents() === contents);
-  installAutofillHandlers({
-    storeFor: (contents) => dataFor(contents)?.autofill ?? null,
-    allowed: mayFill,
-    enabled: (kind) => privacyEnabled(kind === 'card' ? 'autofillCreditCardEnabled' : 'autofillAddressEnabled'),
-    parentOf: (contents) => ownerOf(contents)?.window,
-    changed: () => broadcastAutofill((contents) => dataFor(contents)?.autofill.view() ?? null),
-    choose: (parent, origin, choices, anchor, contents) =>
-      autofillPicker.choose({
-        window: parent,
-        contents,
-        anchor: pickerAnchor(contents, anchor),
-        focus: anchor?.focus,
-        title: t('autofill.fillOnSite', { host: new URL(origin).host }),
-        items: choices.map(({ id, kind, label, detail }) => ({
-          id,
-          title: label,
-          detail,
-          icon: kind === 'card' ? 'card' : 'home',
-        })),
-        manageLabel: t('autofill.manage'),
-        manage: () => settingsWindow.open('autofill'),
-      }),
-  });
-  installOneTimeCodeHandlers({
-    allowed: mayFill,
-    mailTabs: () => webContents.getAllWebContents().filter(regularPage),
-    parentOf: (contents) => ownerOf(contents)?.window,
-    choose: (parent, origin, codes, anchor, contents) =>
-      autofillPicker.choose({
-        window: parent,
-        contents,
-        anchor: pickerAnchor(contents, anchor),
-        focus: anchor?.focus,
-        title: t('autofill.fillOnSite', { host: new URL(origin).host }),
-        items: codes.map(({ code, source, context }) => ({
-          id: code,
-          title: code,
-          detail: `${context} · ${source}`,
-          icon: 'key',
-        })),
-        emptyLabel: t('oneTimeCode.none'),
-      }),
+    isRegular: (browsing) => isRegularSession(sessions, browsing),
+    regularPage,
+    settingsParent,
   });
 
   const bookmarksChanged = () => {
     pushState();
     reloadPages(BOOKMARKS_URL);
   };
-
   const downloadManager = new DownloadManager({
     store: downloads,
-    profileOf: (browsing) => sessionDataProfile(browsing) ?? null,
+    profileOf: (browsing) => profiles.profileOfSession(browsing) ?? null,
     daily,
     privateBrowsing,
     developer,
@@ -776,55 +445,41 @@ function startBrowser(): void {
     downloadsChanged();
   });
   if (process.platform === 'darwin') screenshots.setEnabled(settings.get().screenshotsInDownloads);
-  extensionBridge.attachLibrary({ history, bookmarks, downloads, downloadManager, bookmarksChanged });
-  closedTabStore.onChange = () => extensionBridge.sessionsChanged();
-  extensionBridge.attachBrowserApis({
-    closedTabs: () => closedTabs,
-    reopenClosed: (id) => {
-      const window = mainWindow();
-      const before = closedTabs.length;
-      window?.tabs.reopenClosed(id ?? undefined);
-      return window && closedTabs.length < before ? window.tabs.activeContents() : null;
-    },
-    topSites: (limit) => history.topPages(limit),
-    readingList,
-    readingListChanged,
-    searchUrl: (text) => buildSearchUrl(searchEngine(), text),
-    clearLibrary: (since, kinds) => clearLibrary(since, kinds),
-    clearCache: () => daily.clearCache(),
-    clearStorage: async (storages, origins) =>
-      void (await Promise.all(
-        (origins ?? [undefined]).map((origin) =>
-          daily.clearStorageData({ storages: storages as Electron.ClearStorageDataOptions['storages'], origin }),
-        ),
-      )),
+  const { clearLibrary, clearData } = createDataClearing({
+    knownLibraries: profiles.knownLibraries,
+    closedTabStore,
+    store: stores.sessionStore,
+    downloads,
+    storageOrigins,
+    reloadPages,
+    downloadsChanged,
+    regularSessions,
   });
-  extensionBridge.attachPrivacy({
-    get: (id, service) => ({
-      value: privacyEnabled(service),
-      levelOfControl: levelOfControl(settings.get().privacyOverrides, service, id, extensionLoaded),
-    }),
-    set: (id, service, value) => {
-      const { [service]: current, ...rest } = settings.get().privacyOverrides;
-      if (value === null && current?.extensionId !== id) return;
-      updateSettings({ privacyOverrides: value === null ? rest : { ...rest, [service]: { extensionId: id, value } } });
-    },
-    webRtcPolicy: () => webRtcPolicy(settings.get().proxy),
+  const searchEngine = () => resolveSearchEngine(settings.get().searchEngine, settings.get().customSearchTemplate);
+  connectExtensionServices({
+    extensionBridge,
+    daily,
+    stores,
+    downloadManager,
+    privacyServices,
+    mainWindow,
+    clearLibrary,
+    bookmarksChanged,
+    readingListChanged,
+    searchEngine,
   });
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
   const installEvents = new InstallEvents(daily, path.join(userData, 'extension-versions.json'), (id, details) =>
     extensionBridge.dispatchInstalled(id, details),
   );
-
-  const focusedFirst = () => (current ? [current, ...windows.filter((window) => window !== current)] : windows);
   const { agentBridge, agentConnections } = installAgentConnections({
     userData,
     cipher: safeStorageCipher,
     settings,
     windows,
-    eachWindow,
-    focusedFirst,
+    eachWindow: registry.each,
+    focusedFirst: registry.focusedFirst,
     updateSettings: (patch) => updateSettings(patch),
   });
 
@@ -838,122 +493,68 @@ function startBrowser(): void {
     (session, details) => localPageVerdict(details, session !== privateBrowsing),
   );
   adBlocker.setEnabled(settings.get().adBlocking);
-  const searchEngine = () => resolveSearchEngine(settings.get().searchEngine, settings.get().customSearchTemplate);
-  const { commandBar, findBar, confirmDialog, autofillPicker, importScreen, whatsNew } = createWindowOverlays({
+  const libraryActions = createLibraryActions({
+    libraryForSpace,
+    workspaces,
+    reloadPages,
+    bookmarksChanged,
+    workspacesChanged,
+  });
+  const releaseNotices = createReleaseNotices({
+    settings,
+    log: stores.whatsNewLog,
+    card: () => overlays.whatsNew,
+    updater: () => updater,
+    mainWindow,
+  });
+  const overlays = createWindowOverlays({
     windows,
     settings,
-    activeSpace: () => current?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID,
-    importBookmarks: (file, space) => context.importBookmarks(file, space),
-    importHistory: (file, space) => context.importHistory(file, space),
-    onClosed: (kind) => {
-      const status = updater.status();
-      if (kind === 'update' && status.state === 'ready') settings.update({ dismissedUpdate: status.version });
-      announceUpdate();
-    },
+    activeSpace: () => registry.current()?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID,
+    importBookmarks: libraryActions.importBookmarks,
+    importHistory: libraryActions.importHistory,
+    onClosed: releaseNotices.cardClosed,
     onInstall: () => void updater.install(),
   });
-  const whatsNewLog = new WhatsNewLog(userData);
-  const announceUpdate = () => {
-    const status = updater.status();
-    const window = mainWindow();
-    if (status.state !== 'ready' || settings.get().dismissedUpdate === status.version) return;
-    if (window && !whatsNew.isOpen) void whatsNew.open(window.window, 'update', status.version);
-  };
+  const { commandBar, confirmDialog, autofillPicker, importScreen } = overlays;
   setPageAccent(accentHex(settings.get().accentColor));
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
 
-  const privacyControllers = (overrides: PrivacyOverrides) =>
-    Object.fromEntries(
-      Object.entries(overrides).flatMap(([service, { extensionId }]) => {
-        const name = daily.extensions.getExtension(extensionId)?.name;
-        return name ? [[service, name]] : [];
-      }),
-    );
-  const settingsView = (): SettingsView => {
-    const { version: _version, ...values } = settings.get();
-    return {
-      values,
-      downloadDirectory: values.downloadDirectory ?? app.getPath('downloads'),
-      defaultBrowser: isDefaultBrowser(),
-      engines: SEARCH_ENGINES.map(({ id, label }) => ({ id, label })),
-      customTemplateValid: isValidSearchTemplate(values.customSearchTemplate),
-      version: app.getVersion(),
-      update: updater.status(),
-      threatLists: threatLists.view(),
-      spaces: [{ id: DEFAULT_SPACE_ID, name: t('spaces.default'), icon: null }, ...workspaces.spaces()],
-      spaceShares: workspaces.profiles(),
-      privacyControllers: privacyControllers(values.privacyOverrides),
-      proxyStatus: proxy.status(),
-    };
-  };
+  const settingsView = () => settingsViewOf({ settings, updater, threatLists, workspaces, privacyServices, proxy });
+  const broadcastView = () => broadcastSettings(settingsView);
   const updater = new Updater({
     load: app.isPackaged && !bench && !updatedByPackageManager() ? loadAutoUpdater : null,
     managed: app.isPackaged && !bench && updatedByPackageManager(),
     automatic: () => settings.get().autoUpdate,
     onChange: () => {
-      broadcastSettings(settingsView);
+      broadcastView();
       pushState();
-      announceUpdate();
+      releaseNotices.announceUpdate();
     },
     beforeInstall: () => quit.prepareUpdate(),
   });
-  let refreshAppMenu = () => {};
-  const updateSettings = (patch: unknown) => {
-    const previous = settings.get();
-    const next = settings.update(patch);
-    if (!next || next === previous) return next;
-    if (JSON.stringify(next.shortcuts) !== JSON.stringify(previous.shortcuts)) refreshAppMenu();
-    if (next.threatProtection && !previous.threatProtection) void threatLists.update();
-    if (next.defaultZoom !== previous.defaultZoom) eachWindow((window) => window.tabs.applyDefaultZoom());
-    if (next.secureDns !== previous.secureDns) app.configureHostResolver(hostResolverOptions(next.secureDns));
-    proxy.apply(next.proxy);
-    nativeTheme.themeSource = next.theme;
-    if (next.darkSites !== previous.darkSites) refreshAppMenu();
-    if (
-      next.darkSites !== previous.darkSites ||
-      JSON.stringify([next.darkSitesAlways, next.darkSitesNever]) !==
-        JSON.stringify([previous.darkSitesAlways, previous.darkSitesNever])
-    ) {
-      boosts.refreshAll();
-      eachWindow((window) => window.tabs.refreshPageColors());
-    }
-    if (next.accentColor !== previous.accentColor) {
-      setPageAccent(accentHex(next.accentColor));
-      eachWindow((window) => window.tabs.syncNewTabMarkColors());
-    }
-    if (
-      next.discardAfterMinutes > 0 !== previous.discardAfterMinutes > 0 ||
-      JSON.stringify(next.keepAwakeSites) !== JSON.stringify(previous.keepAwakeSites)
-    )
-      eachWindow((window) => window.tabs.applyFreezeSetting());
-    if (next.historyMonths !== previous.historyMonths) {
-      for (const library of profileStores.loaded()) library.history.expire();
-      reloadPages(HISTORY_URL);
-    }
-    if (next.sameTabsEveryWindow && !previous.sameTabsEveryWindow) sharedTabs.join();
-    if (!next.sameTabsEveryWindow && previous.sameTabsEveryWindow) sharedTabs.leave();
-    if (next.autoUpdate !== previous.autoUpdate) updater.schedule();
-    if (next.autoUpdateExtensions !== previous.autoUpdateExtensions && !bench) extensions.scheduleUpdates();
-    if (process.platform === 'darwin') screenshots.setEnabled(next.screenshotsInDownloads);
-    if (next.agentBridge !== previous.agentBridge) void agentBridge.sync();
-    else if (next.agentOrigins !== previous.agentOrigins) eachWindow((window) => window.tabs.syncAgent());
-    if (next.agentTracing !== previous.agentTracing) eachWindow((window) => window.tabs.refreshRequestRules());
-    adBlocker.setEnabled(next.adBlocking);
-    applyCookieBlocking(sessions, next.blockThirdPartyCookies, cookiesAllowed);
-    for (const service of Object.keys(PRIVACY_SERVICES) as PrivacyService[])
-      if (
-        privacyServiceValue(next, service, extensionLoaded) !==
-          privacyServiceValue(previous, service, extensionLoaded) ||
-        next.privacyOverrides[service]?.extensionId !== previous.privacyOverrides[service]?.extensionId
-      )
-        extensionBridge.privacyChanged(service);
-    pushState();
-    broadcastSettings(settingsView);
-    if (next.syncFolder !== previous.syncFolder) folderSync?.start();
-    else folderSync?.changed();
-    return next;
-  };
+  const refreshAppMenu = () => installAppMenu(appMenuHost);
+  const updateSettings = createSettingsUpdater({
+    settings,
+    registry,
+    threatLists,
+    proxy,
+    boosts,
+    profileStores,
+    sharedTabs,
+    updater,
+    extensions: bench ? null : extensions,
+    screenshots,
+    agentBridge,
+    adBlocker,
+    extensionBridge,
+    privacyServices,
+    folderSync: () => folderSync,
+    blockCookies,
+    refreshAppMenu,
+    broadcast: broadcastView,
+  });
 
   const sync = createBrowserSync({
     userData,
@@ -962,7 +563,7 @@ function startBrowser(): void {
     history,
     workspaces,
     windows,
-    focusedFirst,
+    focusedFirst: registry.focusedFirst,
     reloadPages,
     updateSettings,
     workspacesChanged,
@@ -971,34 +572,59 @@ function startBrowser(): void {
   folderSync = sync.folderSync;
 
   const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT, send: browserFetch });
+  const relaunch = () =>
+    quit.relaunch(() => {
+      app.releaseSingleInstanceLock();
+      app.relaunch({ args: profileArguments(process.argv.slice(1), persistentProfiles.id) });
+    });
   const context: AppContext = {
+    ...overlays,
+    ...libraryActions,
+    ...agentConnections,
+    ...createWindowLifecycle({
+      registry,
+      sharedTabs,
+      quit,
+      store: stores.sessionStore,
+      settingsWindow,
+      developer,
+      openWindow: (options) => openWindow(options),
+      sessionSnapshot,
+      forgetPrivateData: () => {
+        siteProtections.clearPrivate();
+        privatePermissions = new PermissionStore(null);
+        privateZoom = new ZoomStore(null, () => settings.get().defaultZoom);
+        downloads.removePrivate();
+        downloadsChanged();
+        forgetSessionData(privateBrowsing);
+      },
+      onSaved: () => folderSync?.changed(),
+      onFocus: () => {
+        folderSync?.check();
+        if (process.platform === 'win32') void refreshDefaultBrowser().then(broadcastView);
+      },
+    }),
     icon: appIcon,
     daily,
     privateBrowsing,
     developer,
-    requestRules,
+    requestRules: stores.requestRules,
     settings,
     siteProtections,
-    commandBar,
-    findBar,
-    confirmDialog,
     sitePrompts,
-    autofillPicker,
-    importScreen,
-    whatsNew,
     library: libraryForSpace,
     spaceProfile: (space) => workspaces.profile(space),
-    repoPrompt,
+    repoPrompt: stores.repoPrompt,
     defaultBrowserCard: async (action) => {
       // macOS confirms the change in its own dialog after this returns, so the card cannot wait for the answer.
       settings.update({ defaultBrowserPromptDismissed: true });
       if (action === 'make') await makeDefaultBrowser();
       await refreshDefaultBrowser();
-      broadcastSettings(settingsView);
+      broadcastView();
     },
-    chatPreferences,
+    chatPreferences: stores.chatPreferences,
     downloads,
-    favorites,
+    favorites: stores.favorites,
     favoritesChanged: pushState,
     liveFolders,
     liveFolderRefresher,
@@ -1014,26 +640,16 @@ function startBrowser(): void {
     httpsOnly,
     threatGuard,
     persistentProfiles,
-    closedTabs,
+    closedTabs: closedTabStore.tabs,
     onClosedTabsChange: () => closedTabStore.changed(),
     onInterfaceStuck: (window) => {
-      if (window.window.isDestroyed()) return;
-      void dialog
-        .showMessageBox(window.window, {
-          type: 'error',
-          message: t('window.interfaceStuck'),
-          detail: t('window.interfaceStuckDetail'),
-          buttons: [t('settings.restart'), t('profiles.cancel')],
-          defaultId: 0,
-          cancelId: 1,
-        })
-        .then(({ response }) => {
-          if (response === 0) relaunch();
-        });
+      void offerRestart(window).then((restart) => {
+        if (restart) relaunch();
+      });
     },
     clearClosedTabs: () => {
       closedTabStore.clearSince(0);
-      store.forgetCopies();
+      stores.sessionStore.forgetCopies();
     },
     pageTheme: fs.readFileSync(rendererPath('tokens.css'), 'utf8'),
     permissionsFor,
@@ -1042,149 +658,37 @@ function startBrowser(): void {
         if (open) void shell.openExternal(url).catch(() => {});
       });
     },
-    zoomFor: (isPrivate) => (isPrivate ? privateZoom : zoom),
+    zoomFor: (isPrivate) => (isPrivate ? privateZoom : stores.zoom),
     searchEngine,
     exchangeRates,
     downloadActions: (window) => downloadManager.actions(() => window.tabs.openDownloads()),
     downloadsChanged,
-    toggleBookmark: (url, title, space) => {
-      const { bookmarks: store } = libraryForSpace(space);
-      const existing = store.find(url);
-      if (existing) store.remove(existing.id);
-      else store.add(url, title);
-      bookmarksChanged();
-    },
-    bookmarkTabs: (tabs, space) => {
-      const { bookmarks: store } = libraryForSpace(space);
-      for (const { url, title } of tabs) if (!store.has(url)) store.add(url, title);
-      bookmarksChanged();
-    },
-    runBookmarksCommand: (command, params, space) => {
-      if (runBookmarksCommand(libraryForSpace(space).bookmarks, command, params)) bookmarksChanged();
-    },
-    importBookmarks: async (file, space) => {
-      const result = await importBookmarkFile(libraryForSpace(space).bookmarks, file, workspaces);
-      if (result.bookmarks > 0 || result.folders > 0) bookmarksChanged();
-      if (result.workspaces) workspacesChanged();
-      return result;
-    },
-    importHistory: async (file, space) => {
-      const store = libraryForSpace(space).history;
-      const result = await (isFirefoxPlaces(file) ? importFirefoxHistory : importChromiumHistory)(store, file);
-      if (result.visits > 0) reloadPages(HISTORY_URL);
-      return result;
-    },
     runDownloadsCommand: (command, params, contents) => downloadManager.runCommand(command, params, contents),
     updateSettings,
     deviceId: () => deviceId,
     openWindow: (options) => openWindow(options),
-    switchProfile: (profile, from) => {
-      const target = [...windows].reverse().find((window) => window.profile === profile);
-      if (target) target.focus();
-      else openWindow({ developer: profile === 'developer', isPrivate: profile === 'private', from });
-    },
-    onWindowChange: (persist, window) => {
-      if (persist) sharedTabs.changed(window.tabs);
-      if (persist && !quit.isQuitting) {
-        store.scheduleSave(sessionSnapshot, persist === 'lazy' ? LAZY_SAVE_DELAY_MS : undefined);
-        folderSync?.changed();
-      }
-    },
-    sharedTabActivity: (window, link) => sharedTabs.activityOf(window.tabs, link),
-    onPrivateTabsClosed: () => {
-      if (windows.some((window) => !window.isDeveloper && window.tabs.hasPrivateTabs)) return;
-      siteProtections.clearPrivate();
-      privatePermissions = new PermissionStore(null);
-      privateZoom = new ZoomStore(null, defaultZoom);
-      downloads.removePrivate();
-      downloadsChanged();
-      forgetSessionData(privateBrowsing);
-    },
-    onDeveloperTabsClosed: () => {
-      if (windows.some((window) => window.isDeveloper || window.tabs.hasDeveloperTabs)) return;
-      forgetSessionData(developer);
-    },
-    onWindowFocus: (window) => {
-      current = window;
-      folderSync?.check();
-      if (process.platform === 'win32') void refreshDefaultBrowser().then(() => broadcastSettings(settingsView));
-    },
-    onWindowClosing: (window) => {
-      if (quit.isQuitting) return;
-      if (windows.length === 1) {
-        quit.lastWindowClosing();
-        return;
-      }
-      const index = windows.indexOf(window);
-      if (index >= 0) windows.splice(index, 1);
-      store.scheduleSave(sessionSnapshot);
-    },
-    ...agentConnections,
-    onWindowClosed: (window) => {
-      const index = windows.indexOf(window);
-      if (index >= 0) windows.splice(index, 1);
-      if (window.isDeveloper && !windows.some((other) => other.isDeveloper || other.tabs.hasDeveloperTabs))
-        forgetSessionData(developer);
-      if (current === window) current = windows.at(-1) ?? null;
-      if (!windows.length) settingsWindow.close();
-    },
     openSettings: (pane) => settingsWindow.open(pane),
   };
 
   const openWindow = (options: WindowOptions): YalqenWindow => {
     const window = new YalqenWindow(context, options);
-    windows.push(window);
-    current = window;
+    registry.add(window);
     if (!window.isPrivate && !window.webApp) sharedTabs.join(window.tabs);
     if (!window.isPrivate) watchExtensionWindow(window);
     return window;
   };
 
-  const internalPages = loadInternalPages({
-    newTab: rendererPath('newtab.html'),
-    newTabScript: rendererPath('newtab-suggestions.js'),
-    history: rendererPath('history.html'),
-    downloads: rendererPath('downloads.html'),
-    bookmarks: rendererPath('bookmarks.html'),
-    readingList: rendererPath('reading-list.html'),
-    workspaces: rendererPath('workspaces.html'),
-    boosts: rendererPath('boosts.html'),
-    easels: rendererPath('easels.html'),
-    settings: rendererPath('settings.html'),
+  const servePages = createInternalPageServer({
+    profiles,
+    phoneLink,
+    closedTabs: closedTabStore.tabs,
+    downloads,
+    downloadManager,
+    settings,
+    repoPrompt: stores.repoPrompt,
+    exchangeRates,
+    searchEngine,
   });
-  const servePages = (browsing: Session, isPrivate: boolean) => {
-    // Private and developer sessions keep their own data out, so they read the shared pool as before.
-    const library = () => libraryFor(browsing);
-    const profile = sessionDataProfile(browsing) ?? null;
-    serveInternalPages(browsing, internalPages, {
-      history: {
-        list: (...args) => library().history.list(...args),
-        count: (...args) => library().history.count(...args),
-      },
-      phone: () => (isPrivate ? null : phoneLink.phone),
-      archived: () => (isPrivate ? [] : closedTabs),
-      downloads: { list: () => downloads.list(profile), changes: downloadManager.changes },
-      bookmarks: (query) => ({
-        folders: library().bookmarks.folders(),
-        bookmarks: library().bookmarks.bookmarks(query),
-      }),
-      showDefaultBrowserPrompt: () =>
-        !isPrivate && !isDefaultBrowser() && !settings.get().defaultBrowserPromptDismissed,
-      showRepoPrompt: () => !isPrivate && repoPrompt.take(),
-      engine: () => searchEngine().label,
-      suggestions: (query) => {
-        const matches = suggest(query, {
-          tabs: [],
-          bookmarks: library().bookmarks.suggestions(),
-          history: isPrivate ? EMPTY_HISTORY_INDEX : library().history.index(),
-        });
-        // shortcut: the page sees freshly loaded rates on its next keystroke, push them to it if that feels slow.
-        if (conversionOf(query, getLocale())) exchangeRates.refresh(() => {});
-        const answer = answerFor(query, exchangeRates.table(), getLocale());
-        return answer ? [answer, ...matches] : matches;
-      },
-    });
-  };
   servePages(daily, false);
   servePages(privateBrowsing, true);
   servePages(developer, true);
@@ -1195,11 +699,8 @@ function startBrowser(): void {
     if (existing) return existing;
     const browsing = openSpaceSession(sessions, partition);
     applyPageLanguage(sessions, getLocale());
-    applyCookieBlocking(sessions, settings.get().blockThirdPartyCookies, cookiesAllowed);
-    watchAccountChoices(browsing, pickAccount);
-    routeSystemPasskeys?.(browsing);
-    addPermissionHandlers(browsing, false);
-    addDisplayMediaHandler(browsing);
+    blockCookies(settings.get().blockThirdPartyCookies);
+    addSpaceSession(browsing);
     downloadManager.watch(browsing, false);
     adBlocker.addSession(browsing);
     servePages(browsing, false);
@@ -1207,65 +708,27 @@ function startBrowser(): void {
   };
 
   const appMenuHost: AppMenuHost = {
-    current: () => current,
+    ...createPageActions({
+      daily,
+      certificates,
+      webApps,
+      boosts,
+      easels,
+      libraryForSpace,
+      readingListChanged,
+    }),
+    current: registry.current,
     openWindow,
     settings,
     updateSettings,
     updater,
     toggleBookmark: context.toggleBookmark,
-    showWhatsNew: (window) =>
-      void whatsNew.openFocused(window.window, WHATS_NEW[0].version, window.tabs.activeContents()),
-    installWebApp: (window) => {
-      const contents = window.tabs.activeContents();
-      if (
-        !contents ||
-        window.isPrivate ||
-        window.isDeveloper ||
-        contents.session !== daily ||
-        certificates.hasException(contents.getURL())
-      ) {
-        void dialog.showMessageBox(window.window, { type: 'info', message: t('webApps.unavailable') });
-        return;
-      }
-      void webApps.install(
-        window.window,
-        contents,
-        () =>
-          window.tabs.activeContents() === contents &&
-          contents.session === daily &&
-          !certificates.hasException(contents.getURL()),
-      );
-    },
-    manageWebApps: (window) => webApps.show(window.window),
-    saveReadingPage: (window) => {
-      const page = window.tabs.snapshotFor();
-      const store = libraryForSpace(window.tabs.activeSpaceId).readingList;
-      if (page && saveReadingPage(store, { ...page, developer: window.isDeveloper })) {
-        readingListChanged();
-        window.tabs.openReadingList();
-      } else void dialog.showMessageBox(window.window, { type: 'info', message: t('readingList.saveFailed') });
-    },
-    hideElement: async (window) => {
-      const picked = await window.pickOnPage(pickedSelector);
-      if (!picked) return;
-      const origin = boostOrigin(picked.url);
-      window.showNotice([
-        t(origin && boosts.hide(origin, picked.value) ? 'boosts.elementHidden' : 'boosts.hideFailed'),
-      ]);
-    },
-    clipToEasel: async (window) => {
-      const picked = await window.pickOnPage(captureClip);
-      if (!picked) return;
-      const { url, value: clip } = picked;
-      const name = clip && easels.clip({ ...clip, url, title: window.tabs.activePage()?.title ?? url });
-      window.showNotice([name ? t('easels.clipped', { name }) : t('easels.clipFailed')]);
-    },
+    showWhatsNew: releaseNotices.showLatest,
     deviceId: () => deviceId,
     selectDevice: (id) => {
       deviceId = id;
     },
   };
-  refreshAppMenu = () => installAppMenu(appMenuHost);
   refreshAppMenu();
 
   registerWindowIpc(ipcMain, { windows, accent: () => accentHex(settings.get().accentColor) });
@@ -1287,96 +750,39 @@ function startBrowser(): void {
       if (settingsWindow.owns(contents)) window?.focus();
     },
   });
-  const clearLibrary = (since: number, request: { history: boolean; downloads: boolean }) => {
-    if (request.history) {
-      for (const library of knownLibraries()) library.history.clearSince(since);
-      closedTabStore.clearSince(since);
-      store.forgetCopies();
-      reloadPages(HISTORY_URL);
-      reloadPages(NEW_TAB_URL);
-    }
-    if (request.downloads) {
-      downloads.removeSince(since);
-      downloadsChanged();
-    }
-  };
-  const clearData = async (request: ClearDataRequest) => {
-    clearLibrary(clearSince(request.range, Date.now()), request);
-    const regular = regularSessions();
-    if (request.siteData) {
-      await Promise.all(regular.map((browsing) => browsing.clearStorageData()));
-      storageOrigins.clear();
-      clearLocalPages();
-    }
-    if (request.cache) await Promise.all(regular.map((browsing) => browsing.clearCache()));
-  };
-  const showImportMenu = (kind: 'bookmarks' | 'history', contents: WebContents) => {
-    const window = settingsParent(contents) ?? windowOf(contents)?.window;
-    if (!window) return;
-    const firefox = firefoxProfiles();
-    const space = windowOf(contents)?.tabs.activeSpaceId ?? DEFAULT_SPACE_ID;
-    const menu =
-      kind === 'bookmarks'
-        ? importMenu(
-            kind,
-            [...chromiumProfiles('Bookmarks'), ...arcSidebarSources(), ...firefox],
-            (file) => void importBookmarksWithDialog(window, (source) => context.importBookmarks(source, space), file),
-          )
-        : importMenu(
-            kind,
-            [...chromiumProfiles('History'), ...firefox],
-            (file) => void importHistoryWithDialog(window, (source) => context.importHistory(source, space), file),
-          );
-    Menu.buildFromTemplate(menu.submenu).popup({ window });
-  };
-  const relaunch = () =>
-    quit.relaunch(() => {
-      app.releaseSingleInstanceLock();
-      app.relaunch({ args: profileArguments(process.argv.slice(1), persistentProfiles.id) });
-    });
   registerSettingsIpc({
+    ...createImportChoices({ ...libraryActions, importScreen, windowOf, settingsParent }),
     view: settingsView,
     checkProxy: () => proxy.check(),
     profiles: persistentProfiles,
     update: updateSettings,
     clearData,
-    showImportMenu,
-    showImportScreen: async (contents) => {
-      const window = settingsParent(contents) ?? windowOf(contents)?.window;
-      const browsers = importableBrowsers();
-      if (browsers.length === 0) showImportMenu('bookmarks', contents);
-      else if (window) await importScreen.open(window, browsers, contents);
-    },
     updater,
     phoneLink,
     relaunch,
-    requestRules,
+    requestRules: stores.requestRules,
     permissionsFor: (contents) => dataFor(contents)?.permissions ?? null,
     siteIcons: (domains) => history.siteIcons(domains),
-    onRequestRulesSaved: () => eachWindow((window) => window.tabs.refreshRequestRules()),
+    onRequestRulesSaved: () => registry.each((window) => window.tabs.refreshRequestRules()),
     setSpaceTheme: (id, theme) => {
       if (workspaces.setTheme(id, theme)) workspacesChanged();
     },
     spaceAction: async (action, id, value) => {
-      const result = await runSpaceAction(action, id, value);
+      const result = await runSpaceAction(workspaces, action, id, value);
       if (result !== null) workspacesChanged();
       return result;
     },
   });
 
-  const stopMemorySaver = startMemorySaver({
-    tabSets: () => windows.map((window) => window.tabs),
-    afterMinutes: () => settings.get().discardAfterMinutes,
-  });
-  const stopPressureRelay =
-    process.platform === 'linux'
-      ? relayMemoryPressure(() => windows.find((window) => !window.uiContents.isDestroyed())?.uiContents)
-      : () => {};
-  const stopLiveFolders = liveFolderRefresher.start();
-  const stopAutoArchive = startAutoArchive({
-    tabSets: () => windows.map((window) => window.tabs),
-    afterHours: () => settings.get().autoArchiveHours,
-  });
+  const tabSets = () => windows.map((window) => window.tabs);
+  const stopBackgroundWork = [
+    startMemorySaver({ tabSets, afterMinutes: () => settings.get().discardAfterMinutes }),
+    ...(process.platform === 'linux'
+      ? [relayMemoryPressure(() => windows.find((window) => !window.uiContents.isDestroyed())?.uiContents)]
+      : []),
+    liveFolderRefresher.start(),
+    startAutoArchive({ tabSets, afterHours: () => settings.get().autoArchiveHours }),
+  ];
 
   app.on('before-quit', (event) => quit.beforeQuit(event));
   app.on('will-quit', () => {
@@ -1384,42 +790,26 @@ function startBrowser(): void {
     folderSync?.flush();
     folderSync?.stop();
     persistentProfiles.stop();
-    stopMemorySaver();
-    stopPressureRelay();
-    stopAutoArchive();
-    stopLiveFolders();
+    for (const stop of stopBackgroundWork) stop();
     void agentBridge.stop();
     updater.stop();
     downloadManager.destroy();
     screenshots.setEnabled(false);
     adBlocker.destroy();
     threatLists.stop();
-    commandBar.destroy();
-    findBar.destroy();
-    confirmDialog.destroy();
-    autofillPicker.destroy();
-    importScreen.destroy();
-    whatsNew.destroy();
+    for (const overlay of Object.values(overlays)) overlay.destroy();
     extensionPopup.close();
     extensions.stopUpdates();
     extensions.saveNow();
     netRequest.saveNow();
-    storageOrigins.saveNow();
-    repoPrompt.saveNow();
-    chatPreferences.saveNow();
-    downloads.saveNow();
-    liveFolders.saveNow();
-    zoom.saveNow();
-    profileStores.saveAll();
-    closedTabStore.saveNow();
-    requestRules.saveNow();
+    saveStores(stores);
   });
   app.on('activate', () => {
     if (started && windows.length === 0 && !quit.isQuitting) openWindow({});
   });
   app.on('second-instance', () => {
     if (!started || quit.isQuitting) return;
-    (current ?? openWindow({})).focus();
+    (registry.current() ?? openWindow({})).focus();
   });
 
   const prewarmCommandBar = () => {
@@ -1427,46 +817,28 @@ function startBrowser(): void {
       bench?.mark('command-bar-prewarm');
       commandBar.prewarm();
     };
-    current?.tabs.activeContents()?.once('did-stop-loading', warm);
+    registry.current()?.tabs.activeContents()?.once('did-stop-loading', warm);
     setTimeout(warm, COMMAND_BAR_PREWARM_MS);
-  };
-
-  const announceRelease = async () => {
-    const release = releaseToAnnounce(app.getVersion(), whatsNewLog.seen(), process.platform);
-    const window = mainWindow();
-    if (release && window && (await whatsNew.open(window.window, 'news', release.version)))
-      whatsNewLog.markSeen(release.version);
   };
 
   const openInitialWindows = () => {
     started = true;
     if (!bench) threatLists.start();
-    const newProfile = store.isFirstLaunch();
-    const firstLaunch = !bench && selectedProfile.profile.id === 'default' && newProfile;
-    const saved = store.load();
-    openStartupWindows(context, { saved, mainWindow, externalUrls, webAppStore });
+    const newProfile = stores.sessionStore.isFirstLaunch();
+    const saved = stores.sessionStore.load();
+    openStartupWindows(context, { saved, mainWindow, externalUrls, webAppStore: stores.webAppStore });
     const damaged = takeDamagedFiles();
-    const notified = mainWindow();
-    if (notified && damaged.restored.length + damaged.lost.length > 0 && !bench) {
-      void dialog.showMessageBox(notified.window, {
-        type: 'warning',
-        message: t('storage.damagedTitle'),
-        detail: [
-          ...(damaged.restored.length ? [t('storage.damagedRestored', { files: damaged.restored.join(', ') })] : []),
-          ...(damaged.lost.length ? [t('storage.damagedLost', { files: damaged.lost.join(', ') })] : []),
-        ].join('\n\n'),
-      });
-    }
-    if (firstLaunch) {
-      const window = mainWindow();
-      const browsers = importableBrowsers();
-      if (window && browsers.length > 0) {
-        void importScreen.open(window.window, browsers, window.tabs.activeContents());
+    const window = mainWindow();
+    if (bench) return;
+    if (window) {
+      reportDamagedFiles(window.window, damaged);
+      if (newProfile && selectedProfile.profile.id === 'default') {
+        const browsers = importableBrowsers();
+        if (browsers.length > 0) void importScreen.open(window.window, browsers, window.tabs.activeContents());
       }
     }
-    if (bench) return;
-    if (newProfile) whatsNewLog.markSeen(app.getVersion());
-    else setTimeout(() => void announceRelease(), WHATS_NEW_DELAY_MS);
+    if (newProfile) stores.whatsNewLog.markSeen(app.getVersion());
+    else setTimeout(() => void releaseNotices.announceRelease(), WHATS_NEW_DELAY_MS);
   };
 
   void extensions.loadAll().then(() => {
@@ -1481,7 +853,7 @@ function startBrowser(): void {
     void runBench(
       bench,
       {
-        window: () => current,
+        window: registry.current,
         adBlockerReady: () => adBlocker.whenReady(),
         commandBarPainted: () => commandBar.painted(),
         closeCommandBar: (window) => commandBar.close(window.window),
