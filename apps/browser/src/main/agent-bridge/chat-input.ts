@@ -1,3 +1,4 @@
+import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type {
   AgentChatContext,
   AgentChatImage,
@@ -130,10 +131,15 @@ function promptOf(
   );
 }
 
+export interface ChatTurn {
+  message: AgentChatMessage;
+  images: AgentChatImage[];
+  pages: Record<string, PageText>;
+  references: ReferenceCapture[];
+}
+
 export function chatPrompt(
-  message: AgentChatMessage,
-  pages: Record<string, PageText>,
-  references: readonly ReferenceCapture[],
+  { message, pages, references }: ChatTurn,
   revertNote: string | null,
   replyLength: AgentReplyLength,
 ): string {
@@ -144,4 +150,35 @@ export function chatPrompt(
     WORK_MODE_PROMPTS[message.workMode] +
     (replyLength === 'short' ? SHORT_REPLY_PROMPT : '')
   );
+}
+
+export function userMessage(
+  { message, images, references }: ChatTurn,
+  prompt: string,
+  sessionId: string | undefined,
+): SDKUserMessage {
+  const shots = references.map((reference) => reference.screenshot).filter((shot) => shot !== null);
+  return {
+    type: 'user',
+    uuid: message.id as `${string}-${string}-${string}-${string}-${string}`,
+    session_id: sessionId ?? '',
+    parent_tool_use_id: null,
+    message: {
+      role: 'user',
+      content:
+        images.length || shots.length
+          ? [
+              { type: 'text', text: prompt },
+              ...images.map((image) => ({
+                type: 'image' as const,
+                source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
+              })),
+              ...shots.map((data) => ({
+                type: 'image' as const,
+                source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data },
+              })),
+            ]
+          : prompt,
+    },
+  };
 }

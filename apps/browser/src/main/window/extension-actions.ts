@@ -1,7 +1,7 @@
 import { Menu, dialog } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
-import { extensionsMenuTemplate, runAction } from '../extensions/extensions.js';
+import { extensionsMenuTemplate, runAction } from '../extensions/action-menu.js';
 import { withBadgeDot } from '../extensions/action-api.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';

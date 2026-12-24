@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { nativeImage, net, type MenuItemConstructorOptions, type NativeImage, type Session } from 'electron';
+import { nativeImage, net, type NativeImage, type Session } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { ExtensionInfo, ExtensionSiteAccess } from '../../shared/types.js';
 import { extensionSite, parseExtensionAccess } from '../../shared/extension-sites.js';
@@ -18,6 +18,8 @@ import {
   optionsPage,
   parseMessages,
   popupPage,
+  readJson,
+  readManifest,
   resolveInside,
   withManifestKey,
   sanitizeSavedExtensions,
@@ -28,14 +30,9 @@ import {
 import { downloadCrx, parseStoreId } from './chrome-web-store.js';
 import { JsonFile } from '../storage/json-file.js';
 import { extractZip } from './zip.js';
-import {
-  addedPermissions,
-  EXTENSION_FIRST_CHECK_MS,
-  EXTENSION_CHECK_INTERVAL_MS,
-  parseStoreUpdate,
-  readUpdateManifest,
-  updateManifestUrl,
-} from './extension-updates.js';
+import { ExtensionUpdater, type ConfirmUpdatePermissions, type UpdateOptions } from './extension-updater.js';
+import type { ExtensionAction } from './action-menu.js';
+import { errorMessage } from './extension-errors.js';
 
 const MENU_ICON_SIZE = 16;
 const LIST_ICON_SIZE = 64;
@@ -43,117 +40,8 @@ const STORE_DIRECTORY = 'store-extensions';
 
 type StoreExtensionStatus = 'available' | 'installing' | 'installed';
 
-interface ExtensionUpdateOptions {
-  fetch?: (url: string, init: RequestInit) => Promise<Response>;
-  automatic?: () => boolean;
+interface ExtensionManagerOptions extends UpdateOptions {
   removed?: (extensionId: string) => void;
-}
-type ConfirmUpdatePermissions = (name: string, permissions: string[]) => Promise<boolean>;
-
-interface ExtensionAction {
-  path?: string;
-  id?: string;
-  requestAccess?: boolean;
-  title: string;
-  icon: NativeImage | null;
-  popupUrl: string | null;
-  optionsUrl: string | null;
-  sidePanel?: string | null;
-  sidePanelOnAction?: boolean;
-  badge?: string;
-  enabled?: boolean;
-  listens?: boolean;
-}
-
-interface ExtensionsMenuHandlers {
-  openPopup(url: string): void;
-  openOptions(url: string): void;
-  clickAction?(extensionId: string): void;
-  openStore(): void;
-  manage(): void;
-  requestAccess?(directory: string): void;
-  canRequestAccess?: boolean;
-  toggleSidePanel?(extensionId: string): void;
-  sidePanelOpen?: string | null;
-}
-
-const panelOnAction = (action: ExtensionAction) => Boolean(action.sidePanel && action.sidePanelOnAction);
-
-type ActionTarget = 'popup' | 'clicked' | 'panel' | 'options' | null;
-
-export function actionTarget(action: ExtensionAction): ActionTarget {
-  if (action.enabled === false) return null;
-  if (action.popupUrl) return 'popup';
-  if (panelOnAction(action)) return 'panel';
-  if (action.listens && action.id) return 'clicked';
-  return action.optionsUrl ? 'options' : null;
-}
-
-type ActionHandlers = Pick<ExtensionsMenuHandlers, 'openPopup' | 'openOptions' | 'clickAction' | 'toggleSidePanel'>;
-
-export function runAction(action: ExtensionAction, handlers: ActionHandlers): void {
-  const target = actionTarget(action);
-  if (target === 'popup') handlers.openPopup(action.popupUrl!);
-  else if (target === 'clicked') handlers.clickAction?.(action.id!);
-  else if (target === 'panel') handlers.toggleSidePanel?.(action.sidePanel!);
-  else if (target === 'options') handlers.openOptions(action.optionsUrl!);
-}
-
-export function extensionsMenuTemplate(
-  actions: readonly ExtensionAction[],
-  handlers: ExtensionsMenuHandlers,
-): MenuItemConstructorOptions[] {
-  const items = [...actions]
-    .sort((a, b) => a.title.localeCompare(b.title))
-    .flatMap((action): MenuItemConstructorOptions[] => [
-      {
-        label: action.badge ? `${action.title} (${action.badge})` : action.title,
-        icon: action.icon ?? undefined,
-        enabled: actionTarget(action) !== null,
-        click: () => runAction(action, handlers),
-      },
-      ...(action.sidePanel && handlers.toggleSidePanel
-        ? [
-            {
-              label: t(
-                handlers.sidePanelOpen === action.sidePanel ? 'extensions.hideSidePanel' : 'extensions.showSidePanel',
-                {
-                  name: action.title,
-                },
-              ),
-              click: () => handlers.toggleSidePanel!(action.sidePanel!),
-            },
-          ]
-        : []),
-      ...(action.requestAccess && action.path && handlers.requestAccess
-        ? [
-            {
-              label: t('extensions.allowCurrentSite', { name: action.title }),
-              enabled: handlers.canRequestAccess === true,
-              click: () => handlers.requestAccess!(action.path!),
-            },
-          ]
-        : []),
-    ]);
-  return [
-    ...items,
-    ...(items.length > 0 ? [{ type: 'separator' as const }] : []),
-    { label: t('extensions.openStore'), click: handlers.openStore },
-    { label: t('extensions.manage'), click: handlers.manage },
-  ];
-}
-
-function readJson(file: string): unknown {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-export function errorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/^Loading extension at .+? failed with: /s, '');
 }
 
 export class ExtensionManager {
@@ -164,11 +52,7 @@ export class ExtensionManager {
   private readonly ids = new Map<string, string>();
   private readonly errors = new Map<string, string>();
   private readonly installing = new Set<string>();
-  private readonly updateErrors = new Map<string, string>();
-  private checking: Promise<string | null> | null = null;
-  private updateTimer: NodeJS.Timeout | null = null;
-  private stopped = false;
-  private readonly updateRequests = new Set<AbortController>();
+  private readonly updater: ExtensionUpdater;
   private readonly changingAccess = new Set<string>();
   private readonly sessionSites = new Map<string, Set<string>>();
   private readonly loadingIds = new Set<string>();
@@ -177,14 +61,27 @@ export class ExtensionManager {
     directory: string,
     private readonly browsing: Session,
     private readonly onChange: () => void,
-    private readonly updateOptions: ExtensionUpdateOptions = {},
+    private readonly options: ExtensionManagerOptions = {},
   ) {
     const file = path.join(directory, 'extensions.json');
     this.storeRoot = path.join(directory, STORE_DIRECTORY);
     this.runtimeRoot = path.join(directory, 'extension-runtime');
     this.json = new JsonFile(file, 'extensions');
     this.entries = sanitizeSavedExtensions((readJson(file) as { extensions?: unknown } | null)?.extensions);
-    this.recoverUpdates();
+    this.updater = new ExtensionUpdater(
+      {
+        installing: this.installing,
+        entries: () => this.entries,
+        isStorePath: (directory) => this.isStorePath(directory),
+        busy: (directory) => this.busy(directory),
+        load: (directory) => this.load(directory),
+        unload: (directory) => this.unload(directory),
+        loadedId: (directory) => this.loadedAt(directory)?.id,
+        onChange: () => this.onChange(),
+      },
+      options,
+    );
+    this.updater.recover();
   }
 
   async loadAll(): Promise<void> {
@@ -213,7 +110,7 @@ export class ExtensionManager {
   list(): ExtensionInfo[] {
     return this.entries.map((entry) => {
       const extension = this.loadedAt(entry.path);
-      const manifest = (extension?.manifest ?? readJson(path.join(entry.path, 'manifest.json')) ?? {}) as Manifest;
+      const manifest = (extension?.manifest ?? readManifest(entry.path) ?? {}) as Manifest;
       const messages = this.messages(entry.path, manifest);
       return {
         path: entry.path,
@@ -227,7 +124,7 @@ export class ExtensionManager {
         hasOptions: extension !== null && optionsPage(manifest) !== null,
         fromStore: this.isStorePath(entry.path),
         updating: this.busy(entry.path),
-        updateError: this.updateErrors.get(entry.path) ?? null,
+        updateError: this.updater.errors.get(entry.path) ?? null,
         access: this.accessFor(entry.path),
         sessionSites: [...(this.sessionSites.get(entry.path) ?? [])].sort(),
       };
@@ -329,9 +226,9 @@ export class ExtensionManager {
     if (this.busy(directory) || !this.hasEntry(directory)) return;
     const id = this.ids.get(directory);
     this.unload(directory);
-    if (id) this.updateOptions.removed?.(id);
+    if (id) this.options.removed?.(id);
     this.errors.delete(directory);
-    this.updateErrors.delete(directory);
+    this.updater.errors.delete(directory);
     this.entries = this.entries.filter((entry) => entry.path !== directory);
     this.deleteStoreFiles(directory);
     this.sessionSites.delete(directory);
@@ -422,151 +319,15 @@ export class ExtensionManager {
   }
 
   scheduleUpdates(): void {
-    if (this.updateTimer) clearTimeout(this.updateTimer);
-    this.updateTimer = null;
-    if (!this.stopped && (this.updateOptions.automatic?.() ?? true)) this.checkAfter(EXTENSION_FIRST_CHECK_MS);
+    this.updater.schedule();
   }
 
   stopUpdates(): void {
-    this.stopped = true;
-    if (this.updateTimer) clearTimeout(this.updateTimer);
-    this.updateTimer = null;
-    for (const controller of this.updateRequests) controller.abort();
+    this.updater.stop();
   }
 
   checkForUpdates(confirm?: ConfirmUpdatePermissions): Promise<string | null> {
-    if (this.checking) return this.checking;
-    if (this.stopped) return Promise.resolve(null);
-    this.checking = this.updateAll(confirm).finally(() => {
-      this.checking = null;
-    });
-    return this.checking;
-  }
-
-  private checkAfter(delay: number): void {
-    this.updateTimer = setTimeout(() => {
-      this.updateTimer = null;
-      void this.checkForUpdates().finally(() => {
-        if (!this.stopped && !this.updateTimer && (this.updateOptions.automatic?.() ?? true))
-          this.checkAfter(EXTENSION_CHECK_INTERVAL_MS);
-      });
-    }, delay);
-    this.updateTimer.unref();
-  }
-
-  private async updateAll(confirm?: ConfirmUpdatePermissions): Promise<string | null> {
-    let firstError: string | null = null;
-    for (const entry of [...this.entries]) {
-      if (this.stopped) break;
-      const id = path.basename(entry.path);
-      if (!this.isStorePath(entry.path) || this.busy(entry.path)) continue;
-      this.installing.add(id);
-      this.updateErrors.delete(entry.path);
-      this.onChange();
-      try {
-        const error = await this.updateStoreEntry(entry, id, confirm);
-        if (error) {
-          this.updateErrors.set(entry.path, error);
-          firstError ??= error;
-        }
-      } catch (error) {
-        const message = errorMessage(error);
-        this.updateErrors.set(entry.path, message);
-        firstError ??= message;
-      } finally {
-        this.installing.delete(id);
-        this.onChange();
-      }
-    }
-    return firstError;
-  }
-
-  private async updateStoreEntry(
-    entry: SavedExtension,
-    id: string,
-    confirm?: ConfirmUpdatePermissions,
-  ): Promise<string | null> {
-    const controller = new AbortController();
-    this.updateRequests.add(controller);
-    const timeout = setTimeout(() => controller.abort(), 30_000);
-    const staging = `${entry.path}.update`;
-    const backup = `${entry.path}.previous`;
-    const fetchFile = this.updateOptions.fetch ?? ((url: string, init: RequestInit) => net.fetch(url, init));
-    let swapping = false;
-    try {
-      const previous = readJson(path.join(entry.path, 'manifest.json')) as Manifest | null;
-      if (!previous || typeof previous.version !== 'string') throw new Error(t('extensions.updatePackageMismatch'));
-      const response = await fetchFile(updateManifestUrl(id, previous.version, process.versions.chrome), {
-        credentials: 'omit',
-        signal: controller.signal,
-      });
-      const update = parseStoreUpdate(await readUpdateManifest(response), id, previous.version);
-      if (!update) return null;
-      const { zip, key } = await downloadCrx(id, fetchFile, process.versions.chrome, {
-        ...update,
-        signal: controller.signal,
-      });
-      if (!key) throw new Error(t('extensions.updatePackageMismatch'));
-      fs.rmSync(staging, { recursive: true, force: true });
-      extractZip(zip, staging);
-      const manifest = readJson(path.join(staging, 'manifest.json')) as Manifest | null;
-      if (
-        !manifest ||
-        manifest.version !== update.version ||
-        typeof manifest.manifest_version !== 'number' ||
-        manifest.manifest_version < 3
-      )
-        throw new Error(t('extensions.updatePackageMismatch'));
-      fs.writeFileSync(path.join(staging, 'manifest.json'), JSON.stringify({ ...manifest, key }, null, 2));
-      clearTimeout(timeout);
-      const permissions = addedPermissions(previous, manifest);
-      if (permissions.length > 0 && (!confirm || !(await confirm(String(previous.name ?? id), permissions))))
-        return t('extensions.updateNeedsPermission');
-      if (
-        this.stopped ||
-        controller.signal.aborted ||
-        !this.entries.includes(entry) ||
-        (!confirm && !(this.updateOptions.automatic?.() ?? true))
-      )
-        return null;
-      swapping = true;
-      this.unload(entry.path);
-      fs.renameSync(entry.path, backup);
-      fs.renameSync(staging, entry.path);
-      if (entry.enabled) {
-        const error = await this.load(entry.path);
-        if (error) throw new Error(error);
-        if (this.loadedAt(entry.path)?.id !== id) throw new Error(t('extensions.updatePackageMismatch'));
-      }
-      fs.rmSync(backup, { recursive: true, force: true });
-      return null;
-    } catch (error) {
-      if (swapping) {
-        this.unload(entry.path);
-        if (fs.existsSync(backup)) {
-          fs.rmSync(entry.path, { recursive: true, force: true });
-          fs.renameSync(backup, entry.path);
-        }
-        if (entry.enabled) await this.load(entry.path);
-      }
-      return errorMessage(error);
-    } finally {
-      clearTimeout(timeout);
-      this.updateRequests.delete(controller);
-      fs.rmSync(staging, { recursive: true, force: true });
-    }
-  }
-
-  private recoverUpdates(): void {
-    for (const entry of this.entries) {
-      if (!this.isStorePath(entry.path)) continue;
-      const backup = `${entry.path}.previous`;
-      if (fs.existsSync(backup)) {
-        fs.rmSync(entry.path, { recursive: true, force: true });
-        fs.renameSync(backup, entry.path);
-      }
-      fs.rmSync(`${entry.path}.update`, { recursive: true, force: true });
-    }
+    return this.updater.check(confirm);
   }
 
   saveNow(): void {
@@ -576,7 +337,7 @@ export class ExtensionManager {
   private async load(directory: string): Promise<string | null> {
     let reserved: string | null = null;
     try {
-      const manifest = readJson(path.join(directory, 'manifest.json')) as Manifest | null;
+      const manifest = readManifest(directory);
       if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest))
         throw new Error(t('extensions.accessPackageFailed'));
       const identity = extensionIdentity(directory, manifest);

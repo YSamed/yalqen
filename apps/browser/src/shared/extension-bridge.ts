@@ -78,6 +78,8 @@ export type ExtensionBridgeEvent =
   | 'runtime.nativeMessage'
   | 'runtime.nativeDisconnect';
 
+export type ExtensionEvent = [name: ExtensionBridgeEvent, args: unknown[]];
+
 export const WINDOW_ID_NONE = -1;
 
 export function urlMatchesPattern(pattern: string, raw: string): boolean {

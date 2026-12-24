@@ -2,24 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import extensionBookmarks from '../../../dist/main/extensions/extension-bookmarks.js';
+import extensionDownloads from '../../../dist/main/extensions/extension-downloads.js';
+import extensionHistory from '../../../dist/main/extensions/extension-history.js';
 import library from '../../../dist/main/extensions/extension-library.js';
 import historyModule from '../../../dist/main/library/history.js';
 import bookmarksModule from '../../../dist/main/library/bookmarks.js';
 import downloadsModule from '../../../dist/main/library/downloads.js';
 import { tempFolder } from '../../helpers/temp-folder.mjs';
 
-const {
-  ExtensionLibrary,
-  bookmarkChanges,
-  bookmarkNodes,
-  bookmarkTree,
-  chromeDownload,
-  downloadChanges,
-  downloadRequest,
-  matchesDownload,
-  searchHistory,
-  suggestedFilename,
-} = library;
+const { ExtensionLibrary } = library;
+const { bookmarkChanges, bookmarkNodes, bookmarkTree } = extensionBookmarks;
+const { chromeDownload, downloadChanges, downloadRequest, matchesDownload, suggestedFilename } = extensionDownloads;
+const { searchHistory } = extensionHistory;
 
 test('history search groups visits by url inside the time range', () => {
   const directory = tempFolder('extension-library');

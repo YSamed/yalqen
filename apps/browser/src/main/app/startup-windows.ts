@@ -1,9 +1,12 @@
+import { dialog, type BaseWindow } from 'electron';
 import { accentHex } from '../../shared/accent.js';
+import { t } from '../../shared/i18n.js';
 import { spaceForUrl } from '../../shared/space-rules.js';
 import { startupPages } from '../../shared/startup-pages.js';
 import { webAppContains } from '../../shared/web-apps.js';
 import { DEFAULT_SPACE_ID } from '../../shared/workspaces.js';
 import type { WebAppStore } from '../library/web-apps.js';
+import type { takeDamagedFiles } from '../storage/json-file.js';
 import { createPageView } from '../tabs/page-view.js';
 import { pinnedOnly, type SavedSession } from '../tabs/persistence.js';
 import { openMiniWindow } from '../window/mini-window.js';
@@ -91,4 +94,17 @@ export function openStartupWindows(
   });
   if (restoring && restored.length > 0 && first) openExternal([first, ...rest], external);
   else if (rest.length > 0) openExternal(rest, external);
+}
+
+// Tells the user which saved files were damaged, and which of them came back from their backup copy.
+export function reportDamagedFiles(window: BaseWindow, { restored, lost }: ReturnType<typeof takeDamagedFiles>): void {
+  if (restored.length + lost.length === 0) return;
+  void dialog.showMessageBox(window, {
+    type: 'warning',
+    message: t('storage.damagedTitle'),
+    detail: [
+      ...(restored.length ? [t('storage.damagedRestored', { files: restored.join(', ') })] : []),
+      ...(lost.length ? [t('storage.damagedLost', { files: lost.join(', ') })] : []),
+    ].join('\n\n'),
+  });
 }

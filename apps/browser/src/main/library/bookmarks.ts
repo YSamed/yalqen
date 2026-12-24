@@ -4,7 +4,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { ImportSource } from './browser-import.js';
 import { JsonFile, readSaved } from '../storage/json-file.js';
-import { LOCAL_SCHEME } from '../pages/local-pages.js';
+import { LOCAL_SCHEME } from '../pages/local-page-store.js';
 import { searchKey } from '../address-bar/suggestions.js';
 
 export interface Bookmark {
