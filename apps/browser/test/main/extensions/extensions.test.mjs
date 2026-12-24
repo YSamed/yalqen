@@ -10,7 +10,8 @@ import zip from '../../../dist/main/extensions/zip.js';
 import webStoreApi from '../../../dist/main/extensions/web-store-api.js';
 import manifests from '../../../dist/main/extensions/extension-manifest.js';
 import popup from '../../../dist/main/extensions/extension-popup.js';
-import extensions from '../../../dist/main/extensions/extensions.js';
+import actionMenu from '../../../dist/main/extensions/action-menu.js';
+import errors from '../../../dist/main/extensions/extension-errors.js';
 import i18n from '../../../dist/shared/i18n.js';
 
 i18n.setLocale('tr');
@@ -29,7 +30,8 @@ const {
   withManifestKey,
 } = manifests;
 const { popupBounds, sanitizeAnchor } = popup;
-const { errorMessage, extensionsMenuTemplate } = extensions;
+const { extensionsMenuTemplate } = actionMenu;
+const { errorMessage } = errors;
 const { crxPayload, crxPublicKey, crxUrl, extensionIdOfKey, parseStoreId } = store;
 const { extractZip } = zip;
 const { extensionInfo, installPrompt, isSupportedManifest, parseManifest, permissionSummary } = webStoreApi;

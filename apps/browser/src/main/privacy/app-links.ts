@@ -3,7 +3,7 @@ import { t } from '../../shared/i18n.js';
 import { INTERNAL_SCHEME, type SitePromptRequest } from '../../shared/types.js';
 import { showMessageBox } from '../app/message-box.js';
 import { permissionOrigin, type PermissionStore } from './permissions.js';
-import { LOCAL_SCHEME } from '../pages/local-pages.js';
+import { LOCAL_SCHEME } from '../pages/local-page-store.js';
 
 const NOT_APP_LINKS = new Set([
   'http',

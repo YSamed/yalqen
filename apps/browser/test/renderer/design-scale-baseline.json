@@ -10,7 +10,7 @@
     "border-radius: 13px": 1,
     "font-size: 12.5px": 1
   },
-  "agent/ChatComposer.svelte": {
+  "agent/ComposerContext.svelte": {
     "border-radius: 7px": 1,
     "border-radius: 3px": 1
   },
@@ -87,7 +87,7 @@
   "settings/Settings.svelte": {
     "font-size: 16px": 1
   },
-  "settings/Sites.svelte": {
+  "settings/SiteRow.svelte": {
     "transition: transform 0.15s": 1
   },
   "ui/AccentPicker.svelte": {

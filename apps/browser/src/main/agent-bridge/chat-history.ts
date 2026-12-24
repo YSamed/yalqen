@@ -46,6 +46,10 @@ function userContexts(text: string) {
   }
 }
 
+export function isSessionId(value: unknown): value is string {
+  return typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
+}
+
 export function sessionOf(session: StoredSession): AgentChatSession {
   const title = (session.customTitle || session.summary || session.firstPrompt || session.sessionId).trim();
   return {

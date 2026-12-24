@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Readable, Writable } from 'node:stream';
 import type * as acp from '@agentclientprotocol/sdk';
 import type { CanUseTool, Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { ChatQuery, Client } from './agent-chat.js';
+import type { ChatQuery, Client } from './chat-client.js';
 import { MessageStream } from './message-stream.js';
 import { findCommand } from './shell-command.js';
 

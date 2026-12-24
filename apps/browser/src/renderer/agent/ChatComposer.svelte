@@ -1,28 +1,18 @@
 <script lang="ts">
-  import { displayHost } from '../../shared/hosts';
   import { onDestroy, tick, untrack } from 'svelte';
   import { t } from '../../shared/i18n';
   import { MAX_CHAT_TABS } from '../../shared/agent-panel';
   import type { AgentChatComposer } from '../../shared/agent-panel';
   import type { TabSnapshot } from '../../shared/types';
-  import type {
-    AgentChatSettings,
-    AgentChatSnapshot,
-    AgentEffort,
-    AgentElementRef,
-    AgentPermissionMode,
-    AgentWorkMode,
-  } from '../../shared/agent';
+  import type { AgentChatSnapshot, AgentElementRef, AgentWorkMode } from '../../shared/agent';
   import IconButton from '../ui/IconButton.svelte';
-  import Icon from '../ui/Icon.svelte';
-  import Select from '../ui/Select.svelte';
+  import ChatSettings from './ChatSettings.svelte';
+  import ComposerContext from './ComposerContext.svelte';
   import ComposerSuggestions from './ComposerSuggestions.svelte';
   import { composerSuggestions } from './composer-suggestions';
   import { acceptsImage, MAX_IMAGES, readImage } from './images';
   import { complete, findTrigger } from '../../shared/composer-trigger';
-  import ElementChip from './ElementChip.svelte';
-  import { modelName } from './model-name';
-  import ComposerSettings from './ComposerSettings.svelte';
+  import QueuedMessages from './QueuedMessages.svelte';
   import TabAttachments from './TabAttachments.svelte';
 
   let {
@@ -94,68 +84,9 @@
   });
 
   const canSend = $derived(!blocked && composer.text.trim() !== '');
-  const workModes = $derived(
-    (Object.keys(workModeLabels) as AgentWorkMode[]).map((value) => ({
-      value,
-      label: workModeLabels[value],
-    })),
-  );
-  const modes: { value: AgentPermissionMode; label: string }[] = [
-    { value: 'default', label: t('agentChat.modeDefault') },
-    { value: 'acceptEdits', label: t('agentChat.modeAcceptEdits') },
-    { value: 'auto', label: t('agentChat.modeAuto') },
-    { value: 'plan', label: t('agentChat.modePlan') },
-  ];
-  const effortLabels: Record<AgentEffort, string> = {
-    low: t('agentChat.effortLow'),
-    medium: t('agentChat.effortMedium'),
-    high: t('agentChat.effortHigh'),
-    xhigh: t('agentChat.effortXhigh'),
-    max: t('agentChat.effortMax'),
-  };
-  const models = $derived([
-    {
-      value: '',
-      label: snapshot.state.model
-        ? `${t('agentChat.modelDefault')} · ${modelName(snapshot.state.model)}`
-        : t('agentChat.modelDefault'),
-      short: snapshot.state.model ? modelName(snapshot.state.model) : t('agentChat.modelLabel'),
-    },
-    ...snapshot.state.models.filter((model) => model.value !== 'default'),
-  ]);
-  const replyLengths = [
-    { value: 'short' as const, label: t('agentChat.replyShort'), short: t('agentChat.replyShortChip') },
-    { value: 'detailed' as const, label: t('agentChat.replyDetailed'), short: t('agentChat.replyDetailedChip') },
-  ];
-  const efforts = $derived(
-    snapshot.state.models.find((model) =>
-      [snapshot.state.modelChoice ?? 'default', snapshot.state.model].includes(model.value),
-    )?.efforts ?? [],
-  );
   const usage = $derived(snapshot.state.usage);
   const numbers = new Intl.NumberFormat(undefined, { notation: 'compact' });
   const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-  const effortOptions = $derived([
-    { value: '', label: t('agentChat.effortDefault'), short: t('agentChat.effortAuto') },
-    ...efforts.map((effort) => ({ value: effort, label: effortLabels[effort] })),
-  ]);
-  const settingsSummary = $derived(
-    [
-      snapshot.state.provider === 'claude' &&
-        snapshot.state.permissionMode !== 'default' &&
-        chipOf(modes, snapshot.state.permissionMode),
-      snapshot.state.workMode !== 'normal' && workModeLabels[snapshot.state.workMode],
-      models.length > 1 ? chipOf(models, snapshot.state.modelChoice ?? '') : t('agentChat.settings'),
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  );
-
-  function chipOf<T>(options: readonly { value: T; label: string; short?: string }[], value: T): string {
-    const option = options.find((item) => item.value === value);
-    return option ? (option.short ?? option.label) : '';
-  }
-
   const trigger = $derived(findTrigger(composer.text, caret));
   const attachable = $derived(
     activeTab && (!activeTab.isPrivate || developer) && /^https?:/.test(activeTab.url) ? activeTab : null,
@@ -222,14 +153,6 @@
     if (!files.length) return;
     event.preventDefault();
     void addImages(files);
-  }
-
-  async function configure(settings: AgentChatSettings): Promise<void> {
-    try {
-      await window.yalqen.configureAgentChat(snapshot.state.id, settings);
-    } catch {
-      onfailed();
-    }
   }
 
   async function cancelQueued(messageId: string): Promise<void> {
@@ -365,70 +288,17 @@
   ondrop={(event) => takeImages(event, event.dataTransfer)}
 >
   <div class="composer-box" style:anchor-name="--composer-box">
-    {#if snapshot.queue.length}
-      <ol class="queue" aria-label={t('agentChat.queued')}>
-        {#each snapshot.queue as message (message.id)}
-          <li>
-            <span class="queue-label">{t('agentChat.queued')}</span>
-            <span class="queue-text">{message.parts[0]?.type === 'text' ? message.parts[0].text : ''}</span>
-            <IconButton
-              size="sm"
-              icon="close"
-              label={t('agentChat.cancelQueued')}
-              onclick={() => cancelQueued(message.id)}
-            />
-          </li>
-        {/each}
-      </ol>
-    {/if}
-    {#if composer.images.length}
-      <div class="thumbnails">
-        {#each composer.images as image, index (index)}
-          <div class="thumbnail">
-            <img src={image.thumbnail} alt="" />
-            <IconButton
-              size="sm"
-              icon="close"
-              label={t('agentChat.removeImage')}
-              onclick={() => updateDraft({ images: composer.images.filter((entry) => entry !== image) })}
-            />
-          </div>
-        {/each}
-      </div>
-    {/if}
-    {#if imageRejected}<p class="image-hint" role="status">{t('agentChat.imageRejected')}</p>{/if}
-    {#if attachmentChanged}<p class="image-hint" role="status">{t('agentChat.tabChanged')}</p>{/if}
-    {#if pageContext}
-      <div class="page-context" title={pageContext.url}>
-        <span class="page-icon">
-          {#if pageContext.faviconUrl}<img src={pageContext.faviconUrl} alt="" />{:else}<Icon
-              name="globe"
-              size={14}
-            />{/if}
-        </span>
-        <span class="page-text"><span>{pageContext.title}</span><small>{displayHost(pageContext.url)}</small></span>
-      </div>
-    {/if}
-    {#if composer.attachments.length || elements.length}
-      <div class="chips">
-        {#each composer.attachments as attachment (attachment.id)}
-          <div class="attachment" title={attachment.url}>
-            <Icon name="globe" size={12} /><span class="attachment-text">
-              <span>{attachment.title}</span><small>{displayHost(attachment.url)}</small>
-            </span><IconButton
-              size="sm"
-              icon="close"
-              label={t('agentChat.removeTab')}
-              onclick={() =>
-                updateDraft({ attachments: composer.attachments.filter((tab) => tab.id !== attachment.id) })}
-            />
-          </div>
-        {/each}
-        {#each elements as element (element.id)}
-          <ElementChip {element} onremove={() => void window.yalqen.removeAgentElement(element.id)} />
-        {/each}
-      </div>
-    {/if}
+    <QueuedMessages messages={snapshot.queue} oncancel={cancelQueued} />
+    <ComposerContext
+      images={composer.images}
+      attachments={composer.attachments}
+      {elements}
+      {pageContext}
+      {imageRejected}
+      {attachmentChanged}
+      onremoveimage={(image) => updateDraft({ images: composer.images.filter((entry) => entry !== image) })}
+      onremovetab={(id) => updateDraft({ attachments: composer.attachments.filter((tab) => tab.id !== id) })}
+    />
     {#if suggestions.length}
       <ComposerSuggestions
         id={suggestionsId}
@@ -491,7 +361,7 @@
         aria-expanded={checksOpen}
         onclick={ontogglechecks}
       />
-      {@render settings()}
+      <ChatSettings chat={snapshot.state} area="--composer-box" {workModeLabels} {onfailed} />
       <span class="spacer"></span>
       {#if usage}
         <span class="usage">
@@ -527,56 +397,6 @@
     </div>
   </div>
 </form>
-
-{#snippet settings()}
-  <ComposerSettings label={t('agentChat.settings')} summary={settingsSummary} area="--composer-box">
-    {#if snapshot.state.provider === 'claude'}
-      <span class="setting-label">{t('agentChat.modeLabel')}</span>
-      <Select
-        aria-label={t('agentChat.modeLabel')}
-        value={snapshot.state.permissionMode}
-        options={modes}
-        onchange={(permissionMode) => configure({ permissionMode })}
-      />
-    {/if}
-    <span class="setting-label">{t('agentChat.workMode')}</span>
-    <Select
-      aria-label={t('agentChat.workMode')}
-      title={t(`agentChat.workHint.${snapshot.state.workMode}`)}
-      value={snapshot.state.workMode}
-      options={workModes}
-      onchange={(workMode) => configure({ workMode })}
-    />
-    <span class="setting-label">{t('agentChat.replyLength')}</span>
-    <Select
-      aria-label={t('agentChat.replyLength')}
-      title={t(snapshot.state.replyLength === 'short' ? 'agentChat.replyShortHint' : 'agentChat.replyDetailedHint')}
-      value={snapshot.state.replyLength}
-      options={replyLengths}
-      onchange={(replyLength) => configure({ replyLength })}
-    />
-    {#if models.length > 1}
-      <span class="setting-label">{t('agentChat.modelLabel')}</span>
-      <Select
-        aria-label={t('agentChat.modelLabel')}
-        title={snapshot.state.model ?? t('agentChat.modelLabel')}
-        value={snapshot.state.modelChoice ?? ''}
-        options={models}
-        onchange={(model) => configure({ model: model || null })}
-      />
-    {/if}
-    {#if efforts.length}
-      <span class="setting-label">{t('agentChat.effortLabel')}</span>
-      <Select
-        aria-label={t('agentChat.effortLabel')}
-        title={t('agentChat.effortLabel')}
-        value={snapshot.state.effort ?? ''}
-        options={effortOptions}
-        onchange={(effort) => configure({ effort: (effort || null) as AgentEffort | null })}
-      />
-    {/if}
-  </ComposerSettings>
-{/snippet}
 
 <style>
   .composer {
@@ -652,152 +472,6 @@
     font-size: var(--ai-meta);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-  .thumbnails {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .thumbnails img {
-    display: block;
-    width: 56px;
-    height: 56px;
-    border-radius: var(--radius-md);
-    object-fit: cover;
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-  .thumbnail {
-    position: relative;
-  }
-  .thumbnail :global(button) {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    background: var(--surface-strong);
-  }
-  .image-hint {
-    margin: 0 0 8px;
-    color: var(--warn);
-    font-size: var(--ai-meta);
-  }
-  .queue {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    margin: 0 0 8px;
-    padding: 0;
-    list-style: none;
-  }
-  .queue li {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 2px 2px 10px;
-    border-radius: var(--radius-control);
-    background: var(--surface-hover);
-    font-size: var(--ai-small);
-  }
-  .queue-label {
-    flex: none;
-    color: var(--text-muted);
-  }
-  .queue-text {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 6px;
-  }
-  .attachment {
-    width: fit-content;
-    max-width: 100%;
-    padding: 6px 4px 6px 8px;
-    border-radius: var(--radius-lg);
-    background: rgb(from var(--text) r g b / 0.06);
-    color: var(--text);
-    font-size: var(--ai-meta);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .attachment > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .attachment > :global(svg) {
-    flex: none;
-  }
-  .attachment-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .attachment-text > * {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .attachment-text > span {
-    font-weight: var(--weight-semibold);
-  }
-  .attachment-text small {
-    color: var(--text-muted);
-    font-size: var(--ai-meta);
-  }
-  .page-context {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: fit-content;
-    max-width: 100%;
-    margin: 2px 0 10px;
-    padding: 8px 14px 8px 8px;
-    border-radius: var(--radius-lg);
-    background: rgb(from var(--text) r g b / 0.08);
-  }
-  .page-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 7px;
-    background: light-dark(#ffffff, #1c1c1e);
-    color: var(--text-muted);
-  }
-  .page-icon img {
-    width: 16px;
-    height: 16px;
-    border-radius: 3px;
-  }
-  .page-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: 1.3;
-  }
-  .page-text > span,
-  .page-text small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .page-text > span {
-    max-width: 180px;
-    font-size: var(--ai-small);
-    font-weight: var(--weight-medium);
-  }
-  .page-text small {
-    color: var(--text-muted);
-    font-size: var(--ai-meta);
   }
 
   /* .composer-box keeps these above the shared button and select rules. */

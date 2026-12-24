@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { WebContents } from 'electron';
 import { readingUrl, type ReadingEntry } from '../../shared/reading-list.js';
-import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
+import type { ExtensionBridgeEvent, ExtensionEvent } from '../../shared/extension-bridge.js';
 import type { ReadingListStore } from '../library/reading-list.js';
 import type { SavedTab } from '../tabs/persistence.js';
 import { objectOf } from '../../shared/untyped.js';
@@ -71,13 +71,10 @@ function chromeReadingEntry(entry: ReadingEntry) {
   };
 }
 
-export function readingListChanges(
-  before: readonly ReadingEntry[],
-  after: readonly ReadingEntry[],
-): [ExtensionBridgeEvent, unknown[]][] {
+export function readingListChanges(before: readonly ReadingEntry[], after: readonly ReadingEntry[]): ExtensionEvent[] {
   const old = new Map(before.map((entry) => [entry.url, entry]));
   const now = new Map(after.map((entry) => [entry.url, entry]));
-  const changes: [ExtensionBridgeEvent, unknown[]][] = [];
+  const changes: ExtensionEvent[] = [];
   for (const entry of after) {
     const previous = old.get(entry.url);
     if (!previous) changes.push(['readingList.onEntryAdded', [chromeReadingEntry(entry)]]);

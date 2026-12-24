@@ -1,16 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
-import type { Options, Query, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { EMPTY_AGENT_CHAT, isChatWorking, normalizeAgentContexts } from '../../shared/agent-panel.js';
 import type {
   AgentChatContext,
-  AgentChatImage,
   AgentChatSession,
   AgentChatSettings,
   AgentElementRef,
   AgentEpisodePreview,
   AgentProviderId,
-  AgentReplyLength,
   AgentRewindPreview,
   AgentWorkMode,
   AgentChatMessage,
@@ -18,55 +16,32 @@ import type {
   AgentChatState,
 } from '../../shared/agent.js';
 import type { AgentConnection } from './agent-session.js';
-import { historyMessages, sessionOf } from './chat-history.js';
-import { EFFORTS, MAX_MODELS, type ChatPreferences } from './chat-preferences.js';
-import { attachedPages, chatPrompt, imagesOf } from './chat-input.js';
+import {
+  chatCommands,
+  chatModels,
+  loadClient,
+  loadSessions,
+  rewindFiles,
+  sessionOptions,
+  type ChatQuery,
+  type Client,
+  type SessionStore,
+} from './chat-client.js';
+import { historyMessages, isSessionId, sessionOf } from './chat-history.js';
+import type { ChatPreferences } from './chat-preferences.js';
+import { attachedPages, chatPrompt, imagesOf, userMessage, type ChatTurn } from './chat-input.js';
 import type { PageText } from './page-text.js';
 import { MAX_REFERENCES, type ReferenceCapture } from './reference.js';
-import { childEnv, findCommand } from './shell-command.js';
-import { READ_ONLY_TOOLS } from './tool-definitions.js';
-import { ChatPermissions, isPermissionMode, REVIEW_DENIAL } from './chat-permissions.js';
+import { childEnv } from './shell-command.js';
+import { ChatPermissions, isPermissionMode } from './chat-permissions.js';
+import { withSettings } from './chat-settings.js';
 import { ChatTranscript, MAX_MESSAGES, MAX_TEXT, newMessage } from './chat-transcript.js';
 import { MessageStream } from './message-stream.js';
-import { FILE_EDIT_TOOLS } from '../../shared/file-change.js';
 
 const MAX_QUEUE = 5;
 const MAX_SESSIONS = 50;
-const MAX_COMMANDS = 200;
-const MAX_COMMAND_NAME = 100;
-const MAX_COMMAND_DESCRIPTION = 300;
-const MAX_COMMAND_HINT = 100;
-const MAX_MODEL_LABEL = 200;
-const MAX_REWIND_ERROR = 500;
-const MAX_REWIND_FILES = 50;
-const MAX_PATH = 1024;
 const MAX_REVERT_QUOTE = 200;
-const WORK_MODES: AgentWorkMode[] = ['normal', 'verify', 'review', 'design'];
-const REPLY_LENGTHS: AgentReplyLength[] = ['short', 'detailed'];
 type SystemMessage = Extract<SDKMessage, { type: 'system' }>;
-export type ChatQuery = AsyncIterable<SDKMessage> &
-  Pick<
-    Query,
-    | 'interrupt'
-    | 'close'
-    | 'setPermissionMode'
-    | 'setModel'
-    | 'applyFlagSettings'
-    | 'supportedModels'
-    | 'getContextUsage'
-    | 'rewindFiles'
-    | 'supportedCommands'
-  >;
-export type Client = {
-  query(params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }): ChatQuery;
-  executable: string;
-  env?: NodeJS.ProcessEnv;
-};
-
-export type SessionStore = Pick<
-  typeof import('@anthropic-ai/claude-agent-sdk'),
-  'listSessions' | 'getSessionMessages' | 'deleteSession'
->;
 
 interface AgentChatOptions {
   connect(): Promise<AgentConnection>;
@@ -77,16 +52,6 @@ interface AgentChatOptions {
   preferences?: { get(): ChatPreferences; set(preferences: Partial<ChatPreferences>): void };
   provider?: AgentProviderId;
   workspace?(): Promise<string>;
-}
-
-function loadSessions(): Promise<SessionStore> {
-  return import('@anthropic-ai/claude-agent-sdk');
-}
-
-async function loadClient(): Promise<Client> {
-  const { executable, env } = await findCommand('claude');
-  const { query } = await import('@anthropic-ai/claude-agent-sdk');
-  return { query, executable, env };
 }
 
 export class AgentChat {
@@ -101,12 +66,7 @@ export class AgentChat {
     status: (status) => this.setState({ ...this.view, status }),
     permissionMode: (permissionMode) => this.setState({ ...this.view, permissionMode }),
   });
-  private queue: {
-    message: AgentChatMessage;
-    images: AgentChatImage[];
-    pages: Record<string, PageText>;
-    references: ReferenceCapture[];
-  }[] = [];
+  private queue: ChatTurn[] = [];
   private costBase = 0;
   private modelsLoaded = false;
   private modelsRequested = false;
@@ -171,30 +131,9 @@ export class AgentChat {
 
   configure(id: unknown, settings: unknown): void {
     if (this.disposed || id !== this.view.id || !settings || typeof settings !== 'object') return;
-    const { workMode, replyLength, permissionMode, model, effort } = settings as AgentChatSettings;
-    const next = { ...this.view };
-    if (replyLength !== undefined) {
-      if (!REPLY_LENGTHS.includes(replyLength)) return;
-      next.replyLength = replyLength;
-    }
-    if (workMode !== undefined) {
-      if (!WORK_MODES.includes(workMode)) return;
-      next.workMode = workMode;
-    }
-    if (permissionMode !== undefined) {
-      if (!isPermissionMode(permissionMode)) return;
-      next.permissionMode = permissionMode;
-    }
-    if (model !== undefined) {
-      if (model !== null && !this.view.models.some((entry) => entry.value === model)) return;
-      next.modelChoice = model;
-      const efforts = this.view.models.find((entry) => entry.value === model)?.efforts;
-      if (next.effort && efforts && !efforts.includes(next.effort)) next.effort = null;
-    }
-    if (effort !== undefined) {
-      if (effort !== null && !EFFORTS.includes(effort)) return;
-      next.effort = effort;
-    }
+    const { permissionMode, model } = settings as AgentChatSettings;
+    const next = withSettings(this.view, settings as AgentChatSettings);
+    if (!next) return;
     const client = this.client;
     const effortChanged = next.effort !== this.view.effort;
     this.setState(next);
@@ -246,145 +185,83 @@ export class AgentChat {
       workMode: this.view.workMode,
     };
     if (this.view.status === 'starting') return false;
-    if (this.client && this.working) {
+    const turn: ChatTurn = { message, images, pages, references };
+    if (!this.client) return this.start(turn);
+    if (this.working) {
       if (this.queue.length >= MAX_QUEUE) return false;
-      this.queue.push({ message, images, pages, references });
+      this.queue.push(turn);
       this.publish();
-      return true;
-    }
-    if (!this.client) {
-      const generation = ++this.generation;
-      const current = () => !this.disposed && generation === this.generation;
-      this.setState({ ...this.view, id: this.view.id ?? randomUUID(), status: 'starting', error: null });
-      const directory = this.view.directory ?? (await this.options.workspace?.().catch(() => null)) ?? null;
-      try {
-        if (!directory || !(await fs.stat(directory)).isDirectory()) throw new Error('Invalid directory');
-      } catch {
-        if (current()) this.fail('invalid-directory');
-        return false;
-      }
-      if (!current()) return false;
-      let provider: Client;
-      try {
-        provider = await (this.options.loadClient ?? loadClient)();
-      } catch (error) {
-        const code = (error as { code?: string | number }).code;
-        if (current()) this.fail(code === 'ENOENT' || code === 127 ? 'claude-not-found' : 'start-failed');
-        return false;
-      }
-      if (!current()) return false;
-      let connection: AgentConnection;
-      try {
-        connection = await this.options.connect();
-      } catch {
-        if (current()) this.fail('connection-failed');
-        return false;
-      }
-      if (!current()) return false;
-      this.input = new MessageStream();
-      const env = {
-        ...childEnv(provider.env),
-        YALQEN_MCP_URL: connection.url,
-        YALQEN_MCP_TOKEN: connection.token,
-      };
-      try {
-        this.client = provider.query({
-          prompt: this.input,
-          options: {
-            cwd: directory,
-            pathToClaudeCodeExecutable: provider.executable,
-            env,
-            resume: this.resumeId,
-            model: this.view.modelChoice ?? undefined,
-            effort: this.view.effort ?? undefined,
-            allowedTools: READ_ONLY_TOOLS.map((tool) => `mcp__yalqen__${tool}`),
-            systemPrompt: { type: 'preset', preset: 'claude_code' },
-            settingSources: ['user', 'project', 'local'],
-            permissionMode: this.view.permissionMode,
-            includePartialMessages: true,
-            enableFileCheckpointing: true,
-            forkSession: this.forkNext || undefined,
-            hooks: {
-              PreToolUse: [
-                {
-                  matcher: FILE_EDIT_TOOLS.join('|'),
-                  hooks: [
-                    async () =>
-                      this.turnMode === 'review'
-                        ? {
-                            hookSpecificOutput: {
-                              hookEventName: 'PreToolUse',
-                              permissionDecision: 'deny',
-                              permissionDecisionReason: REVIEW_DENIAL,
-                            },
-                          }
-                        : {},
-                  ],
-                },
-              ],
-            },
-            canUseTool: (...args) =>
-              current()
-                ? this.permissions.ask(...args)
-                : Promise.resolve({ behavior: 'deny', message: 'Session ended.' }),
-            stderr: () => undefined,
-            mcpServers: {
-              yalqen: {
-                type: 'http',
-                url: '${YALQEN_MCP_URL}',
-                headers: { Authorization: 'Bearer ${YALQEN_MCP_TOKEN}' },
-              },
-            },
-          },
-        });
-        this.forkNext = false;
-        void this.read(this.client, generation);
-      } catch {
-        this.input.close();
-        this.input = null;
-        this.fail('start-failed');
-        return false;
-      }
-    }
-    this.deliver(message, images, pages, references);
+    } else this.deliver(turn);
     return true;
   }
 
-  private deliver(
-    message: AgentChatMessage,
-    images: AgentChatImage[],
-    pages: Record<string, PageText>,
-    references: ReferenceCapture[] = [],
-  ): void {
-    const prompt = chatPrompt(message, pages, references, this.revertNote, this.view.replyLength);
-    const shots = references.map((reference) => reference.screenshot).filter((shot) => shot !== null);
+  private async start(turn: ChatTurn): Promise<boolean> {
+    const generation = ++this.generation;
+    const current = () => !this.disposed && generation === this.generation;
+    const failed = (error: AgentChatState['error']) => {
+      if (current()) this.fail(error);
+      return false;
+    };
+    this.setState({ ...this.view, id: this.view.id ?? randomUUID(), status: 'starting', error: null });
+    const directory = this.view.directory ?? (await this.options.workspace?.().catch(() => null)) ?? null;
+    try {
+      if (!directory || !(await fs.stat(directory)).isDirectory()) return failed('invalid-directory');
+    } catch {
+      return failed('invalid-directory');
+    }
+    if (!current()) return false;
+    let provider: Client;
+    try {
+      provider = await (this.options.loadClient ?? loadClient)();
+    } catch (error) {
+      const code = (error as { code?: string | number }).code;
+      return failed(code === 'ENOENT' || code === 127 ? 'claude-not-found' : 'start-failed');
+    }
+    if (!current()) return false;
+    let connection: AgentConnection;
+    try {
+      connection = await this.options.connect();
+    } catch {
+      return failed('connection-failed');
+    }
+    if (!current()) return false;
+    this.input = new MessageStream();
+    try {
+      this.client = provider.query({
+        prompt: this.input,
+        options: sessionOptions({
+          provider,
+          connection,
+          directory,
+          chat: this.view,
+          resume: this.resumeId,
+          fork: this.forkNext,
+          reviewing: () => this.turnMode === 'review',
+          canUseTool: (...args) =>
+            current()
+              ? this.permissions.ask(...args)
+              : Promise.resolve({ behavior: 'deny', message: 'Session ended.' }),
+        }),
+      });
+      this.forkNext = false;
+      void this.read(this.client, generation);
+    } catch {
+      this.input.close();
+      this.input = null;
+      return failed('start-failed');
+    }
+    this.deliver(turn);
+    return true;
+  }
+
+  private deliver(turn: ChatTurn): void {
+    const { message } = turn;
+    const prompt = chatPrompt(turn, this.revertNote, this.view.replyLength);
     this.turnMode = message.workMode;
     this.revertNote = null;
     this.transcript.messages.push(message);
     this.setState({ ...this.view, status: 'thinking', error: null });
-    this.input!.push({
-      type: 'user',
-      uuid: message.id as `${string}-${string}-${string}-${string}-${string}`,
-      session_id: this.resumeId ?? '',
-      parent_tool_use_id: null,
-      message: {
-        role: 'user',
-        content:
-          images.length || shots.length
-            ? [
-                { type: 'text', text: prompt },
-                ...images.map((image) => ({
-                  type: 'image' as const,
-                  source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
-                })),
-                ...shots.map((data) => ({
-                  type: 'image' as const,
-                  source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data },
-                })),
-              ]
-            : prompt,
-      },
-    });
+    this.input!.push(userMessage(turn, prompt, this.resumeId));
     this.publish();
   }
 
@@ -417,14 +294,7 @@ export class AgentChat {
     if (!client || !message || this.view.status !== 'ready') return null;
     let preview: AgentRewindPreview;
     try {
-      const result = await client.rewindFiles(messageId, { dryRun });
-      preview = {
-        canRewind: result.canRewind,
-        error: result.error?.slice(0, MAX_REWIND_ERROR) ?? null,
-        files: (result.filesChanged ?? []).slice(0, MAX_REWIND_FILES).map((file) => file.slice(0, MAX_PATH)),
-        insertions: result.insertions ?? 0,
-        deletions: result.deletions ?? 0,
-      };
+      preview = await rewindFiles(client, messageId, dryRun);
     } catch {
       return { canRewind: false, error: null, files: [], insertions: 0, deletions: 0 };
     }
@@ -450,7 +320,7 @@ export class AgentChat {
   async delete(sessionId: unknown): Promise<boolean> {
     const directory = this.view.directory;
     const current = sessionId === this.resumeId;
-    if (this.disposed || !directory || typeof sessionId !== 'string' || !/^[\w-]{1,100}$/.test(sessionId)) return false;
+    if (this.disposed || !directory || !isSessionId(sessionId)) return false;
     if (current && this.working) return false;
     try {
       const { deleteSession } = await (this.options.loadSessions ?? loadSessions)();
@@ -464,14 +334,7 @@ export class AgentChat {
 
   async open(sessionId: unknown, fork: unknown): Promise<boolean> {
     const directory = this.view.directory;
-    if (
-      this.disposed ||
-      !directory ||
-      this.working ||
-      typeof fork !== 'boolean' ||
-      typeof sessionId !== 'string' ||
-      !/^[\w-]{1,100}$/.test(sessionId)
-    )
+    if (this.disposed || !directory || this.working || typeof fork !== 'boolean' || !isSessionId(sessionId))
       return false;
     let messages: AgentChatMessage[];
     try {
@@ -625,7 +488,7 @@ export class AgentChat {
       this.fail(this.view.error ?? 'request-failed');
     } else {
       const next = this.queue.shift();
-      if (next) this.deliver(next.message, next.images, next.pages, next.references);
+      if (next) this.deliver(next);
       else this.setState({ ...this.view, status: 'ready', error: null });
     }
   }
@@ -636,11 +499,7 @@ export class AgentChat {
 
   private async loadModels(client: ChatQuery, generation: number): Promise<void> {
     try {
-      const models = (await client.supportedModels()).slice(0, MAX_MODELS).map((model) => ({
-        value: model.value.slice(0, MAX_MODEL_LABEL),
-        label: (model.displayName || model.value).slice(0, MAX_MODEL_LABEL),
-        efforts: (model.supportedEffortLevels ?? []).filter((effort) => EFFORTS.includes(effort)),
-      }));
+      const models = await chatModels(client);
       if (this.disposed || generation !== this.generation) return;
       this.modelsLoaded = true;
       this.setState({ ...this.view, models });
@@ -654,11 +513,7 @@ export class AgentChat {
 
   private async loadCommands(client: ChatQuery, generation: number): Promise<void> {
     try {
-      const commands = (await client.supportedCommands()).slice(0, MAX_COMMANDS).map((command) => ({
-        name: command.name.replace(/^\//, '').slice(0, MAX_COMMAND_NAME),
-        description: (command.description ?? '').slice(0, MAX_COMMAND_DESCRIPTION),
-        argumentHint: (command.argumentHint ?? '').slice(0, MAX_COMMAND_HINT),
-      }));
+      const commands = await chatCommands(client);
       if (!this.disposed && generation === this.generation) this.setState({ ...this.view, commands });
     } catch {}
   }

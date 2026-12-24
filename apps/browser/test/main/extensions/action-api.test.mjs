@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import actionApi from '../../../dist/main/extensions/action-api.js';
-import extensions from '../../../dist/main/extensions/extensions.js';
+import actionMenu from '../../../dist/main/extensions/action-menu.js';
 
 const { ActionApi, badgeColor, iconSource, paintBadgeDot } = actionApi;
-const { actionTarget, extensionsMenuTemplate, runAction } = extensions;
+const { actionTarget, extensionsMenuTemplate, runAction } = actionMenu;
 const ID = 'a'.repeat(32);
 const BASE = `chrome-extension://${ID}/`;
 

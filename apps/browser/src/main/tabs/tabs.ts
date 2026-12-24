@@ -45,7 +45,7 @@ import {
 import type { MirrorChange, MirrorState } from './shared-tabs.js';
 import { TabFreezer } from './tab-freezer.js';
 import { needsDebugger } from './tab-overrides.js';
-import { hostOf, isDevelopmentUrl } from '../../shared/hosts.js';
+import { hostOf } from '../../shared/hosts.js';
 import type { PageText } from '../agent-bridge/page-text.js';
 import { TabOrder } from './tab-order.js';
 import { READING_LIST_URL } from '../../shared/reading-list.js';
@@ -61,7 +61,7 @@ import { selectTabIds, type TabSelectionMode } from '../../shared/tab-selection.
 import { TabTranslation } from './tab-translation.js';
 import { certificateChainFor, type CertificateDetails } from '../privacy/certificate-details.js';
 import { stepZoom } from './zoom.js';
-import { modeFlags, modeOf, type TabMode } from '../../shared/tab-modes.js';
+import { modeOf, type TabMode } from '../../shared/tab-modes.js';
 import { pageKey, tabsByPage } from '../../shared/bookmarks-panel.js';
 import type { TabManagerOptions, UnresponsivePage } from './tab-manager-options.js';
 import { TabFolders } from './tab-folders.js';
@@ -79,6 +79,7 @@ import { TabPageReads } from './tab-page-reads.js';
 import { TabObservation } from './tab-observation.js';
 import { TabInactivity } from './tab-inactivity.js';
 import { TabPins } from './tab-pins.js';
+import { TabModes } from './tab-modes.js';
 import { TabMirroring } from './tab-mirroring.js';
 import { TabExtensionControl } from './tab-extension-control.js';
 
@@ -143,6 +144,7 @@ export class TabManager {
   private readonly observation: TabObservation;
   private readonly inactivity: TabInactivity;
   private readonly pins: TabPins;
+  private readonly modes: TabModes;
   private readonly mirroring: TabMirroring;
   private readonly extensions: TabExtensionControl;
 
@@ -221,7 +223,7 @@ export class TabManager {
       unloadPinned: (tab, url, next) => this.pins.unloadPinned(tab, url, next),
       reanchorOpenedPinned: (id) => this.pins.reanchorOpenedPinned(id),
       insertAfterActive: (tab) => this.insertAfterActive(tab),
-      endMode: (mode) => this.endMode(mode),
+      endMode: (mode) => this.modes.tabLeft(mode),
     });
     this.sessions = new TabSessions(this, options, this.panes, {
       ...lifecycle,
@@ -262,6 +264,14 @@ export class TabManager {
       freezer: this.freezer,
       dropForeignView: (tab) => this.sessions.dropForeignView(tab),
       destroyView: lifecycle.destroyView,
+      showVisible: views.showVisible,
+    });
+    this.modes = new TabModes(this, options, {
+      ...pages,
+      confirmClose: (tab) => this.confirmClose(tab),
+      peeksLinks: (tab) => this.pins.peeksLinks(tab),
+      destroyView: lifecycle.destroyView,
+      isVisible: (tab) => this.isVisible(tab),
       showVisible: views.showVisible,
     });
     this.mirroring = new TabMirroring({
@@ -461,7 +471,8 @@ export class TabManager {
     const tab = this.createRecord(
       { url: upgraded ?? url },
       isPrivate ?? this.options.privateWindow,
-      developer ?? (windowMode && ((this.options.developerWindow ?? false) || this.opensInDeveloper(upgraded ?? url))),
+      developer ??
+        (windowMode && ((this.options.developerWindow ?? false) || this.modes.opensInDeveloper(upgraded ?? url))),
     );
     tab.space = this.sessions.spaceIds().includes(space) ? space : this.space;
     tab.group = tab.space === this.space ? (this.active()?.group ?? null) : null;
@@ -847,7 +858,7 @@ export class TabManager {
       return;
     }
     if (this.routeAppNavigation(tab, url)) return;
-    if (modeOf(tab) === 'normal' && this.opensInDeveloper(url)) {
+    if (modeOf(tab) === 'normal' && this.modes.opensInDeveloper(url)) {
       void this.setMode(tab.id, 'developer', url);
       return;
     }
@@ -1217,7 +1228,7 @@ export class TabManager {
     this.shown = this.shown.filter((item) => item !== tab);
     this.destroyView(tab);
     this.tabs.splice(this.tabs.indexOf(tab), 1);
-    this.endMode(modeOf(tab));
+    this.modes.tabLeft(modeOf(tab));
   }
 
   toSavedWindow(only?: string): SavedWindow {
@@ -1253,34 +1264,19 @@ export class TabManager {
   }
 
   get hasPrivateTabs(): boolean {
-    return this.tabs.some((tab) => tab.isPrivate && !tab.developer);
+    return this.modes.hasPrivateTabs;
   }
 
   get hasDeveloperTabs(): boolean {
-    return this.tabs.some((tab) => tab.developer);
-  }
-
-  private endMode(mode: TabMode): void {
-    if (mode === 'developer' && !this.hasDeveloperTabs) this.options.onDeveloperEnded?.();
-    if (mode === 'private' && !this.hasPrivateTabs) this.options.onPrivateEnded();
+    return this.modes.hasDeveloperTabs;
   }
 
   get canSwitchMode(): boolean {
-    return this.modesOn && !this.options.privateWindow && !this.options.webAppScope;
-  }
-
-  private get modesOn(): boolean {
-    return this.options.tabModes?.() ?? false;
+    return this.modes.canSwitch;
   }
 
   get activeMode(): TabMode {
-    return this.modeOfTab(this.active());
-  }
-
-  private modeOfTab(tab: Tab | undefined): TabMode {
-    if (tab) return modeOf(tab);
-    if (this.options.developerWindow) return 'developer';
-    return this.options.privateWindow ? 'private' : 'normal';
+    return this.modes.active;
   }
 
   openPage(url: string): TabId {
@@ -1291,30 +1287,15 @@ export class TabManager {
   }
 
   openInActiveMode(url?: string): TabId {
-    if (!this.modesOn) return this.open(url);
-    const mode = this.activeMode === 'normal' && this.opensInDeveloper(url) ? 'developer' : this.activeMode;
-    return this.open(url, modeFlags(mode));
+    return this.modes.openInActive(url);
   }
 
   openChatLink(url: string): void {
-    const tab = this.active();
-    const switchesMode = tab && modeOf(tab) === 'normal' && this.opensInDeveloper(url);
-    if (tab && !switchesMode && this.pins.peeksLinks(tab)) this.options.onPeek(url, tab.isPrivate, tab.developer);
-    else this.openInActiveMode(url);
-  }
-
-  private opensInDeveloper(url?: string): boolean {
-    return (
-      !!url &&
-      (this.options.autoDeveloperMode?.() ?? false) &&
-      this.canSwitchMode &&
-      /^https?:/i.test(url) &&
-      isDevelopmentUrl(url)
-    );
+    this.modes.openChatLink(url);
   }
 
   modeOfContents(contents: WebContents): TabMode {
-    return this.modeOfTab(this.tabs.find((tab) => tab.view?.webContents === contents));
+    return this.modes.ofContents(contents);
   }
 
   activeSession(): Session {
@@ -1325,30 +1306,8 @@ export class TabManager {
     return this.sessions.tabSession(id);
   }
 
-  async setMode(id: TabId, mode: TabMode, target?: string): Promise<boolean> {
-    const tab = this.find(id);
-    if (!tab || !this.canSwitchMode || modeOf(tab) === mode) return false;
-    const url = target ?? (liveContents(tab)?.getURL() || tab.url);
-    if (tab.pinnedUrl) {
-      this.open(url, modeFlags(mode));
-      return true;
-    }
-    if (!(await this.confirmClose(tab)) || !this.tabs.includes(tab) || modeOf(tab) === mode) return false;
-    const previous = modeOf(tab);
-    this.destroyView(tab);
-    Object.assign(tab, modeFlags(mode));
-    tab.devToolsOnLoad = mode === 'developer';
-    tab.url = url;
-    tab.history = null;
-    tab.failed = false;
-    tab.upgrade = null;
-    tab.edited = false;
-    tab.interacted = false;
-    tab.visitId = null;
-    if (this.visibleIds().includes(tab.id)) this.showVisible();
-    this.endMode(previous);
-    this.changed(true);
-    return true;
+  setMode(id: TabId, mode: TabMode, target?: string): Promise<boolean> {
+    return this.modes.setMode(id, mode, target);
   }
 
   // Title and live page of a tab, for the picture shown while it is dragged out of the window.
@@ -1415,7 +1374,7 @@ export class TabManager {
 
   private createRecord(saved: Partial<SavedTab> & { url: string }, isPrivate = false, developer = false): Tab {
     const tab = createTab(saved, isPrivate, developer);
-    if (!this.modesOn) tab.devToolsOnLoad = false;
+    if (!this.modes.enabled) tab.devToolsOnLoad = false;
     return tab;
   }
 
