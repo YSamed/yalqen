@@ -1108,7 +1108,7 @@ Kenardan gösterme ve gizleme de 20 hareketin 20'sinde 0 piksel farkla ilerledi.
 | Kanıt | Komut çubuğundaki ve yeni sekmedeki dönen ışık, renk geçişinin açısını değiştiriyordu. Tarayıcı bu yüzden saniyede 60 kez yeniden boyuyordu, kullanıcı hiçbir şey yapmasa bile. |
 | Değişiklik | Işık artık dönen bir karedir ve metindeki parıltı kayan bir maskedir. İkisini de çizici hareket ettirir. Klasör düzenleme ışığı aynı yöntemi zaten kullanıyordu. |
 | Yazma | Komut çubuğunda bir tuşun ana iş parçacığı süresi 10,9 → 4,7 ms. |
-| Görünüm | 70 ekran görüntüsü karşılaştırıldı. Fark yalnız harf kenarlarında ve ışığın ince geçişinde, ekran başına en çok 44 piksel. |
+| Görünüm | 70 ekran görüntüsü karşılaştırıldı. Fark yalnız harf kenarlarında ve ışığın ince geçişinde. Bir ekranda en çok 44 piksel, 255 seviyenin 24'ünden fazla değişti. |
 | Durum | Uygulandı |
 
 | Ekran (milyon işlemci komutu/sn) | Sayfa süreci | GPU süreci | Toplam |
