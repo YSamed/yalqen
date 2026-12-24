@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SettingsValues } from '../../shared/types';
+  import type { SidebarWidgetId } from '../../shared/sidebar-widgets';
   import { t } from '../../shared/i18n';
   import { IS_MAC } from '../platform';
   import Switch from '../ui/Switch.svelte';
@@ -8,6 +9,11 @@
 
   let { values, update }: { values: SettingsValues; update: (patch: Partial<SettingsValues>) => Promise<void> } =
     $props();
+
+  function toggleWidget(id: SidebarWidgetId, shown: boolean): Promise<void> {
+    const others = values.sidebarWidgets.filter((widget) => widget !== id);
+    return update({ sidebarWidgets: shown ? [...others, id] : others });
+  }
 </script>
 
 <h2>{t('settings.tabPanel')}</h2>
@@ -30,7 +36,14 @@
   <Switch
     label={t('settings.mediaPlayer')}
     checked={values.sidebarWidgets.includes('media')}
-    onchange={(checked) => update({ sidebarWidgets: checked ? ['media'] : [] })}
+    onchange={(checked) => toggleWidget('media', checked)}
+  />
+</SettingRow>
+<SettingRow title={t('settings.pet')} hint={t('settings.petHint')}>
+  <Switch
+    label={t('settings.pet')}
+    checked={values.sidebarWidgets.includes('pet')}
+    onchange={(checked) => toggleWidget('pet', checked)}
   />
 </SettingRow>
 

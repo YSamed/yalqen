@@ -6,6 +6,7 @@ import type {
   SearchEngineId,
   RequestRule,
   SitePromptBadge,
+  TabId,
 } from '../../shared/types.js';
 import type { RepoPromptAction } from '../app/repo-prompt.js';
 import type { ThreatGuard } from '../privacy/threat-guard.js';
@@ -24,6 +25,7 @@ export interface TabManagerOptions {
   newTabMarkColor?: (space: string) => string;
   closed: SavedTab[];
   onClosedChanged?: () => void;
+  onCleaning?: (ids: TabId[]) => void;
   openSettings: (pane?: string) => void;
   privateWindow: boolean;
   session: Session;

@@ -20,7 +20,13 @@ Run Release, Release (macOS), Release (Windows) or Release (Linux) from the Acti
 
 ## What’s New card
 
-The first launch after an update shows a card with the features listed for that exact version in `src/shared/whats-new.ts`. To add one, put the version first in that list with at most six features, add their texts to every file in `src/shared/locales/`, and draw them in `src/renderer/whats-new/WhatsNewArt.svelte`. A version that is not listed shows no card. If the release gets a different number than planned, change it in the list too.
+The first launch after an update shows a card with the features listed for that exact version in `src/shared/whats-new.ts`. Every feature that users can see gets its place on that card, in the same pull request as the feature:
+
+1. Put the next patch version first in the list, or add to it when it is already there. A card holds at most six features; when there are more, keep the ones people will notice.
+2. Add the title and a text of at most two lines to every file in `src/shared/locales/`. Say where to turn the feature on when it is off by default.
+3. Draw it in `src/renderer/whats-new/WhatsNewArt.svelte`.
+
+`test/main/app/whats-new.test.mjs` fails the release pull request when its version has a Features section in `CHANGELOG.md` but no card; add the card on `main` and release-please updates the pull request. The test cannot tell whether every single feature is on the card, so compare the two lists before you merge. If the release gets a different number than planned, change it in the list too.
 
 ## Announcing a release
 

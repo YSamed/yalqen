@@ -169,6 +169,7 @@ export const IpcChannel = {
   pagePress: 'yalqen:page-press',
   addLiveFolder: 'yalqen:add-live-folder',
   tabsOrganized: 'yalqen:tabs-organized',
+  tabsCleaned: 'yalqen:tabs-cleaned',
   agentChatOpenBackground: 'yalqen:agent-chat-open-background',
   agentChatContinueBackground: 'yalqen:agent-chat-continue-background',
   agentChatPermission: 'yalqen:agent-chat-permission',
@@ -243,4 +244,6 @@ export interface YalqenApi extends VisualComparisonApi, ResponsiveScanApi {
   onPagePress(listener: () => void): () => void;
   onAddLiveFolder(listener: (kind: import('./live-folders').LiveFolderKind | undefined) => void): () => void;
   onTabsOrganized(listener: (motion: import('./tab-organize').OrganizeMotion) => void): () => void;
+  /** The tabs a cleanup is about to close, while their rows are still shown. */
+  onTabsCleaned(listener: (ids: TabId[]) => void): () => void;
 }
