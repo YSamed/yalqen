@@ -3,7 +3,9 @@ import { app, ipcMain, webContents, type IpcMainInvokeEvent, type WebContents } 
 import { BOOSTS_URL, BoostChannel, DARK_BACKGROUND, DARK_WORLD, type DarkStart } from '../../shared/boosts.js';
 import { pageScriptPath } from '../app/paths.js';
 import { isLibraryFrame, notifyPages } from './reading-list-handlers.js';
-import { boostOrigin, boostStyles, fetchDarkResource, type BoostStore } from './boosts.js';
+import { darkFetchHost } from './dark-fetch-host.js';
+import { fetchDarkResource } from './dark-fetch.js';
+import { boostOrigin, boostStyles, type BoostStore } from './boosts.js';
 
 const MAX_TONES = 200;
 let darkScript: string | undefined;
@@ -79,7 +81,7 @@ export function installBoosts(host: Host): { hide(origin: string, selector: stri
   });
   ipcMain.handle(BoostChannel.darkFetch, (event, url: unknown) =>
     darkened.has(event.sender) && event.senderFrame === event.sender.mainFrame
-      ? fetchDarkResource(event.sender, url)
+      ? fetchDarkResource(darkFetchHost(event.sender.session), url)
       : null,
   );
   const refresh = (origin: string) => {
