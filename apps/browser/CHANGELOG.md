@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.34](https://github.com/YSamed/yalqen/compare/v0.5.33...v0.5.34) (2026-12-25)
+
+
+### Features
+
+* control the browser and click links from the keyboard ([#769](https://github.com/YSamed/yalqen/issues/769)) ([1455e60](https://github.com/YSamed/yalqen/commit/1455e602539b3b742b9f9f3d09d6e34dff31350b))
+* offer to archive unused tabs from the new tab page ([#765](https://github.com/YSamed/yalqen/issues/765)) ([3f152c7](https://github.com/YSamed/yalqen/commit/3f152c71720fa14015444efc96a6877fc5ab16d4))
+* read aloud and easier text in the reader view ([#770](https://github.com/YSamed/yalqen/issues/770)) ([cfa3591](https://github.com/YSamed/yalqen/commit/cfa35916224404752923f8f51fea5c8dc8acfbd4))
+* report a problem from inside the browser ([#768](https://github.com/YSamed/yalqen/issues/768)) ([3609469](https://github.com/YSamed/yalqen/commit/3609469cbe53d6606febf7bdb59f974d11137b38))
+* show the ad requests blocked on a page in the site menu ([#766](https://github.com/YSamed/yalqen/issues/766)) ([bafe2f0](https://github.com/YSamed/yalqen/commit/bafe2f06c0545a0f2a2e335de5a5141295ddf9bb))
+* turn any https site into an app with its own launcher ([#767](https://github.com/YSamed/yalqen/issues/767)) ([610323e](https://github.com/YSamed/yalqen/commit/610323ee4c037e421a063ca37e857dfbbf14adb6))
+
+
+### Bug Fixes
+
+* calculate and convert currency correctly in the address bar ([#771](https://github.com/YSamed/yalqen/issues/771)) ([8a7ec05](https://github.com/YSamed/yalqen/commit/8a7ec05ebd42434b9b175b1e50b4b401a85f98e8))
+* keep private tabs in developer windows private ([ef7fed6](https://github.com/YSamed/yalqen/commit/ef7fed69bc52da62318b1137a6997d835897543d))
+* load dark mode files from public addresses only ([ef7fed6](https://github.com/YSamed/yalqen/commit/ef7fed69bc52da62318b1137a6997d835897543d))
+* open more local document types in the isolated viewer ([#763](https://github.com/YSamed/yalqen/issues/763)) ([5fe4ecc](https://github.com/YSamed/yalqen/commit/5fe4ecca0e58769597a12d77a73ced660276cd0e))
+
 ## [0.5.33](https://github.com/YSamed/yalqen/compare/v0.5.32...v0.5.33) (2026-12-24)
 
 
