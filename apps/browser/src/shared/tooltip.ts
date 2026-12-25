@@ -64,6 +64,15 @@ export function acceleratorLabel(accelerator: string, mac: boolean): string {
   return accelerator.replace('CmdOrCtrl', mac ? 'Cmd' : 'Ctrl');
 }
 
+const MAC_SYMBOLS: Record<string, string> = { CmdOrCtrl: '⌘', Cmd: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Plus: '+' };
+
+export function acceleratorSymbols(accelerator: string, mac: boolean): string {
+  if (!mac) return acceleratorLabel(accelerator, mac).replace(/Plus$/, '+');
+  const parts = accelerator.split('+').map((part) => MAC_SYMBOLS[part] ?? part);
+  const key = parts.pop()!;
+  return [...'⌃⌥⇧⌘'].filter((symbol) => parts.includes(symbol)).join('') + key;
+}
+
 export function placeTooltip(anchor: AnchorRect, size: TooltipSize, area: TooltipSize): { x: number; y: number } {
   const centered = anchor.x + anchor.width / 2 - size.width / 2;
   const x = Math.max(TOOLTIP_EDGE, Math.min(centered, area.width - size.width - TOOLTIP_EDGE));

@@ -214,6 +214,24 @@
           <path class="line hands" d="M10 58 98 10" />
         </g>
       </g>
+    {:else if name === 'keyboard'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M40 42H112M40 66H92M40 90H104M40 114H80" />
+        {#each [34, 58, 82, 106] as y (y)}
+          <rect class="tint" x="14" {y} width="18" height="16" rx="4" />
+          <rect class="line" x="14" {y} width="18" height="16" rx="4" />
+        {/each}
+      </g>
+      <g class="float">
+        {@render slab(238, 44, 76, 76, 14, 14)}
+        <g transform={plane(238, 44)}>
+          <rect class="tint" x="8" y="8" width="60" height="60" rx="9" />
+          <rect class="glow" x="8" y="8" width="60" height="60" rx="9" />
+          <path class="line hands" d="M27 24 45 38 27 52" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

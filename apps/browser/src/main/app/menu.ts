@@ -32,6 +32,7 @@ interface MenuActions {
   reload(): void;
   hardReload(): void;
   toggleReader(): void;
+  linkHints(): void;
   darkSites: boolean;
   toggleDarkSites(): void;
   zoom(direction: 1 | -1 | 0): void;
@@ -217,6 +218,7 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
         { label: t('menu.reload'), accelerator: key('reload'), click: actions.reload },
         { label: t('menu.hardReload'), accelerator: key('hardReload'), click: actions.hardReload },
         { label: t('reader.toggle'), accelerator: key('toggleReader'), click: actions.toggleReader },
+        { label: t('linkHints.show'), accelerator: key('linkHints'), click: actions.linkHints },
         {
           label: t('settings.darkSites'),
           type: 'checkbox',

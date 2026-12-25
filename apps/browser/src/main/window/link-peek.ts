@@ -12,6 +12,7 @@ import { peekLayout, peekOrigin, type PeekFrame } from '../../shared/link-peek.j
 import { PeekChannel, type PeekAction, type PeekColors, type PeekState, type TabId } from '../../shared/types.js';
 import { isActivation, isPeekable, mayOpenWindow, opensPopup } from '../tabs/popups.js';
 import { loadRenderer } from '../app/dev-renderer.js';
+import { hasLinkHints } from '../pages/link-hints.js';
 import { raiseToTop } from './overlay-view.js';
 
 const CLOSE_FALLBACK_MS = 600;
@@ -78,6 +79,10 @@ export class LinkPeek {
   private finishClosing: (() => void) | null = null;
 
   constructor(private readonly host: LinkPeekHost) {}
+
+  get contents(): WebContents | null {
+    return this.current?.opened ? liveContents(this.current.page) : null;
+  }
 
   get isOpen(): boolean {
     return this.current !== null;
@@ -275,7 +280,7 @@ export class LinkPeek {
     const onOverlay = listenOn(current.overlay.webContents);
 
     onPage('before-input-event', (event, input) => {
-      if (this.host.docked || input.type !== 'keyDown' || input.key !== 'Escape') return;
+      if (this.host.docked || input.type !== 'keyDown' || input.key !== 'Escape' || hasLinkHints(page)) return;
       event.preventDefault();
       this.dismiss();
     });
