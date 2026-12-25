@@ -137,9 +137,9 @@ test('importing the sidebar saves pinned workspace tabs once per space name', as
 test('items without childrenIds are found by parentID', () => {
   const data = sidebar();
   for (const item of data.sidebar.containers[3].items) if (typeof item === 'object') delete item.childrenIds;
-  const urls = parseArcSidebar(data).bookmarks.map((bookmark) => bookmark.url);
-  assert.ok(urls.includes('https://github.com/'));
-  assert.ok(!urls.includes('https://today.example.com/'));
+  const urls = new Set(parseArcSidebar(data).bookmarks.map((bookmark) => bookmark.url));
+  assert.ok(urls.has('https://github.com/'));
+  assert.ok(!urls.has('https://today.example.com/'));
 });
 
 test('a file without the Arc sidebar layout is rejected', () => {

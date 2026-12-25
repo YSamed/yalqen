@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
+import { codeLiteral } from '../../helpers/code-literal.mjs';
 import bookmarks from '../../../dist/main/library/bookmarks.js';
 import pages from '../../../dist/main/pages/bookmarks-page.js';
 import internal from '../../../dist/main/pages/internal-pages.js';
@@ -102,14 +103,14 @@ app
       [''],
     );
     await contents.executeJavaScript(
-      `(() => {const form=document.querySelector('.new-folder');form.elements.title.value='Added';form.elements.parent.value=${JSON.stringify(child.id)};form.requestSubmit();})()`,
+      `(() => {const form=document.querySelector('.new-folder');form.elements.title.value='Added';form.elements.parent.value=${codeLiteral(child.id)};form.requestSubmit();})()`,
     );
     await eventually(() => store.folders().some((folder) => folder.title === 'Added'));
     await ready();
     assert.equal(store.folders().find((folder) => folder.title === 'Added').parentId, child.id);
     const choose = async (ids) =>
       contents.executeJavaScript(
-        `(() => {const ids=${JSON.stringify(ids)};for(const choice of document.querySelectorAll('[data-bookmark-selection]')) {choice.checked=ids.includes(choice.value);choice.dispatchEvent(new Event('change'));}})()`,
+        `(() => {const ids=${codeLiteral(ids)};for(const choice of document.querySelectorAll('[data-bookmark-selection]')) {choice.checked=ids.includes(choice.value);choice.dispatchEvent(new Event('change'));}})()`,
       );
     await choose(entries.slice(0, 2).map((entry) => entry.id));
     assert.equal(
@@ -117,7 +118,7 @@ app
       '2 seçildi',
     );
     await contents.executeJavaScript(
-      `(() => {const form=document.querySelector('#bulk-bookmarks');form.elements.folder.value=${JSON.stringify(parent.id)};form.requestSubmit(form.querySelector('button'));})()`,
+      `(() => {const form=document.querySelector('#bulk-bookmarks');form.elements.folder.value=${codeLiteral(parent.id)};form.requestSubmit(form.querySelector('button'));})()`,
     );
     await eventually(
       () => store.find(entries[0].url).folderId === parent.id && store.find(entries[1].url).folderId === parent.id,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { browserState, finish, openInterface, settle, tab } from '../../helpers/interface-harness.mjs';
+import { codeLiteral } from '../../helpers/code-literal.mjs';
 import overlay from '../../../dist/main/window/hover-preview.js';
 
 const { HoverPreview } = overlay;
@@ -17,7 +18,7 @@ finish(
       height: 700,
     });
     const rowOf = (title) =>
-      `[...document.querySelectorAll('aside li.row')].find((row) => row.textContent.includes(${JSON.stringify(title)}))`;
+      `[...document.querySelectorAll('aside li.row')].find((row) => row.textContent.includes(${codeLiteral(title)}))`;
     await eventually("document.querySelectorAll('aside li.row').length === 3");
 
     assert.equal(await run(`${rowOf('Inbox (2)')}.hasAttribute('data-hover-preview')`), true);
