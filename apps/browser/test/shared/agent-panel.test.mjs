@@ -52,9 +52,10 @@ test('tab attachments allow at most five distinct tabs after deduplication', () 
 
 test('developer window session tabs are attachable only with the trusted window flag', () => {
   const tabs = [
-    tab('local', { isPrivate: true, url: 'http://localhost:3000/', agentObserved: true }),
-    tab('docs', { isPrivate: true }),
-    tab('internal', { isPrivate: true, url: 'yalqen://settings/' }),
+    tab('local', { isPrivate: true, developer: true, url: 'http://localhost:3000/', agentObserved: true }),
+    tab('docs', { isPrivate: true, developer: true }),
+    tab('internal', { isPrivate: true, developer: true, url: 'yalqen://settings/' }),
+    tab('private', { isPrivate: true }),
   ];
   assert.equal(layout.resolveAgentContexts(['local', 'docs'], tabs), null);
   assert.equal(layout.resolveAgentContexts(['local', 'docs'], tabs, false), null);
@@ -64,4 +65,5 @@ test('developer window session tabs are attachable only with the trusted window 
   ]);
   assert.equal(layout.resolveAgentContexts(['local', 'internal'], tabs, true), null);
   assert.equal(layout.resolveAgentContexts(['local', 'missing'], tabs, true), null);
+  assert.equal(layout.resolveAgentContexts(['local', 'private'], tabs, true), null);
 });

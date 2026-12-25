@@ -185,7 +185,7 @@
               {#if modeSwitch}
                 <TabModeSwitch {tab} />
               {:else}
-                {#if developer}
+                {#if developer && tab.developer}
                   <span class="private-badge developer" title={t('toolbar.developerWindow')}>
                     <Icon name="gauge" size={14} />
                   </span>

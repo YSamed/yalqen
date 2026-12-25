@@ -64,7 +64,7 @@ export function createWindowLifecycle({
     },
     sharedTabActivity: (window, link) => sharedTabs.activityOf(window.tabs, link),
     onPrivateTabsClosed: () => {
-      if (!windows.some((window) => !window.isDeveloper && window.tabs.hasPrivateTabs)) forgetPrivateData();
+      if (!windows.some((window) => window.tabs.hasPrivateTabs)) forgetPrivateData();
     },
     onDeveloperTabsClosed: () => {
       if (!developerTabsLeft()) forgetSessionData(developer);

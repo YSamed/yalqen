@@ -42,7 +42,7 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
       if (safe) app.openWindow({ url: safe, from: owner });
     },
     session: app.daily,
-    privateSession: owner.isDeveloper ? app.developer : app.privateBrowsing,
+    privateSession: app.privateBrowsing,
     developerSession: app.developer,
     developerWindow: owner.isDeveloper,
     tabModes: () => app.settings.get().tabModes,
@@ -158,7 +158,7 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
         language: locale === 'zh' || locale === 'pt' ? 'en' : locale,
       };
     },
-    agentScope: (tab) => app.agentScope(tab.url, tab.isPrivate && !owner.isDeveloper),
+    agentScope: (tab) => app.agentScope(tab.url, tab.isPrivate),
     agentTracing: () => app.settings.get().agentBridge && app.settings.get().agentTracing,
   };
 }

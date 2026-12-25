@@ -1,3 +1,4 @@
+import { agentMayUse } from './tab-modes.js';
 import type { TabSnapshot } from './types.js';
 import type {
   AgentChatContext,
@@ -50,7 +51,7 @@ export function normalizeAgentContexts(value: unknown): AgentChatContext[] | nul
 
 export function resolveAgentContexts(
   tabIds: unknown,
-  tabs: readonly Pick<TabSnapshot, 'id' | 'title' | 'url' | 'isPrivate' | 'agentObserved'>[],
+  tabs: readonly Pick<TabSnapshot, 'id' | 'title' | 'url' | 'isPrivate' | 'developer' | 'agentObserved'>[],
   developerWindow = false,
 ): AgentChatContext[] | null {
   if (tabIds === null) return [];
@@ -61,7 +62,7 @@ export function resolveAgentContexts(
   const contexts: AgentChatContext[] = [];
   for (const id of unique) {
     const tab = tabs.find((entry) => entry.id === id);
-    if (!tab || (tab.isPrivate && !developerWindow) || !/^https?:/.test(tab.url)) return null;
+    if (!tab || !agentMayUse(tab, developerWindow) || !/^https?:/.test(tab.url)) return null;
     contexts.push({ id: tab.id, title: tab.title, url: tab.url, local: tab.agentObserved });
   }
   return contexts;
