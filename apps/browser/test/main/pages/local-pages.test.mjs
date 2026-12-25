@@ -74,6 +74,31 @@ test('only local documents move to the isolated viewer, other files keep file:',
   assert.equal(localPageRedirect({ url: pathToFileURL(page).href, resourceType: 'subFrame' }), null);
 });
 
+test('every html, xhtml and svg spelling moves to the isolated viewer with its own type', async () => {
+  const root = '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body><p>x</p></body></html>';
+  for (const [name, body, type] of [
+    ['kinds/a.shtml', '<!-- note --><p>x</p>', 'text/html'],
+    ['kinds/a.SHTM', '<!-- note --><p>x</p>', 'text/html'],
+    ['kinds/a.ehtml', '<!-- note --><p>x</p>', 'text/html'],
+    ['kinds/a.xht', root, 'application/xhtml+xml'],
+    ['kinds/a.xhtm', root, 'application/xhtml+xml'],
+    ['kinds/a.xml', `<?xml version="1.0"?><!-- note -->${root}`, 'application/xhtml+xml'],
+    ['kinds/b.xml', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml'],
+  ]) {
+    const url = pathToFileURL(write(name, body)).href;
+    const redirect = localPageRedirect({ url, resourceType: 'mainFrame' });
+    assert.match(redirect?.redirectURL ?? '', /^yalqen-local:\/\/[0-9a-f-]{36}\.doc\//, name);
+    const response = await serveLocalRequest(redirect.redirectURL, docHeaders);
+    assert.equal(response.status, 200, name);
+    assert.equal(response.headers.get('content-type').split(';')[0], type, name);
+  }
+  const feed = write(
+    'kinds/feed.xml',
+    '<?xml version="1.0"?><feed><div xmlns="http://www.w3.org/1999/xhtml">x</div></feed>',
+  );
+  assert.equal(localPageRedirect({ url: pathToFileURL(feed).href, resourceType: 'mainFrame' }), null);
+});
+
 test('each document gets its own origin and reuses it for the same file', () => {
   const first = openLocalPage(page);
   const again = openLocalPage(page);
