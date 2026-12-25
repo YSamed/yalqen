@@ -15,7 +15,6 @@ const {
   darkChoice,
   darkChoicePatch,
   darkMayApply,
-  fetchDarkResource,
   migrateDarkOptOuts,
   sanitizeBoost,
 } = boosts;
@@ -161,31 +160,6 @@ test('old per-site dark opt-outs move to the settings once', () =>
     assert.deepEqual(reloaded.darkOptOuts, []);
     assert.equal(reloaded.get('https://a.example').css, 'a{x:y}');
   }));
-
-test('dark mode fetches only css and images, without cookies', async () => {
-  const calls = [];
-  const host = (type, body = 'a{}') => ({
-    session: {
-      fetch: async (url, init) => {
-        calls.push([url, init]);
-        return new Response(body, { headers: { 'content-type': type } });
-      },
-    },
-  });
-  const css = await fetchDarkResource(host('text/css; charset=utf-8'), 'https://cdn.example/a.css');
-  assert.equal(new TextDecoder().decode(css.body), 'a{}');
-  assert.equal(calls[0][1].credentials, 'omit');
-  assert.ok(await fetchDarkResource(host('image/png'), 'https://cdn.example/a.png'));
-  assert.equal(await fetchDarkResource(host('application/json'), 'https://api.example/me'), null);
-  assert.equal(await fetchDarkResource(host('text/html'), 'https://a.example/'), null);
-  assert.equal(await fetchDarkResource(host('text/css'), 'file:///etc/passwd'), null);
-  assert.equal(await fetchDarkResource(host('text/css'), 42), null);
-  assert.equal(
-    await fetchDarkResource(host('text/css', 'x'.repeat(8 * 1024 * 1024 + 1)), 'https://a.example/b.css'),
-    null,
-  );
-  assert.equal(calls.length, 5);
-});
 
 test('the store persists per origin, appends hidden elements and caps its size', () =>
   withDir((directory) => {

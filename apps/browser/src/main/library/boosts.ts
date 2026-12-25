@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDomain } from 'tldts';
-import { BOOST_FONTS, type Boost, type BoostFont, type BoostSite, type DarkFetchResult } from '../../shared/boosts.js';
+import { BOOST_FONTS, type Boost, type BoostFont, type BoostSite } from '../../shared/boosts.js';
 import { readingUrl } from '../../shared/reading-list.js';
 import { writeFileAtomic } from '../storage/json-file.js';
 import { protectionOrigin } from '../privacy/site-protections.js';
@@ -124,24 +124,6 @@ export function darkChoicePatch(
     darkSitesAlways: [...without(settings.darkSitesAlways), ...(choice === 'always' ? [origin] : [])],
     darkSitesNever: [...without(settings.darkSitesNever), ...(choice === 'never' ? [origin] : [])],
   };
-}
-
-interface DarkFetchHost {
-  session: { fetch(url: string, init: RequestInit): Promise<Response> };
-}
-
-export async function fetchDarkResource(contents: DarkFetchHost, url: unknown): Promise<DarkFetchResult | null> {
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
-  try {
-    const response = await contents.session.fetch(url, { credentials: 'omit', redirect: 'follow' });
-    const type = response.headers.get('content-type') ?? '';
-    if (!/^(text\/css|image\/)/i.test(type)) return null;
-    if (Number(response.headers.get('content-length') ?? 0) > MAX_FILE) return null;
-    const body = new Uint8Array(await response.arrayBuffer());
-    return body.byteLength > MAX_FILE ? null : { status: response.status, type, body };
-  } catch {
-    return null;
-  }
 }
 
 export function boostStyles(boost: Boost): string {

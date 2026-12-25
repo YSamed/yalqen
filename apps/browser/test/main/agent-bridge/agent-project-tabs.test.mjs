@@ -4,7 +4,7 @@ import projectsModule from '../../../dist/main/agent-bridge/agent-project-tabs.j
 
 const { AgentProjectTabs } = projectsModule;
 const project = (id, ...origins) => ({ id, origins: new Set(origins) });
-const tab = (id, url = 'about:blank', isPrivate = false) => ({ id, url, isPrivate });
+const tab = (id, url = 'about:blank', isPrivate = false, developer = false) => ({ id, url, isPrivate, developer });
 
 test('switching browser tabs restores independently assigned projects, even on the same origin', () => {
   const links = new AgentProjectTabs();
@@ -47,8 +47,11 @@ test('private tabs stay excluded while developer tabs can retain projects', () =
   assert.equal(links.projectFor(privateTab, projects), null);
   assert.equal(links.projectFor(tab('a'), projects), null);
   links.bind(privateTab, 'shop', true);
-  assert.equal(links.projectFor(privateTab, projects, true), 'shop');
-  assert.equal(links.projectFor(privateTab, projects), null);
+  assert.equal(links.projectFor(privateTab, projects, true), null);
+  const developerTab = tab('b', 'http://localhost:3000/', true, true);
+  links.bind(developerTab, 'shop', true);
+  assert.equal(links.projectFor(developerTab, projects, true), 'shop');
+  assert.equal(links.projectFor(developerTab, projects), null);
 });
 
 test('closed tabs and projects release their assignments without affecting other tabs', () => {

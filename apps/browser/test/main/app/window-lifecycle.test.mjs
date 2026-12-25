@@ -48,6 +48,16 @@ test('private data goes with the last private tab, not before', () => {
   assert.deepEqual(calls, ['forget private']);
 });
 
+test('a private tab in a developer window keeps the private data of the other private tabs', () => {
+  const { calls, lifecycle, open } = setup();
+  const developer = open({ isDeveloper: true, hasPrivateTabs: true });
+  lifecycle.onPrivateTabsClosed();
+  assert.deepEqual(calls, []);
+  developer.tabs.hasPrivateTabs = false;
+  lifecycle.onPrivateTabsClosed();
+  assert.deepEqual(calls, ['forget private']);
+});
+
 test('developer data goes with the last developer window or tab', () => {
   const { calls, lifecycle, open } = setup();
   const regular = open({ hasDeveloperTabs: true });

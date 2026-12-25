@@ -12,6 +12,7 @@
   import { composerSuggestions } from './composer-suggestions';
   import { acceptsImage, MAX_IMAGES, readImage } from './images';
   import { complete, findTrigger } from '../../shared/composer-trigger';
+  import { agentMayUse } from '../../shared/tab-modes';
   import QueuedMessages from './QueuedMessages.svelte';
   import TabAttachments from './TabAttachments.svelte';
 
@@ -89,11 +90,11 @@
   const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
   const trigger = $derived(findTrigger(composer.text, caret));
   const attachable = $derived(
-    activeTab && (!activeTab.isPrivate || developer) && /^https?:/.test(activeTab.url) ? activeTab : null,
+    activeTab && agentMayUse(activeTab, developer) && /^https?:/.test(activeTab.url) ? activeTab : null,
   );
   // Floating over a page, the chat asks about that page unless other tabs are attached, like Dia.
   const pageContext = $derived(floating && composer.attachments.length === 0 ? attachable : null);
-  const attachableTabs = $derived(tabs.filter((tab) => (!tab.isPrivate || developer) && /^https?:/.test(tab.url)));
+  const attachableTabs = $derived(tabs.filter((tab) => agentMayUse(tab, developer) && /^https?:/.test(tab.url)));
   const suggestions = $derived(
     !trigger || dismissedTrigger === `${trigger.kind}:${trigger.start}`
       ? []
