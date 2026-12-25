@@ -1,9 +1,12 @@
+import fs from 'node:fs';
 import { t, type Locale } from '../../shared/i18n.js';
 import type { AddressSuggestion } from '../../shared/types.js';
 import type { BrowserFetch } from '../app/browser-fetch.js';
+import { writeFileAtomic } from '../storage/json-file.js';
 
 export const RATES_ENDPOINT = 'https://api.frankfurter.dev/v1/latest';
 const RATES_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const SAVED_RATES_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const RATES_RETRY_MS = 5 * 60 * 1000;
 const MAX_INPUT = 120;
 
@@ -34,6 +37,20 @@ const CURRENCY_ALIASES: Record<string, string> = {
   franc: 'CHF',
 };
 
+const SCALES = new Map([
+  ['bin', 1e3],
+  ['k', 1e3],
+  ['thousand', 1e3],
+  ['milyon', 1e6],
+  ['million', 1e6],
+  ['milyar', 1e9],
+  ['billion', 1e9],
+]);
+
+// Unspaced dates and phone numbers look like arithmetic but are not meant as it.
+const DATE_OR_PHONE =
+  /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/](?:\d{2}|\d{4})|\d{3}-\d{3}-\d{4}|0\d+(?:-\d+){2,})$/;
+
 const FILLER_WORDS = new Set(['to', 'in', 'into', '=', '->', '=>', 'kaç', 'kac', 'ne', 'kadar', 'eder', 'yapar', '?']);
 
 export interface RateTable {
@@ -47,16 +64,25 @@ export interface Conversion {
   to: string;
 }
 
-function parseNumber(text: string): number | null {
-  if (!/^\d+(?:[.,]\d+)?$/.test(text)) return null;
-  return Number(text.replace(',', '.'));
+// "1.500" is 1500 in Turkish but 1.5 in English; every other form reads the same in all languages.
+function parseNumber(text: string, locale: Locale): number | null {
+  if (!/^\d/.test(text)) return null;
+  const separator = /^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*(?:(?!\1)[.,]\d+)?$/.exec(text)?.[1];
+  const ambiguous = text.match(/[.,]/g)?.length === 1;
+  const decimal = new Intl.NumberFormat(locale).format(1.5).charAt(1);
+  const ungrouped = separator && !(ambiguous && separator === decimal) ? text.replaceAll(separator, '') : text;
+  return /^\d+(?:[.,]\d+)?$/.test(ungrouped) ? Number(ungrouped.replace(',', '.')) : null;
 }
 
 class Parser {
   private index = 0;
+  private isPercent = false;
   operators = 0;
 
-  constructor(private readonly tokens: string[]) {}
+  constructor(
+    private readonly tokens: string[],
+    private readonly locale: Locale,
+  ) {}
 
   parse(): number | null {
     const value = this.expression();
@@ -73,7 +99,9 @@ class Parser {
       const operator = this.tokens[this.index++];
       this.operators++;
       const right = this.term();
-      value = right === null ? null : operator === '+' ? value + right : value - right;
+      if (right === null) return null;
+      const change = this.isPercent ? value * right : right;
+      value = operator === '+' ? value + change : value - change;
     }
     return value;
   }
@@ -84,6 +112,7 @@ class Parser {
       const operator = this.tokens[this.index++];
       this.operators++;
       const right = this.unary();
+      this.isPercent = false;
       value = right === null ? null : operator === '*' ? value * right : value / right;
     }
     return value;
@@ -104,17 +133,28 @@ class Parser {
     this.index++;
     this.operators++;
     const exponent = this.unary();
+    this.isPercent = false;
     return exponent === null ? null : base ** exponent;
   }
 
   private percent(): number | null {
+    // Turkish writes the sign first: %15.
+    const signFirst = this.takePercent();
     let value = this.primary();
-    while (value !== null && this.peek() === '%') {
-      this.index++;
-      this.operators++;
+    if (value !== null && signFirst) value /= 100;
+    this.isPercent = signFirst;
+    while (value !== null && this.takePercent()) {
       value /= 100;
+      this.isPercent = true;
     }
     return value;
+  }
+
+  private takePercent(): boolean {
+    if (this.peek() !== '%') return false;
+    this.index++;
+    this.operators++;
+    return true;
   }
 
   private primary(): number | null {
@@ -123,11 +163,12 @@ class Parser {
       const value = this.expression();
       return this.tokens[this.index++] === ')' ? value : null;
     }
-    return token === undefined ? null : parseNumber(token);
+    return token === undefined ? null : parseNumber(token, this.locale);
   }
 }
 
-export function calculate(input: string): number | null {
+export function calculate(input: string, locale: Locale): number | null {
+  if (DATE_OR_PHONE.test(input.trim())) return null;
   const text = input
     .trim()
     .replace(/=$/, '')
@@ -136,13 +177,11 @@ export function calculate(input: string): number | null {
     .replace(/−/g, '-')
     .replace(/\s+/g, '');
   if (text.length > MAX_INPUT || !/^[\d.,+\-*/^%()]+$/.test(text)) return null;
-  // Dates, phone numbers and versions look like arithmetic but are not meant as it.
-  if (/^\d+(?:[-/.]\d+){2,}$/.test(text)) return null;
-  const tokens = text.match(/\d+(?:[.,]\d+)?|[^\d]/g) ?? [];
-  const parser = new Parser(tokens);
+  const tokens = text.match(/\d[\d.,]*|\D/g) ?? [];
+  const parser = new Parser(tokens, locale);
   const value = parser.parse();
   if (value === null || parser.operators === 0 || !Number.isFinite(value)) return null;
-  return Number(value.toPrecision(12));
+  return Number(value.toPrecision(15));
 }
 
 function currencyOf(token: string): string | null {
@@ -155,22 +194,27 @@ function currencyOf(token: string): string | null {
 export function conversionOf(input: string, locale: Locale): Conversion | null {
   if (input.length > MAX_INPUT) return null;
   const tokens = input
-    .toLocaleLowerCase(locale)
+    .toLocaleLowerCase('tr')
+    .replace(/ı/g, 'i')
     .replace(/([$€£₺?])/g, ' $1 ')
-    .replace(/türk lirası|turkish lira/g, 'tl')
+    .replace(/(?<=\d)(?=\p{L})|(?<=\p{L})(?=\d)/gu, ' ')
+    .replace(/türk lirasi|turkish lira/g, 'tl')
     .split(/\s+/)
     .filter((token) => token !== '' && !FILLER_WORDS.has(token));
   let amount: number | null = null;
   const currencies: string[] = [];
   for (const token of tokens) {
-    const number = parseNumber(token);
+    const number = parseNumber(token, locale);
+    const scale = SCALES.get(token);
     if (number !== null && amount === null) amount = number;
+    else if (scale && amount !== null) amount *= scale;
     else {
       const currency = currencyOf(token);
       if (!currency) return null;
       currencies.push(currency);
     }
   }
+  if (currencies.length === 2) amount ??= 1;
   if (amount === null || currencies.length === 0 || currencies.length > 2) return null;
   const [from, target] = currencies;
   const home = locale === 'tr' ? 'TRY' : 'USD';
@@ -186,8 +230,8 @@ export function convert(conversion: Conversion, table: RateTable): number | null
 }
 
 export function answerFor(input: string, table: RateTable | null, locale: Locale): AddressSuggestion | null {
-  const plain = new Intl.NumberFormat(locale, { maximumFractionDigits: 10 });
-  const result = calculate(input);
+  const plain = new Intl.NumberFormat(locale, { maximumFractionDigits: 10, signDisplay: 'negative' });
+  const result = calculate(input, locale);
   if (result !== null) {
     const text = plain.format(result);
     return { kind: 'answer', title: `= ${text}`, url: text, hint: t('commandBar.copyAnswer') };
@@ -195,7 +239,13 @@ export function answerFor(input: string, table: RateTable | null, locale: Locale
   const conversion = conversionOf(input, locale);
   const value = conversion && table ? convert(conversion, table) : null;
   if (!conversion || value === null) return null;
-  const money = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Three significant digits keep small results such as 0.0181 from showing as 0.02.
+  const money = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    maximumSignificantDigits: 3,
+    roundingPriority: 'morePrecision',
+  });
   const text = money.format(value);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
     new Date(`${table!.date}T00:00:00Z`),
@@ -222,6 +272,7 @@ function rateTableOf(data: unknown): RateTable | null {
 
 interface ExchangeRatesOptions {
   endpoint: string | null;
+  file?: string;
   now?: () => number;
   send: BrowserFetch;
 }
@@ -230,24 +281,44 @@ export class ExchangeRates {
   private current: RateTable | null = null;
   private fetchedAt = 0;
   private failedAt = -Infinity;
-  private request: Promise<void> | null = null;
+  private savedRead = false;
+  private request: Promise<boolean> | null = null;
 
   constructor(private readonly options: ExchangeRatesOptions) {}
 
   table(): RateTable | null {
+    if (!this.savedRead) this.readSaved();
     return this.current;
   }
 
-  refresh(onLoaded: () => void): void {
-    const now = (this.options.now ?? Date.now)();
-    if (!this.options.endpoint || this.request) return;
-    if (this.current && now - this.fetchedAt < RATES_MAX_AGE_MS) return;
-    if (now - this.failedAt < RATES_RETRY_MS) return;
-    this.request = this.load(this.options.endpoint, now)
-      .then((loaded) => {
-        if (loaded) onLoaded();
-      })
-      .finally(() => (this.request = null));
+  /** Resolves to true when new rates were loaded. Calls during a load share it. */
+  async refresh(): Promise<boolean> {
+    if (this.request) return this.request;
+    const now = this.now();
+    if (!this.options.endpoint) return false;
+    if (this.table() && now - this.fetchedAt < RATES_MAX_AGE_MS) return false;
+    if (now - this.failedAt < RATES_RETRY_MS) return false;
+    this.request = this.load(this.options.endpoint, now).finally(() => (this.request = null));
+    return this.request;
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
+  }
+
+  private readSaved(): void {
+    this.savedRead = true;
+    if (!this.options.file) return;
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.options.file, 'utf8')) as { fetchedAt?: unknown } | null;
+      const table = rateTableOf(saved);
+      const age = this.now() - Number(saved?.fetchedAt);
+      if (!table || !(age >= 0 && age < SAVED_RATES_MAX_AGE_MS)) return;
+      this.current = table;
+      this.fetchedAt = Number(saved?.fetchedAt);
+    } catch {
+      // Without usable saved rates the next conversion loads them.
+    }
   }
 
   private async load(endpoint: string, now: number): Promise<boolean> {
@@ -261,6 +332,8 @@ export class ExchangeRates {
       if (!table) throw new Error('invalid rates');
       this.current = table;
       this.fetchedAt = now;
+      if (this.options.file)
+        writeFileAtomic(this.options.file, JSON.stringify({ fetchedAt: now, base: 'EUR', ...table }));
       return true;
     } catch {
       this.failedAt = now;

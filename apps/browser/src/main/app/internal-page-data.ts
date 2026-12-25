@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import type { Session } from 'electron';
 import { getLocale } from '../../shared/i18n.js';
 import { answerFor, conversionOf, type ExchangeRates } from '../address-bar/answers.js';
@@ -13,6 +14,8 @@ import { rendererPath } from './paths.js';
 import type { createProfileAccess } from './profile-access.js';
 import type { RepoPrompt } from './repo-prompt.js';
 import type { SettingsStore } from './settings.js';
+
+const RATES_WAIT_MS = 1500;
 
 interface InternalPageOptions {
   profiles: Pick<ReturnType<typeof createProfileAccess>, 'libraryFor' | 'profileOfSession'>;
@@ -73,14 +76,14 @@ export function createInternalPageServer({
       archiveOfferCount: () => (isPrivate ? 0 : archiveOfferCount()),
       showRepoPrompt: () => !isPrivate && repoPrompt.take(),
       engine: () => searchEngine().label,
-      suggestions: (query) => {
+      suggestions: async (query) => {
         const matches = suggest(query, {
           tabs: [],
           bookmarks: library().bookmarks.suggestions(),
           history: isPrivate ? EMPTY_HISTORY_INDEX : library().history.index(),
         });
-        // shortcut: the page sees freshly loaded rates on its next keystroke, push them to it if that feels slow.
-        if (conversionOf(query, getLocale())) exchangeRates.refresh(() => {});
+        const loading = conversionOf(query, getLocale()) ? exchangeRates.refresh() : null;
+        if (loading && !exchangeRates.table()) await Promise.race([loading, delay(RATES_WAIT_MS)]);
         const answer = answerFor(query, exchangeRates.table(), getLocale());
         return answer ? [answer, ...matches] : matches;
       },
