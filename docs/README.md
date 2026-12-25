@@ -96,6 +96,7 @@ Yalqen has no account and no server of its own. It keeps your data in one folder
 | History                                    | `history.db` (SQLite)                                   | No                                           |
 | Bookmarks, reading list, list of downloads | `bookmarks.json`, `reading-list.json`, `downloads.json` | No                                           |
 | Site permissions                           | `permissions.json`                                      | No                                           |
+| Reader view, for each site                 | `reader.json`                                           | No                                           |
 | Sites installed as apps                    | `web-apps.json`, `web-app-icons/` (Windows, Linux)      | No                                           |
 | Passwords                                  | `passwords.json`                                        | The password; the site and user name are not |
 | Saved addresses and cards                  | `autofill.json`                                         | Yes                                          |

@@ -45,6 +45,8 @@ export interface Tab {
   mediaFrame: WebFrameMain | null;
   pip: boolean;
   soundAt: number;
+  // The reader speaks through the system, so the page counts as silent.
+  readingAloud: boolean;
   history: SavedHistory | null;
   emulation: Emulation | null;
   visitId: string | null;
@@ -102,6 +104,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     mediaFrame: null,
     pip: false,
     soundAt: 0,
+    readingAloud: false,
     history: saved.history ?? null,
     emulation: null,
     visitId: null,

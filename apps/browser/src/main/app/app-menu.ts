@@ -1,5 +1,4 @@
 import { BaseWindow, Menu, dialog } from 'electron';
-import { toggleReader } from '../pages/reader.js';
 import { t } from '../../shared/i18n.js';
 import { NEW_TAB_URL, type DeviceId } from '../../shared/types.js';
 import { DEVICES } from '../devtools/devices.js';
@@ -82,7 +81,7 @@ export function installAppMenu(host: AppMenuHost): void {
             contents = window?.tabs.activeContents();
           if (!window || !contents) return;
           const url = contents.getURL();
-          void toggleReader(contents, () => window.tabs.activeContents() === contents).then((opened) => {
+          void window.tabs.toggleReader().then((opened) => {
             if (
               opened === false &&
               !contents.isDestroyed() &&

@@ -9,6 +9,7 @@ import { HistoryStore } from '../library/history.js';
 import { LiveFolderStore } from '../library/live-folders.js';
 import { ReadingListStore } from '../library/reading-list.js';
 import { WebAppStore } from '../library/web-apps.js';
+import { ReaderStore } from '../pages/reader-store.js';
 import { AutofillStore } from '../privacy/autofill.js';
 import { safeStorageCipher } from '../privacy/password-handlers.js';
 import { PasswordStore } from '../privacy/passwords.js';
@@ -48,6 +49,7 @@ export function openStores(userData: string, settings: Pick<SettingsStore, 'get'
     liveFolders: new LiveFolderStore(userData),
     webAppStore: new WebAppStore(userData),
     sessionStore: new SessionStore(userData),
+    reader: new ReaderStore(userData),
     zoom: new ZoomStore(userData, () => settings.get().defaultZoom),
     requestRules: new RequestRuleStore(userData),
     closedTabStore: new ClosedTabStore(userData),
@@ -66,6 +68,7 @@ export function saveStores(stores: ReturnType<typeof openStores>): void {
   stores.downloads.saveNow();
   stores.liveFolders.saveNow();
   stores.zoom.saveNow();
+  stores.reader.saveNow();
   stores.profileStores.saveAll();
   stores.closedTabStore.saveNow();
   stores.requestRules.saveNow();

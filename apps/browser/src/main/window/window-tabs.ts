@@ -117,6 +117,7 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
     defaultZoom: () => app.settings.get().defaultZoom,
     hasOwnZoom: (url, isPrivate) => app.zoomFor(isPrivate).has(url),
     onZoom: (url, factor, isPrivate) => app.zoomFor(isPrivate).set(url, factor),
+    readerStore: (isPrivate) => app.readerFor(isPrivate),
     hasCertificateException: (url) => app.certificates.hasException(url),
     certificateToken: (url) => app.certificates.tokenFor(url),
     onCertificateProceed: (token, url) => app.certificates.proceed(token, url),

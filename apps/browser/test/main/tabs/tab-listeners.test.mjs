@@ -39,6 +39,9 @@ const EVENTS = [
   'did-finish-load',
   'did-navigate-in-page',
   'render-process-gone',
+  'dom-ready',
+  'did-navigate',
+  'did-stop-loading',
 ];
 
 function fakePage() {
