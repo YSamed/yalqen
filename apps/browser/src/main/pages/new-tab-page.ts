@@ -8,7 +8,7 @@ const NEW_TAB_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'self'; connect-src 'self'";
 const REPO_PROMPT_MARKER = '__YALQEN_REPO_PROMPT_SLOT__';
 const ENGINE_MARKER = '__YALQEN_ENGINE_SLOT__';
-const DEFAULT_BROWSER_MARKER = '__YALQEN_DEFAULT_BROWSER_SLOT__';
+const BAR_MARKER = '__YALQEN_BAR_SLOT__';
 const BAR_CLOSE_ICON = FORGET_ICON.replace('width="14" height="14"', 'width="15" height="15"');
 const SMALL_FORGET_ICON = FORGET_ICON.replace('width="14" height="14"', 'width="11" height="11"');
 
@@ -20,18 +20,29 @@ export interface NewTabAssets {
 
 export interface NewTabSources {
   showDefaultBrowserPrompt?: () => boolean;
+  /** How many unused tabs to offer to archive; 0 hides the offer. */
+  archiveOfferCount?: () => number;
   showRepoPrompt: () => boolean;
   engine?: () => string;
   suggestions: (query: string) => AddressSuggestion[];
 }
 
-function renderDefaultBrowserBar(): string {
-  return `<aside class="default-bar" aria-labelledby="default-browser-title">
-    <img class="default-bar-mark" src="${NEW_TAB_URL}mark.png" alt="" width="16" height="16" />
-    <span id="default-browser-title" class="default-bar-text">${t('internalPages.defaultBrowserTitle')}</span>
-    <a class="default-bar-btn" href="${NEW_TAB_URL}default-browser?action=make">${t('settings.makeDefault')}</a>
-    <a class="default-bar-close" href="${NEW_TAB_URL}default-browser?action=close" aria-label="${t('internalPages.close')}">${BAR_CLOSE_ICON}</a>
+function renderBar(text: string, path: string, action: string, label: string): string {
+  return `<aside class="bar" aria-labelledby="bar-title">
+    <img class="bar-mark" src="${NEW_TAB_URL}mark.png" alt="" width="16" height="16" />
+    <span id="bar-title" class="bar-text">${text}</span>
+    <a class="bar-btn" href="${NEW_TAB_URL}${path}?action=${action}">${label}</a>
+    <a class="bar-close" href="${NEW_TAB_URL}${path}?action=close" aria-label="${t('internalPages.close')}">${BAR_CLOSE_ICON}</a>
   </aside>`;
+}
+
+function promptBar({ showDefaultBrowserPrompt, archiveOfferCount }: NewTabSources): string {
+  if (showDefaultBrowserPrompt?.())
+    return renderBar(t('internalPages.defaultBrowserTitle'), 'default-browser', 'make', t('settings.makeDefault'));
+  const count = archiveOfferCount?.() ?? 0;
+  return count > 0
+    ? renderBar(t('internalPages.archiveOffer', { count }), 'auto-archive', 'enable', t('internalPages.archiveEnable'))
+    : '';
 }
 
 function renderRepoPrompt(): string {
@@ -63,11 +74,11 @@ export function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSourc
       );
     }
     case '/': {
-      const defaultBar = sources.showDefaultBrowserPrompt?.() === true;
+      const bar = promptBar(sources);
       const slots: [string, string][] = [
         [ENGINE_MARKER, escapeHtml(sources.engine?.() ?? '')],
-        [DEFAULT_BROWSER_MARKER, defaultBar ? renderDefaultBrowserBar() : ''],
-        [REPO_PROMPT_MARKER, !defaultBar && sources.showRepoPrompt() ? renderRepoPrompt() : ''],
+        [BAR_MARKER, bar],
+        [REPO_PROMPT_MARKER, !bar && sources.showRepoPrompt() ? renderRepoPrompt() : ''],
       ];
       const body = slots.reduce((page, [marker, content]) => fillSlot(page, marker, content), assets.template);
       return htmlResponse(body, NEW_TAB_CSP, false);

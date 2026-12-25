@@ -35,7 +35,28 @@ export function shouldArchive(tab: ArchiveCandidate, now: number, hours: number)
   );
 }
 
+export const OFFERED_ARCHIVE_HOURS = 24;
+const OFFER_MIN_TABS = 5;
+
+interface ArchiveOfferSettings {
+  autoArchiveHours: number;
+  autoArchiveOfferDismissed: boolean;
+}
+
+/** How many tabs the new tab page offers to archive; 0 shows no offer. */
+export function archiveOfferCount(
+  settings: ArchiveOfferSettings,
+  tabSets: readonly Pick<ArchivableTabs, 'archivableLinks'>[],
+  now: number,
+): number {
+  if (settings.autoArchiveHours > 0 || settings.autoArchiveOfferDismissed) return 0;
+  // Windows that mirror each other hold the same tab under one link.
+  const links = new Set(tabSets.flatMap((tabs) => tabs.archivableLinks(now, OFFERED_ARCHIVE_HOURS)));
+  return links.size >= OFFER_MIN_TABS ? links.size : 0;
+}
+
 interface ArchivableTabs {
+  archivableLinks(now: number, hours: number): string[];
   archiveInactive(now: number, hours: number): number;
 }
 

@@ -834,6 +834,10 @@ export class TabManager {
     return this.inactivity.discardInactive(now, afterMinutes);
   }
 
+  archivableLinks(now: number, hours: number): string[] {
+    return this.inactivity.archivableLinks(now, hours);
+  }
+
   archiveInactive(now: number, hours: number): number {
     return this.inactivity.archiveInactive(now, hours);
   }

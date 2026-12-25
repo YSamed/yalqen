@@ -59,6 +59,7 @@ test('unknown or mistyped fields fall back', () => {
       sidebarFooterItems: ['spaces', 'downloads', 'screenshot'],
       discardAfterMinutes: 30,
       autoArchiveHours: 0,
+      autoArchiveOfferDismissed: false,
       historyMonths: 12,
       adBlocking: true,
       threatProtection: true,

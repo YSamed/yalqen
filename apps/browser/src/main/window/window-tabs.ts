@@ -90,6 +90,7 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
     spaceSession: (id) => app.spaceSession(id),
     onRepoPrompt: (action) => app.repoPrompt.respond(action),
     onDefaultBrowserCard: (action) => app.defaultBrowserCard(action),
+    onArchiveOffer: (action) => app.archiveOffer(action),
     onVisit: (url, title, space) => app.library(space).history.visit(url, title),
     onVisitTitle: (id, title, space) => app.library(space).history.setTitle(id, title),
     onVisitFavicon: (id, faviconUrl, space) => app.library(space).history.setFavicon(id, faviconUrl),

@@ -39,6 +39,11 @@ test('command addresses are recognised with their arguments', () => {
     action: 'make',
   });
   assert.equal(internalNavigation('yalqen://newtab/default-browser?action=bogus'), null);
+  assert.deepEqual(internalNavigation('yalqen://newtab/auto-archive?action=enable'), {
+    type: 'new-tab-auto-archive',
+    action: 'enable',
+  });
+  assert.equal(internalNavigation('yalqen://newtab/auto-archive?action=bogus'), null);
   const command = internalNavigation('yalqen://bookmarks/rename?id=1&title=A');
   assert.equal(command.type, 'page-command');
   assert.equal(command.page, 'bookmarks');
@@ -54,6 +59,9 @@ test('commands only run from the page that offers them', () => {
   const clear = internalNavigation('yalqen://history/clear');
   assert.equal(isAllowedFrom(clear, 'yalqen://history/confirm-clear'), true);
   assert.equal(isAllowedFrom(clear, 'https://evil.example/'), false);
+  const archive = internalNavigation('yalqen://newtab/auto-archive?action=enable');
+  assert.equal(isAllowedFrom(archive, 'yalqen://newtab/'), true);
+  assert.equal(isAllowedFrom(archive, 'https://evil.example/'), false);
   const search = internalNavigation('yalqen://newtab/search?q=x');
   assert.equal(isAllowedFrom(search, 'yalqen://newtab/'), true);
   assert.equal(isAllowedFrom(search, 'yalqen://history/'), false);

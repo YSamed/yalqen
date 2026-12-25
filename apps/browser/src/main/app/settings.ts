@@ -55,6 +55,7 @@ const DEFAULTS: Settings = {
   sidebarFooterItems: [...DEFAULT_SIDEBAR_FOOTER_ITEMS],
   discardAfterMinutes: DEFAULT_DISCARD_AFTER_MINUTES,
   autoArchiveHours: 0,
+  autoArchiveOfferDismissed: false,
   historyMonths: HISTORY_MONTHS[0],
   adBlocking: true,
   threatProtection: true,

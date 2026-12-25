@@ -60,7 +60,7 @@ test('a closed local document keeps its isolated address', (t) => {
 });
 test('the persisted list stays bounded and history clearing removes the selected time range immediately', (t) => {
   const { directory, store } = fixture(t);
-  store.tabs.push(...Array.from({ length: 130 }, (_, i) => record(String(i), i)));
+  store.tabs.push(...Array.from({ length: 530 }, (_, i) => record(String(i), i)));
   store.changed();
   store.saveNow();
   const reloaded = new closed.ClosedTabStore(directory).tabs;
@@ -68,10 +68,10 @@ test('the persisted list stays bounded and history clearing removes the selected
   assert.equal(reloaded.filter(({ history }) => history).length, 20);
   assert.ok(reloaded.slice(-20).every(({ history }) => history));
   const array = store.tabs;
-  store.clearSince(120);
+  store.clearSince(520);
   assert.equal(store.tabs, array);
-  assert.ok(store.tabs.every(({ closedAt }) => closedAt < 120));
-  assert.ok(new closed.ClosedTabStore(directory).tabs.every(({ closedAt }) => closedAt < 120));
+  assert.ok(store.tabs.every(({ closedAt }) => closedAt < 520));
+  assert.ok(new closed.ClosedTabStore(directory).tabs.every(({ closedAt }) => closedAt < 520));
   store.clearSince(0);
   assert.deepEqual(new closed.ClosedTabStore(directory).tabs, []);
 });

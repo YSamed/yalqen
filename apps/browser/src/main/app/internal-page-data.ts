@@ -24,6 +24,7 @@ interface InternalPageOptions {
   repoPrompt: Pick<RepoPrompt, 'take'>;
   exchangeRates: Pick<ExchangeRates, 'refresh' | 'table'>;
   searchEngine(): SearchEngine;
+  archiveOfferCount(): number;
 }
 
 // Serves the yalqen:// pages of a session from the library that session may read.
@@ -37,6 +38,7 @@ export function createInternalPageServer({
   repoPrompt,
   exchangeRates,
   searchEngine,
+  archiveOfferCount,
 }: InternalPageOptions) {
   const internalPages = loadInternalPages({
     newTab: rendererPath('newtab.html'),
@@ -68,6 +70,7 @@ export function createInternalPageServer({
       }),
       showDefaultBrowserPrompt: () =>
         !isPrivate && !isDefaultBrowser() && !settings.get().defaultBrowserPromptDismissed,
+      archiveOfferCount: () => (isPrivate ? 0 : archiveOfferCount()),
       showRepoPrompt: () => !isPrivate && repoPrompt.take(),
       engine: () => searchEngine().label,
       suggestions: (query) => {

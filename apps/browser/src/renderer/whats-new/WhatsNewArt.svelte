@@ -172,6 +172,31 @@
           {@render pixels(PET_SPRITES.heart, 0, -2)}
         </g>
       </g>
+    {:else if name === 'archive'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136" />
+        <rect class="tint" x="8" y="30" width="54" height="14" rx="4" />
+        {#each [50, 70, 90] as y (y)}
+          <rect class="ghost" x="8" {y} width="54" height="14" rx="4" />
+        {/each}
+      </g>
+      <g class="float">
+        {@render slab(236, 58, 84, 74, 8, 16)}
+        <g transform={plane(236, 58)}>
+          <rect class="glow" width="84" height="74" rx="8" />
+          <rect class="tint" x="12" y="14" width="60" height="46" rx="4" />
+          <path class="line hands" d="M30 37H54" />
+        </g>
+      </g>
+      <g class="float late">
+        {@render slab(214, 26, 72, 18, 5, 4)}
+        <g transform={plane(214, 26)}>
+          <circle class="tint" cx="11" cy="9" r="4" />
+          <path class="line soft" d="M22 9H58" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

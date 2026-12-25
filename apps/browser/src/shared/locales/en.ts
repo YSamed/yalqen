@@ -958,6 +958,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.archiveTitle': 'A sidebar that tidies itself',
+  'whatsNew.archiveBody': 'Tabs you have not used for a day can move to Archived Tabs. Turn it on in Settings › Tabs.',
   'whatsNew.petTitle': 'Meet Bay Morfi',
   'whatsNew.petBody': 'A small tortoise for your sidebar. Turn it on in Settings › Tabs and click to feed it.',
   'whatsNew.splitTitle': 'Split views come back',
@@ -1505,6 +1507,8 @@ export const en = {
 
   'internalPages.close': 'Close',
   'internalPages.defaultBrowserTitle': 'Yalqen works best as your default browser',
+  'internalPages.archiveOffer': 'You haven’t viewed {count} tabs for a day. Archive unused tabs automatically?',
+  'internalPages.archiveEnable': 'Auto-archive',
   'internalPages.repoTitle': 'Enjoying Yalqen?',
   'internalPages.repoText': 'A star on GitHub helps more people find the project.',
   'internalPages.repoStar': 'Star',
