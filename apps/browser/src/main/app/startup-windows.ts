@@ -21,6 +21,8 @@ interface StartupOptions {
   mainWindow(): YalqenWindow | null;
   externalUrls: Pick<ExternalUrlInbox, 'deliverTo'>;
   webAppStore: Pick<WebAppStore, 'list'>;
+  /** A web app opens next, so a launch with nothing to show needs no empty window. */
+  webAppFollows?: boolean;
 }
 
 export function openStartupWindows(
@@ -32,7 +34,7 @@ export function openStartupWindows(
     workspaces,
     openWindow,
   }: Pick<AppContext, 'settings' | 'daily' | 'icon' | 'httpsOnly' | 'workspaces' | 'openWindow'>,
-  { saved, mainWindow, externalUrls, webAppStore }: StartupOptions,
+  { saved, mainWindow, externalUrls, webAppStore, webAppFollows }: StartupOptions,
 ): void {
   const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
   const savedWindows = saved?.windows ?? [];
@@ -80,7 +82,8 @@ export function openStartupWindows(
     ...external,
   ];
   const [first, ...rest] = launchUrls;
-  if (restored.length === 0) openWindow(first ? { url: first, space: routeExternal(first, external) } : {});
+  if (restored.length === 0 && (first || !webAppFollows))
+    openWindow(first ? { url: first, space: routeExternal(first, external) } : {});
   restored.forEach((window, index) => {
     const url = !restoring && index === restored.length - 1 ? first : undefined;
     openWindow({

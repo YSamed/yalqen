@@ -67,6 +67,25 @@ export function parseWebAppManifest(value: unknown, pageUrl: string): WebAppMani
   });
   return valid && new URL(valid.startUrl).origin === new URL(pageUrl).origin ? valid : null;
 }
+/**
+ * For a site without a usable manifest. The app starts at the page in front, because the person sees that it works;
+ * the root of a site can be another product, a sign-in page or an error.
+ */
+export function pageWebApp(title: string, pageUrl: string): WebAppManifest | null {
+  const url = secureUrl(pageUrl);
+  if (!url) return null;
+  // A fragment can hold a sign-in token.
+  const start = new URL(url);
+  start.hash = '';
+  const { origin, host, href } = start;
+  const cleaned = title
+    .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
+    .replace(/^ ?\(\d+\+?\) /, '')
+    .trim();
+  // Chromium uses the address as the title of a page that has none, and a long title names the page, not the site.
+  const name = cleaned && cleaned.length <= 40 && !cleaned.startsWith(host) ? cleaned : host;
+  return validate({ name, startUrl: href, scope: `${origin}/`, manifestId: href });
+}
 export class WebAppStore {
   readonly file: string;
   private entries: WebAppInfo[] = [];

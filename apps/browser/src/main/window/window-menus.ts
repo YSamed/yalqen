@@ -14,6 +14,7 @@ import type { SiteProtections } from '../privacy/site-protections.js';
 interface TabMenuActions {
   togglePin(): void;
   toggleFavorite(): void;
+  installApp?(): void;
   toggleMute(): void;
   discard(): void;
   close(): void;
@@ -87,6 +88,7 @@ export function tabMenuTemplate(
       click: actions.toggleFavorite,
     });
   }
+  if (actions.installApp) template.push({ label: t('webApps.installPage'), click: actions.installApp });
   if (tab.audible || tab.muted) {
     template.push({ label: tab.muted ? t('window.unmuteTab') : t('window.muteTab'), click: actions.toggleMute });
   }

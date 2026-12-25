@@ -6,13 +6,13 @@ const site = 'https://work.example/';
 const pin = { id: 'pin', url: site + 'child', pinnedUrl: site };
 const other = { id: 'other', url: 'https://example.com/' };
 
-function launch(saved, external) {
+function launch(saved, external, webAppFollows, startupBehavior = 'pages') {
   const windows = [];
   const opened = [];
   let receive;
   let current;
   const settings = {
-    startupBehavior: 'pages',
+    startupBehavior,
     startupUrls: [site + 'start'],
     spaceRules: [{ host: 'work.example', path: '', space: 'work' }],
     miniWindow: false,
@@ -41,6 +41,7 @@ function launch(saved, external) {
         },
       },
       webAppStore: { list: () => [] },
+      webAppFollows,
     },
   );
   return { windows, opened, receive, settings };
@@ -71,4 +72,11 @@ test('resuming restores all saved windows before delivering external links witho
   );
   assert.ok(state.windows.every((options) => options.url === undefined));
   assert.deepEqual(state.opened, [{ url: site, space: 'work' }]);
+});
+
+test('a web app launcher adds no empty window and still brings the saved windows back', () => {
+  assert.equal(launch(null, [], true, 'restore').windows.length, 0);
+  assert.equal(launch(null, [], false, 'restore').windows.length, 1);
+  assert.equal(launch({ windows: [{ tabs: [other] }] }, [], true, 'restore').windows.length, 1);
+  assert.equal(launch(null, [site], true, 'restore').windows.length, 1);
 });

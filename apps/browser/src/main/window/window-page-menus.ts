@@ -1,11 +1,12 @@
 import { clipboard } from 'electron';
 import { t } from '../../shared/i18n.js';
-import type { AnchorRect, TabId } from '../../shared/types.js';
+import type { AnchorRect, TabId, TabSnapshot } from '../../shared/types.js';
 import { modeFlags } from '../../shared/tab-modes.js';
 import { contextMenuTemplate } from './context-menu.js';
 import { canViewSource, type AddressFormat } from '../devtools/page-export.js';
 import { showCertificateDetails } from '../privacy/certificate-details.js';
 import { siteInfoMenu, tabMenuTemplate } from './window-menus.js';
+import { passwordOrigin } from '../privacy/passwords.js';
 import { buildSearchUrl } from '../address-bar/search.js';
 import { MAX_SPLIT_PANES } from '../tabs/tab-splits.js';
 import type { AppContext } from './window-context.js';
@@ -73,6 +74,12 @@ export class WindowPageMenus {
         {
           togglePin: () => tabs.togglePin(id),
           toggleFavorite: () => this.toggleFavorite(tab.url, tab.title, tab.faviconUrl),
+          installApp: this.canInstall(tab)
+            ? () => {
+                tabs.activate(id);
+                this.app.installWebApp(this.owner);
+              }
+            : undefined,
           toggleMute: () => tabs.toggleMute(id),
           discard: () => tabs.discard(id),
           close: () => tabs.close(id),
@@ -109,6 +116,18 @@ export class WindowPageMenus {
           folders: tabs.groupView().flatMap((group) => (group.name === tab.group ? [] : [group.name])),
         },
       ),
+    );
+  }
+
+  // An app opens in the shared session, so a tab that keeps its data elsewhere cannot become one.
+  private canInstall(tab: TabSnapshot): boolean {
+    const { isPrivate, isDeveloper, webApp, tabs } = this.owner;
+    return (
+      !(isPrivate || isDeveloper || webApp || tab.isPrivate || tab.developer) &&
+      tab.live &&
+      passwordOrigin(tab.url) !== null &&
+      !this.app.certificates.hasException(tab.url) &&
+      this.app.spaceProfile(tabs.activeSpaceId) === null
     );
   }
 

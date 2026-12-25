@@ -232,6 +232,23 @@
           <path class="line hands" d="M27 24 45 38 27 52" />
         </g>
       </g>
+    {:else if name === 'web-app'}
+      {@render slab(92, 82, 150, 112, 12, 9)}
+      <g transform={plane(92, 82)}>
+        {@render titlebar(150)}
+        <rect class="tint" x="44" y="6" width="40" height="11" rx="4" />
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84" />
+      </g>
+      <path class="route" d="M186 128C206 120 218 108 226 94" />
+      <g class="float">
+        {@render slab(250, 34, 84, 84, 20, 12)}
+        <g transform={plane(250, 34)}>
+          <rect class="tint" x="8" y="8" width="68" height="68" rx="14" />
+          <rect class="glow" x="8" y="8" width="68" height="68" rx="14" />
+          <circle class="line hands" cx="42" cy="42" r="21" />
+          <path class="line hands" d="M21 42H63M42 21C30 34 30 50 42 63C54 50 54 34 42 21" />
+        </g>
+      </g>
     {:else if name === 'report'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

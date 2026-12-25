@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import launch from '../../../dist/main/app/launch.js';
 
-const { externalUrls, miniWindowUrl } = launch;
+const { externalUrls, launchedWebApp, miniWindowUrl } = launch;
 const home = path.resolve('/home/a');
 const doc = path.join(home, 'doc.pdf');
 const page = path.join(home, 'sayfa ben.html');
@@ -50,4 +50,17 @@ test('files, several links, or a turned-off setting keep the normal tab', () => 
   assert.equal(miniWindowUrl(['file:///home/a/doc.pdf'], true), null);
   assert.equal(miniWindowUrl(['https://a.example/', 'https://b.example/'], true), null);
   assert.equal(miniWindowUrl([], true), null);
+});
+
+test('a launcher names an installed app by its id only', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  assert.equal(launchedWebApp(['/yalqen', '--yalqen-profile=default', `--yalqen-web-app=${id}`]), id);
+  assert.equal(launchedWebApp(['/yalqen']), null);
+  assert.equal(launchedWebApp(['--yalqen-web-app=https://evil.example/']), null);
+  assert.equal(launchedWebApp([`--yalqen-web-app=${id}/..`]), null);
+  assert.equal(launchedWebApp([`--yalqen-web-app=${id}`, `--yalqen-web-app=${id}`]), null);
+  assert.deepEqual(
+    externalUrls([`--yalqen-web-app=${id}`], home, () => true),
+    [],
+  );
 });
