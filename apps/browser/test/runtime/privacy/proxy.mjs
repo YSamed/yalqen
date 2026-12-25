@@ -182,7 +182,7 @@ app
     });
     await assertProxied('exchange rates', ['api.frankfurter.dev'], async () => {
       const rates = new answers.ExchangeRates({ endpoint: answers.RATES_ENDPOINT, send: browserFetch });
-      rates.refresh(() => {});
+      void rates.refresh();
       await eventually(() => tunnels.length > 0, 'the exchange rates are asked for');
     });
     await assertProxied('ad blocker lists', ['raw.githubusercontent.com', 'filters.adtidy.org'], async () => {
