@@ -16,6 +16,7 @@ import { isActivation, mayOpenWindow, opensInPlace, opensPeek } from './popups.j
 import { answerPausedRequest, needsDebugger, rulesFor } from './tab-overrides.js';
 import { pageWebPreferences } from './page-view.js';
 import { captureHistory, liveContents, type Tab } from './tab.js';
+import { listenForArticles } from './tab-reader.js';
 import type { TabManagerOptions } from './tab-manager-options.js';
 import type { TabMedia } from './tab-media.js';
 import type { PageColorSampler } from './page-color-sampler.js';
@@ -84,6 +85,7 @@ export function attachTabListeners(
   listenForWindowRequests(c, tab, view.webContents, listen);
   listenForPageState(c, tab, view, listen);
   listenForLoads(c, tab, view, listen, disposers);
+  listenForArticles(c, tab, view.webContents, listen);
 }
 
 // Mid-scroll, a color must show in two reads in a row, so content sliding under the toolbar does not flicker it.
@@ -348,6 +350,7 @@ function listenForPageState(c: TabListenerContext, tab: Tab, view: WebContentsVi
   listen('did-navigate', () => {
     tab.playingMedia = 0;
     tab.soundAt = 0;
+    tab.readingAloud = false;
     tab.pip = false;
   });
   listen('devtools-closed', () => {

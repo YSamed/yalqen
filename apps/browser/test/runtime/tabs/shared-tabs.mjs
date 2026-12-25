@@ -60,6 +60,7 @@ app
         privateWindow: false,
         developerWindow: false,
         webAppScope: undefined,
+        readerStore: undefined,
         zoomFor: () => 1,
         defaultZoom: () => 1,
         requestRules: () => [],

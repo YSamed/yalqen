@@ -11,6 +11,7 @@ import type {
 import type { RepoPromptAction } from '../app/repo-prompt.js';
 import type { ThreatGuard } from '../privacy/threat-guard.js';
 import type { ArchiveOfferAction, DefaultBrowserCardAction } from '../pages/internal-navigation.js';
+import type { ReaderStore } from '../pages/reader-store.js';
 import type { PersistChange, SavedTab, SavedWindow } from './persistence.js';
 import type { Tab } from './tab.js';
 
@@ -67,6 +68,7 @@ export interface TabManagerOptions {
   defaultZoom: () => number;
   hasOwnZoom: (url: string, isPrivate: boolean) => boolean;
   onZoom: (url: string, factor: number, isPrivate: boolean) => void;
+  readerStore?: (isPrivate: boolean) => ReaderStore;
   hasCertificateException: (url: string) => boolean;
   certificateToken: (url: string) => string | null;
   onCertificateProceed: (token: string, url: string) => boolean;

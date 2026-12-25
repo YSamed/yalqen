@@ -29,6 +29,7 @@ import type { ExchangeRates } from '../address-bar/answers.js';
 import type { DetachedTab } from '../tabs/tabs.js';
 import type { RequestRuleStore } from '../devtools/request-rules.js';
 import type { BlockedRequests } from '../privacy/blocked-requests.js';
+import type { ReaderStore } from '../pages/reader-store.js';
 import type { ZoomStore } from '../tabs/zoom.js';
 import type { AgentConnection } from '../agent-bridge/agent-session.js';
 import type { AgentProject } from '../agent-bridge/agent-project.js';
@@ -86,6 +87,7 @@ export interface AppContext {
   openMainTab(url: string): YalqenWindow;
   openAppLink(contents: WebContents, url: string, isPrivate: boolean): void;
   zoomFor(isPrivate: boolean): ZoomStore;
+  readerFor(isPrivate: boolean): ReaderStore;
   searchEngine(): SearchEngine;
   exchangeRates: ExchangeRates;
   downloadActions(window: YalqenWindow): DownloadActions;

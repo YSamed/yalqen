@@ -135,3 +135,14 @@ test('a site the user keeps awake is never frozen, even when the idle timer fire
   assert.equal(f.tab.frozen, false);
   assert.deepEqual(f.commands, []);
 });
+
+test('a tab that reads aloud stays awake although its page counts as silent', (t) => {
+  const f = fixture(t);
+  f.tab.readingAloud = true;
+  f.freezer.maybeFreeze(f.tab);
+  t.mock.timers.tick(FREEZE_IDLE_MS * 2);
+  assert.equal(f.tab.frozen, false);
+  f.tab.readingAloud = false;
+  f.freezer.maybeFreeze(f.tab);
+  assert.equal(f.tab.frozen, true);
+});
