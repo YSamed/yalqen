@@ -5,6 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
+import { codeLiteral } from '../../helpers/code-literal.mjs';
 import reader from '../../../dist/main/pages/reader.js';
 import readerStore from '../../../dist/main/pages/reader-store.js';
 
@@ -57,7 +58,7 @@ async function shadow(contents, operation) {
 async function click(contents, label) {
   const rect = await shadow(
     contents,
-    `const button=[...this.querySelectorAll('button,input')].find(b=>[b.textContent,b.ariaLabel].includes(${JSON.stringify(label)}));const r=button.getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}`,
+    `const button=[...this.querySelectorAll('button,input')].find(b=>[b.textContent,b.ariaLabel].includes(${codeLiteral(label)}));const r=button.getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}`,
   );
   contents.focus();
   contents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...rect });

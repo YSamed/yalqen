@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
+import { codeLiteral } from '../../helpers/code-literal.mjs';
 import extensions from '../../../dist/main/extensions/extensions.js';
 import controllers from '../../../dist/main/extensions/extension-access-controller.js';
 import extensionIpc from '../../../dist/main/extensions/extensions-ipc.js';
@@ -121,7 +122,7 @@ app
     await eventually("!!document.querySelector('form.access textarea')");
     const save = async (value) =>
       window.webContents.executeJavaScript(
-        `(() => {const input=document.querySelector('form.access textarea');input.value=${JSON.stringify(value)};input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('form.access').requestSubmit()})()`,
+        `(() => {const input=document.querySelector('form.access textarea');input.value=${codeLiteral(value)};input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('form.access').requestSubmit()})()`,
       );
     await save('javascript:alert(1)');
     await eventually("document.querySelector('form.access [role=alert]')?.textContent.includes('HTTP/HTTPS')");
@@ -152,7 +153,7 @@ app
     const before = prompts;
     assert.equal(
       await attacker.webContents.executeJavaScript(
-        `test.invoke(${JSON.stringify(types.ExtensionsChannel.setAccess)},${JSON.stringify(source)},{mode:'all',sites:[]})`,
+        `test.invoke(${codeLiteral(types.ExtensionsChannel.setAccess)},${codeLiteral(source)},{mode:'all',sites:[]})`,
       ),
       null,
     );

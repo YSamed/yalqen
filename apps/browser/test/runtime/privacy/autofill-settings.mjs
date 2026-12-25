@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
+import { codeLiteral } from '../../helpers/code-literal.mjs';
 import stores from '../../../dist/main/privacy/autofill.js';
 import handlers from '../../../dist/main/privacy/autofill-handlers.js';
 import passwords from '../../../dist/main/privacy/password-handlers.js';
@@ -38,13 +39,13 @@ async function eventually(predicate) {
   }
 }
 async function button(label) {
-  const find = `Array.from(document.querySelector('#pane')?.querySelectorAll('button') ?? []).find(item=>item.textContent.trim()===${JSON.stringify(label)})`;
+  const find = `Array.from(document.querySelector('#pane')?.querySelectorAll('button') ?? []).find(item=>item.textContent.trim()===${codeLiteral(label)})`;
   await eventually(`!!${find} && !${find}.disabled`);
   await window.webContents.executeJavaScript(`${find}.click()`);
 }
 async function form(values) {
   await window.webContents.executeJavaScript(
-    `(() => {for(const [id,value] of Object.entries(${JSON.stringify(values)})){const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))}})()`,
+    `(() => {for(const [id,value] of Object.entries(${codeLiteral(values)})){const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))}})()`,
   );
   await window.webContents.executeJavaScript("document.querySelector('#pane form').requestSubmit()");
 }
@@ -170,7 +171,7 @@ app
     authenticated = false;
     const before = auths;
     assert.equal(
-      await window.webContents.executeJavaScript(`window.yalqenSettings.readAutofill(${JSON.stringify(card.id)})`),
+      await window.webContents.executeJavaScript(`window.yalqenSettings.readAutofill(${codeLiteral(card.id)})`),
       null,
     );
     assert.equal(auths, before + 1);
@@ -188,20 +189,20 @@ app
     const attempted = auths;
     assert.equal(
       await attacker.webContents.executeJavaScript(
-        `test.invoke(${JSON.stringify(types.AutofillChannel.read)},${JSON.stringify(card.id)})`,
+        `test.invoke(${codeLiteral(types.AutofillChannel.read)},${codeLiteral(card.id)})`,
       ),
       null,
     );
     assert.equal(
       await attacker.webContents.executeJavaScript(
-        `test.invoke(${JSON.stringify(types.AutofillChannel.remove)},${JSON.stringify(card.id)})`,
+        `test.invoke(${codeLiteral(types.AutofillChannel.remove)},${codeLiteral(card.id)})`,
       ),
       null,
     );
     assert.equal(auths, attempted);
     assert.equal(store.choices('card').length, 1);
     assert.equal(
-      await window.webContents.executeJavaScript(`window.yalqenSettings.removeAutofill(${JSON.stringify(card.id)})`),
+      await window.webContents.executeJavaScript(`window.yalqenSettings.removeAutofill(${codeLiteral(card.id)})`),
       true,
     );
     assert.equal(new stores.AutofillStore(profile, passwords.safeStorageCipher).choices('card').length, 0);

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
+import { codeLiteral } from '../../helpers/code-literal.mjs';
 import passwords from '../../../dist/main/privacy/passwords.js';
 import handlers from '../../../dist/main/privacy/password-handlers.js';
 import settings from '../../../dist/main/app/settings.js';
@@ -37,12 +38,12 @@ async function eventually(predicate) {
 }
 async function button(label) {
   await window.webContents.executeJavaScript(
-    `Array.from(document.querySelector('#pane').querySelectorAll('button')).find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`,
+    `Array.from(document.querySelector('#pane').querySelectorAll('button')).find(button => button.textContent.trim() === ${codeLiteral(label)}).click()`,
   );
 }
 async function form(values) {
   await window.webContents.executeJavaScript(
-    `(() => { for (const [id, value] of Object.entries(${JSON.stringify(values)})) { const input = document.getElementById(id); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelector('#pane form').requestSubmit(); })()`,
+    `(() => { for (const [id, value] of Object.entries(${codeLiteral(values)})) { const input = document.getElementById(id); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelector('#pane form').requestSubmit(); })()`,
   );
 }
 app
@@ -189,19 +190,19 @@ app
     await attacker.loadURL('data:text/html,untrusted');
     const before = authentications;
     assert.equal(
-      await attacker.webContents.executeJavaScript(`test.invoke(${JSON.stringify(types.PasswordsChannel.generate)})`),
+      await attacker.webContents.executeJavaScript(`test.invoke(${codeLiteral(types.PasswordsChannel.generate)})`),
       null,
     );
     assert.equal(
       await attacker.webContents.executeJavaScript(
-        `test.invoke(${JSON.stringify(types.PasswordsChannel.save)}, {id:null,url:'https://unauthorized.example',username:'x',password:'x'})`,
+        `test.invoke(${codeLiteral(types.PasswordsChannel.save)}, {id:null,url:'https://unauthorized.example',username:'x',password:'x'})`,
       ),
       false,
     );
     assert.equal(
       (
         await attacker.webContents.executeJavaScript(
-          `test.invoke(${JSON.stringify(types.PasswordsChannel.transfer)}, 'export')`,
+          `test.invoke(${codeLiteral(types.PasswordsChannel.transfer)}, 'export')`,
         )
       ).status,
       'cancelled',
