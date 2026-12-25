@@ -103,6 +103,38 @@ test('site protection checkboxes show effective state and disable globally inact
   assert.deepEqual(changes, [['adBlocking', true]]);
 });
 
+test('the menu counts the blocked ad requests and lists where they came from', () => {
+  const menu = (blockedHosts) =>
+    siteInfoTemplate(
+      {
+        url: 'https://example.com/',
+        security: 'secure',
+        permissions: [],
+        protections: {
+          adBlocking: true,
+          blockThirdPartyCookies: false,
+          adBlockingEnabled: true,
+          cookieBlockingEnabled: true,
+          blockedHosts,
+        },
+      },
+      {},
+    ).find((item) => item.submenu);
+  assert.equal(menu([]), undefined);
+  const few = menu([
+    { host: 'ads.test', count: 3 },
+    { host: 'b.test', count: 1 },
+  ]);
+  assert.equal(few.label, 'Bu sayfada 4 reklam isteği engellendi');
+  assert.deepEqual(
+    few.submenu.map((item) => item.label),
+    ['ads.test · 3', 'b.test · 1'],
+  );
+  const many = menu(Array.from({ length: 14 }, (_, i) => ({ host: `h${i}.test`, count: 1 })));
+  assert.equal(many.submenu.length, 13);
+  assert.equal(many.submenu.at(-1).label, '2 site daha');
+});
+
 test('the dark appearance submenu shows the site choice and reports a new one', () => {
   const changes = [];
   const items = siteInfoTemplate(
