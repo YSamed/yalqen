@@ -87,7 +87,10 @@ export class WindowCommandBar {
           this.app.commandBar.showSuggestions(this.owner.window, input, answer ? [answer, ...matches] : matches);
         };
         show();
-        if (conversionOf(input, getLocale())) app.exchangeRates.refresh(show);
+        if (conversionOf(input, getLocale()))
+          void app.exchangeRates.refresh().then((loaded) => {
+            if (loaded) show();
+          });
       },
       onSwitchTab: (id) => this.owner.tabs.activate(id),
       onRunCommand: (id) => this.owner.runDevCommand(id),

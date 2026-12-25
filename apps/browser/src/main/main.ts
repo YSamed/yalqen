@@ -583,7 +583,11 @@ function startBrowser(): void {
   const { phoneLink } = sync;
   folderSync = sync.folderSync;
 
-  const exchangeRates = new ExchangeRates({ endpoint: bench ? null : RATES_ENDPOINT, send: browserFetch });
+  const exchangeRates = new ExchangeRates({
+    endpoint: bench ? null : RATES_ENDPOINT,
+    file: path.join(userData, 'exchange-rates.json'),
+    send: browserFetch,
+  });
   const relaunch = () =>
     quit.relaunch(() => {
       app.releaseSingleInstanceLock();

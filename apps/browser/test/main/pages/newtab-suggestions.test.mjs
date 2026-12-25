@@ -76,6 +76,14 @@ test('the new tab serves matching local suggestions and its script', async () =>
   assert.ok((await mark.arrayBuffer()).byteLength > 0);
 });
 
+test('the new tab waits for suggestions that need exchange rates', async () => {
+  const answer = { kind: 'answer', title: '1 USD = 40,00 TRY', url: '40,00' };
+  const response = await serve({ suggestions: async () => [answer] })(
+    new Request('yalqen://newtab/suggestions?q=dolar%20tl'),
+  );
+  assert.deepEqual((await response.json()).suggestions, [answer]);
+});
+
 test('the repo prompt is only rendered when it is due', async () => {
   const body = async (sources) => (await serve(sources)(new Request('yalqen://newtab/'))).text();
   assert.doesNotMatch(await body({}), /class="repo-prompt"/);

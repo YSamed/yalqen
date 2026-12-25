@@ -24,7 +24,7 @@ export interface NewTabSources {
   archiveOfferCount?: () => number;
   showRepoPrompt: () => boolean;
   engine?: () => string;
-  suggestions: (query: string) => AddressSuggestion[];
+  suggestions: (query: string) => AddressSuggestion[] | Promise<AddressSuggestion[]>;
 }
 
 function renderBar(text: string, path: string, action: string, label: string): string {
@@ -57,7 +57,7 @@ function renderRepoPrompt(): string {
   </aside>`;
 }
 
-export function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSources): Response {
+export async function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSources): Promise<Response> {
   switch (url.pathname) {
     case '/suggestions.js':
       return scriptResponse(assets.script);
@@ -67,7 +67,7 @@ export function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTabSourc
       });
     case '/suggestions': {
       const query = url.searchParams.get('q') ?? '';
-      const suggestions = sources.suggestions(query);
+      const suggestions = await sources.suggestions(query);
       return Response.json(
         { suggestions, inline: inlineCompletion(query, suggestions) },
         { headers: { 'cache-control': 'no-store' } },
