@@ -95,6 +95,7 @@ Yalqen 没有账号，也没有自己的服务器。您的数据保存在您电�
 | 历史记录                 | `history.db`（SQLite）                                  | 否                             |
 | 书签、阅读列表、下载列表 | `bookmarks.json`、`reading-list.json`、`downloads.json` | 否                             |
 | 网站权限                 | `permissions.json`                                      | 否                             |
+| 每个网站的阅读器视图     | `reader.json`                                           | 否                             |
 | 密码                     | `passwords.json`                                        | 密码已加密；网站和用户名未加密 |
 | 保存的地址和银行卡       | `autofill.json`                                         | 是                             |
 | Cookie                   | 位于 `Partitions/`                                      | 是                             |

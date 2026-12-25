@@ -95,6 +95,7 @@ Yalqen'de hesap yoktur ve Yalqen'in kendi sunucusu yoktur. Verilerinizi bilgisay
 | Geçmiş                                     | `history.db` (SQLite)                                   | Hayır                                             |
 | Yer imleri, okuma listesi, indirme listesi | `bookmarks.json`, `reading-list.json`, `downloads.json` | Hayır                                             |
 | Site izinleri                              | `permissions.json`                                      | Hayır                                             |
+| Site başına okuma görünümü                 | `reader.json`                                           | Hayır                                             |
 | Parolalar                                  | `passwords.json`                                        | Parola şifrelidir; site ve kullanıcı adı değildir |
 | Kayıtlı adresler ve kartlar                | `autofill.json`                                         | Evet                                              |
 | Çerezler                                   | `Partitions/` içinde                                    | Evet                                              |

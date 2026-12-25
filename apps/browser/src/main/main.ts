@@ -118,6 +118,7 @@ import { SharedTabs } from './tabs/shared-tabs.js';
 import type { TabManager } from './tabs/tabs.js';
 import { openStartupWindows, reportDamagedFiles } from './app/startup-windows.js';
 import { SettingsWindow } from './window/settings-window.js';
+import { ReaderStore } from './pages/reader-store.js';
 import { ZoomStore } from './tabs/zoom.js';
 
 if (process.platform === 'linux' && app.commandLine.hasSwitch('no-sandbox')) {
@@ -233,6 +234,7 @@ function startBrowser(): void {
   bench?.mark('stores-loaded');
   let privatePermissions = new PermissionStore(null);
   let privateZoom = new ZoomStore(null, () => settings.get().defaultZoom);
+  let privateReader = new ReaderStore(null);
   const profiles = createProfileAccess({
     sessions,
     workspaces,
@@ -595,6 +597,7 @@ function startBrowser(): void {
         siteProtections.clearPrivate();
         privatePermissions = new PermissionStore(null);
         privateZoom = new ZoomStore(null, () => settings.get().defaultZoom);
+        privateReader = new ReaderStore(null);
         downloads.removePrivate();
         downloadsChanged();
         forgetSessionData(privateBrowsing);
@@ -669,6 +672,7 @@ function startBrowser(): void {
       });
     },
     zoomFor: (isPrivate) => (isPrivate ? privateZoom : stores.zoom),
+    readerFor: (isPrivate) => (isPrivate ? privateReader : stores.reader),
     searchEngine,
     exchangeRates,
     downloadActions: (window) => downloadManager.actions(() => window.tabs.openDownloads()),

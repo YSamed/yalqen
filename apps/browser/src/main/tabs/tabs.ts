@@ -26,6 +26,7 @@ import { withoutHash } from '../address-bar/url.js';
 import type { PreviewTab } from './previews.js';
 import { canViewSource } from '../devtools/page-export.js';
 import { NO_OVERRIDES } from '../devtools/page-overrides.js';
+import { toggleReader } from '../pages/reader.js';
 import type { StorageUsage } from '../privacy/site-data.js';
 import { AutoReloader } from './auto-reload.js';
 import type { DiscardCandidate } from './memory-saver.js';
@@ -44,6 +45,7 @@ import {
 } from './tab-listeners.js';
 import type { MirrorChange, MirrorState } from './shared-tabs.js';
 import { TabFreezer } from './tab-freezer.js';
+import { readerHost } from './tab-reader.js';
 import { needsDebugger } from './tab-overrides.js';
 import { hostOf } from '../../shared/hosts.js';
 import type { PageText } from '../agent-bridge/page-text.js';
@@ -930,6 +932,18 @@ export class TabManager {
     return liveContents(this.active());
   }
 
+  /** Null when nothing was tried, false when the page has no article. */
+  toggleReader(): Promise<boolean | null> {
+    const tab = this.active(),
+      contents = liveContents(tab);
+    if (!tab || !contents) return Promise.resolve(null);
+    return toggleReader(
+      contents,
+      () => this.activeContents() === contents,
+      readerHost(this.options, this.freezer, tab),
+    );
+  }
+
   restoreViewport(tabId: TabId, contents: WebContents): Promise<void> {
     return this.emulation.restoreViewport(tabId, contents);
   }
@@ -1622,6 +1636,7 @@ export class TabManager {
     tab.frozen = false;
     tab.playingMedia = 0;
     tab.soundAt = 0;
+    tab.readingAloud = false;
     tab.pip = false;
     tab.overrides = NO_OVERRIDES;
     tab.agent = null;
