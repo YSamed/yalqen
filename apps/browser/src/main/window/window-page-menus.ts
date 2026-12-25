@@ -36,6 +36,10 @@ export class WindowPageMenus {
           : {
               preferences: this.app.siteProtections,
               settings: () => this.app.settings.get(),
+              blockedHosts: () => {
+                const contents = this.owner.tabs.activeContents();
+                return contents ? this.app.blockedRequests.on(contents) : [];
+              },
             },
       dark:
         this.owner.isPrivate || this.owner.isDeveloper

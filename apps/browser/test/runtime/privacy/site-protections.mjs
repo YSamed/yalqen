@@ -20,6 +20,9 @@ const server = http.createServer((request, response) => {
     response.end(request.headers.cookie ?? '');
   } else if (request.url === '/ad.js') {
     response.end('ad resource');
+  } else if (request.url === '/ads') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end('<script src="/ad.js"></script><img src="/ad.js?2"><p>Page</p>');
   } else {
     response.setHeader('Content-Type', 'text/html');
     response.end('<div class="advertisement">Advertisement</div>');
@@ -90,6 +93,22 @@ app
     policy.setAllowed('adBlocking', pageOrigin, false, false);
     assert.equal(await fetchAd(page), false);
     console.log('PASS: real network and cosmetic filters honor origin and private overrides');
+
+    const count = () => blocker.blockedRequests.on(page);
+    for (let round = 0; round < 10; round++) {
+      await page.loadURL(`${pageOrigin}/ads`);
+      assert.deepEqual(count(), [{ host: '127.0.0.1', count: 2 }], `load ${round}`);
+    }
+    await page.executeJavaScript("history.pushState(null, '', '/ads#later')");
+    assert.equal(count()[0].count, 2, 'moving inside a page keeps the count');
+    await page.loadURL(`${pageOrigin}/page`);
+    assert.deepEqual(count(), []);
+    policy.setAllowed('adBlocking', pageOrigin, false, true);
+    await page.loadURL(`${pageOrigin}/ads`);
+    assert.deepEqual(count(), [], 'an allowed site counts nothing');
+    policy.setAllowed('adBlocking', pageOrigin, false, false);
+    await page.loadURL(`${pageOrigin}/page`);
+    console.log('PASS: every page counts only its own blocked requests');
 
     await normal.cookies.set({ url: tracker, name: 'existing', value: '1', secure: true, sameSite: 'no_restriction' });
     cookies.setThirdPartyCookieBlocking(normal, true, (url) => policy.isAllowed('blockThirdPartyCookies', url));

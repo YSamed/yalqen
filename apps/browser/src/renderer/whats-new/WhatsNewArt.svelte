@@ -197,6 +197,23 @@
           <path class="line soft" d="M22 9H58" />
         </g>
       </g>
+    {:else if name === 'blocked'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 38H92M16 52H78M16 104H92M16 118H60" />
+        <rect class="ghost" x="16" y="64" width="92" height="28" rx="4" />
+        <rect class="ghost" x="134" y="34" width="58" height="88" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(212, 34, 108, 68, 8, 7)}
+        <g transform={plane(212, 34)}>
+          <rect class="tint" x="10" y="10" width="38" height="48" rx="4" />
+          <path class="line soft" d="M58 18H96M58 32H88M58 46H94" />
+          <rect class="glow" width="108" height="68" rx="8" />
+          <path class="line hands" d="M10 58 98 10" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

@@ -612,6 +612,7 @@ function startBrowser(): void {
     requestRules: stores.requestRules,
     settings,
     siteProtections,
+    blockedRequests: adBlocker.blockedRequests,
     sitePrompts,
     library: libraryForSpace,
     spaceProfile: (space) => workspaces.profile(space),

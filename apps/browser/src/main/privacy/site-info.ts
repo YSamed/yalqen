@@ -1,6 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
 import type { SecurityState } from '../../shared/types.js';
+import type { BlockedHost } from './blocked-requests.js';
 import type { SiteProtection } from './site-protections.js';
 import type { DarkChoice } from '../library/boosts.js';
 import { permissionLabel, type Decision, type SitePermission } from './permissions.js';
@@ -17,6 +18,8 @@ export function securityState(url: string, certificateException = false): Securi
 
 const stateText = (state: SecurityState): string => t(`siteInfo.${state}`);
 
+const MAX_BLOCKED_HOSTS = 12;
+
 interface SiteInfo {
   url: string;
   security: SecurityState;
@@ -29,6 +32,7 @@ interface SiteInfo {
     blockThirdPartyCookies: boolean;
     adBlockingEnabled: boolean;
     cookieBlockingEnabled: boolean;
+    blockedHosts?: BlockedHost[];
   };
 }
 
@@ -39,6 +43,21 @@ interface SiteInfoActions extends SiteDataActions {
   setDark?(choice: DarkChoice): void;
   setKeepAwake?(awake: boolean): void;
   setPermission(kind: SitePermission, decision: Decision | null): void;
+}
+
+function blockedAds(hosts: readonly BlockedHost[]): MenuItemConstructorOptions[] {
+  if (hosts.length === 0) return [];
+  const listed = hosts.slice(0, MAX_BLOCKED_HOSTS);
+  const more = hosts.length - listed.length;
+  return [
+    {
+      label: t('siteInfo.blockedAds', { count: hosts.reduce((sum, { count }) => sum + count, 0) }),
+      submenu: [
+        ...listed.map(({ host, count }) => ({ label: `${host} · ${count}`, enabled: false })),
+        ...(more > 0 ? [{ label: t('siteInfo.blockedMore', { count: more }), enabled: false }] : []),
+      ],
+    },
+  ];
 }
 
 const decisionText = (decision: Decision): string => t(decision === 'allow' ? 'siteInfo.allowed' : 'siteInfo.blocked');
@@ -70,6 +89,7 @@ export function siteInfoTemplate(info: SiteInfo, actions: SiteInfoActions): Menu
             enabled: info.protections.adBlockingEnabled,
             click: (item: Electron.MenuItem) => actions.setProtection?.('adBlocking', item.checked),
           },
+          ...blockedAds(info.protections.blockedHosts ?? []),
           {
             label: t('siteInfo.blockThirdPartyCookies'),
             type: 'checkbox' as const,

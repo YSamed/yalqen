@@ -28,6 +28,7 @@ import type { SiteProtections } from '../privacy/site-protections.js';
 import type { ExchangeRates } from '../address-bar/answers.js';
 import type { DetachedTab } from '../tabs/tabs.js';
 import type { RequestRuleStore } from '../devtools/request-rules.js';
+import type { BlockedRequests } from '../privacy/blocked-requests.js';
 import type { ZoomStore } from '../tabs/zoom.js';
 import type { AgentConnection } from '../agent-bridge/agent-session.js';
 import type { AgentProject } from '../agent-bridge/agent-project.js';
@@ -43,6 +44,7 @@ export interface AppContext {
   requestRules: RequestRuleStore;
   settings: SettingsStore;
   siteProtections: SiteProtections;
+  blockedRequests: BlockedRequests;
   commandBar: CommandBar;
   findBar: FindBar;
   confirmDialog: ConfirmDialog;

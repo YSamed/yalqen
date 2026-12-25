@@ -4,6 +4,7 @@ import type { ProfileKind, SettingsValues, TabSnapshot } from '../../shared/type
 import type { CertificateExceptions } from '../privacy/certificates.js';
 import { permissionOrigin, type PermissionStore } from '../privacy/permissions.js';
 import { sharedDomain, siteCookies } from '../privacy/site-data.js';
+import type { BlockedHost } from '../privacy/blocked-requests.js';
 import { siteInfoTemplate } from '../privacy/site-info.js';
 import { darkChoice, darkChoicePatch } from '../library/boosts.js';
 import { keepAwakePatch, keepsAwake } from '../tabs/keep-awake.js';
@@ -187,7 +188,7 @@ interface SiteInfoHost {
   certificates: CertificateExceptions;
   clearSiteData(): void;
   showCertificateDetails?(): void;
-  protections?: { preferences: SiteProtections; settings(): SettingsValues };
+  protections?: { preferences: SiteProtections; settings(): SettingsValues; blockedHosts(): BlockedHost[] };
   dark?: { settings(): SettingsValues; update(patch: Partial<SettingsValues>): void };
   keepAwake?: { settings(): SettingsValues; update(patch: Partial<SettingsValues>): void };
 }
@@ -224,6 +225,7 @@ export async function siteInfoMenu(host: SiteInfoHost): Promise<MenuItemConstruc
                 !host.protections.preferences.isAllowed('blockThirdPartyCookies', tab.url, tab.isPrivate),
               adBlockingEnabled: host.protections.settings().adBlocking,
               cookieBlockingEnabled: host.protections.settings().blockThirdPartyCookies,
+              blockedHosts: host.protections.blockedHosts(),
             }
           : undefined,
       dark: origin && host.dark ? darkChoice(host.dark.settings(), tab.url) : undefined,

@@ -6,6 +6,7 @@ import { preloadPath } from '../app/paths.js';
 import type { NetRequestVerdict } from '../extensions/net-request.js';
 import { HEADER_STAGE, setReceiveStage } from './header-stages.js';
 import { applyAdBlockExceptions } from './adblock-exceptions.js';
+import { BlockedRequests } from './blocked-requests.js';
 
 const CACHE_REFRESH_DELAY_MS = 30_000;
 const MIN_IDLE_SECONDS = 10;
@@ -18,6 +19,7 @@ function engineModule(): typeof import('./adblock-engine.js') {
 }
 
 export class AdBlocker {
+  readonly blockedRequests = new BlockedRequests();
   private blocker: ElectronBlocker | null = null;
   private loading: Promise<void> | null = null;
   private refreshTimer: NodeJS.Timeout | null = null;
@@ -179,7 +181,12 @@ export class AdBlocker {
         }
         const verdict = this.blocked(details) ? { cancel: true } : this.extensionRules(session, details);
         if (verdict) callback(verdict);
-        else if (this.wanted && this.blocker) this.blocker.onBeforeRequest(details, callback);
+        else if (this.wanted && this.blocker)
+          this.blocker.onBeforeRequest(details, (response) => {
+            // A redirect is a harmless stand-in that the blocker serves in place of an ad script.
+            if (response.cancel || response.redirectURL) this.blockedRequests.add(details);
+            callback(response);
+          });
         else callback({});
       });
       // Ghostery registers its own onHeadersReceived for CSP; run it as one stage beside the others.
