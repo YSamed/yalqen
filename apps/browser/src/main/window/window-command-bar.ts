@@ -3,6 +3,7 @@ import {
   NEW_TAB_URL,
   IpcChannel,
   placeSidebarFooterItem,
+  type AddressSuggestion,
   type AnchorRect,
   type SidebarMenu,
   type SidebarMenuCommand,
@@ -12,7 +13,7 @@ import {
 } from '../../shared/types.js';
 import type { ProfileData } from '../privacy/profile-stores.js';
 import type { CommandBarHost } from '../address-bar/command-bar.js';
-import { isDevCommandInput, matchDevCommands } from '../devtools/dev-commands.js';
+import { isDevCommandId, isDevCommandInput, matchCommands } from '../devtools/dev-commands.js';
 import { isZoomCommand } from '../../shared/sidebar-menu.js';
 import { downloadCommands, downloadStatus } from '../library/downloads.js';
 import { Preconnector } from '../address-bar/preconnect.js';
@@ -22,6 +23,7 @@ import { EMPTY_HISTORY_INDEX, suggest } from '../address-bar/suggestions.js';
 import { answerFor, conversionOf } from '../address-bar/answers.js';
 import { focusNewTabSearch } from '../tabs/tab-listeners.js';
 import { resolveInput } from '../address-bar/url.js';
+import { browserCommands } from './window-browser-commands.js';
 import type { AppContext } from './window-context.js';
 import type { YalqenWindow } from './window.js';
 
@@ -50,8 +52,8 @@ export class WindowCommandBar {
           return;
         }
         if (isDevCommandInput(input)) {
-          const command = matchDevCommands(input)[0]?.commandId;
-          if (command) this.owner.runDevCommand(command);
+          const command = this.commandsFor(input)[0]?.commandId;
+          if (command) this.runCommand(command);
           return;
         }
         this.openInput(input, null, mode === 'new-tab');
@@ -73,7 +75,7 @@ export class WindowCommandBar {
         }
         if (isDevCommandInput(input)) {
           this.preconnector.cancel();
-          this.app.commandBar.showSuggestions(this.owner.window, input, matchDevCommands(input));
+          this.app.commandBar.showSuggestions(this.owner.window, input, this.commandsFor(input));
           return;
         }
         this.preconnector.typed(input, app.searchEngine());
@@ -93,7 +95,7 @@ export class WindowCommandBar {
           });
       },
       onSwitchTab: (id) => this.owner.tabs.activate(id),
-      onRunCommand: (id) => this.owner.runDevCommand(id),
+      onRunCommand: (id) => this.runCommand(id),
       onDragDownload: (id, contents) => app.runDownloadsCommand('drag', new URLSearchParams({ id }), contents),
       onSidebarMenu: (action) => {
         if (action.type === 'switch-tab') this.owner.tabs.activate(action.id);
@@ -125,6 +127,21 @@ export class WindowCommandBar {
 
   private get library(): ProfileData {
     return this.app.library(this.owner.tabs.activeSpaceId);
+  }
+
+  private commandsFor(input: string): AddressSuggestion[] {
+    return matchCommands(input, browserCommands(this.owner, this.app), this.app.settings.get().shortcuts);
+  }
+
+  // The id comes from the command bar page: only a command this window offers now, or a developer command, runs.
+  private runCommand(id: string): void {
+    const command = browserCommands(this.owner, this.app).find((entry) => entry.id === id);
+    if (!command && isDevCommandId(id)) {
+      this.owner.runDevCommand(id);
+      return;
+    }
+    if (!this.owner.tabs.focusActive()) this.owner.uiContents.focus();
+    command?.run();
   }
 
   openAddress(): void {

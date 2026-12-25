@@ -31,6 +31,7 @@ export const SHORTCUTS = [
   { id: 'reload', label: 'menu.reload', accelerator: 'CmdOrCtrl+R' },
   { id: 'hardReload', label: 'menu.hardReload', accelerator: 'CmdOrCtrl+Shift+R' },
   { id: 'toggleReader', label: 'reader.toggle', accelerator: 'CmdOrCtrl+Alt+R' },
+  { id: 'linkHints', label: 'linkHints.show', accelerator: 'CmdOrCtrl+Alt+J' },
   { id: 'actualSize', label: 'menu.actualSize', accelerator: 'CmdOrCtrl+0' },
   { id: 'zoomIn', label: 'menu.zoomIn', accelerator: 'CmdOrCtrl+Plus' },
   { id: 'zoomOut', label: 'menu.zoomOut', accelerator: 'CmdOrCtrl+-' },
