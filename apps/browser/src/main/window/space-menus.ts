@@ -40,7 +40,7 @@ export class SpaceMenus {
   constructor(
     private readonly owner: Pick<
       YalqenWindow,
-      'tabs' | 'window' | 'isPrivate' | 'webApp' | 'uiContents' | 'handleAction'
+      'tabs' | 'window' | 'isPrivate' | 'webApp' | 'uiContents' | 'handleAction' | 'reportProblem'
     >,
     private readonly app: Pick<
       AppContext,
@@ -232,6 +232,8 @@ export class SpaceMenus {
           for (const tab of open) tabs.close(tab.id);
         },
       },
+      separator,
+      { label: t('menu.reportProblem'), click: () => this.owner.reportProblem() },
     ]);
   }
 

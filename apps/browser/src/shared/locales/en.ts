@@ -162,6 +162,7 @@ export const en = {
   'readingList.empty': 'No matching saved pages.',
   'readingList.failed': 'The reading list could not be loaded or saved.',
   'menu.showCrashLog': 'Show Crash Log',
+  'menu.reportProblem': 'Report a Problem…',
   'window.interfaceStuck': 'The Yalqen window keeps crashing',
   'window.interfaceStuckDetail':
     'Restart Yalqen to bring it back. To report the problem, send the crash log: View › Show Crash Log.',
@@ -958,6 +959,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.reportTitle': 'Report a problem from Yalqen',
+  'whatsNew.reportBody': 'Right-click the sidebar and choose Report a Problem. You can add a screenshot.',
   'whatsNew.blockedTitle': 'See what the ad blocker stops',
   'whatsNew.blockedBody':
     'Open the site menu in the address bar to see how many ad requests were blocked, and from where.',
@@ -1331,6 +1334,14 @@ export const en = {
   'devCommands.captureAreaKeywords': 'capture area region select screenshot copy image',
   'capture.start': 'Drag to select the area to copy',
   'capture.copied': 'Area copied as an image',
+  'capture.failed': 'The area could not be copied',
+  'report.title': 'Report a problem',
+  'report.message':
+    'This opens a form on GitHub. Everyone can read what you send there, and you need a GitHub account. Yalqen fills in only its version and your system. A screenshot can show open tabs and addresses, so select only the part with the problem.',
+  'report.withScreenshot': 'Select area',
+  'report.withoutScreenshot': 'No screenshot',
+  'report.copied': 'The screenshot is on the clipboard',
+  'report.paste': 'Press {key} in the “Screenshots or logs” field',
   'menu.captureArea': 'Capture Area',
   'devCommands.fullPageScreenshot': 'Take full-page screenshot',
   'devCommands.fullPageScreenshotKeywords': 'screenshot full page capture png image',

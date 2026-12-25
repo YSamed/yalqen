@@ -62,6 +62,7 @@ import type { WebAppInfo } from '../../shared/web-apps.js';
 import { accentHex, PRIVATE_ACCENT } from '../../shared/accent.js';
 import { IS_MAC } from '../platform.js';
 import { FloatingChat } from '../agent-bridge/floating-chat.js';
+import { reportProblem } from '../app/problem-report.js';
 import { fitWindowToArea } from '../../shared/tab-tear-off.js';
 import { hideFullScreenTitlebar } from './fullscreen-titlebar.js';
 import type { AppContext, WindowOptions } from './window-context.js';
@@ -457,6 +458,7 @@ export class YalqenWindow {
     this.commandBar.keepOnTop(this.window);
     app.importScreen.keepOnTop(this.window);
     app.confirmDialog.keepOnTop(this.window);
+    this.pageTools.keepOnTop();
     app.sitePrompts.keepOnTop(this.window);
     app.autofillPicker.keepOnTop(this.window);
     this.pushState();
@@ -841,6 +843,10 @@ export class YalqenWindow {
 
   agentActionWindow(): ActionWindow {
     return this.agentActions.agentActionWindow();
+  }
+
+  reportProblem(): void {
+    void reportProblem(this, this.app, this.pageTools);
   }
 
   showNotice(lines: string[]): void {
