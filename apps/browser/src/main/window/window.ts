@@ -38,6 +38,7 @@ import { HistorySwipe, type HistoryDirection } from './history-swipe.js';
 import { NavigationHint } from './navigation-hint.js';
 import { tapTrackpad, watchScrollGestures } from './scroll-gesture.js';
 import { TooltipOverlay } from './tooltip-overlay.js';
+import { toggleLinkHints } from '../pages/link-hints.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
 import { createOverlayView } from './overlay-view.js';
 import { PageNotice } from './page-notice.js';
@@ -586,6 +587,23 @@ export class YalqenWindow {
     if (!this.peek.isOpen) return false;
     this.peek.dismiss();
     return true;
+  }
+
+  closeActiveTab(): void {
+    if (this.dismissPeek()) return;
+    if (this.tabs.count === 1) this.close();
+    else if (this.tabs.selectedTabIds.length > 1) void this.tabs.closeSelected();
+    else if (this.tabs.activeTabId) this.tabs.close(this.tabs.activeTabId);
+  }
+
+  showLinkHints(): void {
+    const peeked = this.peek.contents;
+    const contents = peeked ?? this.tabs.activeContents();
+    if (!contents) return;
+    toggleLinkHints(contents, {
+      deviceScale: peeked ? 1 : this.tabs.state().device?.scale,
+      onEmpty: () => this.notice.show([t('linkHints.none')]),
+    });
   }
 
   promotePeek(): boolean {

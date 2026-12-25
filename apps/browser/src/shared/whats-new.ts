@@ -9,6 +9,7 @@ export type WhatsNewArt =
   | 'pet'
   | 'archive'
   | 'blocked'
+  | 'keyboard'
   | 'reading'
   | 'web-app'
   | 'report'
@@ -36,6 +37,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
     items: [
       { art: 'archive', title: 'whatsNew.archiveTitle', body: 'whatsNew.archiveBody' },
       { art: 'blocked', title: 'whatsNew.blockedTitle', body: 'whatsNew.blockedBody' },
+      { art: 'keyboard', title: 'whatsNew.keyboardTitle', body: 'whatsNew.keyboardBody' },
       { art: 'reading', title: 'whatsNew.readingTitle', body: 'whatsNew.readingBody' },
       { art: 'web-app', title: 'whatsNew.webAppsTitle', body: 'whatsNew.webAppsBody' },
       { art: 'report', title: 'whatsNew.reportTitle', body: 'whatsNew.reportBody' },

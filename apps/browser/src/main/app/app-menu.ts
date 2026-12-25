@@ -1,4 +1,5 @@
-import { BaseWindow, Menu, dialog } from 'electron';
+import { BaseWindow, BrowserWindow, Menu, dialog } from 'electron';
+import { toggleLinkHints } from '../pages/link-hints.js';
 import { t } from '../../shared/i18n.js';
 import { NEW_TAB_URL, type DeviceId } from '../../shared/types.js';
 import { DEVICES } from '../devtools/devices.js';
@@ -47,17 +48,7 @@ export function installAppMenu(host: AppMenuHost): void {
         newPrivateWindow: () => host.openWindow({ isPrivate: true, from: from() }),
         newDeveloperWindow: () => host.openWindow({ developer: true, from: from() }),
         newPrivateTab: inWindow((window) => window.tabs.open(NEW_TAB_URL, { isPrivate: true })),
-        closeTab: () => {
-          const window = current();
-          if (window?.dismissPeek()) return;
-          if (window && window.tabs.count === 1) {
-            window.close();
-            return;
-          }
-          const tabs = window?.tabs;
-          if (tabs && tabs.selectedTabIds.length > 1) void tabs.closeSelected();
-          else if (tabs?.activeTabId) tabs.close(tabs.activeTabId);
-        },
+        closeTab: () => current()?.closeActiveTab(),
         closeWindow: () => BaseWindow.getFocusedWindow()?.close(),
         reopenClosedTab: inWindow((window) => window.tabs.reopenClosed()),
         showArchive: inWindow((window) => window.tabs.openArchive()),
@@ -91,6 +82,12 @@ export function installAppMenu(host: AppMenuHost): void {
             )
               void dialog.showMessageBox(window.window, { type: 'info', message: t('reader.unavailable') });
           });
+        },
+        linkHints: () => {
+          // Settings and extension popups are plain windows, not browser windows with tabs.
+          const plain = BrowserWindow.getFocusedWindow();
+          if (plain) toggleLinkHints(plain.webContents);
+          else current()?.showLinkHints();
         },
         darkSites: settings.get().darkSites,
         toggleDarkSites: () => updateSettings({ darkSites: !settings.get().darkSites }),

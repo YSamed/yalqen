@@ -65,6 +65,21 @@ export interface SidebarMenu {
   footer: { rect: AnchorRect; items: SidebarFooterItem[] } | null;
 }
 
+export type BrowserCommandId =
+  | 'new-tab'
+  | 'close-tab'
+  | 'reopen-closed-tab'
+  | 'split-new-tab'
+  | 'link-hints'
+  | 'toggle-sidebar'
+  | 'clean-tabs'
+  | 'open-history'
+  | 'open-downloads'
+  | 'open-bookmarks'
+  | 'open-archive'
+  | 'open-settings'
+  | `switch-space:${string}`;
+
 interface SidebarMenuLink {
   url: string;
   title: string;
@@ -75,7 +90,7 @@ export interface AddressSuggestion {
   title: string;
   url: string;
   tabId?: TabId;
-  commandId?: DevCommandId;
+  commandId?: DevCommandId | BrowserCommandId;
   hint?: string;
   faviconUrl?: string;
 }
@@ -88,7 +103,7 @@ export interface CommandBarSuggestions {
 export type CommandBarAction =
   | { type: 'submit'; input: string; engine?: SearchEngineId }
   | { type: 'switch-tab'; id: TabId }
-  | { type: 'run-command'; id: DevCommandId }
+  | { type: 'run-command'; id: DevCommandId | BrowserCommandId }
   | { type: 'dismiss' }
   | { type: 'input'; input: string }
   | { type: 'sidebar-command'; command: SidebarMenuCommand }

@@ -180,6 +180,7 @@
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       selected = ((selected + 1 + step + suggestions.length + 1) % (suggestions.length + 1)) - 1;
+      document.getElementById(`suggestion-${selected}`)?.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -341,6 +342,7 @@
     position: relative;
     flex-direction: column;
     width: min(640px, 100%);
+    max-height: 100%;
     overflow: hidden;
     border-radius: var(--radius-2xl);
     color: var(--text);
@@ -351,10 +353,12 @@
   /* Lines up with the new tab page's search box: centered on the page area, 24% down plus the mark. */
   .panel.placed {
     --panel-width: min(652px, var(--area-width) - 48px);
+    --panel-top: calc(var(--area-y) + var(--area-height) * 0.24 + 98px);
     position: absolute;
-    top: calc(var(--area-y) + var(--area-height) * 0.24 + 98px);
+    top: var(--panel-top);
     left: calc(var(--area-x) + (var(--area-width) - var(--panel-width)) / 2);
     width: var(--panel-width);
+    max-height: calc(100vh - var(--panel-top) - 16px);
   }
 
   /* A silver light runs around the ring in ChatGPT mode, so the AI mode reads without loud colors. */
@@ -527,6 +531,7 @@
   }
 
   .divider {
+    flex: none;
     height: 1px;
     margin: 0 16px 6px;
     background: var(--menu-line);
@@ -535,6 +540,7 @@
   .suggestions {
     margin: 0;
     padding: 0 6px 6px;
+    overflow-y: auto;
     list-style: none;
   }
 

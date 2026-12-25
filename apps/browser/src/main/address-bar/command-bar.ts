@@ -5,13 +5,11 @@ import {
   type CommandBarAction,
   type CommandBarArea,
   type CommandBarOpen,
-  type DevCommandId,
   type SearchEngineId,
   type TabId,
 } from '../../shared/types.js';
 import { isZoomCommand, sidebarMenuAction, type SidebarMenuAction } from '../../shared/sidebar-menu.js';
 import { SEARCH_ENGINES } from './search.js';
-import { isDevCommandId } from '../devtools/dev-commands.js';
 import { getLocale } from '../../shared/i18n.js';
 import { loadRenderer } from '../app/dev-renderer.js';
 import { createOverlayView, raiseToTop } from '../window/overlay-view.js';
@@ -29,7 +27,7 @@ export interface CommandBarHost {
   onDismiss: () => void;
   onInput: (input: string) => void;
   onSwitchTab: (id: TabId) => void;
-  onRunCommand: (id: DevCommandId) => void;
+  onRunCommand: (id: string) => void;
   onSidebarMenu: (action: SidebarMenuAction) => void;
   onDragDownload: (id: string, contents: WebContents) => void;
 }
@@ -204,7 +202,7 @@ export class CommandBar {
       else host.onDismiss();
     } else if (action.type === 'switch-tab' && typeof action.id === 'string') {
       host.onSwitchTab(action.id);
-    } else if (action.type === 'run-command' && isDevCommandId(action.id)) {
+    } else if (action.type === 'run-command' && typeof action.id === 'string') {
       host.onRunCommand(action.id);
     } else if (action.type === 'submit' && typeof action.input === 'string' && action.input.trim() !== '') {
       host.onSubmit(action.input, this.mode, SEARCH_ENGINES.find(({ id }) => id === action.engine)?.id);

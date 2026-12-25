@@ -83,6 +83,7 @@ const PAGE_SCRIPTS = {
   reader: 'YalqenReader',
   'dark-reader': 'YalqenDarkReader',
   'mini-player': 'YalqenMiniPlayer',
+  'link-hints': 'YalqenLinkHints',
 };
 fs.rmSync(path.join(project, 'dist/page-scripts'), { recursive: true, force: true });
 for (const [name, global] of Object.entries(PAGE_SCRIPTS)) {

@@ -4,19 +4,27 @@ import {
   USER_AGENT_PRESETS,
   type AddressSuggestion,
   type AutoReloadSeconds,
+  type BrowserCommandId,
   type DevCommandId,
   type PageOverrides,
 } from '../../shared/types.js';
 import { NETWORK_CONDITIONS, NO_OVERRIDES, USER_AGENTS } from './page-overrides.js';
 import { getLocale, t } from '../../shared/i18n.js';
+import { shortcutAccelerator, type ShortcutId, type ShortcutOverrides } from '../../shared/shortcuts.js';
+import { acceleratorSymbols } from '../../shared/tooltip.js';
+import { IS_MAC } from '../platform.js';
 
 const DEV_COMMAND_PREFIX = '>';
 
-interface DevCommand {
-  id: DevCommandId;
+export interface ListedCommand {
+  id: DevCommandId | BrowserCommandId;
   title: string;
-  shortcut?: string;
+  shortcut?: ShortcutId;
   keywords: string;
+}
+
+interface DevCommand extends ListedCommand {
+  id: DevCommandId;
 }
 
 function autoReloadLabel(seconds: AutoReloadSeconds): string {
@@ -30,7 +38,7 @@ export function devCommands(): readonly DevCommand[] {
     {
       id: 'hard-reload',
       title: t('devCommands.hardReload'),
-      shortcut: '⇧⌘R',
+      shortcut: 'hardReload',
       keywords: t('devCommands.hardReloadKeywords'),
     },
     { id: 'toggle-cache', title: t('devCommands.toggleCache'), keywords: t('devCommands.toggleCacheKeywords') },
@@ -104,43 +112,48 @@ export function devCommands(): readonly DevCommand[] {
     {
       id: 'devtools',
       title: t('devCommands.devtools'),
-      shortcut: '⌥⌘I',
+      shortcut: 'developerTools',
       keywords: t('devCommands.devtoolsKeywords'),
     },
     {
       id: 'pick-element',
       title: t('devCommands.pickElement'),
-      shortcut: '⌥⌘P',
+      shortcut: 'pickElement',
       keywords: t('devCommands.pickElementKeywords'),
     },
     {
       id: 'view-source',
       title: t('devCommands.viewSource'),
-      shortcut: '⌥⌘U',
+      shortcut: 'viewSource',
       keywords: t('devCommands.viewSourceKeywords'),
     },
-    { id: 'device', title: t('devCommands.device'), shortcut: '⌥⌘M', keywords: t('devCommands.deviceKeywords') },
+    { id: 'device', title: t('devCommands.device'), shortcut: 'phoneView', keywords: t('devCommands.deviceKeywords') },
     { id: 'responsive', title: t('devCommands.responsive'), keywords: t('devCommands.responsiveKeywords') },
     {
       id: 'rotate-device',
       title: t('devCommands.rotateDevice'),
-      shortcut: '⇧⌥⌘M',
+      shortcut: 'rotateDevice',
       keywords: t('devCommands.rotateDeviceKeywords'),
     },
     { id: 'screenshot', title: t('devCommands.screenshot'), keywords: t('devCommands.screenshotKeywords') },
     {
       id: 'full-page-screenshot',
       title: t('devCommands.fullPageScreenshot'),
-      shortcut: '⌥⌘S',
+      shortcut: 'fullPageScreenshot',
       keywords: t('devCommands.fullPageScreenshotKeywords'),
     },
     {
       id: 'capture-area',
       title: t('devCommands.captureArea'),
-      shortcut: '⇧⌘X',
+      shortcut: 'captureArea',
       keywords: t('devCommands.captureAreaKeywords'),
     },
-    { id: 'copy-address', title: t('devCommands.copyAddress'), keywords: t('devCommands.copyAddressKeywords') },
+    {
+      id: 'copy-address',
+      title: t('devCommands.copyAddress'),
+      shortcut: 'copyAddress',
+      keywords: t('devCommands.copyAddressKeywords'),
+    },
     { id: 'copy-markdown', title: t('devCommands.copyMarkdown'), keywords: t('devCommands.copyMarkdownKeywords') },
     { id: 'copy-curl', title: t('devCommands.copyCurl'), keywords: t('devCommands.copyCurlKeywords') },
     { id: 'clear-cache', title: t('devCommands.clearCache'), keywords: t('devCommands.clearCacheKeywords') },
@@ -191,14 +204,18 @@ export function isDevCommandId(value: unknown): value is DevCommandId {
   return devCommands().some((command) => command.id === value);
 }
 
-export function matchDevCommands(input: string): AddressSuggestion[] {
+export function matchCommands(
+  input: string,
+  everyday: readonly ListedCommand[] = [],
+  shortcuts: ShortcutOverrides = {},
+): AddressSuggestion[] {
   const terms = input
     .trimStart()
     .slice(DEV_COMMAND_PREFIX.length)
     .toLocaleLowerCase(getLocale())
     .split(/\s+/)
     .filter(Boolean);
-  return devCommands()
+  return [...everyday, ...devCommands()]
     .filter((command) => {
       const text = `${command.title} ${command.keywords}`.toLocaleLowerCase(getLocale());
       return terms.every((term) => text.includes(term));
@@ -208,6 +225,8 @@ export function matchDevCommands(input: string): AddressSuggestion[] {
       title: command.title,
       url: `${DEV_COMMAND_PREFIX}${command.id}`,
       commandId: command.id,
-      ...(command.shortcut ? { hint: command.shortcut } : {}),
+      ...(command.shortcut
+        ? { hint: acceleratorSymbols(shortcutAccelerator(command.shortcut, shortcuts), IS_MAC) }
+        : {}),
     }));
 }
