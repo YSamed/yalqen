@@ -23,7 +23,7 @@ function visualComparisonTab(owner: CheckWindow, tabId: string): VisualCompariso
     tabId,
     url: tab.url,
     title: tab.title,
-    isPrivate: tab.isPrivate && !tab.developer && !owner.isDeveloper,
+    isPrivate: tab.isPrivate && !tab.developer,
     observed: tab.agentObserved,
   };
 }

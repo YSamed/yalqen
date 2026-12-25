@@ -194,7 +194,7 @@
       tab.id === activeTabId ? t('tabPanel.stateActive') : null,
       selected.has(tab.id) ? t('tabPanel.stateSelected') : null,
       split.has(tab.id) ? t('tabPanel.stateSplit') : null,
-      developer ? t('tabPanel.stateDeveloper') : tab.isPrivate ? t('tabPanel.statePrivate') : null,
+      developer && tab.developer ? t('tabPanel.stateDeveloper') : tab.isPrivate ? t('tabPanel.statePrivate') : null,
       tab.live ? null : t('tabPanel.stateUnloaded'),
       tab.frozen ? t('tabPanel.stateFrozen') : null,
       tab.pinned ? t('tabPanel.statePinned') : null,
@@ -282,7 +282,7 @@
       <span class="mark" title={t('tabPanel.statePinned')}><Icon name="pin" size={13} /></span>
     {/if}
     {#if split.has(tab.id)}<span class="mark" title={t('tabPanel.splitTab')}><Icon name="split" size={13} /></span>{/if}
-    {#if developer}<span class="mark" title={t('tabPanel.developerTab')}>
+    {#if developer && tab.developer}<span class="mark" title={t('tabPanel.developerTab')}>
         <Icon name="gauge" size={13} />
       </span>{:else if tab.isPrivate}<span class="mark" title={t('tabPanel.privateTab')}>
         <Icon name="private" size={13} />

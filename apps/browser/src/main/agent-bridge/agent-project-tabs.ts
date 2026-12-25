@@ -1,3 +1,4 @@
+import { agentMayUse } from '../../shared/tab-modes.js';
 import { originOf } from './tab-scope.js';
 
 interface Project {
@@ -9,17 +10,18 @@ interface ProjectTab {
   id: string;
   url: string;
   isPrivate: boolean;
+  developer?: boolean;
 }
 
 export class AgentProjectTabs {
   private readonly assignments = new Map<string, string>();
 
   bind(tab: ProjectTab | null, projectId: string, developer = false): void {
-    if (tab && (!tab.isPrivate || developer)) this.assignments.set(tab.id, projectId);
+    if (tab && agentMayUse(tab, developer)) this.assignments.set(tab.id, projectId);
   }
 
   projectFor(tab: ProjectTab | null, projects: readonly Project[], developer = false): string | null {
-    if (!tab || (tab.isPrivate && !developer)) return null;
+    if (!tab || !agentMayUse(tab, developer)) return null;
     const assigned = this.assignments.get(tab.id);
     if (assigned && projects.some((project) => project.id === assigned)) return assigned;
     const origin = originOf(tab.url);

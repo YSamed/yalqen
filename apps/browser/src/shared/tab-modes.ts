@@ -14,3 +14,8 @@ export function modeOf(tab: { isPrivate: boolean; developer?: boolean }): TabMod
 export function modeFlags(mode: TabMode): { isPrivate: boolean; developer: boolean } {
   return { isPrivate: mode !== 'normal', developer: mode === 'developer' };
 }
+
+/** The agent may use the tabs of a developer window, but not a private tab that was opened in one. */
+export function agentMayUse(tab: { isPrivate: boolean; developer?: boolean }, developerWindow: boolean): boolean {
+  return !tab.isPrivate || (developerWindow && tab.developer === true);
+}

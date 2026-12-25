@@ -159,7 +159,7 @@ export class WindowPageMenus {
         this.app.openWindow({
           url,
           isPrivate: mode.isPrivate,
-          developer: this.owner.isDeveloper || mode.developer,
+          developer: mode.developer || (this.owner.isDeveloper && !mode.isPrivate),
           from: this.owner,
         }),
       peekLink: (url) => this.actions.peekLink(url, mode.isPrivate, mode.developer),

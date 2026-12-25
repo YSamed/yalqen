@@ -34,11 +34,21 @@ test('developer and private windows keep their separate browsing sessions', () =
   const developer = windowTabOptions({ isDeveloper: true, isPrivate: true }, app, {});
   const personal = windowTabOptions({ isDeveloper: false, isPrivate: false }, app, {});
   const privateWindow = windowTabOptions({ isDeveloper: false, isPrivate: true }, app, {});
-  assert.equal(developer.privateSession, app.developer);
+  assert.equal(developer.privateSession, app.privateBrowsing);
+  assert.equal(developer.developerSession, app.developer);
   assert.equal(privateWindow.privateSession, app.privateBrowsing);
   assert.equal(personal.session, app.daily);
   assert.equal(personal.developerSession, app.developer);
   assert.equal(privateWindow.siteDark, undefined);
+});
+
+test('a private tab stays out of the agent scope in every kind of window', () => {
+  const app = { agentScope: (_url, isPrivate) => !isPrivate };
+  for (const isDeveloper of [true, false]) {
+    const { agentScope } = windowTabOptions({ isDeveloper }, app, {});
+    assert.equal(agentScope({ url: 'http://localhost/', isPrivate: true }), false);
+    assert.equal(agentScope({ url: 'http://localhost/', isPrivate: false }), true);
+  }
 });
 
 test('a background visit uses its own space while bookmark commands follow the active space', () => {
