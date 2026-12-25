@@ -7,7 +7,7 @@ import webApps from '../../../dist/main/library/web-apps.js';
 import shared from '../../../dist/shared/web-apps.js';
 import tabs from '../../../dist/main/tabs/tabs.js';
 import { IS_POSIX } from '../../../dist/main/platform.js';
-const { WebAppStore, parseWebAppManifest } = webApps;
+const { WebAppStore, pageWebApp, parseWebAppManifest } = webApps;
 const { webAppContains } = shared;
 const page = 'https://app.example/inbox';
 function devtools(manifest, extra = {}) {
@@ -50,6 +50,27 @@ test('manifest parsing accepts standalone same-origin apps and rejects unsafe or
       'http://localhost:3000/',
     ),
   );
+});
+test('a page without a manifest becomes an app that starts there and keeps to its origin', () => {
+  assert.deepEqual(pageWebApp('(3)  My\u202E Dashboard ', 'https://app.example/team/board?view=1#today'), {
+    name: 'My Dashboard',
+    startUrl: 'https://app.example/team/board?view=1',
+    scope: 'https://app.example/',
+    manifestId: 'https://app.example/team/board?view=1',
+  });
+  assert.equal(pageWebApp('', page).name, 'app.example');
+  assert.equal(pageWebApp('app.example/inbox', page).name, 'app.example');
+  assert.equal(pageWebApp('A long headline that names one article and not the site', page).name, 'app.example');
+  assert.equal(pageWebApp('Local', 'http://localhost:3000/').scope, 'http://localhost:3000/');
+  for (const url of [
+    'http://app.example/',
+    'yalqen://history/',
+    'file:///tmp/a.html',
+    'about:blank',
+    '',
+    'https://u:p@app.example/',
+  ])
+    assert.equal(pageWebApp('Page', url), null);
 });
 test('scope check matches origin and path prefix only for http(s) urls', () => {
   assert.equal(webAppContains('https://app.example/mail/', 'https://app.example/mail/inbox?x=1'), true);

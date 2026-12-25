@@ -78,6 +78,7 @@ Uygulamayı kaldırınca [verileriniz](#verileriniz) kalır; sonraki kurulum onl
 - **macOS:** `brew uninstall --cask yalqen` komutunu çalıştırın ya da Yalqen'den çıkıp uygulamayı Çöp Sepeti'ne taşıyın. `brew uninstall --zap --cask yalqen` verileri de Çöp Sepeti'ne taşır.
 - **Windows:** Ayarlar › Uygulamalar › Yüklü uygulamalar bölümünü açın, Yalqen'i bulup **Kaldır**'ı seçin.
 - **Linux:** AppImage dosyasını silin.
+- **Uygulama olarak kurulan siteler:** önce **Sekme › Kurulu web uygulamaları** menüsünden kaldırın; bu, başlatıcılarını da siler. Aksi halde başlatıcıları kendiniz silin: macOS'ta `~/Applications/Yalqen Apps`, Windows'ta Başlat menüsündeki **Yalqen Apps** klasörü, Linux'ta `~/.local/share/applications` içindeki `yalqen-app-*.desktop` dosyaları.
 
 ## Verileriniz
 
@@ -96,6 +97,7 @@ Yalqen'de hesap yoktur ve Yalqen'in kendi sunucusu yoktur. Verilerinizi bilgisay
 | Yer imleri, okuma listesi, indirme listesi | `bookmarks.json`, `reading-list.json`, `downloads.json` | Hayır                                             |
 | Site izinleri                              | `permissions.json`                                      | Hayır                                             |
 | Site başına okuma görünümü                 | `reader.json`                                           | Hayır                                             |
+| Uygulama olarak kurulan siteler            | `web-apps.json`, `web-app-icons/` (Windows, Linux)      | Hayır                                             |
 | Parolalar                                  | `passwords.json`                                        | Parola şifrelidir; site ve kullanıcı adı değildir |
 | Kayıtlı adresler ve kartlar                | `autofill.json`                                         | Evet                                              |
 | Çerezler                                   | `Partitions/` içinde                                    | Evet                                              |

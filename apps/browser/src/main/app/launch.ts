@@ -2,6 +2,15 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isPeekable } from '../tabs/popups.js';
 
+export const WEB_APP_FLAG = '--yalqen-web-app=';
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The id of the installed web app that a launcher asks for. It never carries an address. */
+export function launchedWebApp(args: readonly string[]): string | null {
+  const ids = args.filter((arg) => arg.startsWith(WEB_APP_FLAG)).map((arg) => arg.slice(WEB_APP_FLAG.length));
+  return ids.length === 1 && UUID.test(ids[0]) ? ids[0] : null;
+}
+
 export function externalUrls(args: readonly string[], cwd: string, isFile: (file: string) => boolean): string[] {
   const urls: string[] = [];
   for (const arg of args) {

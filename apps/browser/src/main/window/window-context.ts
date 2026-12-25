@@ -101,6 +101,8 @@ export interface AppContext {
   updateSettings(patch: unknown): void;
   deviceId(): DeviceId;
   openWindow(options: WindowOptions): YalqenWindow;
+  /** Offers to install the page in front of the window. */
+  installWebApp(window: YalqenWindow): void;
   switchProfile(profile: ProfileKind, from: YalqenWindow): void;
   onWindowChange(persist: PersistChange, window: YalqenWindow): void;
   sharedTabActivity(window: YalqenWindow, link: string): number | null;

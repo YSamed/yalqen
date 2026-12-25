@@ -78,6 +78,7 @@ brew upgrade --cask yalqen
 - **macOS**：运行 `brew uninstall --cask yalqen`，或退出 Yalqen 并将其移到废纸篓。`brew uninstall --zap --cask yalqen` 会把数据也移到废纸篓。
 - **Windows**：打开“设置 › 应用 › 安装的应用”，找到 Yalqen 并选择“卸载”。
 - **Linux**：删除 AppImage 文件。
+- **安装为应用的网站**：请先在“标签页 › 已安装的Web 应用”中删除，这也会删除它们的启动器。否则请自行删除启动器：macOS 上的 `~/Applications/Yalqen Apps`，Windows“开始”菜单中的 **Yalqen Apps** 文件夹，以及 Linux 上 `~/.local/share/applications` 中的 `yalqen-app-*.desktop`。
 
 ## 您的数据
 
@@ -96,6 +97,7 @@ Yalqen 没有账号，也没有自己的服务器。您的数据保存在您电�
 | 书签、阅读列表、下载列表 | `bookmarks.json`、`reading-list.json`、`downloads.json` | 否                             |
 | 网站权限                 | `permissions.json`                                      | 否                             |
 | 每个网站的阅读器视图     | `reader.json`                                           | 否                             |
+| 安装为应用的网站         | `web-apps.json`、`web-app-icons/`（Windows、Linux）     | 否                             |
 | 密码                     | `passwords.json`                                        | 密码已加密；网站和用户名未加密 |
 | 保存的地址和银行卡       | `autofill.json`                                         | 是                             |
 | Cookie                   | 位于 `Partitions/`                                      | 是                             |

@@ -33,6 +33,7 @@ export class ProfileController {
     private readonly changed: () => void,
     private readonly launch: (id: string) => Promise<void> = launchProfile,
     private readonly dialogs: Pick<typeof dialog, 'showMessageBox'> = dialog,
+    private readonly removed: (id: string) => void = () => {},
   ) {
     this.name = name;
   }
@@ -104,7 +105,10 @@ export class ProfileController {
             cancelId: 0,
             noLink: true,
           });
-          if (response === 1) this.registry.remove(profile.id, this.id);
+          if (response === 1) {
+            this.registry.remove(profile.id, this.id);
+            this.removed(profile.id);
+          }
           break;
         }
         default:

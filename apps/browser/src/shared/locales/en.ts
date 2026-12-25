@@ -1,19 +1,28 @@
 export const en = {
   'readingList.title': 'Reading list',
-  'webApps.installPage': 'Install this site as a web app…',
+  'webApps.installPage': 'Install this site as an app…',
   'webApps.manage': 'Installed web apps',
   'webApps.installQuestion': 'Install {name}?',
   'webApps.installDetail':
-    'Opens in a separate Yalqen window with address and security controls. It shares this profile’s site data. Offline use depends on the site. No separate macOS launcher is created.',
+    'Opens in its own window with address and security controls. The app runs inside Yalqen and shares this profile’s site data. Offline use depends on the site.',
   'webApps.install': 'Install',
   'webApps.removeQuestion': 'Remove {name}?',
-  'webApps.removeDetail': 'Removes the app from this profile’s list. Open windows and shared site data are preserved.',
+  'webApps.removeDetail':
+    'Removes the app from this profile’s list, and the shortcut Yalqen made for it. Open windows and shared site data are preserved.',
   'webApps.remove': 'Remove',
   'webApps.open': 'Open app',
   'webApps.empty': 'No installed web apps',
   'webApps.unavailable':
-    'This page does not have a supported web app manifest. Install from a normal, trusted HTTPS page or a local test site.',
+    'This page cannot become an app. Open a normal, trusted HTTPS page or a local test site, outside private and developer tabs and spaces with their own profile.',
   'webApps.failed': 'Could not save the web app change. A profile can have up to 50 installed apps.',
+  'webApps.launcherMac':
+    'Yalqen also adds it to your Applications folder, so you can open it from Spotlight. In the Dock it appears under Yalqen’s own icon.',
+  'webApps.launcherWindows': 'Yalqen also adds it to the Start menu.',
+  'webApps.launcherLinux': 'Yalqen also adds it to your list of apps.',
+  'webApps.launcherFailed':
+    '{name} is installed, but Yalqen could not add a shortcut for it to your system. Open it from Installed web apps in the Tab menu.',
+  'webApps.launcherLeft':
+    '{name} is removed, but Yalqen could not delete its shortcut. You can delete the shortcut yourself.',
   'liveFolders.failed':
     'Enter an https feed address, or an owner/repo name for a GitHub feed. You can add up to 20 live folders.',
   'liveFolders.title': 'Live folders',
@@ -973,6 +982,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.webAppsTitle': 'Turn any site into an app',
+  'whatsNew.webAppsBody': 'Right-click a tab and choose Install this site as an app. It opens in its own window.',
   'whatsNew.reportTitle': 'Report a problem from Yalqen',
   'whatsNew.reportBody': 'Right-click the sidebar and choose Report a Problem. You can add a screenshot.',
   'whatsNew.blockedTitle': 'See what the ad blocker stops',
