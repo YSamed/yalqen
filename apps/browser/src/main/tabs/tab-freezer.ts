@@ -14,7 +14,11 @@ const MEDIA_GAP_MS = 30_000;
 export const FREEZE_IDLE_MS = 10_000;
 
 export function keepsPlaying(tab: Tab): boolean {
-  return tab.pip || (tab.soundAt > 0 && (tab.playingMedia > 0 || Date.now() - tab.soundAt < MEDIA_GAP_MS));
+  return (
+    tab.pip ||
+    tab.readingAloud ||
+    (tab.soundAt > 0 && (tab.playingMedia > 0 || Date.now() - tab.soundAt < MEDIA_GAP_MS))
+  );
 }
 
 export class TabFreezer {

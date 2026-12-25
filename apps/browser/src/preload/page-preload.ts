@@ -17,6 +17,7 @@ import {
   DARK_WORLD,
   type DarkStart,
 } from '../shared/boosts.js';
+import { READER_OPEN_CHANNEL, READER_WORLD } from '../shared/reader.js';
 
 setupAutofill();
 setupTabTransition();
@@ -61,6 +62,9 @@ if (location.origin === WEB_STORE_ORIGIN && window === window.top) setupWebStore
 setupSettingsApi();
 
 if (window === window.top && (location.protocol === 'https:' || location.protocol === 'http:')) {
+  ipcRenderer.on(READER_OPEN_CHANNEL, (_event, code: string) => {
+    void webFrame.executeJavaScriptInIsolatedWorld(READER_WORLD, [{ code }]).catch(() => {});
+  });
   setupMediaSession();
   setupPasswordFields();
 }

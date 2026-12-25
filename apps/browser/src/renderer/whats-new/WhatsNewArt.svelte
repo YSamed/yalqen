@@ -232,6 +232,23 @@
           <path class="line hands" d="M27 24 45 38 27 52" />
         </g>
       </g>
+    {:else if name === 'reading'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M48 40H112M48 58H158M48 98H158M48 114H126" />
+        <rect class="tint" x="40" y="68" width="126" height="20" rx="4" />
+        <path class="line soft" d="M48 78H142" />
+      </g>
+      <g class="float">
+        {@render slab(236, 40, 92, 72, 12, 8)}
+        <g transform={plane(236, 40)}>
+          <rect class="glow" width="92" height="72" rx="12" />
+          <path class="line hands" d="M14 54 27 18 40 54M19 42H35" />
+          <path class="tint" d="M52 30H58L66 22V50L58 42H52Z" />
+          <path class="line hands" d="M52 30H58L66 22V50L58 42H52ZM73 29Q78 36 73 43M79 22Q89 36 79 50" />
+        </g>
+      </g>
     {:else if name === 'web-app'}
       {@render slab(92, 82, 150, 112, 12, 9)}
       <g transform={plane(92, 82)}>
