@@ -78,6 +78,7 @@ Removing the app keeps [your data](#your-data), so a later installation finds it
 - **macOS:** run `brew uninstall --cask yalqen`, or quit Yalqen and move it to the Trash. `brew uninstall --zap --cask yalqen` also moves the data to the Trash.
 - **Windows:** open Settings › Apps › Installed apps, find Yalqen and choose **Uninstall**.
 - **Linux:** delete the AppImage.
+- **Sites installed as apps:** remove them first under **Tab › Installed web apps**, which also deletes their launchers. Otherwise delete the launchers yourself: `~/Applications/Yalqen Apps` on macOS, the **Yalqen Apps** folder of the Start menu on Windows, and `yalqen-app-*.desktop` in `~/.local/share/applications` on Linux.
 
 ## Your data
 
@@ -95,6 +96,7 @@ Yalqen has no account and no server of its own. It keeps your data in one folder
 | History                                    | `history.db` (SQLite)                                   | No                                           |
 | Bookmarks, reading list, list of downloads | `bookmarks.json`, `reading-list.json`, `downloads.json` | No                                           |
 | Site permissions                           | `permissions.json`                                      | No                                           |
+| Sites installed as apps                    | `web-apps.json`, `web-app-icons/` (Windows, Linux)      | No                                           |
 | Passwords                                  | `passwords.json`                                        | The password; the site and user name are not |
 | Saved addresses and cards                  | `autofill.json`                                         | Yes                                          |
 | Cookies                                    | in `Partitions/`                                        | Yes                                          |

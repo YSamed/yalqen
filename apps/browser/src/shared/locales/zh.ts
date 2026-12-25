@@ -1,18 +1,27 @@
 export const zh = {
   'readingList.title': '阅读列表',
-  'webApps.installPage': '将此网站安装为Web 应用…',
+  'webApps.installPage': '将此网站安装为应用…',
   'webApps.manage': '已安装的Web 应用',
   'webApps.installQuestion': '安装{name}？',
   'webApps.installDetail':
-    '在带有地址和安全控件的单独 Yalqen 窗口中打开。它共享此配置文件的站点数据。离线使用取决于站点。不会创建单独的 macOS 启动器。',
+    '在带有地址和安全控件的独立窗口中打开。应用在 Yalqen 内运行，并共享此配置文件的站点数据。离线使用取决于站点。',
   'webApps.install': '安装',
   'webApps.removeQuestion': '删除 {name}？',
-  'webApps.removeDetail': '从此配置文件列表中删除应用程序。打开的窗口和共享站点数据将被保留。',
+  'webApps.removeDetail':
+    '从此配置文件的列表中删除应用，并删除 Yalqen 为它创建的快捷方式。打开的窗口和共享站点数据将被保留。',
   'webApps.remove': '删除',
   'webApps.open': '打开应用程序',
   'webApps.empty': '没有安装的Web 应用',
-  'webApps.unavailable': '此页面没有受支持的 Web 应用清单。从正常、受信任的 HTTPS 页面或本地测试站点安装。',
+  'webApps.unavailable':
+    '此页面无法安装为应用。请在隐私标签页、开发者标签页和拥有独立配置文件的空间之外，打开正常、受信任的 HTTPS 页面或本地测试站点。',
   'webApps.failed': '无法保存 Web 应用更改。一个配置文件最多可以安装 50 个应用程序。',
+  'webApps.launcherMac':
+    'Yalqen 还会将它添加到您的“应用程序”文件夹，方便您从“聚焦”打开。在程序坞中，它显示在 Yalqen 自己的图标下。',
+  'webApps.launcherWindows': 'Yalqen 还会将它添加到“开始”菜单。',
+  'webApps.launcherLinux': 'Yalqen 还会将它添加到您的应用列表。',
+  'webApps.launcherFailed':
+    '{name} 已安装，但 Yalqen 无法在系统中添加它的快捷方式。请从“标签页”菜单的“已安装的Web 应用”中打开。',
+  'webApps.launcherLeft': '{name} 已删除，但 Yalqen 无法删除它的快捷方式。您可以自行删除该快捷方式。',
   'liveFolders.failed': '输入 https 源地址，或 GitHub 源的所有者/仓库名称。您最多可以添加 20 个动态文件夹。',
   'liveFolders.title': '动态文件夹',
   'liveFolders.add': '添加动态文件夹',
@@ -913,6 +922,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.webAppsTitle': '把网站变成应用',
+  'whatsNew.webAppsBody': '右键点击标签页，将此网站安装为应用。它会在独立窗口中打开。',
   'whatsNew.blockedTitle': '查看拦截了哪些广告',
   'whatsNew.blockedBody': '地址栏中的网站菜单会显示拦截了多少个广告请求，以及它们来自哪里。',
   'whatsNew.archiveTitle': '会自动整理的侧边栏',

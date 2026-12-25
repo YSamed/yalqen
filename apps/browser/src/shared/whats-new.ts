@@ -1,7 +1,7 @@
 import type { MessageKey } from './i18n.js';
 
 export type WhatsNewArt =
-  'split' | 'subtitles' | 'translate' | 'proxy' | 'player' | 'pet' | 'archive' | 'blocked' | 'update';
+  'split' | 'subtitles' | 'translate' | 'proxy' | 'player' | 'pet' | 'archive' | 'blocked' | 'web-app' | 'update';
 
 interface WhatsNewItem {
   art: WhatsNewArt;
@@ -25,6 +25,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
     items: [
       { art: 'archive', title: 'whatsNew.archiveTitle', body: 'whatsNew.archiveBody' },
       { art: 'blocked', title: 'whatsNew.blockedTitle', body: 'whatsNew.blockedBody' },
+      { art: 'web-app', title: 'whatsNew.webAppsTitle', body: 'whatsNew.webAppsBody' },
     ],
   },
   {
