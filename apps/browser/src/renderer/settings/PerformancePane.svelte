@@ -48,7 +48,7 @@
       aria-label={t('settings.autoArchiveTabs')}
       options={archiveOptions}
       value={values.autoArchiveHours}
-      onchange={(value) => update({ autoArchiveHours: value })}
+      onchange={(value) => update({ autoArchiveHours: value, autoArchiveOfferDismissed: true })}
     />
   </SettingRow>
 </div>

@@ -70,7 +70,7 @@ import { chromeUserAgent } from './app/page-preferences.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
 import { installAppBadge } from './app/app-badge.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
-import { startAutoArchive } from './tabs/auto-archive.js';
+import { OFFERED_ARCHIVE_HOURS, archiveOfferCount, startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
 import { relayMemoryPressure } from './app/memory-pressure-relay.js';
 import { takeDamagedFiles } from './storage/json-file.js';
@@ -243,6 +243,7 @@ function startBrowser(): void {
 
   const registry = createWindowRegistry();
   const { windows, ownerOf, owned, windowOf, mainWindow, pushState, reloadPages } = registry;
+  const tabSets = () => windows.map((window) => window.tabs);
   const sharedTabs = new SharedTabs<TabManager>(
     () => windows.filter((window) => !window.isPrivate && !window.webApp).map((window) => window.tabs),
     () => settings.get().sameTabsEveryWindow && !quit.isQuitting,
@@ -622,6 +623,14 @@ function startBrowser(): void {
       await refreshDefaultBrowser();
       broadcastView();
     },
+    archiveOffer: (action) => {
+      const enabled = action === 'enable';
+      updateSettings({
+        autoArchiveOfferDismissed: true,
+        ...(enabled && { autoArchiveHours: OFFERED_ARCHIVE_HOURS }),
+      });
+      if (enabled) for (const tabs of tabSets()) tabs.archiveInactive(Date.now(), OFFERED_ARCHIVE_HOURS);
+    },
     chatPreferences: stores.chatPreferences,
     downloads,
     favorites: stores.favorites,
@@ -688,6 +697,7 @@ function startBrowser(): void {
     repoPrompt: stores.repoPrompt,
     exchangeRates,
     searchEngine,
+    archiveOfferCount: () => archiveOfferCount(settings.get(), tabSets(), Date.now()),
   });
   servePages(daily, false);
   servePages(privateBrowsing, true);
@@ -774,7 +784,6 @@ function startBrowser(): void {
     },
   });
 
-  const tabSets = () => windows.map((window) => window.tabs);
   const stopBackgroundWork = [
     startMemorySaver({ tabSets, afterMinutes: () => settings.get().discardAfterMinutes }),
     ...(process.platform === 'linux'

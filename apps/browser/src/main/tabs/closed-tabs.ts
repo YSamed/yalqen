@@ -5,7 +5,7 @@ import type { NavigationEntry } from 'electron';
 import { JsonFile } from '../storage/json-file.js';
 import { trimHistory, type SavedHistory, type SavedTab } from './persistence.js';
 
-export const MAX_CLOSED_TABS = 100;
+export const MAX_CLOSED_TABS = 500;
 const MAX_SAVED_HISTORIES = 20;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_PAGE_STATE = 64 * 1024;

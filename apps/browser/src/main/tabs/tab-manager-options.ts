@@ -10,7 +10,7 @@ import type {
 } from '../../shared/types.js';
 import type { RepoPromptAction } from '../app/repo-prompt.js';
 import type { ThreatGuard } from '../privacy/threat-guard.js';
-import type { DefaultBrowserCardAction } from '../pages/internal-navigation.js';
+import type { ArchiveOfferAction, DefaultBrowserCardAction } from '../pages/internal-navigation.js';
 import type { PersistChange, SavedTab, SavedWindow } from './persistence.js';
 import type { Tab } from './tab.js';
 
@@ -54,6 +54,7 @@ export interface TabManagerOptions {
   onNewTabSearch: (query: string, engine?: SearchEngineId) => void;
   onRepoPrompt: (action: RepoPromptAction) => void;
   onDefaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
+  onArchiveOffer: (action: ArchiveOfferAction) => void;
   onHtmlFullScreenChange: () => void;
   // space: the tab's space, whose profile keeps the history and bookmarks.
   onVisit: (url: string, title: string, space: string) => string | null;

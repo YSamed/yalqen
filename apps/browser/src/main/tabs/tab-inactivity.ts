@@ -60,9 +60,8 @@ export class TabInactivity {
     return count;
   }
 
-  archiveInactive(now: number, hours: number): number {
-    let count = 0;
-    for (const tab of [...this.host.tabs]) {
+  private archivable(now: number, hours: number): Tab[] {
+    return this.host.tabs.filter((tab) => {
       const contents = liveContents(tab);
       const candidate = {
         active: this.host.isVisible(tab),
@@ -76,11 +75,18 @@ export class TabInactivity {
         hasLiveChild: this.host.tabs.some((item) => item.openerId === tab.id && !!item.view),
         inactiveSince: Math.max(tab.inactiveSince, this.options.sharedActivity?.(tab.link) ?? 0),
       };
-      if (!shouldArchive(candidate, now, hours)) continue;
-      this.host.closeApproved(tab.id);
-      count++;
-    }
-    return count;
+      return shouldArchive(candidate, now, hours);
+    });
+  }
+
+  archivableLinks(now: number, hours: number): string[] {
+    return this.archivable(now, hours).map((tab) => tab.link);
+  }
+
+  archiveInactive(now: number, hours: number): number {
+    const tabs = this.archivable(now, hours);
+    for (const tab of tabs) this.host.closeApproved(tab.id);
+    return tabs.length;
   }
 
   applyFreezeSetting(): void {

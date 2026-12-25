@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron';
-import { HISTORY_URL } from '../../shared/types.js';
+import { ARCHIVE_URL, HISTORY_URL } from '../../shared/types.js';
 import { REPO_URL } from '../app/repo-prompt.js';
 import type { InternalNavigation } from '../pages/internal-navigation.js';
 import type { Tab } from './tab.js';
@@ -55,6 +55,11 @@ export function runInternalNavigation(
       void options.onDefaultBrowserCard(navigation.action).then(() => {
         if (!contents.isDestroyed()) contents.reload();
       });
+      return;
+    case 'new-tab-auto-archive':
+      options.onArchiveOffer(navigation.action);
+      if (navigation.action === 'enable') void contents.loadURL(ARCHIVE_URL);
+      else contents.reload();
       return;
   }
 }

@@ -20,7 +20,7 @@ import type { SitePrompts } from './site-prompts.js';
 import type { PermissionStore } from '../privacy/permissions.js';
 import type { PersistChange, SavedTab, SavedWindow } from '../tabs/persistence.js';
 import type { RepoPrompt } from '../app/repo-prompt.js';
-import type { DefaultBrowserCardAction } from '../pages/internal-navigation.js';
+import type { ArchiveOfferAction, DefaultBrowserCardAction } from '../pages/internal-navigation.js';
 import type { ChatPreferenceStore } from '../agent-bridge/chat-preferences.js';
 import type { SearchEngine } from '../address-bar/search.js';
 import type { SettingsStore } from '../app/settings.js';
@@ -55,6 +55,7 @@ export interface AppContext {
   spaceProfile(space: string): string | null;
   repoPrompt: RepoPrompt;
   defaultBrowserCard: (action: DefaultBrowserCardAction) => Promise<void>;
+  archiveOffer: (action: ArchiveOfferAction) => void;
   chatPreferences: ChatPreferenceStore;
   downloads: DownloadStore;
   favorites: FavoriteStore;

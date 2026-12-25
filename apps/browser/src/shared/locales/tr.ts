@@ -967,6 +967,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.archiveTitle': 'Kendini toplayan kenar çubuğu',
+  'whatsNew.archiveBody': 'Bir gün bakılmayan sekmeler arşive gider. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.petTitle': 'Bay Morfi ile tanışın',
   'whatsNew.petBody': 'Kenar çubuğunda gezen bir kaplumbağa. Ayarlar › Sekmeler bölümünden açın, acıkınca besleyin.',
   'whatsNew.splitTitle': 'Bölünmüş görünüm geri gelir',
@@ -1516,6 +1518,8 @@ export const tr: Record<MessageKey, string> = {
 
   'internalPages.close': 'Kapat',
   'internalPages.defaultBrowserTitle': 'Yalqen varsayılan tarayıcın olduğunda en iyi şekilde çalışır',
+  'internalPages.archiveOffer': '{count} sekmeye bir gündür bakmadın. Kullanılmayan sekmeler otomatik arşivlensin mi?',
+  'internalPages.archiveEnable': 'Otomatik arşivle',
   'internalPages.repoTitle': "Yalqen'i beğendin mi?",
   'internalPages.repoText': "GitHub'da yıldız vermen projenin görünür olmasına yardım eder.",
   'internalPages.repoStar': 'Yıldızla',

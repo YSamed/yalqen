@@ -976,6 +976,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.archiveTitle': 'Uma barra lateral que se organiza',
+  'whatsNew.archiveBody': 'Abas sem uso há um dia podem ir para Abas arquivadas. Ative em Configurações › Abas.',
   'whatsNew.petTitle': 'Conheça Bay Morfi',
   'whatsNew.petBody': 'Uma pequena tartaruga na barra lateral. Ative em Configurações › Abas e clique para alimentar.',
   'whatsNew.splitTitle': 'A tela dividida volta',
@@ -1535,6 +1537,8 @@ export const pt: Record<MessageKey, string> = {
 
   'internalPages.close': 'Fechar',
   'internalPages.defaultBrowserTitle': 'O Yalqen funciona melhor como seu navegador padrão',
+  'internalPages.archiveOffer': 'Você não vê {count} abas há um dia. Arquivar abas sem uso automaticamente?',
+  'internalPages.archiveEnable': 'Arquivar sempre',
   'internalPages.repoTitle': 'Está gostando do Yalqen?',
   'internalPages.repoText': 'Uma estrela no GitHub ajuda mais pessoas a encontrar o projeto.',
   'internalPages.repoStar': 'Dar estrela',

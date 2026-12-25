@@ -8,11 +8,14 @@ import { SEARCH_ENGINES, type SearchEngineId } from '../address-bar/search.js';
 const NEW_TAB_SEARCH_URL = `${NEW_TAB_URL}search`;
 const NEW_TAB_REPO_URL = `${NEW_TAB_URL}repo`;
 const NEW_TAB_DEFAULT_URL = `${NEW_TAB_URL}default-browser`;
+const NEW_TAB_ARCHIVE_URL = `${NEW_TAB_URL}auto-archive`;
 const DEFAULT_BROWSER_ACTIONS = new Set<string>(['make', 'close'] satisfies DefaultBrowserCardAction[]);
+const ARCHIVE_OFFER_ACTIONS = new Set<string>(['enable', 'close'] satisfies ArchiveOfferAction[]);
 const REPO_ACTIONS = new Set<string>(['star', 'later', 'close'] satisfies RepoPromptAction[]);
 const COMMAND_PAGES = new Set<string>(['downloads', 'bookmarks'] satisfies CommandPage[]);
 
 export type DefaultBrowserCardAction = 'make' | 'close';
+export type ArchiveOfferAction = 'enable' | 'close';
 
 export type InternalNavigation =
   | { type: 'proceed-http'; token: string }
@@ -24,7 +27,8 @@ export type InternalNavigation =
   | { type: 'archive-restore'; id: string }
   | { type: 'new-tab-search'; query: string; engine?: SearchEngineId }
   | { type: 'new-tab-repo'; action: RepoPromptAction }
-  | { type: 'new-tab-default-browser'; action: DefaultBrowserCardAction };
+  | { type: 'new-tab-default-browser'; action: DefaultBrowserCardAction }
+  | { type: 'new-tab-auto-archive'; action: ArchiveOfferAction };
 
 function pageCommand(url: string): InternalNavigation | null {
   try {
@@ -68,6 +72,12 @@ export function internalNavigation(url: string): InternalNavigation | null {
       ? { type: 'new-tab-default-browser', action: action as DefaultBrowserCardAction }
       : null;
   }
+  if (url.startsWith(`${NEW_TAB_ARCHIVE_URL}?`)) {
+    const action = param(url, 'action');
+    return ARCHIVE_OFFER_ACTIONS.has(action)
+      ? { type: 'new-tab-auto-archive', action: action as ArchiveOfferAction }
+      : null;
+  }
   return pageCommand(url);
 }
 
@@ -87,6 +97,7 @@ export function isAllowedFrom(navigation: InternalNavigation, currentUrl: string
     case 'new-tab-search':
     case 'new-tab-repo':
     case 'new-tab-default-browser':
+    case 'new-tab-auto-archive':
       return currentUrl === NEW_TAB_URL;
   }
 }
