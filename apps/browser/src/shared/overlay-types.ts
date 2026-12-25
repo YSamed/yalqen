@@ -1,7 +1,7 @@
 import type { AnchorRect } from './chrome-types.js';
 import type { PeekFrame } from './link-peek.js';
 export interface ConfirmRequest {
-  icon: 'extensions' | 'trash' | 'close' | 'folder';
+  icon: 'extensions' | 'trash' | 'close' | 'folder' | 'warning';
   image?: string;
   title: string;
   message?: string;
@@ -9,7 +9,7 @@ export interface ConfirmRequest {
   confirmLabel: string;
   cancelLabel: string;
   danger?: boolean;
-  // Adds an "always" button and makes Enter confirm instead of cancel.
+  // Adds a third button that answers 'always', and makes Enter confirm instead of cancel.
   alwaysLabel?: string;
 }
 

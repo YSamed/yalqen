@@ -82,6 +82,8 @@ export interface AppContext {
   onInterfaceStuck(window: YalqenWindow): void;
   pageTheme: string;
   permissionsFor(browsing: Session, isPrivate: boolean): PermissionStore | null;
+  // A normal tab in a normal window, also when asked from a private or web app window.
+  openMainTab(url: string): YalqenWindow;
   openAppLink(contents: WebContents, url: string, isPrivate: boolean): void;
   zoomFor(isPrivate: boolean): ZoomStore;
   searchEngine(): SearchEngine;
