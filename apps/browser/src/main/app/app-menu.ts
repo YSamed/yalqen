@@ -120,6 +120,7 @@ export function installAppMenu(host: AppMenuHost): void {
                 window.tabs.openSettings();
               }),
         showWhatsNew: inWindow((window) => host.showWhatsNew(window)),
+        reportProblem: () => (current() ?? host.openWindow({})).reportProblem(),
         toggleBookmark: () => {
           const tabs = current()?.tabs;
           const page = tabs?.activePage();

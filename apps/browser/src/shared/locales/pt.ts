@@ -166,6 +166,7 @@ export const pt: Record<MessageKey, string> = {
   'readingList.empty': 'Nenhuma página salva corresponde.',
   'readingList.failed': 'Não foi possível carregar ou salvar a lista de leitura.',
   'menu.showCrashLog': 'Mostrar registro de falhas',
+  'menu.reportProblem': 'Relatar um problema…',
   'window.interfaceStuck': 'A janela do Yalqen continua travando',
   'window.interfaceStuckDetail':
     'Reinicie o Yalqen para que ela volte. Para relatar o problema, envie o registro de falhas: Exibir › Mostrar registro de falhas.',
@@ -990,6 +991,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.reportTitle': 'Relate problemas pelo Yalqen',
+  'whatsNew.reportBody': 'Clique com o botão direito na barra lateral e escolha Relatar um problema.',
   'whatsNew.blockedTitle': 'Veja o que o bloqueador barra',
   'whatsNew.blockedBody': 'O menu do site na barra de endereço mostra quantos anúncios foram barrados e de onde.',
   'whatsNew.readingTitle': 'Uma leitura mais confortável',
@@ -1372,6 +1375,14 @@ export const pt: Record<MessageKey, string> = {
     'capturar área região selecionar captura de tela copiar imagem capture area region select screenshot copy image',
   'capture.start': 'Arraste para selecionar a área a copiar',
   'capture.copied': 'Área copiada como imagem',
+  'capture.failed': 'Não foi possível copiar a área',
+  'report.title': 'Relatar um problema',
+  'report.message':
+    'Um formulário será aberto no GitHub. Todos podem ler o que você envia, e é preciso ter uma conta do GitHub. O Yalqen preenche só a versão dele e o seu sistema. Uma captura pode mostrar abas abertas e endereços; selecione só a parte com o problema.',
+  'report.withScreenshot': 'Marcar área',
+  'report.withoutScreenshot': 'Sem captura',
+  'report.copied': 'A captura está na área de transferência',
+  'report.paste': 'Pressione {key} no campo “Screenshots or logs”',
   'menu.captureArea': 'Capturar área',
   'devCommands.fullPageScreenshot': 'Capturar a página inteira',
   'devCommands.fullPageScreenshotKeywords':

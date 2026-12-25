@@ -296,15 +296,17 @@ function startBrowser(): void {
     },
     changed: workspacesChanged,
   });
+  const openMainTab = (url: string) => {
+    const window = mainWindow() ?? openWindow({});
+    window.tabs.open(url, { isPrivate: false });
+    window.focus();
+    return window;
+  };
   const settingsWindow = new SettingsWindow({
     preload: preloadPath('page-preload'),
     session: daily,
     icon: appIcon,
-    openTab: (url) => {
-      const window = mainWindow() ?? openWindow({});
-      window.tabs.open(url, { isPrivate: false });
-      window.focus();
-    },
+    openTab: openMainTab,
   });
   const settingsParent = (contents: WebContents) =>
     settingsWindow.owns(contents) ? (settingsWindow.browserWindow ?? undefined) : undefined;
@@ -666,6 +668,7 @@ function startBrowser(): void {
     },
     pageTheme: fs.readFileSync(rendererPath('tokens.css'), 'utf8'),
     permissionsFor,
+    openMainTab,
     openAppLink: (contents, url, isPrivate) => {
       void appLinks.ask(contents, url, contents.getURL(), isPrivate).then((open) => {
         if (open) void shell.openExternal(url).catch(() => {});

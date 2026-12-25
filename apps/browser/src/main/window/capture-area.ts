@@ -52,6 +52,28 @@ export const CAPTURE_AREA_SCRIPT = `new Promise((resolve) => {
   });
 })`;
 
+interface FrozenLayer extends Rectangle {
+  src: string;
+}
+
+export const FROZEN_WINDOW_PAGE = `data:text/html,${encodeURIComponent(
+  '<!doctype html><style>:root{color-scheme:light dark;background:Canvas}img{position:fixed}</style>',
+)}`;
+
+// One window is many stacked views, and a view can only capture itself, so their pictures are stacked again in one page.
+export function frozenWindowScript(layers: FrozenLayer[]): string {
+  return `Promise.all(${JSON.stringify(layers)}.map(({ src, x, y, width, height }) => new Promise((resolve, reject) => {
+  const image = new Image(width, height);
+  image.style.left = x + 'px';
+  image.style.top = y + 'px';
+  image.decoding = 'sync';
+  image.onload = () => resolve();
+  image.onerror = () => reject(new Error('unreadable picture'));
+  image.src = src;
+  document.body.append(image);
+}))).then(() => {})`;
+}
+
 export function captureRect(value: unknown, zoom: number): Rectangle | null {
   if (!value || typeof value !== 'object' || !(zoom > 0)) return null;
   const { x, y, width, height } = value as Record<string, unknown>;

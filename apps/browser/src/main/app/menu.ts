@@ -46,6 +46,7 @@ interface MenuActions {
   openSettings(): void;
   checkForUpdates: (() => void) | null;
   showWhatsNew(): void;
+  reportProblem(): void;
   toggleBookmark(): void;
   showBookmarks(): void;
   saveReadingPage(): void;
@@ -75,6 +76,7 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
     click: actions.openSettings,
   };
   const whatsNewItem: MenuItemConstructorOptions = { label: t('whatsNew.title'), click: actions.showWhatsNew };
+  const reportItem: MenuItemConstructorOptions = { label: t('menu.reportProblem'), click: actions.reportProblem };
 
   const template: MenuItemConstructorOptions[] = [
     ...(isMac
@@ -92,6 +94,7 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
                   ]
                 : []),
               whatsNewItem,
+              reportItem,
               { type: 'separator' },
               settingsItem,
               { type: 'separator' },
@@ -132,7 +135,7 @@ export function buildMenu(actions: MenuActions, shortcuts: ShortcutOverrides): M
           click: () => actions.devCommand('capture-area'),
         },
         { label: t('menu.print'), accelerator: key('print'), click: actions.print },
-        ...(isMac ? [] : [{ type: 'separator' } as const, whatsNewItem, settingsItem]),
+        ...(isMac ? [] : [{ type: 'separator' } as const, whatsNewItem, reportItem, settingsItem]),
       ],
     },
     {

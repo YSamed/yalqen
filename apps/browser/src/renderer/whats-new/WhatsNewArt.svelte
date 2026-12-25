@@ -231,6 +231,28 @@
           <path class="line hands" d="M52 30H58L66 22V50L58 42H52ZM73 29Q78 36 73 43M79 22Q89 36 79 50" />
         </g>
       </g>
+    {:else if name === 'report'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 38H70M16 52H58M16 66H64M16 80H50" />
+        <rect class="ghost" x="86" y="34" width="108" height="78" rx="6" />
+      </g>
+      <g class="float">
+        {@render slab(172, 58, 108, 78, 6, 5)}
+        <g transform={plane(172, 58)}>
+          <rect class="glow" width="108" height="78" rx="6" />
+          <rect class="tint" x="12" y="12" width="84" height="32" rx="4" />
+          <path class="line soft" d="M12 56H74M12 67H54" />
+        </g>
+      </g>
+      <g class="float late">
+        {@render slab(274, 46, 52, 52, 26, 7)}
+        <g transform={plane(274, 46)}>
+          <circle class="tint" cx="26" cy="26" r="20" />
+          <path class="line hands" d="M26 16V28M26 35.5V36" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
