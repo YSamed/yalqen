@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { ProfilesView } from '../../shared/types.js';
+import { UUID } from './launch.js';
 
 export const DEFAULT_PROFILE_ID = 'default';
 export const PROFILE_FLAG = '--yalqen-profile=';
 const MAX_PROFILES = 50;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 interface Profile {
   id: string;
   name: string;

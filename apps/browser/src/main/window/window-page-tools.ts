@@ -54,8 +54,11 @@ export class WindowPageTools {
       const view = createOverlayView();
       const contents = view.webContents;
       const close = () => {
+        if (!window.isDestroyed()) window.contentView.removeChildView(view);
         if (!contents.isDestroyed()) contents.close();
       };
+      // Windows crashes when a view goes away while its window is still closing.
+      const closeSoon = () => setImmediate(close);
       try {
         const layers = await windowLayers(window);
         await contents.loadURL(FROZEN_WINDOW_PAGE);
@@ -65,15 +68,14 @@ export class WindowPageTools {
         view.setBounds({ x: 0, y: 0, width, height });
         window.contentView.addChildView(view);
         this.frozen = view;
-        window.once('resize', close);
-        window.once('closed', close);
+        window.once('resize', closeSoon);
+        window.once('closed', closeSoon);
         return await this.copyArea(contents);
       } finally {
         this.frozen = null;
         if (!window.isDestroyed()) {
-          window.off('resize', close);
-          window.off('closed', close);
-          window.contentView.removeChildView(view);
+          window.off('resize', closeSoon);
+          window.off('closed', closeSoon);
           this.owner.tabs.focusActive();
         }
         close();

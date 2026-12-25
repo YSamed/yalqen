@@ -192,6 +192,19 @@ test('tab menu exposes duplicate and disables bulk operations without eligible t
   assert.deepEqual(called, ['duplicate', 'others']);
 });
 
+test('tab menu offers to install a site only when the window says it can', () => {
+  i18n.setLocale('tr');
+  const tab = { pinned: false, isPrivate: false, url: 'https://example.com/', live: true };
+  const called = [];
+  const install = (actions) =>
+    menus
+      .tabMenuTemplate(tab, true, actions, { others: true, right: true })
+      .find(({ label }) => label === 'Bu siteyi uygulama olarak kur…');
+  install({ installApp: () => called.push('install') }).click();
+  assert.deepEqual(called, ['install']);
+  assert.equal(install({}), undefined);
+});
+
 test('tab menu offers unloading the selected tabs', () => {
   i18n.setLocale('tr');
   const called = [];

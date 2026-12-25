@@ -2,21 +2,29 @@ import type { MessageKey } from './en.js';
 
 export const pt: Record<MessageKey, string> = {
   'readingList.title': 'Lista de leitura',
-  'webApps.installPage': 'Instalar este site como app da web…',
+  'webApps.installPage': 'Instalar este site como app…',
   'webApps.manage': 'Apps da web instalados',
   'webApps.installQuestion': 'Instalar {name}?',
   'webApps.installDetail':
-    'Abre em uma janela separada do Yalqen, com controles de endereço e segurança. Compartilha os dados de sites deste perfil. O uso offline depende do site. Nenhum atalho separado é criado no macOS.',
+    'Abre em uma janela própria, com controles de endereço e segurança. O app funciona dentro do Yalqen e compartilha os dados de sites deste perfil. O uso offline depende do site.',
   'webApps.install': 'Instalar',
   'webApps.removeQuestion': 'Remover {name}?',
   'webApps.removeDetail':
-    'Remove o app da lista deste perfil. Janelas abertas e dados de sites compartilhados são mantidos.',
+    'Remove o app da lista deste perfil e o atalho que o Yalqen criou para ele. Janelas abertas e dados de sites compartilhados são mantidos.',
   'webApps.remove': 'Remover',
   'webApps.open': 'Abrir app',
   'webApps.empty': 'Nenhum app da web instalado',
   'webApps.unavailable':
-    'Esta página não tem um manifesto de app da web compatível. Instale a partir de uma página HTTPS normal e confiável ou de um site de teste local.',
+    'Esta página não pode virar um app. Abra uma página HTTPS normal e confiável ou um site de teste local, fora de abas privadas e de desenvolvedor e de espaços com perfil próprio.',
   'webApps.failed': 'Não foi possível salvar a alteração do app da web. Um perfil pode ter até 50 apps instalados.',
+  'webApps.launcherMac':
+    'O Yalqen também o adiciona à sua pasta Aplicativos, para você abri-lo pelo Spotlight. No Dock, ele aparece sob o ícone do próprio Yalqen.',
+  'webApps.launcherWindows': 'O Yalqen também o adiciona ao menu Iniciar.',
+  'webApps.launcherLinux': 'O Yalqen também o adiciona à sua lista de apps.',
+  'webApps.launcherFailed':
+    '{name} foi instalado, mas o Yalqen não conseguiu adicionar um atalho ao seu sistema. Abra-o em Apps da web instalados, no menu Aba.',
+  'webApps.launcherLeft':
+    '{name} foi removido, mas o Yalqen não conseguiu excluir o atalho. Você mesmo pode excluí-lo.',
   'liveFolders.failed':
     'Digite um endereço de feed https ou um nome dono/repositório para um feed do GitHub. Você pode adicionar até 20 pastas dinâmicas.',
   'liveFolders.title': 'Pastas dinâmicas',
@@ -977,6 +985,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.webAppsTitle': 'Transforme um site em app',
+  'whatsNew.webAppsBody': 'Clique com o botão direito na aba e instale o site como app. Ele abre em janela própria.',
   'whatsNew.reportTitle': 'Relate problemas pelo Yalqen',
   'whatsNew.reportBody': 'Clique com o botão direito na barra lateral e escolha Relatar um problema.',
   'whatsNew.blockedTitle': 'Veja o que o bloqueador barra',

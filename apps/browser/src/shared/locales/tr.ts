@@ -2,21 +2,28 @@ import type { MessageKey } from './en.js';
 
 export const tr: Record<MessageKey, string> = {
   'readingList.title': 'Okuma listesi',
-  'webApps.installPage': 'Bu siteyi web uygulaması olarak kur…',
+  'webApps.installPage': 'Bu siteyi uygulama olarak kur…',
   'webApps.manage': 'Kurulu web uygulamaları',
   'webApps.installQuestion': '{name} kurulsun mu?',
   'webApps.installDetail':
-    'Adres ve güvenlik kontrolleri bulunan ayrı bir Yalqen penceresinde açılır. Bu profilin site verilerini paylaşır. Çevrimdışı kullanım sitenin desteğine bağlıdır. Ayrı bir macOS başlatıcısı oluşturulmaz.',
+    'Adres ve güvenlik kontrolleri bulunan kendi penceresinde açılır. Uygulama Yalqen içinde çalışır ve bu profilin site verilerini paylaşır. Çevrimdışı kullanım sitenin desteğine bağlıdır.',
   'webApps.install': 'Kur',
   'webApps.removeQuestion': '{name} kaldırılsın mı?',
   'webApps.removeDetail':
-    'Uygulamayı bu profilin listesinden kaldırır. Açık pencereler ve paylaşılan site verileri korunur.',
+    'Uygulamayı bu profilin listesinden kaldırır ve Yalqen’in onun için oluşturduğu kısayolu siler. Açık pencereler ve paylaşılan site verileri korunur.',
   'webApps.remove': 'Kaldır',
   'webApps.open': 'Uygulamayı aç',
   'webApps.empty': 'Kurulu web uygulaması yok',
   'webApps.unavailable':
-    'Bu sayfada desteklenen web uygulaması manifesti yok. Normal, güvenilir bir HTTPS sayfasından veya yerel test sitesinden kurulum yapın.',
+    'Bu sayfa uygulama olarak kurulamaz. Gizli ve geliştirici sekmeleri ile kendi profili olan alanların dışında, normal ve güvenilir bir HTTPS sayfası veya yerel test sitesi açın.',
   'webApps.failed': 'Web uygulaması değişikliği kaydedilemedi. Bir profilde en fazla 50 uygulama olabilir.',
+  'webApps.launcherMac':
+    'Yalqen onu Uygulamalar klasörünüze de ekler; böylece Spotlight’tan açabilirsiniz. Dock’ta Yalqen’in kendi simgesi altında görünür.',
+  'webApps.launcherWindows': 'Yalqen onu Başlat menüsüne de ekler.',
+  'webApps.launcherLinux': 'Yalqen onu uygulama listenize de ekler.',
+  'webApps.launcherFailed':
+    '{name} kuruldu, ancak Yalqen sisteminize kısayolunu ekleyemedi. Uygulamayı Sekme menüsündeki Kurulu web uygulamaları bölümünden açın.',
+  'webApps.launcherLeft': '{name} kaldırıldı, ancak Yalqen kısayolunu silemedi. Kısayolu kendiniz silebilirsiniz.',
   'liveFolders.failed':
     'https ile başlayan bir akış adresi veya GitHub akışı için sahip/depo adı girin. En fazla 20 canlı klasör ekleyebilirsiniz.',
   'liveFolders.title': 'Canlı klasörler',
@@ -968,6 +975,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
+  'whatsNew.webAppsBody': 'Sekmeye sağ tıklayıp siteyi uygulama olarak kurun. Kendi penceresinde açılır.',
   'whatsNew.reportTitle': 'Sorunları Yalqen’den bildirin',
   'whatsNew.reportBody': 'Kenar çubuğuna sağ tıklayıp Sorun Bildir’i seçin. Ekran görüntüsü de ekleyebilirsiniz.',
   'whatsNew.blockedTitle': 'Engellenen reklamları görün',

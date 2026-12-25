@@ -91,6 +91,8 @@ import { darkApplies, migrateDarkOptOuts } from './library/boosts.js';
 import { installBoosts } from './library/boost-handlers.js';
 import { installEasels } from './library/easel-handlers.js';
 import { WebAppController } from './app/web-app-controller.js';
+import { systemLaunchers } from './app/web-app-launchers.js';
+import { launchedWebApp } from './app/launch.js';
 import { PermissionStore } from './privacy/permissions.js';
 import { resolveSearchEngine } from './address-bar/search.js';
 import { SettingsStore } from './app/settings.js';
@@ -220,8 +222,12 @@ function startBrowser(): void {
     downloads.removeProfile(profile);
   });
   const regularSessions = () => [daily, ...workspaces.storedPartitions().map(partitionSession)];
+  const launchers = systemLaunchers(selectedProfile.profile.id);
+  launchers?.refresh(stores.webAppStore.list());
   const webApps = new WebAppController({
     store: stores.webAppStore,
+    launchers,
+    icon: appIcon,
     askMessage: (contents, options, look) => sitePrompts.askMessage(contents, options, look),
     open: (webApp) => {
       openWindow({ url: webApp.startUrl, webApp });
@@ -329,6 +335,9 @@ function startBrowser(): void {
       broadcastView();
       pushState();
     },
+    undefined,
+    undefined,
+    (id) => launchers?.removeProfile(id),
   );
   persistentProfiles.start();
   const privacyServices = createPrivacyServices({
@@ -681,6 +690,7 @@ function startBrowser(): void {
     deviceId: () => deviceId,
     openWindow: (options) => openWindow(options),
     openSettings: (pane) => settingsWindow.open(pane),
+    installWebApp: (window) => appMenuHost.installWebApp(window),
   };
 
   const openWindow = (options: WindowOptions): YalqenWindow => {
@@ -689,6 +699,16 @@ function startBrowser(): void {
     if (!window.isPrivate && !window.webApp) sharedTabs.join(window.tabs);
     if (!window.isPrivate) watchExtensionWindow(window);
     return window;
+  };
+
+  const openWebApp = (id: string): boolean => {
+    const webApp = stores.webAppStore.list().find((entry) => entry.id === id);
+    if (!webApp) return false;
+    const open = windows.find((window) => window.webApp?.id === id);
+    (open ?? openWindow({ url: webApp.startUrl, webApp })).focus();
+    // The launcher that asks is the active app at this moment, not Yalqen.
+    app.focus({ steal: true });
+    return true;
   };
 
   const servePages = createInternalPageServer({
@@ -820,8 +840,10 @@ function startBrowser(): void {
   app.on('activate', () => {
     if (started && windows.length === 0 && !quit.isQuitting) openWindow({});
   });
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     if (!started || quit.isQuitting) return;
+    const webApp = launchedWebApp(argv);
+    if (webApp && openWebApp(webApp)) return;
     (registry.current() ?? openWindow({})).focus();
   });
 
@@ -839,9 +861,18 @@ function startBrowser(): void {
     if (!bench) threatLists.start();
     const newProfile = stores.sessionStore.isFirstLaunch();
     const saved = stores.sessionStore.load();
-    openStartupWindows(context, { saved, mainWindow, externalUrls, webAppStore: stores.webAppStore });
+    const { webAppStore } = stores;
+    const launched = externalUrls.takeWebApps().filter((id) => webAppStore.list().some((webApp) => webApp.id === id));
+    openStartupWindows(context, {
+      saved,
+      mainWindow,
+      externalUrls,
+      webAppStore,
+      webAppFollows: launched.length > 0,
+    });
+    launched.forEach(openWebApp);
     const damaged = takeDamagedFiles();
-    const window = mainWindow();
+    const window = mainWindow() ?? registry.current();
     if (bench) return;
     if (window) {
       reportDamagedFiles(window.window, damaged);
