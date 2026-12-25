@@ -113,6 +113,12 @@ app
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.debugger.attach('1.3');
     const page = (code) => contents.executeJavaScript(code);
+    const load = async (pathname) => {
+      await window.loadURL(site + pathname);
+      // Chromium drops clicks and keys that reach a page before its first paint.
+      const painted = [{ code: "performance.getEntriesByType('paint').length > 0" }];
+      await until(() => contents.executeJavaScriptInIsolatedWorld(999, painted), 'first paint');
+    };
     const open = async () => {
       linkHints.toggleLinkHints(contents);
       return until(() => overlay(contents), 'labels');
@@ -134,7 +140,7 @@ app
       return page('clicked.splice(0)');
     };
 
-    await window.loadURL(`${site}/main`);
+    await load('/main');
     await wait(200);
     let labels = await open();
     await shot(contents, 'main');
@@ -210,7 +216,7 @@ app
         for (const type of ['mouseDown', 'mouseUp'])
           contents.sendInputEvent({ type, button: 'left', clickCount: 1, x: 900, y: 700 });
       },
-      () => window.loadURL(`${site}/many`),
+      () => load('/many'),
     ]) {
       await open();
       await leave();
@@ -250,7 +256,7 @@ app
     }
     contents.setZoomFactor(1);
 
-    await window.loadURL(`${site}/rtl`);
+    await load('/rtl');
     await open();
     await shot(contents, 'rtl');
     press(contents, 'Escape');
@@ -258,7 +264,7 @@ app
     assert.deepEqual(await choose('first'), ['first:true']);
     assert.deepEqual(await choose('button'), ['button:true']);
 
-    await window.loadURL(`${site}/dialog`);
+    await load('/dialog');
     assert.equal((await open()).length, 1, 'only the dialog can be clicked');
     await shot(contents, 'dialog');
     press(contents, 'Escape');
@@ -266,14 +272,14 @@ app
     assert.equal(await page('dialog.open'), true, 'Escape closed the labels only');
     assert.deepEqual(await choose('button'), ['button:true']);
 
-    await window.loadURL(`${site}/strict`);
+    await load('/strict');
     labels = await open();
     await shot(contents, 'strict');
     assert.ok(labels[0].width > 10 && labels[0].width < 40, 'the labels keep their style');
     press(contents, labels[0].text);
     await until(() => contents.getURL().endsWith('#clicked'), 'strict link');
 
-    await window.loadURL(`${site}/empty`);
+    await load('/empty');
     await new Promise((resolve) => linkHints.toggleLinkHints(contents, { onEmpty: resolve }));
     assert.equal(linkHints.hasLinkHints(contents), false);
     console.log('PASS: link hints click by letter without leaking keys, on zoomed, RTL, strict and framed pages');
