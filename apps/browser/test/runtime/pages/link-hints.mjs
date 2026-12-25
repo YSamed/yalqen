@@ -115,7 +115,8 @@ app
     const page = (code) => contents.executeJavaScript(code);
     const load = async (pathname) => {
       await window.loadURL(site + pathname);
-      // Chromium drops clicks and keys that reach a page before its first paint.
+      // Chromium drops clicks and keys that reach a page before its first paint. Only macOS paints a hidden window.
+      if (process.platform !== 'darwin') return;
       const painted = [{ code: "performance.getEntriesByType('paint').length > 0" }];
       await until(() => contents.executeJavaScriptInIsolatedWorld(999, painted), 'first paint');
     };
