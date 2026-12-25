@@ -56,7 +56,7 @@ The main process pushes a complete `BrowserState` to each window interface as a 
 | Developer tabs               | `developer`          | No         | No         | Allowed             | In memory; cleared when the last developer tab or window closes                                                         |
 | The interface                | default session      | No         | No         | —                   | Serves `yalqen://interface`; no web page uses it                                                                        |
 
-The phishing and download protection covers every session that loads web pages. A persistent profile is not a session: it runs as a separate copy of the app with its own data folder (`app/profiles.ts`). Local HTML and SVG files open through `yalqen-local:`, which gives each document its own origin (`pages/local-pages.ts`).
+The phishing and download protection covers every session that loads web pages. A persistent profile is not a session: it runs as a separate copy of the app with its own data folder (`app/profiles.ts`). Local HTML, XHTML and SVG files open through `yalqen-local:`, which gives each document its own origin (`pages/local-pages.ts`). Files that stay on `file:` cannot run script (`privacy/local-files.ts`).
 
 ## Main process
 

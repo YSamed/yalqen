@@ -52,6 +52,26 @@ const siblingA = write('page/a.html', '<!doctype html><p>a</p>');
 const siblingB = write('page/b.html', '<!doctype html><p>b</p>');
 const readme = write('page/README', 'plain readme');
 const notes = write('page/data.json', '{"ok":true}');
+const mark = `document.documentElement.setAttribute('ran', location.protocol)`;
+const xhtml = `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>x</p><script>${mark}</script></body></html>`;
+const padding = `<!--${'x'.repeat(2000)}-->`;
+write('page/framed.html', `<!doctype html><script>${mark}</script>`);
+const isolatedDocuments = [
+  write('page/ssi.shtml', `<!-- note --><script>${mark}</script>`),
+  write('page/strict.xht', xhtml),
+  write('page/root.xml', `<?xml version="1.0"?>${xhtml}`),
+];
+// Chromium renders these as documents, but no name or first bytes give them away.
+const scriptlessDocuments = [
+  write('page/comment.xml', `<!-- note -->${xhtml}`),
+  write('page/padded.xml', `<?xml version="1.0"?>${padding}${xhtml}`),
+  write('page/padded.rss', `<?xml version="1.0"?>${padding}${xhtml}`),
+  write('page/nested.xml', `<?xml version="1.0"?><r><script xmlns="http://www.w3.org/1999/xhtml">${mark}</script></r>`),
+  write(
+    'page/frame.xml',
+    '<?xml version="1.0"?><r><iframe xmlns="http://www.w3.org/1999/xhtml" src="framed.html"/></r>',
+  ),
+];
 
 const PROBE = `(async () => {
   const soon = (promise) =>
@@ -235,6 +255,26 @@ app
       await window.loadURL(readme);
       assert.ok(window.webContents.getURL().startsWith('file:'));
       assert.equal(await run(`document.body.innerText.includes('plain readme')`), true);
+
+      // executeJavaScript ignores the page policy, so look for the mark the page's own script leaves.
+      const marks = () =>
+        Promise.all(
+          window.webContents.mainFrame.framesInSubtree.map((frame) =>
+            frame.executeJavaScript(`document.documentElement.getAttribute('ran')`),
+          ),
+        );
+      for (const address of isolatedDocuments) {
+        await window.loadURL(address);
+        assert.deepEqual(await marks(), ['yalqen-local:'], address);
+      }
+      for (const address of scriptlessDocuments) {
+        await window.loadURL(address);
+        assert.ok(window.webContents.getURL().startsWith('file:'), address);
+        assert.ok(
+          (await marks()).every((ran) => ran === null),
+          address,
+        );
+      }
       window.destroy();
     }
     console.log('PASS: local pages load their own images, styles and scripts but cannot read other local files');

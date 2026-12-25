@@ -2,7 +2,17 @@ import { isUtf8 } from 'node:buffer';
 import { closeSync, openSync, readSync } from 'node:fs';
 import fs from 'node:fs/promises';
 
-const DOCUMENT_EXTENSIONS = new Set(['.html', '.htm', '.xhtml', '.svg']);
+const DOCUMENT_KINDS: Record<string, 'html' | 'xhtml' | 'svg'> = {
+  '.html': 'html',
+  '.htm': 'html',
+  '.shtml': 'html',
+  '.shtm': 'html',
+  '.ehtml': 'html',
+  '.xhtml': 'xhtml',
+  '.xht': 'xhtml',
+  '.xhtm': 'xhtml',
+  '.svg': 'svg',
+};
 export const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -108,9 +118,7 @@ export function readHeadSync(file: string): Buffer | null {
 }
 
 export function documentKind(extension: string, data: Buffer): 'html' | 'xhtml' | 'svg' | null {
-  if (extension === '.svg') return 'svg';
-  if (extension === '.xhtml') return 'xhtml';
-  if (extension === '.html' || extension === '.htm') return 'html';
+  if (DOCUMENT_KINDS[extension]) return DOCUMENT_KINDS[extension];
   const head = data.subarray(0, 1024).toString('utf8').trimStart().toLowerCase();
   if (
     head.startsWith('<!doctype html') ||
@@ -119,13 +127,15 @@ export function documentKind(extension: string, data: Buffer): 'html' | 'xhtml' 
     head.startsWith('<body')
   )
     return 'html';
-  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'svg';
-  return null;
+  if (head.startsWith('<svg')) return 'svg';
+  const root = head.startsWith('<?xml') ? /<(svg\b|html(?=[\s>]))/.exec(head)?.[1] : undefined;
+  return root === 'html' ? 'xhtml' : root === 'svg' ? 'svg' : null;
 }
 
 // A file with a known type is never sniffed, so its head is null.
 export function isDocumentFile(extension: string, head: Buffer | null): boolean {
-  if (CONTENT_TYPES[extension]) return DOCUMENT_EXTENSIONS.has(extension);
+  if (DOCUMENT_KINDS[extension]) return true;
+  if (CONTENT_TYPES[extension]) return false;
   return head !== null && documentKind(extension, head) !== null;
 }
 
