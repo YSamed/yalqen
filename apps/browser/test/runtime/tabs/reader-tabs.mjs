@@ -21,9 +21,10 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'text/html');
   if (req.url === '/late') {
     res.end(
-      `<title>Late</title><main></main><img src=/slow><script>fetch('/form').then(()=>document.querySelector('main').innerHTML=${JSON.stringify(article)})</script>`,
+      `<title>Late</title><main></main><img src=/slow><script>fetch('/article').then((r)=>r.text()).then((html)=>document.querySelector('main').innerHTML=html)</script>`,
     );
-  } else if (req.url === '/slow') setTimeout(() => res.end(), 600);
+  } else if (req.url === '/article') res.end(article);
+  else if (req.url === '/slow') setTimeout(() => res.end(), 600);
   else res.end(req.url === '/form' ? '<title>Form</title><input>' : `<title>Story</title>${article}`);
 });
 // The real voices would speak through the speakers of whoever runs this test.
