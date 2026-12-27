@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { app, shell } from 'electron';
+import { opensWithYalqen } from './launch.js';
 
 const clientPath = app.isPackaged ? undefined : process.execPath;
 const clientArgs = app.isPackaged ? undefined : [path.resolve(process.argv[1] ?? '.')];
@@ -14,9 +15,8 @@ export function isDefaultBrowser(): boolean {
 export async function refreshDefaultBrowser(): Promise<void> {
   if (process.platform !== 'win32' || !app.isPackaged) return;
   try {
-    const { path: executable } = await app.getApplicationInfoForProtocol('https://yalqen.com');
-    windowsDefaultBrowser =
-      path.win32.normalize(executable).toLowerCase() === path.win32.normalize(process.execPath).toLowerCase();
+    const { path: executable, name } = await app.getApplicationInfoForProtocol('https://yalqen.com');
+    windowsDefaultBrowser = opensWithYalqen(executable, name, process.execPath, app.getName());
   } catch {
     windowsDefaultBrowser = false;
   }

@@ -179,6 +179,12 @@
         "package.json",
         "!node_modules/node-pty/prebuilds/darwin-*/**/*"
       ],
+      "extraResources": [
+        {
+          "from": "build/open-link.js",
+          "to": "open-link.js"
+        }
+      ],
       "target": "nsis",
       "icon": "resources/icon-512.png",
       "signtoolOptions": {
