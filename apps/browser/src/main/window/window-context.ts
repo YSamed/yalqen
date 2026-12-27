@@ -34,6 +34,7 @@ import type { ZoomStore } from '../tabs/zoom.js';
 import type { AgentConnection } from '../agent-bridge/agent-session.js';
 import type { AgentProject } from '../agent-bridge/agent-project.js';
 import type { WebAppInfo } from '../../shared/web-apps.js';
+import type { MainWindow } from './main-window.js';
 import type { YalqenWindow } from './window.js';
 
 export interface AppContext {
@@ -105,6 +106,9 @@ export interface AppContext {
   installWebApp(window: YalqenWindow): void;
   switchProfile(profile: ProfileKind, from: YalqenWindow): void;
   onWindowChange(persist: PersistChange, window: YalqenWindow): void;
+  mainWindow: MainWindow<YalqenWindow>;
+  // Something about the windows themselves changed, not their tabs.
+  sessionChanged(): void;
   sharedTabActivity(window: YalqenWindow, link: string): number | null;
   onPrivateTabsClosed(): void;
   onDeveloperTabsClosed(): void;

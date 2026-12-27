@@ -312,6 +312,16 @@ const HANDLERS: ActionHandlers = {
             if (profile !== w.owner.profile) w.app.switchProfile(profile, w.owner);
           },
         },
+        w.owner.isPrivate || w.owner.webApp
+          ? undefined
+          : {
+              checked: w.app.mainWindow.is(w.owner),
+              enabled: w.app.mainWindow.canChoose,
+              choose: () => {
+                w.app.mainWindow.choose(w.owner);
+                w.app.sessionChanged();
+              },
+            },
       ),
     );
   },

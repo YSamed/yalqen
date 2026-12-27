@@ -64,7 +64,7 @@ test('startup keeps pins at home and applies space rules only to incoming links'
 });
 
 test('resuming restores all saved windows before delivering external links without the startup page', () => {
-  const saved = { resume: true, windows: [{ tabs: [pin] }, { tabs: [other] }] };
+  const saved = { resume: true, windows: [{ tabs: [pin] }, { tabs: [other], main: true }] };
   const state = launch(saved, [site]);
   assert.deepEqual(
     state.windows.map((options) => options.saved),
