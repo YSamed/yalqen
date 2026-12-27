@@ -20,6 +20,21 @@ test('the toolbar takes the color most of the page top edge shows', () => {
   assert.equal(edgeColor(bitmap, 100, 4), '#ffffff');
 });
 
+test('a thin loading bar at the very top does not color the toolbar', () => {
+  const bitmap = strip(100, 8, (_x, y) => (y < 3 ? [255, 0, 0] : [15, 15, 15]));
+  assert.equal(edgeColor(bitmap, 100, 8), '#0f0f0f');
+});
+
+test('a glow behind the middle of the edge falls back to the color both corners share', () => {
+  const glow = (x) => {
+    const lift = Math.max(0, 30 - Math.abs(x - 48)) * 4;
+    return [15 + lift, 15 + lift, 15 + lift];
+  };
+  assert.equal(edgeColor(strip(96, 8, glow), 96, 8), '#0f0f0f');
+  const uneven = (x) => (x < 48 ? glow(x) : [15 + x, 15, 15]);
+  assert.equal(edgeColor(strip(96, 8, uneven), 96, 8), null);
+});
+
 test('a busy or missing edge gives no color', () => {
   const stripes = strip(96, 4, (x) => [x * 2, 0, 0]);
   assert.equal(edgeColor(stripes, 96, 4), null);
