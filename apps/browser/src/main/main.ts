@@ -68,7 +68,7 @@ import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
-import { installAppBadge } from './app/app-badge.js';
+import { installAppBadge, refreshAppBadge } from './app/app-badge.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
 import { OFFERED_ARCHIVE_HOURS, archiveOfferCount, startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
@@ -186,7 +186,7 @@ function startBrowser(): void {
   app.on('session-created', (created) => proxy.addSession(created));
   app.on('web-contents-created', (_event, contents) => proxy.addContents(contents));
   serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
-  installAppBadge();
+  installAppBadge(() => settings.get().siteBadges);
   const sessions = openBrowsingSessions();
   const { daily, privateBrowsing, developer } = sessions;
   const threatLists = new LocalThreatLists(
@@ -704,6 +704,8 @@ function startBrowser(): void {
   const openWindow = (options: WindowOptions): YalqenWindow => {
     const window = new YalqenWindow(context, options);
     registry.add(window);
+    // The Windows badge is an overlay on each taskbar button, so a new window needs its own.
+    if (process.platform === 'win32') refreshAppBadge();
     if (!window.isPrivate && !window.webApp) sharedTabs.join(window.tabs);
     if (!window.isPrivate) watchExtensionWindow(window);
     return window;

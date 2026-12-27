@@ -37,6 +37,7 @@ const DEFAULTS: Settings = {
   customSearchTemplate: null,
   theme: 'dark',
   darkSites: false,
+  siteBadges: true,
   frameTheme: DEFAULT_FRAME_THEME,
   startupBehavior: 'restore',
   startupUrls: [],

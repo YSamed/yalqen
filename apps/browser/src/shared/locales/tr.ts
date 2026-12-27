@@ -75,6 +75,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.darkSites': 'Tüm sitelerde koyu görünüm',
   'settings.darkSitesHint':
     'Kendi koyu teması olmayan web sayfalarını koyulaştırır. Tek bir site için farklı davranışı o sitenin site ayarlarından seçebilirsin.',
+  'settings.siteBadges': 'Site sayaçlarını uygulama simgesinde göster',
+  'settings.siteBadgesHint':
+    'E-posta ve sohbet gibi sitelerin belirlediği okunmamış sayısını Yalqen simgesinde gösterir. Bildirimler etkilenmez.',
   'boosts.accent': 'Vurgu rengi',
   'boosts.background': 'Arka plan rengi',
   'boosts.font': 'Yazı tipi',
@@ -991,6 +994,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.badgeTitle': 'Daha sade bir simge',
+  'whatsNew.badgeBody': 'Sitelerin simgede gösterdiği okunmamış sayısını Ayarlar › Genel bölümünden gizleyin.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',

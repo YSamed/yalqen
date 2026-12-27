@@ -27,7 +27,8 @@ app
   .whenReady()
   .then(async () => {
     if (!checked) return console.log('PASS: skipped, the app badge can only be read on macOS');
-    badge.installAppBadge();
+    let siteBadges = true;
+    badge.installAppBadge(() => siteBadges);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
     const browsing = session.fromPartition('app-badge');
@@ -66,6 +67,17 @@ app
     await shows('', 'another site does not inherit the badge');
     await run(mail, 'setAppBadge(2)');
     await shows('2', 'the new site sets its own badge');
+    siteBadges = false;
+    badge.refreshAppBadge();
+    await shows('', 'turning site badges off clears the icon at once');
+    await run(mail, 'setAppBadge(7)');
+    await run(mail, 'clearAppBadge()');
+    // The preload sends without waiting, so give the main process time to handle the calls before checking.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(app.dock.getBadge(), '', 'with site badges off the calls resolve and the icon stays clear');
+    siteBadges = true;
+    badge.refreshAppBadge();
+    await shows('7', 'turning site badges back on shows the open pages');
     mail.close();
     await shows('', 'closing the page removes its badge');
     console.log('PASS: the app badge belongs to open pages and goes away with them');

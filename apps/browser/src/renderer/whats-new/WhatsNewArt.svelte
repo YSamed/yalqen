@@ -288,6 +288,20 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'badge'}
+      {@render slab(178, 56, 104, 104, 24, 12)}
+      <g transform={plane(178, 56)}>
+        <rect class="tint" x="10" y="10" width="84" height="84" rx="16" />
+        <path class="line soft" d="M28 40H76M28 56H62" />
+      </g>
+      <g class="float">
+        {@render slab(262, 38, 46, 46, 23, 7)}
+        <g transform={plane(262, 38)}>
+          <circle class="tint" cx="23" cy="23" r="16" />
+          <circle class="glow" cx="23" cy="23" r="16" />
+          <path class="line hands" d="M13 33 33 13" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

@@ -74,6 +74,9 @@ export const en = {
   'settings.darkSites': 'Dark appearance on all sites',
   'settings.darkSitesHint':
     'Darkens web pages that have no dark theme of their own. Choose a different behavior for one site from its site settings.',
+  'settings.siteBadges': 'Show site badges on the app icon',
+  'settings.siteBadgesHint':
+    'Shows the unread count that sites such as mail and chat set on the Yalqen icon. Notifications are not affected.',
   'boosts.accent': 'Accent color',
   'boosts.background': 'Background color',
   'boosts.font': 'Font',
@@ -985,6 +988,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.badgeTitle': 'A quieter app icon',
+  'whatsNew.badgeBody': 'Hide the unread count that sites set on the Yalqen icon in Settings › General.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
