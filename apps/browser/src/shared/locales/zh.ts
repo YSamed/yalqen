@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.moveTabTitle': '将标签页移到另一个窗口',
+  'whatsNew.moveTabBody': '从侧边栏将标签页拖到另一个窗口，页面会继续运行。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',

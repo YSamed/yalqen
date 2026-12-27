@@ -105,6 +105,8 @@ export interface AppContext {
   installWebApp(window: YalqenWindow): void;
   switchProfile(profile: ProfileKind, from: YalqenWindow): void;
   onWindowChange(persist: PersistChange, window: YalqenWindow): void;
+  /** The frontmost window at a screen point, not counting `except`. */
+  windowAt(point: { x: number; y: number }, except: YalqenWindow): YalqenWindow | null;
   sharedTabActivity(window: YalqenWindow, link: string): number | null;
   onPrivateTabsClosed(): void;
   onDeveloperTabsClosed(): void;
