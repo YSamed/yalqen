@@ -93,8 +93,10 @@ app
     assert.equal(tab.view.getBounds().width, 694);
 
     tabManager.activate(other);
-    assert.equal(children().includes(tools), false);
     assert.equal(tabManager.state().devToolsDivider, null);
+    // The page being left and its DevTools stay on screen until the arriving page has drawn.
+    await eventually(() => !children().includes(tools), 'the DevTools leaving with their page');
+    assert.equal(children().includes(tab.view), false);
     tabManager.activate(inspected);
     assert.ok(children().includes(tools));
 

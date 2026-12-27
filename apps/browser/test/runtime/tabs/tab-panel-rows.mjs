@@ -35,7 +35,7 @@ finish(
     assert.deepEqual(
       ui.actions.filter(({ type }) => type === 'activate-tab' || type === 'close-tab'),
       [
-        { type: 'activate-tab', id: 'b', animate: true },
+        { type: 'activate-tab', id: 'b' },
         { type: 'close-tab', id: 'b' },
       ],
     );

@@ -95,6 +95,13 @@ export type { CloseApproval } from './tab-closing.js';
 export type { PageReader, PagePick } from './page-picker.js';
 export type { UnresponsivePage } from './tab-manager-options.js';
 
+// As in Chrome, the page being left stays on screen until the arriving one draws, but never longer than this.
+const TAB_SWAP_WAIT_MS = 250;
+const TAB_SWAP_WORLD_ID = 1080;
+const FIRST_FRAME_SCRIPT =
+  'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))';
+const TRANSPARENT = '#00000000';
+
 export class TabManager {
   private readonly tabs: Tab[] = [];
   private activeId: TabId | null = null;
@@ -112,6 +119,11 @@ export class TabManager {
   );
   private readonly panes: TabSplits;
   private shown: Tab[] = [];
+  // A tab switch whose old pages are still attached below the new ones, until those have drawn.
+  private swap: {
+    leaving: { tab: Tab; view: WebContentsView; devTools: WebContentsView | null }[];
+    arriving: { tab: Tab; view: WebContentsView }[];
+  } | null = null;
   private readonly autoReloader = new AutoReloader(() => this.tabs);
   private readonly freezer: TabFreezer;
   private readonly translation: TabTranslation;
@@ -490,7 +502,7 @@ export class TabManager {
     return tab.id;
   }
 
-  activate(id: TabId, animate = false): void {
+  activate(id: TabId): void {
     const next = this.find(id);
     if (!next) return;
     if (!this.sessions.spaceIds().includes(next.space)) this.sessions.moveToMainSpace(next);
@@ -528,7 +540,6 @@ export class TabManager {
     this.showVisible();
     const view = next.view!;
     if (next.url !== 'about:blank') view.webContents.focus();
-    if (wasLive) view.webContents.send(PageChannel.tabTransition, animate ? Date.now() : null);
     this.changed(true);
   }
 
@@ -601,27 +612,77 @@ export class TabManager {
   }
 
   private showVisible(): void {
+    this.finishSwap();
     const next = this.visibleIds().flatMap((id) => this.find(id) ?? []);
+    const leaving: Tab[] = [];
     for (const tab of this.shown) {
       if (next.includes(tab) || !tab.view) continue;
-      tab.view.webContents.send(PageChannel.tabTransition, null);
-      this.options.window.contentView.removeChildView(tab.view);
-      if (tab.devTools) this.options.window.contentView.removeChildView(tab.devTools);
+      leaving.push(tab);
       tab.inactiveSince = Date.now();
       this.order.remember(tab);
       this.freezer.maybeFreeze(tab);
     }
+    const arriving: { tab: Tab; view: WebContentsView }[] = [];
     for (const tab of next) {
       const view = this.ensureLive(tab);
       this.freezer.unfreeze(tab);
       this.placement.place(tab, view);
-      if (!this.shown.includes(tab)) {
-        this.syncNewTabMarkColor(tab);
-        this.options.window.contentView.addChildView(view);
-        if (tab.devToolsShown && tab.devTools) this.options.window.contentView.addChildView(tab.devTools);
-      }
+      if (!this.shown.includes(tab)) arriving.push({ tab, view });
+    }
+    // A page that was hidden has no frame yet; a transparent view shows the old page through until it draws one.
+    const live = (view: WebContentsView | null) => !!view && !view.webContents.isDestroyed();
+    const kept =
+      arriving.length > 0 && arriving.every(({ view }) => live(view)) ? leaving.filter((tab) => live(tab.view)) : [];
+    for (const { tab, view } of arriving) {
+      this.syncNewTabMarkColor(tab);
+      if (kept.length > 0) view.setBackgroundColor(TRANSPARENT);
+      this.options.window.contentView.addChildView(view);
+      if (tab.devToolsShown && tab.devTools) this.options.window.contentView.addChildView(tab.devTools);
+    }
+    for (const tab of leaving) {
+      if (kept.includes(tab) || !tab.view) continue;
+      this.options.window.contentView.removeChildView(tab.view);
+      if (tab.devTools) this.options.window.contentView.removeChildView(tab.devTools);
     }
     this.shown = next;
+    if (kept.length > 0) this.startSwap(kept, arriving);
+  }
+
+  private startSwap(kept: Tab[], arriving: { tab: Tab; view: WebContentsView }[]): void {
+    const swap = {
+      leaving: kept.flatMap((tab) => (tab.view ? [{ tab, view: tab.view, devTools: tab.devTools }] : [])),
+      arriving,
+    };
+    this.swap = swap;
+    const drawn = Promise.all(
+      arriving.map(({ view }) =>
+        view.webContents
+          .executeJavaScriptInIsolatedWorld(TAB_SWAP_WORLD_ID, [{ code: FIRST_FRAME_SCRIPT }])
+          .catch(() => {}),
+      ),
+    );
+    const waited = new Promise((resolve) => setTimeout(resolve, TAB_SWAP_WAIT_MS));
+    void Promise.race([drawn, waited]).then(() => {
+      if (this.swap === swap) this.finishSwap();
+    });
+  }
+
+  private finishSwap(): void {
+    const swap = this.swap;
+    if (!swap) return;
+    this.swap = null;
+    for (const { tab, view, devTools } of swap.leaving) {
+      // A tab moved to another window or closed has already taken its view away.
+      if (!this.tabs.includes(tab) || tab.view !== view || this.shown.includes(tab)) continue;
+      this.options.window.contentView.removeChildView(view);
+      if (devTools) this.options.window.contentView.removeChildView(devTools);
+    }
+    for (const { tab, view } of swap.arriving) {
+      // A tab moved to another window keeps its page there and leaves this view without one.
+      const contents = view.webContents as WebContents | undefined;
+      if (!this.tabs.includes(tab) || tab.view !== view || !contents || contents.isDestroyed()) continue;
+      view.setBackgroundColor(this.pageBackground(tab.url));
+    }
   }
 
   focusActive(): boolean {
@@ -1383,6 +1444,7 @@ export class TabManager {
   }
 
   destroyAll(): void {
+    this.swap = null;
     for (const tab of this.tabs) {
       tab.autoReload = null;
       this.destroyView(tab);

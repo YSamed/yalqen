@@ -38,7 +38,7 @@ finish(
     ];
 
     await ui.click(row('c'));
-    assert.deepEqual(taken('activate-tab'), [{ type: 'activate-tab', id: 'c', animate: true }]);
+    assert.deepEqual(taken('activate-tab'), [{ type: 'activate-tab', id: 'c' }]);
     console.log('PASS: a click on a tab row activates it');
 
     const b = await ui.center(row('b'));
