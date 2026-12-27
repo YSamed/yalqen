@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.downloadsTitle': 'Downloads at a glance',
+  'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',

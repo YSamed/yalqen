@@ -991,6 +991,9 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
+  'whatsNew.downloadsBody':
+    'Kenar çubuğundaki indirme düğmesi ilerlemeyi, dosya hazır olunca da onay işaretini gösterir.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',

@@ -33,6 +33,10 @@ export interface WhatsNewRelease {
  */
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
+    version: '0.5.35',
+    items: [{ art: 'update', title: 'whatsNew.downloadsTitle', body: 'whatsNew.downloadsBody' }],
+  },
+  {
     version: '0.5.34',
     items: [
       { art: 'archive', title: 'whatsNew.archiveTitle', body: 'whatsNew.archiveBody' },

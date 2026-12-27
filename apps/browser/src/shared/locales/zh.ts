@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.downloadsTitle': '下载进度一目了然',
+  'whatsNew.downloadsBody': '侧边栏的下载按钮会显示进度，文件就绪后显示对勾。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',

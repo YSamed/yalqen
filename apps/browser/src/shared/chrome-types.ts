@@ -119,6 +119,8 @@ export interface DownloadsSummary {
   active: number;
   progress: number | null;
   started: number;
+  /** Downloads that finished since the app started, so the sidebar can mark each one, however fast. */
+  completed: number;
 }
 
 export interface ChromeLayout {
