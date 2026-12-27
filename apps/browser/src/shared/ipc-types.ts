@@ -133,9 +133,18 @@ export interface SubmittedCredential {
   password: string;
 }
 
+/** Where the pointer is while compact mode hides the sidebar and the toolbar. */
+export interface CompactPointer {
+  leftEdge: boolean;
+  topEdge: boolean;
+  sidebar: boolean;
+  toolbar: boolean;
+}
+
 export const IpcChannel = {
   getState: 'yalqen:get-state',
   sidebarPeekHeld: 'yalqen:sidebar-peek-held',
+  compactPointer: 'yalqen:compact-pointer',
   state: 'yalqen:state',
   setLayout: 'yalqen:set-layout',
   action: 'yalqen:action',
@@ -192,6 +201,7 @@ export const IpcChannel = {
 export interface YalqenApi extends VisualComparisonApi, ResponsiveScanApi {
   getState(): Promise<BrowserState>;
   sidebarPeekHeld(): Promise<boolean>;
+  onCompactPointer(listener: (pointer: CompactPointer) => void): () => void;
   onState(listener: (serializedState: string) => void): () => void;
   setLayout(layout: ChromeLayout): void;
   send(action: UiAction): void;

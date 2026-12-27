@@ -23,6 +23,11 @@ export interface SettingsValues {
   panelOpensOnHover: boolean;
   addressInSidebar: boolean;
   sidebarHoverOpen: boolean;
+  /** Icon-only sidebar; hidden together with the toolbar until the pointer reaches a window edge. */
+  compactMode: boolean;
+  compactIconSize: import('./compact-size').CompactIconSize;
+  /** Compact mode keeps the toolbar on screen instead of hiding it with the sidebar. */
+  compactKeepToolbar: boolean;
   pinnedTabsStayHome: boolean;
   linkPeek: boolean;
   tabModes: boolean;

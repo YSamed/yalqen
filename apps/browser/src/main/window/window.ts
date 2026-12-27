@@ -21,6 +21,7 @@ import {
   type AnchorRect,
   type BrowserState,
   type ChromeLayout,
+  type CompactPointer,
   type DevCommandId,
   type ProfileKind,
   type SidebarMenuKind,
@@ -45,6 +46,7 @@ import { PageNotice } from './page-notice.js';
 import { runWindowAction, type WindowActionContext } from './window-actions.js';
 import type { ActionWindow } from '../agent-bridge/action-runner.js';
 import { pageFrame } from './page-layout.js';
+import { COMPACT_POLL_MS, POINTER_AWAY, compactPointer } from './compact-edge.js';
 import type { PersistChange } from '../tabs/persistence.js';
 import { printPage, savePdfFile, saveScreenshotFile } from './page-capture.js';
 import { saveOfflinePage, openLocalFiles } from './page-files.js';
@@ -116,6 +118,8 @@ export class YalqenWindow {
   readonly webApp: WebAppInfo | null;
   // The caption overlay cannot be removed later, so a window decides at creation to draw its own buttons.
   private readonly drawnCaption: boolean;
+  private compactTimer: NodeJS.Timeout | null = null;
+  private compactPointerSent: CompactPointer = POINTER_AWAY;
   private readonly windowClose: WindowClose;
   private readonly menuBar: MenuBarWatch;
   private titleBarSurfaceTone: 'light' | 'dark' | null = null;
@@ -173,7 +177,8 @@ export class YalqenWindow {
     this.isDeveloper = options.developer ?? false;
     this.isPrivate = this.isDeveloper || (options.isPrivate ?? false);
     this.webApp = this.isPrivate ? null : (options.webApp ?? null);
-    this.drawnCaption = !IS_MAC && !this.webApp && app.settings.get().addressInSidebar;
+    const { addressInSidebar, compactMode } = app.settings.get();
+    this.drawnCaption = !IS_MAC && !this.webApp && (addressInSidebar || compactMode);
     this.ui = new WebContentsView({
       webPreferences: {
         preload: preloadPath('preload'),
@@ -343,6 +348,7 @@ export class YalqenWindow {
     this.notice = new PageNotice({ window: this.window, area: () => this.pageArea });
     this.agentActions = new WindowAgentActions(this, app.sitePrompts);
     this.window.on('focus', () => {
+      this.watchCompactPointer();
       this.tabs.focusPendingSearch();
       app.onWindowFocus(this);
     });
@@ -369,6 +375,7 @@ export class YalqenWindow {
       if (input.type === 'mouseDown') this.peek.close();
     });
     this.window.on('blur', () => {
+      this.watchCompactPointer();
       this.tooltip.hide();
       this.previews.overlay.hide();
     });
@@ -385,6 +392,7 @@ export class YalqenWindow {
     this.window.on('closed', () => {
       this.menuBar.stop();
       this.tearGhost.hide();
+      this.stopCompactWatch();
     });
     this.applyLayout();
     setTimeout(this.reveal, REVEAL_FALLBACK_MS);
@@ -509,6 +517,7 @@ export class YalqenWindow {
     this.pushQueued = true;
     setImmediate(() => {
       this.pushQueued = false;
+      this.watchCompactPointer();
       if (this.window.isDestroyed() || this.uiContents.isDestroyed()) return;
       this.placeFloatingChat();
       const started = performance.now();
@@ -541,6 +550,9 @@ export class YalqenWindow {
       panelCollapsed: this.app.settings.get().panelCollapsed,
       addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
       sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
+      compactMode: this.app.settings.get().compactMode,
+      compactIconSize: this.app.settings.get().compactIconSize,
+      compactKeepToolbar: this.app.settings.get().compactKeepToolbar,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible
@@ -1012,7 +1024,43 @@ export class YalqenWindow {
 
   // A sidebar opened by hover stays out while one of its menus is open, even with the pointer over the page.
   holdsSidebarPeek(): boolean {
-    return this.openPopups > 0 || this.commandBar.isOpenIn(this.window);
+    return this.openPopups > 0 || this.commandBar.isOpenIn(this.window) || this.pointerOnCompactChrome();
+  }
+
+  // Runs only while a focused compact window has its chrome hidden.
+  private watchCompactPointer(): void {
+    if (this.window.isDestroyed()) return;
+    const { compactMode, panelCollapsed } = this.app.settings.get();
+    const watch = compactMode && panelCollapsed && !this.webApp && this.window.isFocused();
+    if (watch === (this.compactTimer !== null)) return;
+    if (watch) {
+      this.compactTimer = setInterval(() => this.sendCompactPointer(this.readCompactPointer()), COMPACT_POLL_MS);
+    } else {
+      this.stopCompactWatch();
+      this.sendCompactPointer(POINTER_AWAY);
+    }
+  }
+
+  private stopCompactWatch(): void {
+    if (this.compactTimer) clearInterval(this.compactTimer);
+    this.compactTimer = null;
+  }
+
+  private readCompactPointer(): CompactPointer {
+    return compactPointer(screen.getCursorScreenPoint(), this.window.getContentBounds(), this.layout);
+  }
+
+  private sendCompactPointer(next: CompactPointer): void {
+    const keys = Object.keys(next) as (keyof CompactPointer)[];
+    if (keys.every((key) => next[key] === this.compactPointerSent[key])) return;
+    this.compactPointerSent = next;
+    if (!this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.compactPointer, next);
+  }
+
+  private pointerOnCompactChrome(): boolean {
+    if (!this.compactTimer) return false;
+    const { sidebar, toolbar } = this.readCompactPointer();
+    return sidebar || toolbar;
   }
 
   private material(): WindowMaterial {

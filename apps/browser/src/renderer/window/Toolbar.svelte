@@ -15,6 +15,7 @@
   import TabModeSwitch from './TabModeSwitch.svelte';
 
   let {
+    tone = $bindable(null),
     panelCollapsed = false,
     panes = [],
     leadingWidth = 0,
@@ -32,6 +33,7 @@
     modeSwitch = false,
     sidePanelVisible = false,
   }: {
+    tone?: 'light' | 'dark' | null;
     panelCollapsed?: boolean;
     panes?: { tab: TabSnapshot | null; x: number; width: number }[];
     leadingWidth?: number;
@@ -71,6 +73,9 @@
     span && !split && activeTab && !isNewTab(activeTab.url) ? (activeTab.pageColor ?? null) : null,
   );
   const surfaceTone = $derived(surface === null ? null : toneScheme(surface));
+  $effect.pre(() => {
+    tone = surfaceTone;
+  });
   $effect(() => {
     // Windows draws its caption buttons over the toolbar, so their glyphs must follow the page-tinted surface;
     // an open side panel takes that corner instead, and it uses the interface theme.

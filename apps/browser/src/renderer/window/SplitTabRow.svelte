@@ -118,4 +118,28 @@
   :global(.row.private) .title {
     font-style: italic;
   }
+
+  /* Compact mode: one column of icons. */
+  :global(.rail) .split-row {
+    flex-direction: column;
+  }
+
+  :global(.rail) .split-half {
+    flex: none;
+    height: 34px;
+  }
+
+  :global(.rail) .split-select {
+    justify-content: center;
+    padding: 0;
+  }
+
+  :global(.rail .row) .split-select :global(.favicon) {
+    visibility: visible;
+  }
+
+  :global(.rail) .split-select .title,
+  :global(.rail) .split-half :global(.split-close) {
+    display: none;
+  }
 </style>

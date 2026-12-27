@@ -288,6 +288,23 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'compact'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <rect class="ghost" x="8" y="30" width="28" height="98" rx="6" />
+        <path class="line soft" d="M50 42H150M50 58H126M50 74H138M50 90H112" />
+      </g>
+      <g class="float">
+        {@render slab(108, 44, 34, 112, 8, 7)}
+        <g transform={plane(108, 44)}>
+          <rect class="glow" width="34" height="112" rx="8" />
+          {#each [10, 34, 58, 82] as y (y)}
+            <rect class="tint" x="8" {y} width="18" height="18" rx="5" />
+          {/each}
+          <rect class="line" x="8" y="10" width="18" height="18" rx="5" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
