@@ -308,7 +308,13 @@ function startBrowser(): void {
     window.focus();
     return window;
   };
+  // Settings open over the browser window, on whichever screen it is.
+  const shownMainBounds = () => {
+    const window = mainWindow()?.window;
+    return window && !window.isDestroyed() && window.isVisible() && !window.isMinimized() ? window.getBounds() : null;
+  };
   const settingsWindow = new SettingsWindow({
+    around: shownMainBounds,
     preload: preloadPath('page-preload'),
     session: daily,
     icon: appIcon,
