@@ -81,7 +81,8 @@ export class Updater {
     this.installing = true;
     try {
       if ((await this.options.beforeInstall()) !== false) {
-        installWithAppImageEnvironment(() => this.backend!.quitAndInstall());
+        // Silent: the installer shows no window and opens Yalqen again when it finishes.
+        installWithAppImageEnvironment(() => this.backend!.quitAndInstall(true, true));
       }
     } catch (error) {
       console.warn('[updater] could not prepare restart:', error);

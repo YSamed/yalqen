@@ -67,8 +67,9 @@ class FakeBackend extends EventEmitter {
     return null;
   }
 
-  quitAndInstall() {
+  quitAndInstall(...args) {
     this.installs++;
+    this.installArgs = args;
   }
 }
 
@@ -155,6 +156,7 @@ test('backend events become statuses and a ready update can be installed', async
   assert.deepEqual(updater.status(), { state: 'ready', version: '0.3.0' });
   await updater.install();
   assert.equal(backend.installs, 1);
+  assert.deepEqual(backend.installArgs, [true, true], 'a silent install that opens Yalqen again');
   assert.deepEqual(events, [
     { state: 'checking' },
     { state: 'downloading', version: '0.3.0', percent: 0 },
