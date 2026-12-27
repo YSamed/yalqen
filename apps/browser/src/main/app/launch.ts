@@ -30,3 +30,10 @@ export function externalUrls(args: readonly string[], cwd: string, isFile: (file
 export function miniWindowUrl(urls: readonly string[], enabled: boolean): string | null {
   return enabled && urls.length === 1 && isPeekable(urls[0]) ? urls[0] : null;
 }
+
+// The installer opens links through wscript.exe (build/open-link.js), so the handler is that host, named after Yalqen.
+export function opensWithYalqen(executable: string, name: string, execPath: string, appName: string): boolean {
+  const normalized = path.win32.normalize(executable).toLowerCase();
+  if (normalized === path.win32.normalize(execPath).toLowerCase()) return true;
+  return path.win32.basename(normalized) === 'wscript.exe' && name === appName;
+}

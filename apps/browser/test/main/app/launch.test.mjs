@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import launch from '../../../dist/main/app/launch.js';
 
-const { externalUrls, launchedWebApp, miniWindowUrl } = launch;
+const { externalUrls, launchedWebApp, miniWindowUrl, opensWithYalqen } = launch;
 const home = path.resolve('/home/a');
 const doc = path.join(home, 'doc.pdf');
 const page = path.join(home, 'sayfa ben.html');
@@ -63,4 +63,13 @@ test('a launcher names an installed app by its id only', () => {
     externalUrls([`--yalqen-web-app=${id}`], home, () => true),
     [],
   );
+});
+
+test('Yalqen is the default browser when links open in it directly or through its wscript launcher', () => {
+  const exe = 'C:\\Users\\a\\AppData\\Local\\Programs\\Yalqen\\Yalqen.exe';
+  const host = 'C:\\Windows\\System32\\wscript.exe';
+  assert.equal(opensWithYalqen(exe.toUpperCase(), 'Yalqen', exe, 'Yalqen'), true);
+  assert.equal(opensWithYalqen(host, 'Yalqen', exe, 'Yalqen'), true);
+  assert.equal(opensWithYalqen(host, 'Microsoft Windows Based Script Host', exe, 'Yalqen'), false);
+  assert.equal(opensWithYalqen('C:\\Program Files\\Other\\other.exe', 'Other', exe, 'Yalqen'), false);
 });

@@ -22,7 +22,11 @@
   WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}" "" "${PRODUCT_NAME} Document"
   WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}" "URL Protocol" ""
   WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}\DefaultIcon" "" "$appExe,0"
-  WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}\shell\open\command" "" '"$appExe" "%1"'
+  ; Links start through open-link.js under wscript.exe, which Windows signs: BattlEye blocks the unsigned
+  ; Yalqen.exe when a game opens a link. Application gives the entry Yalqen's name and icon instead of the host's.
+  WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}\shell\open\command" "" '"$WINDIR\System32\wscript.exe" //B //E:jscript "$INSTDIR\resources\open-link.js" "%1"'
+  WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}\Application" "ApplicationName" "${PRODUCT_NAME}"
+  WriteRegStr ${root} "Software\Classes\${YALQEN_PROGID}\Application" "ApplicationIcon" "$appExe,0"
 
   ; The client type subkey for a browser must be named after the executable.
   WriteRegStr ${root} "${YALQEN_CLIENT_KEY}" "" "${PRODUCT_NAME}"
