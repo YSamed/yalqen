@@ -1002,6 +1002,9 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
+  'whatsNew.extensionPinsBody':
+    'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',
@@ -1874,6 +1877,11 @@ export const pt: Record<MessageKey, string> = {
 
   'extensions.openStore': 'Abrir a Chrome Web Store',
   'extensions.manage': 'Gerenciar extensões…',
+  'extensions.pinToSidebar': 'Fixar na barra lateral',
+  'extensions.noneToPin': 'Nenhuma extensão para fixar',
+  'extensions.unpinFromSidebar': 'Desafixar da barra lateral',
+  'extensions.options': 'Opções',
+  'extensions.morePinned': 'Mais extensões fixadas',
   'extensions.invalidStoreId': 'Digite uma URL válida da Chrome Web Store ou o ID de uma extensão',
 
   'picker.start': 'Clique em um elemento para selecioná-lo para o agente',

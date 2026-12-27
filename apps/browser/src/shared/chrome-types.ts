@@ -81,6 +81,7 @@ export interface BrowserState {
   panelCollapsed: boolean;
   addressInSidebar?: boolean;
   sidebarHoverOpen?: boolean;
+  pinnedExtensions?: import('./extension-pins').PinnedExtensionView[];
   drawnCaption?: boolean;
   tabModes?: boolean;
   bookmarksPanel?: import('./bookmarks-panel').BookmarksPanelView | null;

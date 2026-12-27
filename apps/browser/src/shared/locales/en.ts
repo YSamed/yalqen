@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.extensionPinsTitle': 'Extensions in the sidebar',
+  'whatsNew.extensionPinsBody': 'Right-click the extensions button in the sidebar and choose which ones to pin.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
@@ -1841,6 +1843,11 @@ export const en = {
 
   'extensions.openStore': 'Open Chrome Web Store',
   'extensions.manage': 'Manage Extensions…',
+  'extensions.pinToSidebar': 'Pin to the sidebar',
+  'extensions.noneToPin': 'No extensions to pin',
+  'extensions.unpinFromSidebar': 'Unpin from the sidebar',
+  'extensions.options': 'Options',
+  'extensions.morePinned': 'More pinned extensions',
   'extensions.invalidStoreId': 'Enter a valid Chrome Web Store URL or extension ID',
 
   'picker.start': 'Click an element to select it for the agent',
