@@ -127,10 +127,11 @@
   // The animated lists below run over these, so a push that changes no order measures no rows.
   const keepOrder = createOrderKeeper<TabSnapshot>();
   const pinnedRows = $derived(keepOrder('pinned', pinned));
+  // An open pinned tab stays in its tile; only pinned tabs inside a folder take a row.
   const visibleEntries = $derived(
     listOrder.flatMap((id) => {
       const tab = tabsById.get(id);
-      return tab ? [tab] : [];
+      return tab && !(tab.pinned && !tab.group) ? [tab] : [];
     }),
   );
   const cleanableCount = $derived.by(() => {
