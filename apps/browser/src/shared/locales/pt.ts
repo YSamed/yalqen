@@ -1002,6 +1002,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.miniExtensionsTitle': 'Extensões na minijanela',
+  'whatsNew.miniExtensionsBody': 'Suas extensões agora funcionam nas páginas da minijanela. Abra-as pelo cabeçalho.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',

@@ -1,8 +1,8 @@
-import { BaseWindow, type WebContentsView } from 'electron';
+import { BaseWindow, type WebContents, type WebContentsView } from 'electron';
 import { PEEK_HEADER } from '../../shared/link-peek.js';
 import type { PeekColors } from '../../shared/types.js';
 import { IS_MAC } from '../platform.js';
-import { LinkPeek, type PeekedPage, type WindowOpener } from './link-peek.js';
+import { LinkPeek, type PeekedPage, type PeekExtensions, type WindowOpener } from './link-peek.js';
 import { themeNativeTitleBar } from './native-title-bar.js';
 
 const WIDTH = 480;
@@ -16,6 +16,13 @@ export interface MiniWindowHost {
   createOverlay: () => WebContentsView;
   upgradeHttp: (url: string) => string | null;
   onPromote: (page: PeekedPage) => WindowOpener;
+  // Called before the page loads anything, so extensions know its tab from the first request.
+  attachExtensions: (mini: MiniWindow) => PeekExtensions;
+}
+
+export interface MiniWindow {
+  window: BaseWindow;
+  contents: WebContents;
 }
 
 export function openMiniWindow(url: string, host: MiniWindowHost): void {
@@ -31,6 +38,7 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
   themeNativeTitleBar(window);
   // Opened from another app, the window must be key, or activation raises the last main window over it.
   window.focus();
+  let extensions: PeekExtensions | null = null;
   const peek = new LinkPeek({
     window,
     page: host.page,
@@ -49,8 +57,10 @@ export function openMiniWindow(url: string, host: MiniWindowHost): void {
         event.preventDefault();
         window.close();
       });
+      extensions = host.attachExtensions({ window, contents: view.webContents });
       return view;
     },
+    extensions: () => extensions,
     upgradeHttp: host.upgradeHttp,
     onPromote: (page) => {
       const openWindow = host.onPromote(page);

@@ -119,6 +119,7 @@ export const PeekChannel = {
   update: 'yalqen-peek:update',
   action: 'yalqen-peek:action',
   frame: 'yalqen-peek:frame',
+  extensions: 'yalqen-peek:extensions',
 } as const;
 
 export interface PeekColors {
@@ -133,6 +134,7 @@ export interface PeekState extends PeekColors {
   canGoBack: boolean;
   canGoForward: boolean;
   canSplit: boolean;
+  hasExtensions: boolean;
   closing: boolean;
 }
 
@@ -142,6 +144,7 @@ export interface PeekApi {
   onUpdate(listener: (state: PeekState) => void): () => void;
   send(action: PeekAction): void;
   setFrame(frame: PeekFrame): void;
+  openExtensions(anchor: AnchorRect): void;
 }
 
 export type SitePromptIcon =

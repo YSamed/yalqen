@@ -6,6 +6,7 @@ const api: PeekApi = {
   onUpdate: (listener) => subscribe(channel.update, listener),
   send: (action) => ipcRenderer.send(channel.action, action),
   setFrame: (frame) => ipcRenderer.send(channel.frame, frame),
+  openExtensions: (anchor) => ipcRenderer.send(channel.extensions, anchor),
 };
 
 contextBridge.exposeInMainWorld('yalqenPeek', api);
