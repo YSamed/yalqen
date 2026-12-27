@@ -72,16 +72,28 @@ export class TabClosing {
   constructor(
     private readonly manager: Pick<
       TabManager,
-      'activeTabId' | 'activate' | 'open' | 'activeIsPrivate' | 'activeSpaceId' | 'splitOf'
+      'activeTabId' | 'activate' | 'openSearchPage' | 'activeIsPrivate' | 'activeSpaceId' | 'splitOf'
     >,
     private readonly options: Pick<
       TabManagerOptions,
-      'closed' | 'confirmUnresponsive' | 'onClosedChanged' | 'onCleaning' | 'privateWindow'
+      'closed' | 'confirmUnresponsive' | 'onClosedChanged' | 'onCleaning' | 'closeWhenEmpty' | 'privateWindow'
     >,
     private readonly host: CloseHost,
   ) {}
 
+  // A pinned tab counts as open while it has a row of its own, not while only its tile is there.
+  isOpen(tab: Tab): boolean {
+    return !tab.unlisted && (!tab.pinnedUrl || this.host.openedPinned.has(tab.id));
+  }
+
+  // The window's active tab is gone and no other one can take its place.
+  leaveEmpty(): void {
+    const elsewhere = this.host.tabs.some((tab) => this.isOpen(tab));
+    if (elsewhere || !this.options.closeWhenEmpty?.()) this.manager.openSearchPage();
+  }
+
   private remember(tab: Tab): void {
+    if (tab.unlisted) return;
     const { closed } = this.options;
     closed.push({ ...savedTab(tab), closedAt: Date.now() });
     if (closed.length > MAX_CLOSED_TABS) closed.shift();
@@ -168,12 +180,14 @@ export class TabClosing {
       if (!unchanged() || !pagesUnchanged()) return false;
       onApproved?.();
       if (targets.some((tab) => tab.id === this.manager.activeTabId)) {
-        const retained = keepId ? this.host.find(keepId) : this.host.listOrder().find((tab) => !targets.includes(tab));
+        const retained = keepId
+          ? this.host.find(keepId)
+          : this.host.listOrder().find((tab) => this.isOpen(tab) && !targets.includes(tab));
         if (retained) this.manager.activate(retained.id);
         else this.host.clearActive();
       }
       for (const tab of targets.toReversed()) this.closeApproved(tab.id);
-      if (this.manager.activeTabId === null) this.manager.open();
+      if (this.manager.activeTabId === null) this.leaveEmpty();
       return true;
     } finally {
       if (keepId) closing.delete(keepId);
@@ -235,9 +249,9 @@ export class TabClosing {
     const opener = tab.openerId ? this.host.find(tab.openerId) : undefined;
     if (this.manager.activeTabId === id) {
       this.host.clearActive();
-      const next = partner ?? opener?.id ?? neighbor;
+      const next = partner ?? (opener && this.isOpen(opener) ? opener.id : neighbor);
       if (next) this.manager.activate(next);
-      else this.manager.open();
+      else this.leaveEmpty();
       return;
     }
     if (opener) this.host.freezer.maybeFreeze(opener);
@@ -249,7 +263,8 @@ export class TabClosing {
     const order = this.host.listOrder();
     const position = order.findIndex((tab) => tab.id === id);
     if (position < 0) return null;
-    return (order[position + 1] ?? order[position - 1])?.id ?? null;
+    const after = order.slice(position + 1).find((tab) => this.isOpen(tab));
+    return (after ?? order.slice(0, position).findLast((tab) => this.isOpen(tab)))?.id ?? null;
   }
 
   reopenClosed(id?: string): void {

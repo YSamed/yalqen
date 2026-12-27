@@ -53,6 +53,7 @@ export interface SavedTab {
   history: SavedHistory | null;
   link?: string;
   openedBy?: OpenedBy;
+  unlisted?: boolean;
 }
 
 export interface SavedGroups {
@@ -72,6 +73,7 @@ export interface SavedWindow extends SavedGroups {
   seededSpaces?: string[];
   splits?: SavedSplit[];
   webAppId?: string;
+  main?: true;
 }
 
 export interface SavedSession {
@@ -93,6 +95,7 @@ export function pinnedOnly(window: SavedWindow): SavedWindow {
     ...(window.spaceGroups && { spaceGroups: window.spaceGroups }),
     ...(window.seededSpaces && { seededSpaces: window.seededSpaces }),
     ...(window.webAppId && { webAppId: window.webAppId }),
+    ...(window.main && { main: window.main }),
   };
 }
 

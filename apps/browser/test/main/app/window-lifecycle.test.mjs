@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import lifecycleModule from '../../../dist/main/app/window-lifecycle.js';
 import registryModule from '../../../dist/main/app/window-registry.js';
+import mainWindowModule from '../../../dist/main/window/main-window.js';
 
 function setup() {
   const calls = [];
@@ -11,6 +12,7 @@ function setup() {
       void calls.push(args.length > 0 && typeof args[0] !== 'object' ? [name, args[0]] : name);
   const registry = registryModule.createWindowRegistry();
   const quit = { isQuitting: false, lastWindowClosing: note('last window') };
+  const main = new mainWindowModule.MainWindow(() => null);
   const lifecycle = lifecycleModule.createWindowLifecycle({
     registry,
     sharedTabs: { changed: note('share'), activityOf: () => null },
@@ -24,6 +26,8 @@ function setup() {
       closeAllConnections() {},
     },
     openWindow: (options) => calls.push(['open', options.isPrivate ? 'private' : 'other']),
+    mainWindow: main,
+    savedWindow: (window) => ({ activeTabId: null, tabs: [{ id: window.profile }] }),
     sessionSnapshot: () => ({ version: 2, windows: [] }),
     forgetPrivateData: note('forget private'),
     onSaved: note('sync'),
@@ -35,8 +39,20 @@ function setup() {
     registry.add(window);
     return window;
   };
-  return { calls, lifecycle, open, quit, registry };
+  return { calls, lifecycle, main, open, quit, registry };
 }
+
+test('the main window waits with its tabs when it closes before the others', () => {
+  const { lifecycle, main, open } = setup();
+  const first = open();
+  const second = open();
+  main.opened(first);
+  lifecycle.onWindowClosing(second);
+  assert.equal(main.waiting(), null);
+  open();
+  lifecycle.onWindowClosing(first);
+  assert.deepEqual(main.waiting(), { activeTabId: null, tabs: [{ id: 'daily' }], main: true });
+});
 
 test('private data goes with the last private tab, not before', () => {
   const { calls, lifecycle, open } = setup();

@@ -3,8 +3,9 @@ import { t } from '../../shared/i18n.js';
 import type { ConfirmRequest } from '../../shared/types.js';
 import { clearLocalPages } from '../pages/local-page-gate.js';
 import type { StorageOrigins } from '../privacy/site-storage.js';
-import { pinnedOnly, type SavedSession, type SessionStore } from '../tabs/persistence.js';
+import { pinnedOnly, type SavedSession, type SavedWindow, type SessionStore } from '../tabs/persistence.js';
 import type { ConfirmDialog } from '../window/confirm-dialog.js';
+import type { MainWindow } from '../window/main-window.js';
 import type { YalqenWindow } from '../window/window.js';
 import { QuitController } from './quit.js';
 import type { SettingsStore } from './settings.js';
@@ -12,6 +13,7 @@ import type { WindowRegistry } from './window-registry.js';
 
 interface QuitSetupOptions {
   registry: Pick<WindowRegistry, 'windows' | 'current'>;
+  mainWindow: Pick<MainWindow<YalqenWindow>, 'is' | 'waiting'>;
   settings: Pick<SettingsStore, 'get'>;
   store: Pick<SessionStore, 'saveNow'>;
   storageOrigins: Pick<StorageOrigins, 'clear'>;
@@ -31,6 +33,7 @@ function bringToFront(window: YalqenWindow): void {
 // The questions asked before Yalqen quits, and the session saved when it does.
 export function createQuit({
   registry: { windows, current },
+  mainWindow,
   settings,
   store,
   storageOrigins,
@@ -40,10 +43,17 @@ export function createQuit({
   regularSessions,
   updateSettings,
 }: QuitSetupOptions) {
-  const windowsToSave = () =>
-    windows
-      .filter((window) => !window.isPrivate)
-      .map((window) => ({ ...window.tabs.toSavedWindow(), ...(window.webApp && { webAppId: window.webApp.id }) }));
+  const savedWindow = (window: YalqenWindow): SavedWindow => ({
+    ...window.tabs.toSavedWindow(),
+    ...(window.webApp && { webAppId: window.webApp.id }),
+    ...(mainWindow.is(window) && { main: true }),
+  });
+  const windowsToSave = () => {
+    const closedMain = mainWindow.waiting();
+    // A window that closes because its last tab did has nothing to come back to.
+    const kept = windows.filter((window) => !window.isPrivate && window.tabs.activeTabId !== null);
+    return [...kept.map(savedWindow), ...(closedMain ? [closedMain] : [])];
+  };
   const sessionSnapshot = (): SavedSession => {
     const saved = windowsToSave();
     return {
@@ -126,7 +136,7 @@ export function createQuit({
       store.saveNow(resume ? { version: 2, windows: windowsToSave(), resume: true } : sessionSnapshot()),
     quit: () => app.quit(),
   });
-  return { quit, sessionSnapshot };
+  return { quit, savedWindow, sessionSnapshot };
 }
 
 // Asks what to do with a window whose interface stopped answering; true means restart Yalqen.

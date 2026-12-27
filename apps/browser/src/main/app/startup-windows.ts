@@ -9,6 +9,7 @@ import type { WebAppStore } from '../library/web-apps.js';
 import type { takeDamagedFiles } from '../storage/json-file.js';
 import { createPageView } from '../tabs/page-view.js';
 import { pinnedOnly, type SavedSession } from '../tabs/persistence.js';
+import { mainWindowLast } from '../window/main-window.js';
 import { openMiniWindow } from '../window/mini-window.js';
 import { createOverlayView } from '../window/overlay-view.js';
 import type { AppContext, YalqenWindow } from '../window/window.js';
@@ -38,7 +39,9 @@ export function openStartupWindows(
 ): void {
   const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
   const savedWindows = saved?.windows ?? [];
-  const restored = (restoring ? savedWindows : savedWindows.map(pinnedOnly)).filter((window) => window.tabs.length > 0);
+  const restored = mainWindowLast(
+    (restoring ? savedWindows : savedWindows.map(pinnedOnly)).filter((window) => window.tabs.length > 0),
+  );
   const openMini = (url: string) =>
     openMiniWindow(url, {
       page: rendererPath('peek.html'),

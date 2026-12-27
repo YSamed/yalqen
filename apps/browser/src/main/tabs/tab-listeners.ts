@@ -394,6 +394,7 @@ function listenForLoads(
   });
   const updateUrl = (newVisit: boolean) => {
     tab.url = contents.getURL();
+    if (tab.url !== NEW_TAB_URL) tab.unlisted = false;
     tab.failed = false;
     tab.upgrade = null;
     const title = contents.getTitle();
@@ -468,6 +469,7 @@ function listenForLoads(
       );
     }
     tab.url = url;
+    if (url !== NEW_TAB_URL) tab.unlisted = false;
     tab.failed = true;
     tab.visitId = null;
     c.changed(true);

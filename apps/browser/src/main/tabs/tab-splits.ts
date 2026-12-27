@@ -80,7 +80,11 @@ export class TabSplits {
   split(ids: readonly TabId[], keepOrder = false): void {
     const members = new Set(ids.filter((id) => this.host.find(id)));
     if (members.size < 2 || members.size > MAX_SPLIT_PANES) return;
-    for (const id of members) this.leaveSplit(id);
+    for (const id of members) {
+      this.leaveSplit(id);
+      const tab = this.host.find(id);
+      if (tab) tab.unlisted = false;
+    }
     const ordered = keepOrder
       ? [...members]
       : this.host

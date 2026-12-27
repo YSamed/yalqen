@@ -16,6 +16,7 @@ interface PinHost {
   dropForeignView(tab: Tab): void;
   destroyView(tab: Tab): void;
   showVisible(): void;
+  leaveEmpty(): void;
   changed(persist: PersistChange): void;
 }
 
@@ -105,7 +106,7 @@ export class TabPins {
       return;
     }
     if (neighbor) this.manager.activate(neighbor);
-    else this.manager.open();
+    else this.host.leaveEmpty();
   }
 
   openOrActivate(url: string): void {

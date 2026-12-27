@@ -61,6 +61,8 @@ export interface Tab {
   unread: number | null;
   // The page fills the screen; it stays that way while another tab is shown.
   fullScreen: boolean;
+  // The search page of a window with no tab open. It gets a row, like any other tab, once it shows another page.
+  unlisted: boolean;
 }
 
 function restoredInactiveSince(saved: unknown): number {
@@ -116,6 +118,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     devToolsShown: false,
     unread: null,
     fullScreen: false,
+    unlisted: saved.unlisted === true,
   };
 }
 
@@ -131,6 +134,7 @@ export function savedTab(tab: Tab): SavedTab {
     ...(tab.group && { group: tab.group }),
     ...(tab.space !== DEFAULT_SPACE_ID && { space: tab.space }),
     ...(tab.openedBy && { openedBy: tab.openedBy }),
+    ...(tab.unlisted && { unlisted: true }),
     history,
   };
 }

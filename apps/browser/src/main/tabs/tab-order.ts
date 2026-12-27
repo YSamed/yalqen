@@ -31,7 +31,8 @@ export class TabOrder {
   }
 
   listOrder(): Tab[] {
-    return tabListOrder(this.host.here(), this.host.openedPinned, this.host.groupParents());
+    const listed = this.host.here().filter((tab) => !tab.unlisted);
+    return tabListOrder(listed, this.host.openedPinned, this.host.groupParents());
   }
 
   selectionOrder(): Tab[] {

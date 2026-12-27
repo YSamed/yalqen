@@ -34,6 +34,11 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
     newTabMarkColor: (space) => owner.accent(space),
     closed: app.closedTabs,
     onClosedChanged: () => app.onClosedTabsChange(),
+    closeWhenEmpty: () => {
+      if (app.mainWindow.is(owner)) return false;
+      owner.close();
+      return true;
+    },
     openSettings: (pane) => app.openSettings(pane),
     privateWindow: owner.isPrivate,
     webAppScope: owner.webApp?.scope,
