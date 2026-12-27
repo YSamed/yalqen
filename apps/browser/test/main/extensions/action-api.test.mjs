@@ -46,6 +46,14 @@ test('setIcon picks a 16px icon from a path or a size dictionary', () => {
   assert.equal(iconSource({}), null);
 });
 
+test('a page action is off until the extension shows it on the tab', () => {
+  const { api, tab } = fakeApi({ manifest_version: 2, page_action: { default_popup: 'popup.html' } });
+  assert.equal(api.state(ID, tab).enabled, false);
+  api.call(ID, 'enable', [7]);
+  assert.equal(api.state(ID, tab).enabled, true);
+  assert.equal(api.state(ID, null).enabled, false);
+});
+
 test('a tab value overrides the global value until the tab closes', () => {
   const { api, tab } = fakeApi();
   api.call(ID, 'setBadgeText', [{ text: '3' }]);

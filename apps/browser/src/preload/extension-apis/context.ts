@@ -25,6 +25,7 @@ export interface Bridge {
   omnibox(method: string, args: unknown[]): Promise<unknown>;
   browserCall(namespace: string, method: string, args: unknown[]): Promise<unknown>;
   silentWebAuthFlow(details: unknown): Promise<string>;
+  webRequest(method: string, args: unknown[]): Promise<unknown>;
   shortcut(suggested: unknown): string;
   subscribe(event: ExtensionBridgeEvent, dispatch: Dispatch): void;
 }
@@ -35,6 +36,8 @@ type Runtime = Record<string, unknown> & {
   id: string;
   dynamicId?: string;
   getManifest(): {
+    manifest_version?: number;
+    page_action?: unknown;
     update_url?: string;
     permissions?: string[];
     optional_permissions?: string[];
@@ -108,11 +111,14 @@ export function createApiContext(api: Bridge) {
     const mirror = name ? browserApi[name] : null;
     return mirror && typeof mirror === 'object' && mirror !== target ? (mirror as Record<string, unknown>) : null;
   };
+  // What this page got beyond Chromium's own APIs, for the frames that no preload reaches.
+  const defined: [target: Record<string, unknown>, key: string, value: unknown][] = [];
   const define = (target: Record<string, unknown>, key: string, value: unknown) => {
+    defined.push([target, key, value]);
     for (const object of [target, counterpart(target)]) {
       if (object) Object.defineProperty(object, key, { value, configurable: true, enumerable: true, writable: true });
     }
   };
 
-  return { api, chromeApi, tabs, runtime, manifest, permissions, relay, emitter, event, define };
+  return { api, chromeApi, tabs, runtime, manifest, permissions, relay, emitter, event, define, defined };
 }

@@ -1,4 +1,4 @@
-import type { ApiContext } from './context.js';
+import type { ApiContext, Listener } from './context.js';
 import { objectOf } from '../../shared/untyped.js';
 
 export function installMenusAndNavigation({
@@ -15,22 +15,33 @@ export function installMenusAndNavigation({
     let nextId = Date.now();
     const call = (method: string) => relay((args) => api.contextMenus(method, args));
     const create = call('create');
-    const plain = (properties: unknown) => {
-      const { onclick: _onclick, ...rest } = objectOf(properties);
+    // Background pages may give an item its own click handler, which cannot cross the bridge.
+    const clicks = new Map<unknown, Listener>();
+    const plain = (id: unknown, properties: unknown) => {
+      const { onclick, ...rest } = objectOf(properties);
+      if (typeof onclick === 'function') clicks.set(id, onclick as Listener);
       return rest;
     };
+    const onClicked = event('contextMenus.onClicked');
+    onClicked.addListener((info, tab) => clicks.get(objectOf(info).menuItemId)?.(info, tab));
     define(chromeApi, 'contextMenus', {
       ACTION_MENU_TOP_LEVEL_LIMIT: 6,
       create: (properties: unknown, callback: unknown) => {
-        const options = plain(properties);
-        const id = options.id ?? ++nextId;
+        const id = objectOf(properties).id ?? ++nextId;
+        const options = plain(id, properties);
         void create({ ...options, id }, typeof callback === 'function' ? callback : () => {});
         return id;
       },
-      update: relay(([id, properties]) => api.contextMenus('update', [id, plain(properties)])),
-      remove: call('remove'),
-      removeAll: call('removeAll'),
-      onClicked: event('contextMenus.onClicked'),
+      update: relay(([id, properties]) => api.contextMenus('update', [id, plain(id, properties)])),
+      remove: relay(([id]) => {
+        clicks.delete(id);
+        return api.contextMenus('remove', [id]);
+      }),
+      removeAll: relay(() => {
+        clicks.clear();
+        return api.contextMenus('removeAll', []);
+      }),
+      onClicked,
     });
   }
 

@@ -40,11 +40,16 @@ const bridge: Bridge = {
   nativeMessaging: (method, args) =>
     ipcRenderer.invoke(ExtensionBridgeChannel.nativeMessaging, method, args).catch(rethrowPlain),
   silentWebAuthFlow: (details) => ipcRenderer.invoke(ExtensionBridgeChannel.webAuthFlow, details).catch(rethrowPlain),
+  webRequest: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.webRequest, method, args).catch(rethrowPlain),
   shortcut: (suggested) => suggestedShortcut(suggested, globalThis.process?.platform ?? ''),
   subscribe: (event, dispatch) => {
     dispatchers.set(event, dispatch);
   },
 };
 
-contextBridge.executeInMainWorld({ func: installExtensionApis, args: [bridge] });
+// Electron runs the background page of a Manifest V2 extension without context isolation, so there the preload already
+// shares the page's world and contextBridge refuses to work.
+if (typeof process !== 'undefined' && process.type === 'renderer' && !process.contextIsolated)
+  installExtensionApis(bridge);
+else contextBridge.executeInMainWorld({ func: installExtensionApis, args: [bridge] });
 ipcRenderer.send(ExtensionBridgeChannel.subscribe);

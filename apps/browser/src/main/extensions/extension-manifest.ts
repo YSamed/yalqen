@@ -56,6 +56,13 @@ export function sanitizeSavedExtensions(raw: unknown): SavedExtension[] {
   });
 }
 
+// Electron starts a Manifest V2 event page too late for the event that wakes it, so it runs as a persistent page.
+export function withPersistentBackground(manifest: Manifest): Manifest {
+  const background = record(manifest.background);
+  if (manifest.manifest_version !== 2 || background?.persistent !== false) return manifest;
+  return { ...manifest, background: { ...background, persistent: true } };
+}
+
 function action(manifest: Manifest): Record<string, unknown> | null {
   return record(manifest.action) ?? record(manifest.browser_action) ?? record(manifest.page_action);
 }

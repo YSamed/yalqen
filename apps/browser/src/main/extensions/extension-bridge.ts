@@ -4,6 +4,7 @@ import {
   type ContextMenuParams,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
+  type OnBeforeRequestListenerDetails,
   type ServiceWorkerMain,
   type Session,
   type WebContents,
@@ -46,9 +47,10 @@ import { ExtensionTabs } from './extension-tabs.js';
 import { ExtensionTabsApi } from './extension-tabs-api.js';
 import { ExtensionWindowsApi } from './extension-windows-api.js';
 import type { NativePortOwner } from './native-messaging.js';
-import { NET_REQUEST_PERMISSIONS, type NetRequestRules } from './net-request.js';
+import { NET_REQUEST_PERMISSIONS, type NetRequestRules, type NetRequestVerdict } from './net-request.js';
 import { SidePanelApi } from './side-panel-api.js';
 import { UserScriptApi } from './user-script-api.js';
+import { ExtensionWebRequests } from './web-request.js';
 
 interface Caller extends ExtensionCaller {
   nativeOwner(): NativePortOwner;
@@ -91,6 +93,8 @@ export class ExtensionBridge {
     },
     [ExtensionBridgeChannel.browserCall]: (id, { contents }, namespace, method, args) =>
       this.browserCall(id, namespace, method, args, contents),
+    [ExtensionBridgeChannel.webRequest]: (id, { contents }, method, args) =>
+      this.webRequests.call(id, contents, method, listOf(args)),
   };
   private readonly handled = new WeakSet<ServiceWorkerMain>();
   private readonly grants = new ExtensionGrants();
@@ -115,6 +119,7 @@ export class ExtensionBridge {
   private readonly silentAuth: SilentAuthFlows;
   private readonly debuggerApi: DebuggerApi;
   private readonly scripts: UserScriptApi;
+  private readonly webRequests: ExtensionWebRequests;
   private netRequest: NetRequestRules | null = null;
   private browserApis: ExtensionBrowserApis | null = null;
 
@@ -155,6 +160,10 @@ export class ExtensionBridge {
     this.sidePanels = new SidePanelApi(session, host, deliver, tabContents);
     this.actions = new ActionApi(session, host, tabContents);
     this.silentAuth = new SilentAuthFlows(session);
+    this.webRequests = new ExtensionWebRequests(session, grants, {
+      tabId: (contents) => (host.isTab(contents) || host.viewType(contents) === 'TAB' ? contents.id : -1),
+      windowId: (contents) => host.windowId(contents),
+    });
     this.tabEvents = new ExtensionTabEvents({
       host,
       tabs,
@@ -224,6 +233,7 @@ export class ExtensionBridge {
       this.debuggerApi.forget(id);
       this.speech.forget(id);
       this.captures.forget(id);
+      this.webRequests.forget(id);
     });
   }
 
@@ -341,6 +351,13 @@ export class ExtensionBridge {
 
   attachNetRequest(rules: NetRequestRules): void {
     this.netRequest = rules;
+  }
+
+  decideRequest(
+    session: Session,
+    details: OnBeforeRequestListenerDetails,
+  ): NetRequestVerdict | null | Promise<NetRequestVerdict | null> {
+    return this.netRequest?.decide(session, details) ?? this.webRequests.decide(session, details);
   }
 
   attachBrowserApis(host: BrowserApiHost): void {

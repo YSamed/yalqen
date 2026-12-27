@@ -22,6 +22,7 @@ import {
   readManifest,
   resolveInside,
   withManifestKey,
+  withPersistentBackground,
   sanitizeSavedExtensions,
   type Manifest,
   type Messages,
@@ -349,11 +350,12 @@ export class ExtensionManager {
       reserved = identity.id;
       this.loadingIds.add(reserved);
       const access = this.accessFor(directory);
+      const runnable = withPersistentBackground(manifest);
       const source =
-        access.mode === 'all'
+        access.mode === 'all' && runnable === manifest
           ? directory
           : prepareRestrictedExtension(this.runtimeRoot, directory, {
-              ...restrictedManifest(manifest, access, [...(this.sessionSites.get(directory) ?? [])]),
+              ...restrictedManifest(runnable, access, [...(this.sessionSites.get(directory) ?? [])]),
               key: identity.key,
             });
       const extension = await this.browsing.extensions.loadExtension(source);

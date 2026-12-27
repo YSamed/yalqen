@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.manifestV2Title': 'More extensions work',
+  'whatsNew.manifestV2Body': 'Yalqen now runs Manifest V2 extensions, the older kind that Chrome no longer loads.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',

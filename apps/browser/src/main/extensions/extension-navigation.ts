@@ -3,7 +3,7 @@ import { fragmentOnly, type ExtensionBridgeEvent } from '../../shared/extension-
 
 // Chrome numbers the main frame 0 and other frames by frame tree node id, like scripting.executeScript does.
 const frameIdOf = (frame: WebFrameMain | null | undefined) => (frame?.parent ? frame.frameTreeNodeId : 0);
-const framePosition = (frame: WebFrameMain) => ({
+export const framePosition = (frame: WebFrameMain) => ({
   frameId: frameIdOf(frame),
   parentFrameId: frame.parent ? frameIdOf(frame.parent) : -1,
 });

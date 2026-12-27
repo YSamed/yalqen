@@ -1,7 +1,7 @@
 import type { Session } from 'electron';
 import { getDomain } from 'tldts';
 import { withColorSchemeHint } from './color-scheme-hint.js';
-import { HEADER_STAGE, setReceiveStage, setSendStage } from './header-stages.js';
+import { HEADER_STAGE, setEndStage, setReceiveStage, setSendStage } from './header-stages.js';
 
 export function siteOf(url: string, domains?: Map<string, string>): string | null {
   try {
@@ -29,13 +29,11 @@ export function setThirdPartyCookieBlocking(
   darkColors: () => boolean = () => false,
 ): void {
   if (blocking.has(session) === enabled) return;
-  const { webRequest } = session;
   if (!enabled) {
     blocking.delete(session);
     setSendStage(session, HEADER_STAGE.cookies, null);
     setReceiveStage(session, HEADER_STAGE.cookies, null);
-    webRequest.onCompleted(null);
-    webRequest.onErrorOccurred(null);
+    setEndStage(session, HEADER_STAGE.cookies, null);
     return;
   }
   blocking.add(session);
@@ -81,6 +79,5 @@ export function setThirdPartyCookieBlocking(
     for (const key of setCookies) delete responseHeaders[key];
     return { responseHeaders };
   });
-  webRequest.onCompleted((details) => thirdParty.delete(details.id));
-  webRequest.onErrorOccurred((details) => thirdParty.delete(details.id));
+  setEndStage(session, HEADER_STAGE.cookies, (_event, { id }) => void thirdParty.delete(id));
 }

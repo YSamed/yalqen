@@ -320,6 +320,21 @@ test('zip files cannot write outside the destination', () => {
   }
 });
 
+test('only a manifest v2 event page is turned into a persistent page', () => {
+  const eventPage = { manifest_version: 2, background: { scripts: ['a.js'], persistent: false } };
+  assert.deepEqual(manifests.withPersistentBackground(eventPage), {
+    manifest_version: 2,
+    background: { scripts: ['a.js'], persistent: true },
+  });
+  assert.equal(eventPage.background.persistent, false);
+  for (const manifest of [
+    { manifest_version: 2, background: { scripts: ['a.js'] } },
+    { manifest_version: 2 },
+    { manifest_version: 3, background: { service_worker: 'a.js' } },
+  ])
+    assert.equal(manifests.withPersistentBackground(manifest), manifest);
+});
+
 test('store manifests must be valid json and at least manifest v3', () => {
   assert.equal(parseManifest('not json'), null);
   assert.equal(parseManifest('[]'), null);

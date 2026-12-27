@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import stagesModule from '../../../dist/main/privacy/header-stages.js';
 
-const { HEADER_STAGE, setReceiveStage, setSendStage } = stagesModule;
+const { CANCEL_REQUEST, HEADER_STAGE, setEndStage, setReceiveStage, setSendStage } = stagesModule;
 
 function fakeSession() {
   const listeners = { send: undefined, receive: undefined };
@@ -11,6 +11,8 @@ function fakeSession() {
     webRequest: {
       onBeforeSendHeaders: (listener) => (listeners.send = listener),
       onHeadersReceived: (listener) => (listeners.receive = listener),
+      onCompleted: (listener) => (listeners.completed = listener),
+      onErrorOccurred: (listener) => (listeners.failed = listener),
     },
   };
 }
@@ -49,6 +51,37 @@ test('later stages see the headers earlier stages changed', async () => {
       { A: ['1'], B: ['2'] },
     ],
   ]);
+});
+
+test('request stages answer at once unless one of them is a promise, and can cancel', async () => {
+  const session = fakeSession();
+  const send = (callback) => session.listeners.send({ id: 1, requestHeaders: { A: '1' } }, callback);
+  setSendStage(session, HEADER_STAGE.cookies, (_details, headers) => ({ ...headers, B: '2' }));
+  let answer;
+  send((response) => (answer = response));
+  assert.deepEqual(answer, { requestHeaders: { A: '1', B: '2' } });
+  setSendStage(session, HEADER_STAGE.webRequest, async (_details, headers) => ({ ...headers, C: '3' }));
+  setSendStage(session, HEADER_STAGE.drm, () => null);
+  assert.deepEqual(await new Promise(send), { requestHeaders: { A: '1', B: '2', C: '3' } });
+  setSendStage(session, HEADER_STAGE.webRequest, async () => CANCEL_REQUEST);
+  assert.deepEqual(await new Promise(send), { cancel: true });
+});
+
+test('every end stage hears about completed and failed requests', () => {
+  const session = fakeSession();
+  const heard = [];
+  setEndStage(session, HEADER_STAGE.cookies, (event, { id }) => heard.push(['cookies', event, id]));
+  setEndStage(session, HEADER_STAGE.webRequest, (event, { id }) => heard.push(['extensions', event, id]));
+  session.listeners.completed({ id: 1 });
+  setEndStage(session, HEADER_STAGE.webRequest, null);
+  session.listeners.failed({ id: 2 });
+  assert.deepEqual(heard, [
+    ['cookies', 'onCompleted', 1],
+    ['extensions', 'onCompleted', 1],
+    ['cookies', 'onErrorOccurred', 2],
+  ]);
+  setEndStage(session, HEADER_STAGE.cookies, null);
+  assert.equal(session.listeners.completed, null);
 });
 
 test('promised stages are awaited, a cancel ends the run and a failing stage lets the response through', async () => {

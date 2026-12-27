@@ -38,7 +38,7 @@ export class AdBlocker {
     private readonly extensionRules: (
       session: Session,
       details: OnBeforeRequestListenerDetails,
-    ) => NetRequestVerdict | null = () => null,
+    ) => NetRequestVerdict | null | Promise<NetRequestVerdict | null> = () => null,
     private readonly localFile: (
       session: Session,
       details: OnBeforeRequestListenerDetails,
@@ -179,15 +179,22 @@ export class AdBlocker {
           callback(local);
           return;
         }
-        const verdict = this.blocked(details) ? { cancel: true } : this.extensionRules(session, details);
-        if (verdict) callback(verdict);
-        else if (this.wanted && this.blocker)
-          this.blocker.onBeforeRequest(details, (response) => {
-            // A redirect is a harmless stand-in that the blocker serves in place of an ad script.
-            if (response.cancel || response.redirectURL) this.blockedRequests.add(details);
-            callback(response);
-          });
-        else callback({});
+        const finish = (verdict: NetRequestVerdict | null) => {
+          if (verdict) callback(verdict);
+          else if (this.wanted && this.blocker)
+            this.blocker.onBeforeRequest(details, (response) => {
+              // A redirect is a harmless stand-in that the blocker serves in place of an ad script.
+              if (response.cancel || response.redirectURL) this.blockedRequests.add(details);
+              callback(response);
+            });
+          else callback({});
+        };
+        const verdict = this.blocked(details) ? { cancel: true as const } : this.extensionRules(session, details);
+        if (!(verdict instanceof Promise)) return finish(verdict);
+        verdict.then(finish, (error: unknown) => {
+          console.warn('[adblock] an extension could not decide on a request:', error);
+          finish(null);
+        });
       });
       // Ghostery registers its own onHeadersReceived for CSP; run it as one stage beside the others.
       const blocker = this.wanted ? this.blocker : null;

@@ -8,12 +8,15 @@ import type { ExtensionTabGroups } from './extension-tab-groups.js';
 import type { ExtensionTabs } from './extension-tabs.js';
 
 export class ExtensionTabsApi {
+  // The style sheets extensions added to the page a tab shows now, by extension, origin and text.
+  private readonly styles = new WeakMap<WebContents, Map<string, string>>();
+
   constructor(
     private readonly session: Session,
     private readonly host: ExtensionBridgeHost,
     private readonly tabs: ExtensionTabs,
     private readonly groups: Pick<ExtensionTabGroups, 'call'>,
-    private readonly captures: Pick<ExtensionCaptures, 'visibleTab'>,
+    private readonly captures: Pick<ExtensionCaptures, 'visibleTab' | 'mayChange'>,
   ) {}
 
   // Electron's own tabs.query also lists extension popups and side panels, so a popup asking for the active tab gets itself.
@@ -78,8 +81,36 @@ export class ExtensionTabsApi {
       case 'goBack':
       case 'goForward':
         return this.travel(contents, method);
+      case 'insertCSS':
+      case 'removeCSS':
+        return this.style(extensionId, contents, method, objectOf(args[1]));
     }
     throw new Error(`Unsupported tabs method: ${String(method)}`);
+  }
+
+  private async style(
+    extensionId: string,
+    contents: WebContents,
+    method: 'insertCSS' | 'removeCSS',
+    { code, cssOrigin: origin }: Record<string, unknown>,
+  ): Promise<void> {
+    if (!this.captures.mayChange(extensionId, contents)) throw new Error('Cannot access contents of the page.');
+    if (typeof code !== 'string') throw new Error('Missing the css code.');
+    const cssOrigin = origin === 'user' ? 'user' : 'author';
+    const name = `${extensionId} ${cssOrigin} ${code}`;
+    let styles = this.styles.get(contents);
+    if (method === 'removeCSS') {
+      const key = styles?.get(name);
+      styles?.delete(name);
+      if (key) await contents.removeInsertedCSS(key);
+      return;
+    }
+    if (!styles) {
+      styles = new Map();
+      this.styles.set(contents, styles);
+      contents.once('did-navigate', () => this.styles.delete(contents));
+    }
+    styles.set(name, await contents.insertCSS(code, { cssOrigin }));
   }
 
   private openOptionsPage(extensionId: string, { worker }: ExtensionCaller): undefined {
