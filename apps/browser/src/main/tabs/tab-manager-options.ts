@@ -27,6 +27,8 @@ export interface TabManagerOptions {
   closed: SavedTab[];
   onClosedChanged?: () => void;
   onCleaning?: (ids: TabId[]) => void;
+  /** The last open tab is gone. True means the window closes, so it needs no page to show instead. */
+  closeWhenEmpty?: () => boolean;
   openSettings: (pane?: string) => void;
   privateWindow: boolean;
   session: Session;

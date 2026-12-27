@@ -53,6 +53,7 @@ export interface SavedTab {
   history: SavedHistory | null;
   link?: string;
   openedBy?: OpenedBy;
+  unlisted?: boolean;
 }
 
 export interface SavedGroups {

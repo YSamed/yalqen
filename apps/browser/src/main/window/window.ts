@@ -591,7 +591,7 @@ export class YalqenWindow {
 
   closeActiveTab(): void {
     if (this.dismissPeek()) return;
-    if (this.tabs.count === 1) this.close();
+    if (this.tabs.showsSearchPage || (this.tabs.count === 1 && !this.app.mainWindow.is(this))) this.close();
     else if (this.tabs.selectedTabIds.length > 1) void this.tabs.closeSelected();
     else if (this.tabs.activeTabId) this.tabs.close(this.tabs.activeTabId);
   }
@@ -880,18 +880,23 @@ export class YalqenWindow {
     if (id) this.moveTabToNewWindow(id);
   }
 
+  // The only open tab of a window would leave it just to open the same window again; the main one stays without tabs.
+  canTearOff(id: TabId): boolean {
+    return this.tabs.opensMoreThan(id) || (this.app.mainWindow.is(this) && !this.tabs.showsSearchPage);
+  }
+
   // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
   moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
     // Dropped while the tab's picture follows the cursor, the window opens right where the picture is.
     at = (at && this.tearGhost.origin()) ?? at;
-    const tab = this.tabs.detach(id);
+    const tab = this.canTearOff(id) ? this.tabs.detach(id) : null;
     if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
     this.tearGhost.hide();
   }
 
   previewTearOff(id: TabId | null): void {
     const picture =
-      id && canFollowCursor() && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
+      id && canFollowCursor() && this.tabs.tabIds.has(id) && this.canTearOff(id) ? this.tabs.pictureOf(id) : null;
     if (!picture) {
       this.tearGhost.hide();
       return;

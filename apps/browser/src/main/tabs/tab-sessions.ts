@@ -31,7 +31,7 @@ export class TabSessions {
   private readonly spaceActive = new Map<string, TabId>();
 
   constructor(
-    private readonly manager: Pick<TabManager, 'activeTabId' | 'activate' | 'open'>,
+    private readonly manager: Pick<TabManager, 'activeTabId' | 'activate' | 'open' | 'openSearchPage'>,
     private readonly options: Pick<
       TabManagerOptions,
       | 'spaceIds'
@@ -72,7 +72,7 @@ export class TabSessions {
       this.manager.activate(target.id);
     } else {
       this.host.clearActive();
-      this.manager.open();
+      this.manager.openSearchPage();
     }
   }
 
@@ -100,7 +100,7 @@ export class TabSessions {
     this.host.clearActive();
     const target = this.host.listOrder()[0];
     if (target) this.manager.activate(target.id);
-    else this.manager.open();
+    else this.manager.openSearchPage();
   }
 
   // A restored tab whose space is missing may only mean the spaces did not load, so it is kept, but its pin

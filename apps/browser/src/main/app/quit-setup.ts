@@ -50,7 +50,9 @@ export function createQuit({
   });
   const windowsToSave = () => {
     const closedMain = mainWindow.waiting();
-    return [...windows.filter((window) => !window.isPrivate).map(savedWindow), ...(closedMain ? [closedMain] : [])];
+    // A window that closes because its last tab did has nothing to come back to.
+    const kept = windows.filter((window) => !window.isPrivate && window.tabs.activeTabId !== null);
+    return [...kept.map(savedWindow), ...(closedMain ? [closedMain] : [])];
   };
   const sessionSnapshot = (): SavedSession => {
     const saved = windowsToSave();

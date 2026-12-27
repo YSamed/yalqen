@@ -267,6 +267,7 @@ export class TabManager {
       dropForeignView: (tab) => this.sessions.dropForeignView(tab),
       destroyView: lifecycle.destroyView,
       showVisible: views.showVisible,
+      leaveEmpty: () => this.tabClosing.leaveEmpty(),
     });
     this.modes = new TabModes(this, options, {
       ...pages,
@@ -286,7 +287,7 @@ export class TabManager {
       createRecord: lifecycle.createRecord,
       leaveSplit: (id) => this.panes.leaveSplit(id),
       listNeighbor: (id) => this.tabClosing.listNeighbor(id),
-      dropMirrored: (tab) => this.dropMirrored(tab),
+      dropMirrored: (tab) => this.drop(tab),
     });
     this.extensions = new TabExtensionControl(this, { ...pages, here: () => this.here, folders: this.folders });
   }
@@ -490,6 +491,19 @@ export class TabManager {
     return tab.id;
   }
 
+  // What a window shows while no tab is open. The next page it goes to, or the next tab, takes its place.
+  openSearchPage(): void {
+    const { privateWindow, developerWindow } = this.options;
+    const page = this.createRecord({ url: NEW_TAB_URL, space: this.space }, privateWindow, developerWindow);
+    page.unlisted = true;
+    this.tabs.push(page);
+    this.activate(page.id);
+  }
+
+  get showsSearchPage(): boolean {
+    return this.active()?.unlisted ?? false;
+  }
+
   activate(id: TabId, animate = false): void {
     const next = this.find(id);
     if (!next) return;
@@ -529,6 +543,7 @@ export class TabManager {
     const view = next.view!;
     if (next.url !== 'about:blank') view.webContents.focus();
     if (wasLive) view.webContents.send(PageChannel.tabTransition, animate ? Date.now() : null);
+    for (const tab of this.tabs.filter((item) => item.unlisted && item !== next)) this.drop(tab);
     this.changed(true);
   }
 
@@ -1235,7 +1250,7 @@ export class TabManager {
     this.changed(true);
   }
 
-  private dropMirrored(tab: Tab): void {
+  private drop(tab: Tab): void {
     this.panes.leaveSplit(tab.id);
     this.pins.reanchorOpenedPinned(tab.id);
     this.openedPinned.delete(tab.id);
@@ -1334,11 +1349,17 @@ export class TabManager {
     return tab ? { title: tab.title, contents: liveContents(tab) } : null;
   }
 
+  // Whether other tabs stay open in this window once this one leaves it.
+  opensMoreThan(id: TabId): boolean {
+    return this.tabs.some((tab) => tab.id !== id && this.tabClosing.isOpen(tab));
+  }
+
   detach(id: TabId): DetachedTab | null {
     const index = this.indexOf(id);
     const tab = this.tabs[index];
-    if (!tab || this.tabs.length < 2) return null;
-    const position = this.here.indexOf(tab);
+    if (!tab || tab.unlisted) return null;
+    const openHere = () => this.here.filter((item) => item === tab || this.tabClosing.isOpen(item));
+    const position = openHere().indexOf(tab);
     const partner = this.panes.leaveSplit(id);
     this.shown = this.shown.filter((item) => item !== tab);
     tab.fullScreen = false;
@@ -1356,10 +1377,10 @@ export class TabManager {
     this.autoReloader.sync();
     if (this.activeId === id) {
       this.activeId = null;
-      const mates = this.here;
+      const mates = openHere();
       const next = partner ?? mates[Math.min(position, mates.length - 1)]?.id;
       if (next) this.activate(next);
-      else this.open();
+      else this.tabClosing.leaveEmpty();
     } else {
       if (partner) this.showVisible();
       this.changed(true);
