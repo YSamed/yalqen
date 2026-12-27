@@ -1002,6 +1002,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.compactTitle': 'Barra lateral só com ícones',
+  'whatsNew.compactBody': 'Ative o Modo compacto em Configurações › Abas. Oculte a barra e só a página fica na tela.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',
@@ -1148,6 +1150,17 @@ export const pt: Record<MessageKey, string> = {
   'settings.sidebarHoverOpen': 'Abrir a barra lateral oculta ao passar o mouse',
   'settings.sidebarHoverOpenHint':
     'Deixe o ponteiro na borda esquerda da janela para a barra lateral oculta deslizar para fora. Ela volta quando o ponteiro sai dela. Se você a ocultar pelo botão, ela fica oculta; clique duas vezes no espaço vazio dela para usar o ponteiro.',
+  'settings.compactIconSize': 'Tamanho dos ícones no modo compacto',
+  'settings.compactIconSmall': 'Pequeno',
+  'settings.compactIconMedium': 'Médio',
+  'settings.compactIconLarge': 'Grande',
+  'settings.compactIconXlarge': 'Muito grande',
+  'settings.compactKeepToolbar': 'Manter a barra de ferramentas no modo compacto',
+  'settings.compactKeepToolbarHint':
+    'A barra de endereço e os botões ficam visíveis quando a barra lateral está oculta.',
+  'settings.compactMode': 'Modo compacto',
+  'settings.compactModeHint':
+    'A barra lateral vira uma única coluna de ícones. Oculte-a com o botão da barra lateral e só a página fica: a coluna aparece na borda esquerda e a barra de ferramentas na borda de cima. No Windows e no Linux, a barra de ferramentas some nas janelas abertas depois da mudança.',
   'settings.sameTabsEveryWindow': 'As mesmas abas em todas as janelas',
   'settings.sameTabsEveryWindowHint':
     'Abrir, fechar, mover e fixar abas em um espaço aparece em todas as janelas comuns. Uma página já aberta em outra janela fica onde está, e uma nova cópia carrega quando você clica nela. Janelas privadas e de desenvolvedor mantêm as próprias abas.',

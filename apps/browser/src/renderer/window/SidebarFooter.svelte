@@ -15,6 +15,7 @@
     activeTabId,
     downloads,
     cleanableTabs,
+    compact = false,
   }: {
     profile: ProfileKind;
     spaces: SpaceView[];
@@ -23,6 +24,7 @@
     activeTabId: TabId | null;
     downloads: DownloadsSummary;
     cleanableTabs: number;
+    compact?: boolean;
   } = $props();
 
   const send = window.yalqen.send;
@@ -113,7 +115,7 @@
 
 <svelte:window ondragovercapture={trackDrag} ondropcapture={trackDrag} ondragleavecapture={leaveWindow} />
 
-<div class="spaces">
+<div class="spaces" class:compact>
   {#if profile === 'developer'}
     <button type="button" class="footer-button chats-button" onclick={() => openSidebarMenu('chats')}>
       <Icon name="chats" size={16} />
@@ -140,7 +142,7 @@
           title={button.label}
           aria-haspopup={button.popup ? 'dialog' : undefined}
           disabled={item === 'screenshot' && !activeTabId}
-          draggable="true"
+          draggable={!compact}
           ondragstart={(e) => {
             dragged = item;
             dropSlot = index;
@@ -263,5 +265,19 @@
     flex: none;
     align-items: center;
     padding-top: 8px;
+  }
+
+  .compact,
+  .compact .footer-tools {
+    flex-direction: column;
+  }
+  .compact .footer-tools {
+    flex: none;
+  }
+  .compact .chats-button {
+    flex: none;
+  }
+  .compact .footer-label {
+    display: none;
   }
 </style>

@@ -81,6 +81,9 @@ export interface BrowserState {
   panelCollapsed: boolean;
   addressInSidebar?: boolean;
   sidebarHoverOpen?: boolean;
+  compactMode?: boolean;
+  compactIconSize?: import('./compact-size').CompactIconSize;
+  compactKeepToolbar?: boolean;
   drawnCaption?: boolean;
   tabModes?: boolean;
   bookmarksPanel?: import('./bookmarks-panel').BookmarksPanelView | null;

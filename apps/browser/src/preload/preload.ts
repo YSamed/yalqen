@@ -6,6 +6,7 @@ import { subscribe } from './subscribe.js';
 const api: YalqenApi = {
   getState: () => ipcRenderer.invoke(channel.getState),
   sidebarPeekHeld: () => ipcRenderer.invoke(channel.sidebarPeekHeld),
+  onCompactPointer: (listener) => subscribe(channel.compactPointer, listener),
   onState: (listener) => subscribe(channel.state, listener),
   setLayout: (layout) => ipcRenderer.send(channel.setLayout, layout),
   send: (action) => ipcRenderer.send(channel.action, action),
