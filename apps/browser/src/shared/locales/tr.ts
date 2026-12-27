@@ -991,6 +991,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.fadedTitle': 'Kapalı sekmeleri ayırt edin',
+  'whatsNew.fadedBody': 'Kapalı veya boşaltılmış sekmeler soluk görünebilir. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1136,6 +1138,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.sidebarHoverOpen': 'Gizli kenar çubuğunu fareyle aç',
   'settings.sidebarHoverOpenHint':
     'İşaretçiyi pencerenin sol kenarında tutunca gizli kenar çubuğu kayarak açılır. İşaretçi ayrılınca geri kapanır. Kenar çubuğu düğmesiyle gizlenen çubuk kapalı kalır; fareyle açılması için çubuğun boş alanına çift tıkla.',
+  'settings.dimUnloadedTabs': 'Kapalı sekmeleri soluklaştır',
+  'settings.dimUnloadedTabsHint':
+    'Kapattığınız sabitlenmiş sekmeler ve bellek için boşaltılan sekmeler yeniden açılana kadar soluk görünür.',
   'settings.sameTabsEveryWindow': 'Her pencerede aynı sekmeler',
   'settings.sameTabsEveryWindowHint':
     "Bir Space'te sekme açma, kapatma, taşıma ve sabitleme her normal pencerede görünür. Başka pencerede açık olan sayfa yerinde kalır, yeni gelen kopya tıklayınca yüklenir. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.",

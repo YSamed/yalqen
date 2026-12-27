@@ -288,6 +288,23 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'faded'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <rect class="ghost" x="12" y="34" width="108" height="22" rx="6" />
+        <path class="line soft" d="M38 45H92" />
+        <rect class="ghost" x="12" y="94" width="108" height="22" rx="6" />
+        <path class="line soft" d="M38 105H80" />
+      </g>
+      <g class="float">
+        {@render slab(130, 124, 116, 26, 7, 8)}
+        <g transform={plane(130, 124)}>
+          <rect class="glow" width="116" height="26" rx="7" />
+          <rect class="tint" x="7" y="6" width="14" height="14" rx="4" />
+          <path class="line hands" d="M30 13H90" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

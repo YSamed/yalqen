@@ -47,6 +47,7 @@
     organizableTabs = 0,
     groups,
     slide = 0,
+    dimUnloaded = false,
     topInset,
     navigation,
     fullWidth,
@@ -74,6 +75,7 @@
     organizableTabs?: number;
     groups: TabGroup[];
     slide?: number;
+    dimUnloaded?: boolean;
     topInset: number;
     navigation?: Snippet;
     fullWidth: number;
@@ -305,6 +307,7 @@
           class:private={tab.isPrivate}
           class:active={tab.id === activeTabId || !!merged?.some((member) => member.id === activeTabId)}
           class:split={!!merged}
+          class:unloaded={!tab.live}
           class:selected={selected.has(tab.id)}
           class:lifted={draggingListed && tab.id === drag.dragId}
           class:returning={tab.id === drag.returningId}
@@ -346,6 +349,7 @@
 
 <aside
   class="panel card"
+  class:dim-unloaded={dimUnloaded}
   class:dragging={drag.dragId !== null}
   aria-label={t('tabPanel.tabs')}
   onwheel={(event) => spaceSwipe.wheel(event, spaces, activeSpaceId)}
@@ -405,6 +409,7 @@
             <li
               class="favorite"
               class:active={tab.id === activeTabId}
+              class:unloaded={!tab.live}
               class:selected={selected.has(tab.id)}
               class:lifted={draggingPinned && tab.id === drag.dragId}
               class:returning={tab.id === drag.returningId}
@@ -951,5 +956,11 @@
 
   .spacer {
     flex: 1;
+  }
+
+  .dim-unloaded .favorite.unloaded:not(.active) :global(.tile),
+  .dim-unloaded .row.unloaded:not(.active) {
+    opacity: 0.5;
+    filter: grayscale(1);
   }
 </style>

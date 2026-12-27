@@ -23,6 +23,8 @@ export interface SettingsValues {
   panelOpensOnHover: boolean;
   addressInSidebar: boolean;
   sidebarHoverOpen: boolean;
+  /** Tabs whose page is not loaded look faded in the sidebar. */
+  dimUnloadedTabs: boolean;
   pinnedTabsStayHome: boolean;
   linkPeek: boolean;
   tabModes: boolean;

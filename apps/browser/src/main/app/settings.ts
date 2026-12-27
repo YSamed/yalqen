@@ -45,6 +45,7 @@ const DEFAULTS: Settings = {
   panelOpensOnHover: true,
   addressInSidebar: false,
   sidebarHoverOpen: true,
+  dimUnloadedTabs: false,
   pinnedTabsStayHome: true,
   linkPeek: true,
   tabModes: false,

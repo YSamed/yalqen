@@ -405,6 +405,7 @@
         pageRect={() => pageElement?.getBoundingClientRect()}
         onSplitDrop={(next) => (splitDrop = next)}
         groups={tabGroups}
+        dimUnloaded={fields.get('dimUnloadedTabs') ?? false}
         slide={shownWidth - PANEL_WIDTH}
         topInset={CHROME_HEIGHT}
         navigation={toolbarHidden ? sidebarNavigation : undefined}

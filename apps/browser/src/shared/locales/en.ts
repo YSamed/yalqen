@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.fadedTitle': 'Tell closed tabs apart',
+  'whatsNew.fadedBody': 'Tabs that are closed or emptied can look faded. Turn it on in Settings › Tabs.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
@@ -1133,6 +1135,9 @@ export const en = {
   'settings.sidebarHoverOpen': 'Open the hidden sidebar on hover',
   'settings.sidebarHoverOpenHint':
     'Rest the pointer on the left edge of the window to slide the hidden sidebar out. It slides back when the pointer leaves it. A sidebar hidden with the sidebar button stays hidden; double-click its empty space to use hover.',
+  'settings.dimUnloadedTabs': 'Fade closed tabs',
+  'settings.dimUnloadedTabsHint':
+    'Pinned tabs you closed and tabs emptied to save memory look faded until they open again.',
   'settings.sameTabsEveryWindow': 'Same tabs in every window',
   'settings.sameTabsEveryWindowHint':
     'Opening, closing, moving and pinning tabs in a Space shows in every regular window. A page already open in another window stays where it is, and a new copy loads when you click it. Private and developer windows keep their own tabs.',
