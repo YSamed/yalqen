@@ -1027,11 +1027,13 @@ export class YalqenWindow {
     return this.openPopups > 0 || this.commandBar.isOpenIn(this.window) || this.pointerOnCompactChrome();
   }
 
-  // Runs only while a focused compact window has its chrome hidden.
+  // Runs only while a focused window has its sidebar collapsed, in compact mode or on Windows.
   private watchCompactPointer(): void {
     if (this.window.isDestroyed()) return;
     const { compactMode, panelCollapsed } = this.app.settings.get();
-    const watch = compactMode && panelCollapsed && !this.webApp && this.window.isFocused();
+    // On Windows the page meets the window edge, so a collapsed sidebar is also found by the pointer outside compact mode.
+    const watch =
+      (compactMode || process.platform === 'win32') && panelCollapsed && !this.webApp && this.window.isFocused();
     if (watch === (this.compactTimer !== null)) return;
     if (watch) {
       this.compactTimer = setInterval(() => this.sendCompactPointer(this.readCompactPointer()), COMPACT_POLL_MS);

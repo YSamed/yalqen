@@ -169,7 +169,10 @@
   const windowMenu = $derived(fields.get('windowMenu') ?? false);
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
-  const edgeInset = $derived(!IS_MAC && windowMaximized ? (compact && collapsed ? COMPACT_EDGE : 0) : CARD_PAGE_INSET);
+  // On Windows the page always meets the window edge; compact mode finds the edges by polling the pointer instead.
+  const edgeInset = $derived(
+    IS_WINDOWS ? 0 : !IS_MAC && windowMaximized ? (compact && collapsed ? COMPACT_EDGE : 0) : CARD_PAGE_INSET,
+  );
   const sidebarPeek = new SidebarPeek(() => window.yalqen.sidebarPeekHeld());
   const canPeek = $derived(
     ((fields.get('sidebarHoverOpen') ?? true) || compact) &&
