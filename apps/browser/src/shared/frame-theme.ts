@@ -1,3 +1,4 @@
+import { ACCENT_COLORS } from './accent.js';
 import { objectOf, stringsOf } from './untyped.js';
 
 type Rgb = readonly [number, number, number];
@@ -32,7 +33,12 @@ export interface FrameTheme {
   intensity: number;
   texture: FrameTexture;
   textureStrength: number;
+  /** A profile's accent, one of the palette colors; without it the accent is the first frame color. */
+  accent?: string;
 }
+
+export const CHARCOAL = '#26272a';
+const ACCENT_HEXES = new Set<string>(ACCENT_COLORS.map(({ hex }) => hex));
 
 const MAX_FRAME_COLORS = 3;
 export const DEFAULT_FRAME_THEME: FrameTheme = {
@@ -64,7 +70,33 @@ export function sanitizeFrameTheme(value: unknown, base: FrameTheme = DEFAULT_FR
     texture:
       typeof input.texture === 'string' && TEXTURES.has(input.texture) ? (input.texture as FrameTexture) : base.texture,
     textureStrength: percent(input.textureStrength, base.textureStrength),
+    ...(typeof input.accent === 'string' && ACCENT_HEXES.has(input.accent) && { accent: input.accent }),
   };
+}
+
+export function frameAccent(theme: FrameTheme | undefined, fallback: string): string {
+  return theme?.accent ?? theme?.colors[0] ?? fallback;
+}
+
+// A window color that is just the accent follows it; anything else is the user's own color.
+export function followsAccent(theme: FrameTheme, accent: string): boolean {
+  return theme.colors.length === 1 && theme.colors[0] === accent;
+}
+
+// Changing the accent moves a following window color with it and keeps the user's own colors and texture.
+export function withAccent(theme: FrameTheme, previousAccent: string, accent: string): FrameTheme {
+  return followsAccent(theme, previousAccent) ? { ...theme, colors: [accent] } : theme;
+}
+
+// Leaving the accent for the user's own colors sets full strength, so charcoal stays charcoal instead of a mix
+// with the blue-grey base; later color changes keep the intensity the user set.
+export function withWindowColors(theme: FrameTheme, colors: string[], accent: string): FrameTheme {
+  const intensity = followsAccent(theme, accent) ? 100 : theme.intensity;
+  return sanitizeFrameTheme({ ...theme, colors, intensity }, theme);
+}
+
+export function followingAccent(theme: FrameTheme, accent: string): FrameTheme {
+  return { ...theme, colors: [accent], intensity: DEFAULT_FRAME_THEME.intensity, texture: 'none' };
 }
 
 const CARD_SIDEBAR_BASES: Record<Scheme, Rgb> = { light: [220, 220, 248], dark: [31, 34, 46] };

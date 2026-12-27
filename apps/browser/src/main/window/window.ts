@@ -61,6 +61,7 @@ import type { ResponsiveScanManager } from '../agent-bridge/responsive-scan.js';
 import { startupPages } from '../../shared/startup-pages.js';
 import type { WebAppInfo } from '../../shared/web-apps.js';
 import { accentHex, PRIVATE_ACCENT } from '../../shared/accent.js';
+import { frameAccent } from '../../shared/frame-theme.js';
 import { IS_MAC } from '../platform.js';
 import { FloatingChat } from '../agent-bridge/floating-chat.js';
 import { reportProblem } from '../app/problem-report.js';
@@ -997,7 +998,7 @@ export class YalqenWindow {
 
   accent(spaceId = this.tabs.activeSpaceId): string {
     const space = this.spaces().find(({ id }) => id === spaceId);
-    return space?.theme?.colors[0] ?? accentHex(this.app.settings.get().accentColor);
+    return frameAccent(space?.theme, accentHex(this.app.settings.get().accentColor));
   }
 
   spacesChanged(): void {

@@ -13,6 +13,7 @@ export type WhatsNewArt =
   | 'reading'
   | 'web-app'
   | 'report'
+  | 'palette'
   | 'update';
 
 interface WhatsNewItem {
@@ -32,6 +33,10 @@ export interface WhatsNewRelease {
  * see RELEASING.md. A release that lists features without a card fails whats-new.test.mjs.
  */
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
+  {
+    version: '0.5.35',
+    items: [{ art: 'palette', title: 'whatsNew.windowColorTitle', body: 'whatsNew.windowColorBody' }],
+  },
   {
     version: '0.5.34',
     items: [
