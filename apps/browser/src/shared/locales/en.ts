@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.compactTitle': 'A sidebar of icons only',
+  'whatsNew.compactBody': 'Turn on Compact mode in Settings › Tabs. Hide it and only the page stays on screen.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
@@ -1133,6 +1135,16 @@ export const en = {
   'settings.sidebarHoverOpen': 'Open the hidden sidebar on hover',
   'settings.sidebarHoverOpenHint':
     'Rest the pointer on the left edge of the window to slide the hidden sidebar out. It slides back when the pointer leaves it. A sidebar hidden with the sidebar button stays hidden; double-click its empty space to use hover.',
+  'settings.compactIconSize': 'Icon size in compact mode',
+  'settings.compactIconSmall': 'Small',
+  'settings.compactIconMedium': 'Medium',
+  'settings.compactIconLarge': 'Large',
+  'settings.compactIconXlarge': 'Extra large',
+  'settings.compactKeepToolbar': 'Keep the toolbar in compact mode',
+  'settings.compactKeepToolbarHint': 'The address bar and buttons stay on screen when the sidebar is hidden.',
+  'settings.compactMode': 'Compact mode',
+  'settings.compactModeHint':
+    'The sidebar becomes one column of icons. Hide it with the sidebar button and only the page stays: the column slides out at the left edge, the toolbar at the top edge. On Windows and Linux, windows opened after the change can hide the toolbar.',
   'settings.sameTabsEveryWindow': 'Same tabs in every window',
   'settings.sameTabsEveryWindowHint':
     'Opening, closing, moving and pinning tabs in a Space shows in every regular window. A page already open in another window stays where it is, and a new copy loads when you click it. Private and developer windows keep their own tabs.',

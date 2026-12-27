@@ -12,6 +12,7 @@
     entries,
     depth,
     reason,
+    compact,
     drag,
     favicon,
     renaming = $bindable(),
@@ -22,6 +23,7 @@
     entries: TabSnapshot[];
     depth: number;
     reason: string | undefined;
+    compact: boolean;
     drag: TabDrag;
     favicon: Snippet<[TabSnapshot, number]>;
     renaming: string | null;
@@ -56,7 +58,7 @@
   class:slot-after={drag.folderSlot?.target === group.name && drag.folderSlot.after}
   data-folder-card={group.name}
   data-folder-parent={group.parent ?? undefined}
-  style:margin-inline-start={depth ? `${depth * 12}px` : undefined}
+  style:margin-inline-start={depth && !compact ? `${depth * 12}px` : undefined}
 >
   {#if reason !== undefined}<span class="organize-ring" aria-hidden="true"></span>{/if}
   {#if renaming === group.name}
@@ -82,7 +84,7 @@
       aria-label={`${group.name} (${group.count})`}
       aria-expanded={!group.collapsed}
       onclick={() => send({ type: 'toggle-tab-group', name: group.name })}
-      ondblclick={() => startRename(group.name)}
+      ondblclick={() => !compact && startRename(group.name)}
       onpointerdown={(e) => drag.pressFolder(e, group.name)}
       oncontextmenu={(e) => {
         e.preventDefault();
@@ -100,7 +102,7 @@
         <small>{group.count}</small>
       {/if}
     </button>
-    {#if reason}
+    {#if reason && !compact}
       <p class="folder-reason" role="status" out:fade={{ duration: 400 }}>
         {reason}
       </p>
@@ -271,5 +273,18 @@
   .folder-peek,
   .group-heading small {
     flex: none;
+  }
+
+  /* Compact mode: one column of icons. */
+  :global(.rail) .group-heading {
+    justify-content: center;
+  }
+
+  :global(.rail) .group-heading > :global(:not(:first-child)) {
+    display: none;
+  }
+
+  :global(.rail) .folder {
+    padding: 2px 0;
   }
 </style>

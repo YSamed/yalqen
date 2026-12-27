@@ -991,6 +991,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.compactTitle': 'Yalnızca simgelerden kenar çubuğu',
+  'whatsNew.compactBody': 'Ayarlar › Sekmeler bölümünden Kompakt modu açın. Gizleyince ekranda yalnızca sayfa kalır.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1136,6 +1138,16 @@ export const tr: Record<MessageKey, string> = {
   'settings.sidebarHoverOpen': 'Gizli kenar çubuğunu fareyle aç',
   'settings.sidebarHoverOpenHint':
     'İşaretçiyi pencerenin sol kenarında tutunca gizli kenar çubuğu kayarak açılır. İşaretçi ayrılınca geri kapanır. Kenar çubuğu düğmesiyle gizlenen çubuk kapalı kalır; fareyle açılması için çubuğun boş alanına çift tıkla.',
+  'settings.compactIconSize': 'Kompakt modda simge boyutu',
+  'settings.compactIconSmall': 'Küçük',
+  'settings.compactIconMedium': 'Orta',
+  'settings.compactIconLarge': 'Büyük',
+  'settings.compactIconXlarge': 'Çok büyük',
+  'settings.compactKeepToolbar': 'Kompakt modda araç çubuğunu koru',
+  'settings.compactKeepToolbarHint': 'Kenar çubuğu gizliyken adres çubuğu ve düğmeler ekranda kalır.',
+  'settings.compactMode': 'Kompakt mod',
+  'settings.compactModeHint':
+    "Kenar çubuğu tek bir simge sütununa dönüşür. Kenar çubuğu düğmesiyle gizlediğinde yalnızca sayfa kalır: sütun sol kenardan, araç çubuğu üst kenardan açılır. Windows ve Linux'ta araç çubuğu, değişiklikten sonra açılan pencerelerde gizlenir.",
   'settings.sameTabsEveryWindow': 'Her pencerede aynı sekmeler',
   'settings.sameTabsEveryWindowHint':
     "Bir Space'te sekme açma, kapatma, taşıma ve sabitleme her normal pencerede görünür. Başka pencerede açık olan sayfa yerinde kalır, yeni gelen kopya tıklayınca yüklenir. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.",

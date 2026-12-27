@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.compactTitle': '只有图标的侧边栏',
+  'whatsNew.compactBody': '请在“设置 › 标签页”中开启紧凑模式。隐藏侧边栏后，屏幕上只保留页面。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',
@@ -1082,6 +1084,16 @@ export const zh = {
   'settings.sidebarHoverOpen': '悬停时打开隐藏的侧边栏',
   'settings.sidebarHoverOpenHint':
     '将指针停在窗口左边缘，隐藏的侧边栏会滑出；指针离开后它会收回。用侧边栏按钮隐藏后它会保持隐藏；双击侧边栏空白处可改用悬停打开。',
+  'settings.compactIconSize': '紧凑模式中的图标大小',
+  'settings.compactIconSmall': '小',
+  'settings.compactIconMedium': '中',
+  'settings.compactIconLarge': '大',
+  'settings.compactIconXlarge': '特大',
+  'settings.compactKeepToolbar': '在紧凑模式中保留工具栏',
+  'settings.compactKeepToolbarHint': '隐藏侧边栏时，地址栏和按钮仍留在屏幕上。',
+  'settings.compactMode': '紧凑模式',
+  'settings.compactModeHint':
+    '侧边栏变为单列图标。用侧边栏按钮隐藏后只保留页面：指针移到左边缘时图标列滑出，移到上边缘时工具栏出现。在 Windows 和 Linux 上，工具栏仅在更改后打开的窗口中隐藏。',
   'settings.sameTabsEveryWindow': '每个窗口显示相同标签页',
   'settings.sameTabsEveryWindowHint':
     '在空间中打开、关闭、移动或固定标签页，会同步到每个普通窗口。已在其他窗口打开的页面会留在原处，点击时再加载新副本。隐私窗口和开发者窗口保留各自的标签页。',

@@ -15,6 +15,7 @@ import { sanitizeStartupUrls } from '../../shared/startup-pages.js';
 import { sanitizeSpaceRules } from '../../shared/space-rules.js';
 import { sanitizeSidebarWidgets } from '../../shared/sidebar-widgets.js';
 import { DEFAULT_ACCENT, isAccentColor } from '../../shared/accent.js';
+import { DEFAULT_COMPACT_ICON_SIZE, isCompactIconSize } from '../../shared/compact-size.js';
 import { DEFAULT_FRAME_THEME, sanitizeFrameTheme } from '../../shared/frame-theme.js';
 import { JsonFile, readSaved } from '../storage/json-file.js';
 import { isAutoArchiveHours } from '../tabs/auto-archive.js';
@@ -45,6 +46,9 @@ const DEFAULTS: Settings = {
   panelOpensOnHover: true,
   addressInSidebar: false,
   sidebarHoverOpen: true,
+  compactMode: false,
+  compactIconSize: DEFAULT_COMPACT_ICON_SIZE,
+  compactKeepToolbar: false,
   pinnedTabsStayHome: true,
   linkPeek: true,
   tabModes: false,
@@ -163,6 +167,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     startupBehavior: oneOf('startupBehavior', STARTUP_BEHAVIORS),
     startupUrls: listOf('startupUrls', sanitizeStartupUrls),
     spaceRules: listOf('spaceRules', sanitizeSpaceRules),
+    compactIconSize: isCompactIconSize(input.compactIconSize) ? input.compactIconSize : base.compactIconSize,
     sidebarWidgets: sanitizeSidebarWidgets(input.sidebarWidgets, base.sidebarWidgets),
     sidebarFooterItems: sanitizeSidebarFooterItems(input.sidebarFooterItems, base.sidebarFooterItems),
     discardAfterMinutes: isDiscardAfterMinutes(discardAfterMinutes) ? discardAfterMinutes : base.discardAfterMinutes,

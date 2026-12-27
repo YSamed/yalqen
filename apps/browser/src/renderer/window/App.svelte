@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { prefersReducedMotion } from 'svelte/motion';
   import { t } from '../../shared/i18n';
-  import type { BrowserState } from '../../shared/types';
+  import type { BrowserState, CompactPointer } from '../../shared/types';
   import { slotRect } from '../../shared/split-layout';
   import type { TabGroup } from '../../shared/tab-groups';
   import type { LiveFolderView } from '../../shared/live-folders';
@@ -35,12 +35,15 @@
   } from '../../shared/agent-panel';
   import Button from '../ui/Button.svelte';
   import { IS_MAC, IS_WINDOWS } from '../platform';
+  import { compactMetrics } from '../../shared/compact-size';
 
   const CONTROL_SIZE = 34;
   const MAC_TLIGHTS_WIDTH = 88;
   const BOOKMARKS_PANEL_WIDTH = 300;
   const PAGE_INSET = 8;
-  const PANEL_WIDTH = 190;
+  const FULL_PANEL_WIDTH = 190;
+  // A maximized window keeps a sliver of chrome to rest the pointer on.
+  const COMPACT_EDGE = 4;
   const PAGE_RADIUS = 4;
   const CARD_PAGE_INSET = 7;
   const CORNER_CAPTION_WIDTH = 96;
@@ -149,11 +152,14 @@
   const pageFullScreen = $derived(fields.get('pageFullScreen'));
   const floatingAgent = $derived(fields.get('agentFloating') ?? false);
   const agentVisible = $derived(agentPanelOpen && !pageFullScreen && !floatingAgent);
-  const addressInSidebar = $derived((fields.get('addressInSidebar') ?? false) && sidebarVisible);
+  const compact = $derived((fields.get('compactMode') ?? false) && sidebarVisible);
+  const railMetrics = $derived(compactMetrics(fields.get('compactIconSize')));
+  const panelFullWidth = $derived(compact ? railMetrics.rail : FULL_PANEL_WIDTH);
+  const addressInSidebar = $derived((fields.get('addressInSidebar') ?? false) && sidebarVisible && !compact);
   const drawnCaption = $derived(fields.get('drawnCaption') ?? false);
   const windowMaximized = $derived(fields.get('windowMaximized') ?? false);
   const tooNarrowForPanel = $derived(
-    agentVisible && windowWidth < PANEL_WIDTH + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2,
+    agentVisible && windowWidth < panelFullWidth + MIN_AGENT_PANEL_WIDTH + MIN_AGENT_PAGE_WIDTH + CARD_PAGE_INSET * 2,
   );
   const collapsed = $derived(fields.get('panelCollapsed') || tooNarrowForPanel);
   const bookmarksPanel = $derived(fields.get('bookmarksPanel') ?? null);
@@ -163,13 +169,31 @@
   const windowMenu = $derived(fields.get('windowMenu') ?? false);
   // Card style tucks a collapsed sidebar away entirely; the traffic lights then sit inside the page card's toolbar.
   // A maximized Windows or Linux window has no border or rounded corners, so the page meets the screen edge.
-  const edgeInset = $derived(!IS_MAC && windowMaximized ? 0 : CARD_PAGE_INSET);
+  // On Windows the page always meets the window edge; compact mode finds the edges by polling the pointer instead.
+  const edgeInset = $derived(
+    IS_WINDOWS ? 0 : !IS_MAC && windowMaximized ? (compact && collapsed ? COMPACT_EDGE : 0) : CARD_PAGE_INSET,
+  );
   const sidebarPeek = new SidebarPeek(() => window.yalqen.sidebarPeekHeld());
   const canPeek = $derived(
-    (fields.get('sidebarHoverOpen') ?? true) && sidebarVisible && collapsed && !tooNarrowForPanel && !pageFullScreen,
+    ((fields.get('sidebarHoverOpen') ?? true) || compact) &&
+      sidebarVisible &&
+      collapsed &&
+      !tooNarrowForPanel &&
+      !pageFullScreen,
   );
+  // The native caption buttons cannot leave the window, so the toolbar only hides where the app draws its own.
+  const canTuckToolbar = $derived(
+    compact &&
+      !(fields.get('compactKeepToolbar') ?? false) &&
+      drawnCaption &&
+      collapsed &&
+      !tooNarrowForPanel &&
+      !pageFullScreen,
+  );
+  const toolbarPeek = new SidebarPeek(() => window.yalqen.sidebarPeekHeld());
+  const toolbarTucked = $derived(canTuckToolbar && !toolbarPeek.open);
   const tucked = $derived(collapsed && !(canPeek && sidebarPeek.open));
-  const panelWidth = $derived(sidebarVisible && !tucked ? PANEL_WIDTH : edgeInset);
+  const panelWidth = $derived(sidebarVisible && !tucked ? panelFullWidth : edgeInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
   const agentReservedWidth = $derived(
@@ -177,7 +201,7 @@
   );
   const sidePanelWidth = $derived(fields.get('sidePanelWidth') ?? 0);
   const pageRightInset = $derived(IS_WINDOWS ? (sideVisible ? CARD_PAGE_INSET : 0) : edgeInset);
-  let shownWidth = $state(PANEL_WIDTH);
+  let shownWidth = $state(untrack(() => panelFullWidth));
   let panelSlide = $state(0);
   // The slide of the page view, sent one frame ahead of the interface's own.
   let pageSlide = $state(0);
@@ -296,14 +320,18 @@
     });
   });
   // Like Arc, a split keeps the sidebar address, which follows the focused pane.
-  const toolbarHidden = $derived(addressInSidebar && !collapsed);
+  const navigationInSidebar = $derived(addressInSidebar && !collapsed);
+  const toolbarHidden = $derived(navigationInSidebar || toolbarTucked);
   const cornerCaption = $derived(drawnCaption && !toolbarHidden && !pageFullScreen);
   let wcoTbrightInset = $derived(
     wcoTbUsable ? Math.max(0, windowWidth - wcoTbRect.x - wcoTbRect.width) : cornerCaption ? CORNER_CAPTION_WIDTH : 0,
   );
+  let toolbarTone = $state<'light' | 'dark' | null>(null);
+  // The buttons sit on the toolbar, which takes the page's color, unless a side panel fills that corner.
+  const captionTone = $derived(sideVisible ? null : toolbarTone);
   const titlebarControls = $derived(`${Math.max(0, wcoTbrightInset - AGENT_SLOT_MARGIN)}px`);
   const chromeHeight = $derived(toolbarHidden ? edgeInset : CHROME_HEIGHT);
-  const menuVisible = $derived(windowMenu && !pageFullScreen && !(sidebarVisible && collapsed));
+  const menuVisible = $derived(windowMenu && !pageFullScreen && !(sidebarVisible && (compact ? tucked : collapsed)));
   const menuInset = $derived(menuVisible ? CARD_PAGE_INSET + CONTROL_SIZE + 8 : 0);
   const blank = $derived(activeTab !== null && isNewTab(activeTab.url));
   syncRootTheme(
@@ -327,6 +355,7 @@
 
   $effect(() => {
     if (!canPeek) sidebarPeek.close();
+    if (!canTuckToolbar) toolbarPeek.close();
   });
 
   // A double-click on empty sidebar space keeps a peeked sidebar, and it hands a kept sidebar back to the hover peek,
@@ -344,7 +373,17 @@
     window.yalqen.send({ type: 'toggle-panel', opensOnHover: true });
   }
 
+  function followCompactPointer({ leftEdge, topEdge, sidebar, toolbar }: CompactPointer): void {
+    if (leftEdge && canPeek && !sidebarPeek.open) sidebarPeek.approach();
+    else if (!leftEdge) sidebarPeek.retreat();
+    if (topEdge && canTuckToolbar && !toolbarPeek.open) toolbarPeek.approach();
+    else if (!topEdge) toolbarPeek.retreat();
+    sidebarPeek.pointerAt(sidebar);
+    toolbarPeek.pointerAt(toolbar);
+  }
+
   onMount(() => {
+    const offPointer = window.yalqen.onCompactPointer(followCompactPointer);
     const offState = onBrowserState((next) => {
       browser = reuseBrowserState(browser, next);
       fields.set(browser);
@@ -356,17 +395,31 @@
       const savedWidth = Number(localStorage.getItem('yalqen:agent-panel-width'));
       if (Number.isFinite(savedWidth) && savedWidth >= MIN_AGENT_PANEL_WIDTH) requestedAgentWidth = savedWidth;
     } catch {}
-    return offState;
+    return () => {
+      offPointer();
+      offState();
+    };
   });
 </script>
 
 <svelte:window
   onresize={() => (windowWidth = window.innerWidth)}
-  onpointermove={(event) => sidebarPeek.pointerAt(event.clientX < shownWidth || event.buttons !== 0)}
-  onpointerup={(event) => sidebarPeek.pointerAt(event.clientX < shownWidth)}
+  onpointermove={(event) => {
+    sidebarPeek.pointerAt(event.clientX < shownWidth || event.buttons !== 0);
+    toolbarPeek.pointerAt(event.clientY < chromeHeight || event.buttons !== 0);
+  }}
+  onpointerup={(event) => {
+    sidebarPeek.pointerAt(event.clientX < shownWidth);
+    toolbarPeek.pointerAt(event.clientY < chromeHeight);
+  }}
   ondblclick={toggleSidebarByDoubleClick}
 />
-<svelte:document onmouseleave={() => sidebarPeek.pointerAt(false)} />
+<svelte:document
+  onmouseleave={() => {
+    sidebarPeek.pointerAt(false);
+    toolbarPeek.pointerAt(false);
+  }}
+/>
 
 {#snippet sidebarNavigation()}
   <SidebarNavigation
@@ -405,10 +458,12 @@
         pageRect={() => pageElement?.getBoundingClientRect()}
         onSplitDrop={(next) => (splitDrop = next)}
         groups={tabGroups}
-        slide={shownWidth - PANEL_WIDTH}
+        slide={shownWidth - panelFullWidth}
         topInset={CHROME_HEIGHT}
-        navigation={toolbarHidden ? sidebarNavigation : undefined}
-        fullWidth={PANEL_WIDTH}
+        navigation={navigationInSidebar ? sidebarNavigation : undefined}
+        {compact}
+        {railMetrics}
+        fullWidth={panelFullWidth}
         {agents}
         {downloads}
         {profile}
@@ -422,10 +477,11 @@
         tabOf={(id) => fields.tab(id)}
       />
     {/if}
-    {#if toolbarHidden}
+    {#if toolbarTucked}{:else if toolbarHidden}
       <div class="drag-strip"></div>
     {:else}
       <Toolbar
+        bind:tone={toolbarTone}
         panelCollapsed={collapsed}
         panes={splitPanes}
         {developer}
@@ -472,7 +528,14 @@
     </div>
   {/if}
   {#if cornerCaption}
-    <div class="caption-corner" style:height="{CHROME_HEIGHT}px"><CaptionButtons maximized={windowMaximized} /></div>
+    <div
+      class="caption-corner"
+      class:surface-light={captionTone === 'light'}
+      class:surface-dark={captionTone === 'dark'}
+      style:height="{CHROME_HEIGHT}px"
+    >
+      <CaptionButtons maximized={windowMaximized} />
+    </div>
   {/if}
   {#if menuVisible}
     <div class="menu-button" style:height="{CHROME_HEIGHT}px"><MenuButton /></div>
@@ -488,6 +551,32 @@
       }}
       onpointerleave={() => sidebarPeek.retreat()}
     ></div>
+  {/if}
+  {#if toolbarTucked}
+    <div
+      class="peek-edge top"
+      style:height="{tucked ? edgeInset : CHROME_HEIGHT}px"
+      style:right={tucked ? '0' : undefined}
+      style:width={tucked ? undefined : `${shownWidth}px`}
+      aria-hidden="true"
+      onpointerenter={(event) => {
+        if (event.buttons === 0) toolbarPeek.approach();
+      }}
+      onpointerleave={() => toolbarPeek.retreat()}
+    ></div>
+    {#if !tucked}
+      <div
+        class="peek-edge top"
+        style:height="{edgeInset}px"
+        style:right="0"
+        style:left="{shownWidth}px"
+        aria-hidden="true"
+        onpointerenter={(event) => {
+          if (event.buttons === 0) toolbarPeek.approach();
+        }}
+        onpointerleave={() => toolbarPeek.retreat()}
+      ></div>
+    {/if}
   {/if}
   {#if devToolsDivider}<DevToolsDivider rect={devToolsDivider} />{/if}
   {#each splitPanes as pane, index (index)}
@@ -659,12 +748,25 @@
     z-index: var(--z-raised);
   }
 
+  .caption-corner.surface-light {
+    --text: #1a1b1e;
+  }
+
+  .caption-corner.surface-dark {
+    --text: #f3f3f4;
+  }
+
   .peek-edge {
     position: absolute;
     left: 0;
     bottom: 0;
     z-index: var(--z-raised);
     -webkit-app-region: no-drag;
+  }
+
+  .peek-edge.top {
+    top: 0;
+    bottom: auto;
   }
 
   .menu-button {

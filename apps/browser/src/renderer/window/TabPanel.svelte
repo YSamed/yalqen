@@ -31,6 +31,7 @@
   import type { TabGroup } from '../../shared/tab-groups';
   import type { LiveFolderKind, LiveFolderView } from '../../shared/live-folders';
   import type { SpaceView } from '../../shared/workspaces';
+  import { compactMetrics, type CompactMetrics } from '../../shared/compact-size';
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
   import { flyIntoFolders, organizeReasonKey } from './organize-motion';
@@ -47,6 +48,8 @@
     organizableTabs = 0,
     groups,
     slide = 0,
+    compact = false,
+    railMetrics = compactMetrics(undefined),
     topInset,
     navigation,
     fullWidth,
@@ -74,6 +77,8 @@
     organizableTabs?: number;
     groups: TabGroup[];
     slide?: number;
+    compact?: boolean;
+    railMetrics?: CompactMetrics;
     topInset: number;
     navigation?: Snippet;
     fullWidth: number;
@@ -232,39 +237,47 @@
 {#snippet tabRow(tab: TabSnapshot)}
   {@const tabLabel = label(tab)}
   {@const audio = tab.audible || tab.muted}
-  {@const iconLabel = audio ? (tab.muted ? t('tabPanel.unmute') : t('tabPanel.mute')) : tabLabel}
+  {@const mutes = audio && !compact}
+  {@const iconLabel = mutes ? (tab.muted ? t('tabPanel.unmute') : t('tabPanel.mute')) : tabLabel}
   <!-- Every tab row draws these two buttons, so they are plain buttons with IconButton's classes: the component's prop spread cost more than the rest of the row. -->
   <button
     type="button"
-    class={['icon-btn lg', tab.id === activeTabId ? 'surface' : 'ghost', audio ? 'tab-icon audio' : 'tab-icon']}
+    class={['icon-btn lg', tab.id === activeTabId ? 'surface' : 'ghost', mutes ? 'tab-icon audio' : 'tab-icon']}
     aria-label={iconLabel}
     title={iconLabel}
-    tabindex={audio ? 0 : -1}
-    aria-pressed={audio ? tab.muted : selected.has(tab.id)}
-    onclick={(e) => (audio ? send({ type: 'toggle-mute', id: tab.id }) : selectTab(e, tab.id))}
+    tabindex={mutes || compact ? 0 : -1}
+    aria-pressed={mutes ? tab.muted : selected.has(tab.id)}
+    aria-current={compact && tab.id === activeTabId ? 'page' : undefined}
+    onclick={(e) => (mutes ? send({ type: 'toggle-mute', id: tab.id }) : selectTab(e, tab.id))}
     onauxclick={(e) => e.button === 1 && send({ type: 'close-tab', id: tab.id })}
   >
-    {@render favicon(tab, 16)}
-    {#if audio}
+    {@render favicon(tab, compact ? railMetrics.icon : 16, compact && tab.unread)}
+    {#if mutes}
       <span class="audio-glyph" aria-hidden="true"><Icon name={tab.muted ? 'muted' : 'sound'} size={15} /></span>
+    {/if}
+    {#if audio}
       <span class="audio-badge" class:muted={tab.muted} aria-hidden="true"></span>
     {/if}
+    {#if compact && tab.isPrivate}
+      <span class="private-badge" title={t('tabPanel.privateTab')}><Icon name="private" size={12} /></span>
+    {/if}
   </button>
-  <div class="pill">
-    {@render selectButton(tab, tabLabel)}
-    {#if tab.unread}<span class="unread-dot trailing" aria-hidden="true"></span>{/if}
-    <span class="actions">
-      <button
-        type="button"
-        class="icon-btn sm ghost tone-muted"
-        aria-label={t('tabPanel.close')}
-        title={t('tabPanel.closeTitle')}
-        onclick={() => send({ type: 'close-tab', id: tab.id })}
-      >
-        <Icon name="close" size={12} />
-      </button>
-    </span>
-  </div>
+  <!-- The compact column has room for the icon only; middle click and the tab menu close the tab there. -->
+  {#if !compact}<div class="pill">
+      {@render selectButton(tab, tabLabel)}
+      {#if tab.unread}<span class="unread-dot trailing" aria-hidden="true"></span>{/if}
+      <span class="actions">
+        <button
+          type="button"
+          class="icon-btn sm ghost tone-muted"
+          aria-label={t('tabPanel.close')}
+          title={t('tabPanel.closeTitle')}
+          onclick={() => send({ type: 'close-tab', id: tab.id })}
+        >
+          <Icon name="close" size={12} />
+        </button>
+      </span>
+    </div>{/if}
 {/snippet}
 
 {#snippet selectButton(tab: TabSnapshot, tabLabel: string)}
@@ -346,6 +359,8 @@
 
 <aside
   class="panel card"
+  class:rail={compact}
+  style:--rail-tile={compact ? `${railMetrics.tile}px` : undefined}
   class:dragging={drag.dragId !== null}
   aria-label={t('tabPanel.tabs')}
   onwheel={(event) => spaceSwipe.wheel(event, spaces, activeSpaceId)}
@@ -435,7 +450,7 @@
                 onclick={(e) => selectTab(e, tab.id)}
                 onauxclick={(e) => e.button === 1 && send({ type: 'close-tab', id: tab.id })}
               >
-                {@render favicon(tab, 18, tab.unread)}
+                {@render favicon(tab, compact ? railMetrics.pinnedIcon : 18, tab.unread)}
                 {#if tab.audible && !tab.muted}<span class="audible-dot" aria-hidden="true"></span>{/if}
               </IconButton>
             </li>
@@ -456,6 +471,7 @@
             entries={section.entries}
             depth={section.depth}
             reason={organized.get(section.group.name)}
+            {compact}
             {drag}
             {favicon}
             bind:renaming
@@ -474,9 +490,12 @@
     </div>
 
     <!-- Waits for the first real state, whose empty stand-in would read as a shrunken list. -->
-    {#if profile !== 'private' && tabs.length > 0}<OrganizeHint count={organizableTabs} space={activeSpaceId} />{/if}
+    {#if profile !== 'private' && tabs.length > 0 && !compact}<OrganizeHint
+        count={organizableTabs}
+        space={activeSpaceId}
+      />{/if}
 
-    {#if profile !== 'private'}
+    {#if profile !== 'private' && (!compact || addingLiveFolder)}
       <LiveFolders folders={liveFolders} bind:adding={addingLiveFolder} bind:kind={liveFolderKind} />
     {/if}
 
@@ -514,6 +533,7 @@
         {footerItems}
         {activeTabId}
         {downloads}
+        {compact}
         cleanableTabs={cleanableCount}
       />
     {/if}
@@ -910,6 +930,25 @@
     background: var(--text-muted);
   }
 
+  /* The icon column has no title to set in italics, so a private tab wears a mask and a dashed outline. */
+  .private-badge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--space-1);
+    border-radius: var(--radius-round);
+    background: var(--card-active);
+    color: var(--text);
+    box-shadow: var(--card-shadow);
+  }
+
+  .rail .row.private :global(.tab-icon) {
+    outline: 1px dashed var(--text-muted);
+    outline-offset: -2px;
+  }
+
   .dragging,
   .dragging :global(*) {
     cursor: grabbing;
@@ -951,5 +990,84 @@
 
   .spacer {
     flex: 1;
+  }
+
+  /* Compact mode: one column of icons. */
+  .rail .row:not(.split) {
+    justify-content: center;
+  }
+
+  .rail .row:not(.split) {
+    height: var(--rail-tile);
+  }
+
+  .rail .row :global(.tab-icon) {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .rail .row:has(:global(.tab-icon:focus-visible)) {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  .rail .row.split {
+    height: auto;
+  }
+
+  .rail .agents > :not(.orb),
+  .rail :global(.player :is(.text, .timeline)) {
+    display: none;
+  }
+
+  .rail .favorites:not(.rows) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail .favorites:not(.rows) :global(.tile) {
+    height: var(--rail-tile);
+  }
+
+  /* A line under the pinned tiles shows where the open tabs start. */
+  .rail .favorites:not(.rows):not(.global) {
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 45%, transparent);
+  }
+
+  /* Only the tab on screen looks raised. */
+  .rail .favorite:not(.active) :global(.tile) {
+    background: transparent;
+  }
+
+  .rail .favorite:not(.active) :global(.tile:hover) {
+    background: var(--surface-hover);
+  }
+
+  .rail .pin-root {
+    height: 28px;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .rail .new-tab-row :global(.btn.new-tab-wide) {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .rail .agents {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .rail :global(.player) {
+    padding: 6px 0;
+  }
+
+  .rail :global(.player .head) {
+    flex-direction: column;
+    gap: 6px;
   }
 </style>
