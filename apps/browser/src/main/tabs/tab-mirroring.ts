@@ -1,4 +1,4 @@
-import { NEW_TAB_URL, type TabId } from '../../shared/types.js';
+import type { TabId } from '../../shared/types.js';
 import type { SavedTab } from './persistence.js';
 import { liveContents, type Tab } from './tab.js';
 import { mirrorOrder, type MirrorChange, type MirrorState, type MirrorTab } from './shared-tabs.js';
@@ -11,7 +11,7 @@ interface MirrorHost {
   favoriteTabs: ReadonlyMap<string, TabId>;
   openedPinned: Map<TabId, TabId | null>;
   folders: Pick<TabFolders, 'mirrorParents' | 'groupParentsOf' | 'setGroupParentsOf'>;
-  sessions: Pick<TabSessions, 'spaceIds' | 'markSeeded'>;
+  sessions: Pick<TabSessions, 'spaceIds' | 'markSeeded' | 'seededSpaces'>;
   isVisible(tab: Tab): boolean;
   createRecord(saved: Partial<SavedTab> & { url: string }): Tab;
   leaveSplit(id: TabId): TabId | null;
@@ -19,27 +19,32 @@ interface MirrorHost {
   dropMirrored(tab: Tab): void;
 }
 
+// Windows share only their pinned tabs, and each window browses its own copy of them.
 export class TabMirroring {
   constructor(private readonly host: MirrorHost) {}
 
   mirrorState(): MirrorState {
     const favorites = new Set(this.host.favoriteTabs.values());
-    const tabs: MirrorTab[] = this.host.tabs
-      .filter(
-        (tab) => this.mirrors(tab) && !favorites.has(tab.id) && (tab.pinnedUrl !== null || tab.url !== NEW_TAB_URL),
-      )
-      .map((tab) => ({
-        link: tab.link,
-        url: tab.url,
-        title: tab.title,
-        faviconUrl: tab.faviconUrl,
-        pinnedUrl: tab.pinnedUrl,
-        group: tab.group,
-        space: tab.space,
-        inactiveSince: this.host.isVisible(tab) ? Date.now() : tab.inactiveSince,
-      }));
-    const groupParents = this.host.folders.mirrorParents();
-    return { tabs, groupParents };
+    const tabs = this.host.tabs.flatMap((tab): MirrorTab[] => {
+      if (!tab.pinnedUrl || !this.mirrors(tab) || favorites.has(tab.id)) return [];
+      return [
+        {
+          link: tab.link,
+          url: tab.pinnedUrl,
+          title: tab.title,
+          faviconUrl: tab.faviconUrl,
+          pinnedUrl: tab.pinnedUrl,
+          group: tab.group,
+          space: tab.space,
+          inactiveSince: this.host.isVisible(tab) ? Date.now() : tab.inactiveSince,
+        },
+      ];
+    });
+    return {
+      tabs,
+      groupParents: this.host.folders.mirrorParents(),
+      spaces: this.host.sessions.seededSpaces(),
+    };
   }
 
   activityOf(link: string): number | null {
@@ -60,8 +65,14 @@ export class TabMirroring {
     let changed = false;
     for (const link of removed) {
       const tab = byLink.get(link);
-      // A copy with unsaved input stays here; closing it elsewhere must not lose what was typed.
-      if (!tab || (tab.edited && liveContents(tab))) continue;
+      if (!tab) continue;
+      // A page open here outlives a pin removed elsewhere: it stays as an ordinary tab of this window.
+      if (liveContents(tab)) {
+        tab.pinnedUrl = null;
+        this.host.openedPinned.delete(tab.id);
+        changed = true;
+        continue;
+      }
       if (tab.id === activeId) next = this.host.leaveSplit(tab.id) ?? this.host.listNeighbor(tab.id);
       this.host.dropMirrored(tab);
       byLink.delete(link);
@@ -71,7 +82,8 @@ export class TabMirroring {
       if (!spaces.includes(source.space)) continue;
       const tab = byLink.get(source.link);
       if (tab) {
-        changed = this.updateMirrored(tab, source) || changed;
+        // Unpinned here and not yet told to the others: only a new pin elsewhere may pin it again.
+        if (tab.pinnedUrl || added.has(source.link)) changed = this.updateMirrored(tab, source) || changed;
         continue;
       }
       if (!added.has(source.link)) continue;
@@ -81,6 +93,7 @@ export class TabMirroring {
       this.host.sessions.markSeeded(source.space);
       changed = true;
     }
+    for (const space of state.spaces) if (spaces.includes(space)) this.host.sessions.markSeeded(space);
     const slots = this.host.tabs.flatMap((tab, index) => (this.mirrors(tab) ? [index] : []));
     const ordered = mirrorOrder(
       slots.map((slot) => this.host.tabs[slot]),
@@ -112,7 +125,12 @@ export class TabMirroring {
     let changed = false;
     if (tab.pinnedUrl !== source.pinnedUrl) {
       tab.pinnedUrl = source.pinnedUrl;
-      if (!tab.pinnedUrl) this.host.openedPinned.delete(tab.id);
+      if (!tab.view) {
+        tab.url = source.url;
+        tab.title = source.title;
+        tab.faviconUrl = source.faviconUrl;
+        tab.history = null;
+      }
       changed = true;
     }
     if (tab.group !== source.group) {
@@ -123,13 +141,6 @@ export class TabMirroring {
       this.host.leaveSplit(tab.id);
       tab.space = source.space;
       this.host.sessions.markSeeded(source.space);
-      changed = true;
-    }
-    if (!tab.view && tab.url !== source.url) {
-      tab.url = source.url;
-      tab.title = source.title;
-      tab.faviconUrl = source.faviconUrl;
-      tab.history = null;
       changed = true;
     }
     if (source.inactiveSince > tab.inactiveSince && !this.host.isVisible(tab)) tab.inactiveSince = source.inactiveSince;

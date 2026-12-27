@@ -48,6 +48,7 @@ export interface TabManagerOptions {
   pictureInPicture?: () => boolean;
   onChange: (persist: PersistChange) => void;
   sharedActivity?: (link: string) => number | null;
+  sharesPins?: () => boolean;
   spaceIds?: () => string[];
   spaceSeed?: (id: string) => SavedWindow | null;
   spaceSession?: (space: string) => Session | null;

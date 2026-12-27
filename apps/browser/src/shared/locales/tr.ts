@@ -991,6 +991,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.pinsTitle': 'Sabitlenmiş sekmeler her pencerede',
+  'whatsNew.pinsBody': 'Pencereler yalnızca sabitlenmiş sekmeleri paylaşabilir. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1136,9 +1138,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.sidebarHoverOpen': 'Gizli kenar çubuğunu fareyle aç',
   'settings.sidebarHoverOpenHint':
     'İşaretçiyi pencerenin sol kenarında tutunca gizli kenar çubuğu kayarak açılır. İşaretçi ayrılınca geri kapanır. Kenar çubuğu düğmesiyle gizlenen çubuk kapalı kalır; fareyle açılması için çubuğun boş alanına çift tıkla.',
-  'settings.sameTabsEveryWindow': 'Her pencerede aynı sekmeler',
+  'settings.sameTabsEveryWindow': 'Sabitlenmiş sekmeler her pencerede',
   'settings.sameTabsEveryWindowHint':
-    "Bir Space'te sekme açma, kapatma, taşıma ve sabitleme her normal pencerede görünür. Başka pencerede açık olan sayfa yerinde kalır, yeni gelen kopya tıklayınca yüklenir. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.",
+    'Sekme sabitleme, sabitlemeyi kaldırma ve sabitlenmiş sekmeleri taşıma her normal pencerede görünür; yeni pencere bunlar kapalı olarak açılır. Her pencere kendi kopyasında gezinir, diğer sekmeler açıldıkları pencerede kalır. Gizli ve geliştirici pencereleri kendi sekmelerini tutar.',
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',

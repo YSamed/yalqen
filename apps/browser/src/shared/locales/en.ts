@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.pinsTitle': 'Pinned tabs in every window',
+  'whatsNew.pinsBody': 'Windows can share their pinned tabs and keep the rest. Turn it on in Settings › Tabs.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
@@ -1133,9 +1135,9 @@ export const en = {
   'settings.sidebarHoverOpen': 'Open the hidden sidebar on hover',
   'settings.sidebarHoverOpenHint':
     'Rest the pointer on the left edge of the window to slide the hidden sidebar out. It slides back when the pointer leaves it. A sidebar hidden with the sidebar button stays hidden; double-click its empty space to use hover.',
-  'settings.sameTabsEveryWindow': 'Same tabs in every window',
+  'settings.sameTabsEveryWindow': 'Pinned tabs in every window',
   'settings.sameTabsEveryWindowHint':
-    'Opening, closing, moving and pinning tabs in a Space shows in every regular window. A page already open in another window stays where it is, and a new copy loads when you click it. Private and developer windows keep their own tabs.',
+    'Pinning, unpinning and moving pinned tabs shows in every regular window, and a new window opens with them closed. Each window browses its own copy, and all other tabs stay in the window they were opened in. Private and developer windows keep their own tabs.',
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open outside the pinned tab.',

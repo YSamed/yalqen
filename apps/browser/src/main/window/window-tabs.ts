@@ -87,6 +87,7 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
     pictureInPicture: () => app.settings.get().pictureInPicture,
     spaceSeed: (id) => app.workspaces.open(id),
     sharedActivity: (link) => app.sharedTabActivity(owner, link),
+    sharesPins: () => !owner.isPrivate && !owner.webApp && app.settings.get().sameTabsEveryWindow,
     spaceSession: (id) => app.spaceSession(id),
     onRepoPrompt: (action) => app.repoPrompt.respond(action),
     onDefaultBrowserCard: (action) => app.defaultBrowserCard(action),
