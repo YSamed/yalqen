@@ -50,6 +50,12 @@ export function openStartupWindows(
       createPageView: () => createPageView(preloadPath('page-preload'), daily),
       createOverlay: () => createOverlayView(preloadPath('peek-preload')),
       upgradeHttp: (target) => httpsOnly.upgrade(target),
+      around: () => {
+        const window = mainWindow()?.window;
+        return window && !window.isDestroyed() && window.isVisible() && !window.isMinimized()
+          ? window.getBounds()
+          : null;
+      },
       onPromote: (page) => {
         const window = mainWindow() ?? openWindow({});
         const id = window.tabs.adoptView(page.view, page, 'active');
