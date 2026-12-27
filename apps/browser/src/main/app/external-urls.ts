@@ -32,6 +32,10 @@ export class ExternalUrlInbox {
     });
   }
 
+  carriedBy(argv: readonly string[], workingDirectory: string): boolean {
+    return externalUrls(argv.slice(1), workingDirectory, isFile).length > 0;
+  }
+
   deliverTo(open: (urls: string[]) => void): string[] {
     this.open = open;
     return this.pending.splice(0);

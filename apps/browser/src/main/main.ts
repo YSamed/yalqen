@@ -116,6 +116,7 @@ import { ExchangeRates, RATES_ENDPOINT } from './address-bar/answers.js';
 import { appIconPath, preloadPath, rendererPath } from './app/paths.js';
 import { Updater, loadAutoUpdater, updatedByPackageManager } from './app/updater.js';
 import { YalqenWindow, type AppContext, type WindowOptions } from './window/window.js';
+import { MainWindow, isPlainWindow } from './window/main-window.js';
 import { SharedTabs } from './tabs/shared-tabs.js';
 import type { TabManager } from './tabs/tabs.js';
 import { openStartupWindows, reportDamagedFiles } from './app/startup-windows.js';
@@ -388,8 +389,14 @@ function startBrowser(): void {
         ),
     approveReload: (contents) => ownerOf(contents)?.tabs.approveExtensionReload(contents) ?? Promise.resolve(null),
   });
-  const { quit, sessionSnapshot } = createQuit({
+  const keptMainWindow = new MainWindow<YalqenWindow>(() => {
+    const sharing = windows.filter((window) => !window.isPrivate && !window.webApp);
+    if (!settings.get().sameTabsEveryWindow || sharing.length === 0) return null;
+    return new Set(sharing.flatMap((window) => window.tabs.mirrorState().tabs.map((tab) => tab.link)));
+  });
+  const { quit, savedWindow, sessionSnapshot } = createQuit({
     registry,
+    mainWindow: keptMainWindow,
     settings,
     store: stores.sessionStore,
     storageOrigins,
@@ -466,6 +473,10 @@ function startBrowser(): void {
     downloads,
     storageOrigins,
     reloadPages,
+    forgetClosedWindow: () => {
+      keptMainWindow.forgetHistory();
+      stores.sessionStore.scheduleSave(sessionSnapshot);
+    },
     downloadsChanged,
     regularSessions,
   });
@@ -607,6 +618,8 @@ function startBrowser(): void {
       settingsWindow,
       developer,
       openWindow: (options) => openWindow(options),
+      mainWindow: keptMainWindow,
+      savedWindow,
       sessionSnapshot,
       forgetPrivateData: () => {
         siteProtections.clearPrivate();
@@ -623,6 +636,7 @@ function startBrowser(): void {
         if (process.platform === 'win32') void refreshDefaultBrowser().then(broadcastView);
       },
     }),
+    mainWindow: keptMainWindow,
     icon: appIcon,
     daily,
     privateBrowsing,
@@ -702,8 +716,10 @@ function startBrowser(): void {
   };
 
   const openWindow = (options: WindowOptions): YalqenWindow => {
-    const window = new YalqenWindow(context, options);
+    const closedMain = isPlainWindow(options) ? keptMainWindow.take() : null;
+    const window = new YalqenWindow(context, closedMain ? { saved: closedMain } : options);
     registry.add(window);
+    if (!window.isPrivate && !window.webApp) keptMainWindow.opened(window, closedMain ?? options.saved);
     if (!window.isPrivate && !window.webApp) sharedTabs.join(window.tabs);
     if (!window.isPrivate) watchExtensionWindow(window);
     return window;
@@ -848,11 +864,13 @@ function startBrowser(): void {
   app.on('activate', () => {
     if (started && windows.length === 0 && !quit.isQuitting) openWindow({});
   });
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     if (!started || quit.isQuitting) return;
     const webApp = launchedWebApp(argv);
     if (webApp && openWebApp(webApp)) return;
-    (registry.current() ?? openWindow({})).focus();
+    // Starting Yalqen again brings a closed main window back; a link from another app stays in the open window.
+    const reopensMain = !keptMainWindow.canChoose && !externalUrls.carriedBy(argv, workingDirectory);
+    (reopensMain ? openWindow({}) : (registry.current() ?? openWindow({}))).focus();
   });
 
   const prewarmCommandBar = () => {

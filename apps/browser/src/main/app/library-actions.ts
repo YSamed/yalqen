@@ -84,6 +84,7 @@ interface ClearDataOptions {
   downloads: Pick<DownloadStore, 'removeSince'>;
   storageOrigins: Pick<StorageOrigins, 'clear'>;
   reloadPages: WindowRegistry['reloadPages'];
+  forgetClosedWindow(): void;
   downloadsChanged(): void;
   regularSessions(): Session[];
 }
@@ -95,6 +96,7 @@ export function createDataClearing({
   downloads,
   storageOrigins,
   reloadPages,
+  forgetClosedWindow,
   downloadsChanged,
   regularSessions,
 }: ClearDataOptions) {
@@ -102,6 +104,7 @@ export function createDataClearing({
     if (request.history) {
       for (const library of knownLibraries()) library.history.clearSince(since);
       closedTabStore.clearSince(since);
+      forgetClosedWindow();
       store.forgetCopies();
       reloadPages(HISTORY_URL);
       reloadPages(NEW_TAB_URL);

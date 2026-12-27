@@ -1,10 +1,11 @@
 import type { Session } from 'electron';
 import { LAZY_SAVE_DELAY_MS } from '../storage/json-file.js';
-import type { SavedSession, SessionStore } from '../tabs/persistence.js';
+import type { SavedSession, SavedWindow, SessionStore } from '../tabs/persistence.js';
 import type { SharedTabs } from '../tabs/shared-tabs.js';
 import type { TabManager } from '../tabs/tabs.js';
+import type { MainWindow } from '../window/main-window.js';
 import type { SettingsWindow } from '../window/settings-window.js';
-import type { AppContext } from '../window/window.js';
+import type { AppContext, YalqenWindow } from '../window/window.js';
 import type { QuitController } from './quit.js';
 import { forgetSessionData } from './sessions.js';
 import type { WindowRegistry } from './window-registry.js';
@@ -17,6 +18,8 @@ interface WindowLifecycleOptions {
   settingsWindow: Pick<SettingsWindow, 'close'>;
   developer: Session;
   openWindow: AppContext['openWindow'];
+  mainWindow: Pick<MainWindow<YalqenWindow>, 'is' | 'closing'>;
+  savedWindow(window: YalqenWindow): SavedWindow;
   sessionSnapshot(): SavedSession;
   forgetPrivateData(): void;
   onSaved(): void;
@@ -32,6 +35,8 @@ export function createWindowLifecycle({
   settingsWindow,
   developer,
   openWindow,
+  mainWindow,
+  savedWindow,
   sessionSnapshot,
   forgetPrivateData,
   onSaved,
@@ -40,6 +45,7 @@ export function createWindowLifecycle({
   AppContext,
   | 'switchProfile'
   | 'onWindowChange'
+  | 'sessionChanged'
   | 'sharedTabActivity'
   | 'onPrivateTabsClosed'
   | 'onDeveloperTabsClosed'
@@ -62,6 +68,9 @@ export function createWindowLifecycle({
         onSaved();
       }
     },
+    sessionChanged: () => {
+      if (!quit.isQuitting) store.scheduleSave(sessionSnapshot);
+    },
     sharedTabActivity: (window, link) => sharedTabs.activityOf(window.tabs, link),
     onPrivateTabsClosed: () => {
       if (!windows.some((window) => window.tabs.hasPrivateTabs)) forgetPrivateData();
@@ -80,6 +89,7 @@ export function createWindowLifecycle({
         return;
       }
       registry.remove(window);
+      if (mainWindow.is(window)) mainWindow.closing(window, savedWindow(window));
       store.scheduleSave(sessionSnapshot);
     },
     onWindowClosed: (window) => {

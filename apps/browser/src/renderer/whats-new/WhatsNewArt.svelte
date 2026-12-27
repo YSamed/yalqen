@@ -288,6 +288,22 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'main-window'}
+      {@render slab(206, 40, 120, 84, 9, 5)}
+      <g transform={plane(206, 40)}>
+        {@render titlebar(120)}
+        <path class="line soft" d="M14 38H76M14 52H58" />
+      </g>
+      <g class="float">
+        {@render slab(124, 76, 168, 112, 11, 10)}
+        <g transform={plane(124, 76)}>
+          {@render titlebar(168)}
+          <rect class="glow" width="168" height="112" rx="11" />
+          <rect class="ghost" x="10" y="32" width="44" height="70" rx="6" />
+          <rect class="tint" x="66" y="32" width="92" height="70" rx="6" />
+          <path class="line hands" d="M96 68 108 79 130 55" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

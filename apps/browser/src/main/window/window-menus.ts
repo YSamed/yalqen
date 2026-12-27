@@ -148,6 +148,7 @@ export function profileMenuTemplate(
     manage(): void;
   },
   kind?: { current: ProfileKind; switch(kind: ProfileKind): void },
+  main?: { checked: boolean; enabled: boolean; choose(): void },
 ): MenuItemConstructorOptions[] {
   return [
     { label: t('window.profileMenuTitle'), enabled: false },
@@ -179,6 +180,17 @@ export function profileMenuTemplate(
     { label: t('window.newPrivateTab'), click: actions.newPrivateTab },
     { label: t('window.newDeveloperWindow'), click: actions.newDeveloperWindow },
     { type: 'separator' },
+    ...(main
+      ? [
+          {
+            label: t('window.mainWindow'),
+            type: 'checkbox' as const,
+            checked: main.checked,
+            enabled: main.enabled,
+            click: main.choose,
+          },
+        ]
+      : []),
     { label: t('window.settings'), click: actions.openSettings },
   ];
 }
