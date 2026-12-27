@@ -48,6 +48,41 @@ finish(
     await ui.eventually(`!document.querySelector('aside .lifted')`, 'the dropped row to settle');
     console.log('PASS: dragging a tab below another moves it there without activating it');
 
+    // The row still under the pointer has lent its title to the tooltip.
+    const onto = await ui.center('aside [data-tab-id="d"]');
+    await ui.drag(b, [...nudge(b), { x: onto.x, y: onto.y + 1 }]);
+    assert.deepEqual(
+      ui.actions.filter(({ type }) => type.includes('split')),
+      [],
+    );
+    assert.equal(taken('move-row').length, 1);
+    await ui.eventually(`!document.querySelector('aside .lifted')`, 'the dropped row to settle');
+    console.log('PASS: dropping a tab onto the middle of another reorders it instead of splitting');
+
+    const outside = { x: b.x, y: 760 + 60 };
+    await ui.drag(b, [...nudge(b), { x: b.x, y: 760 + 10 }, outside], { release: false });
+    const [carry, ...tear] = taken('carry-tab', 'preview-tear-off');
+    assert.equal(carry.id, 'b');
+    // The copy under the cursor starts as the row itself, held where the pointer pressed it.
+    assert.ok(carry.row.width > 100 && carry.row.height === 36, JSON.stringify(carry.row));
+    assert.ok(carry.grab.x > 0 && Math.abs(carry.grab.y - 18) <= 1, JSON.stringify(carry.grab));
+    assert.equal(typeof carry.theme.surface, 'string');
+    assert.deepEqual(tear, [{ type: 'preview-tear-off', id: 'b' }]);
+    await ui.eventually(`!!document.querySelector('aside .row.carried')`, 'the row to wait dimmed');
+    await ui.mouse('mouseUp', outside);
+    assert.deepEqual(
+      taken('preview-tear-off', 'move-tab-to-new-window', 'move-row', 'settle-tab').map(({ type, id }) => ({
+        type,
+        id,
+      })),
+      [
+        { type: 'move-tab-to-new-window', id: 'b' },
+        { type: 'preview-tear-off', id: null },
+        { type: 'settle-tab', id: undefined },
+      ],
+    );
+    console.log('PASS: dragging a tab out of the window previews the new window and opens it on release');
+
     const c = await ui.center(row('c'));
     await ui.drag(c, [...nudge(c), await ui.center(folder('Work'))]);
     assert.deepEqual(taken('move-tab-to-group', 'move-row'), [{ type: 'move-tab-to-group', id: 'c', name: 'Work' }]);

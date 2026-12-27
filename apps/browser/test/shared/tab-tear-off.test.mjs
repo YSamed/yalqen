@@ -27,8 +27,8 @@ test('a torn-off window stays inside the work area of the display it is dropped 
 });
 
 test('the torn-off picture keeps the window shape within bounds', () => {
-  assert.deepEqual(tearOff.ghostSize({ width: 1280, height: 820 }), { width: 280, height: 179 });
-  assert.deepEqual(tearOff.ghostSize({ width: 2000, height: 400 }), { width: 280, height: 112 });
-  assert.deepEqual(tearOff.ghostSize({ width: 600, height: 1200 }), { width: 280, height: 280 });
-  assert.deepEqual(tearOff.ghostSize({ width: 0, height: 0 }), { width: 280, height: 179 });
+  assert.deepEqual(tearOff.ghostSize({ width: 1280, height: 820 }), { width: 300, height: 192 });
+  assert.deepEqual(tearOff.ghostSize({ width: 2000, height: 400 }), { width: 300, height: 60 });
+  assert.deepEqual(tearOff.ghostSize({ width: 600, height: 1200 }), { width: 120, height: 240 });
+  assert.deepEqual(tearOff.ghostSize({ width: 0, height: 0 }), { width: 300, height: 192 });
 });

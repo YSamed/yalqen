@@ -1,12 +1,45 @@
-import { app, BrowserWindow, nativeTheme, screen, type WebContents } from 'electron';
-import { ghostSize, GHOST_GRAB, type Point } from '../../shared/tab-tear-off.js';
+import {
+  app,
+  BrowserWindow,
+  screen,
+  systemPreferences,
+  type BaseWindow,
+  type Display,
+  type NativeImage,
+  type Rectangle,
+} from 'electron';
+import { ghostSize, GHOST_INSET, type Point } from '../../shared/tab-tear-off.js';
+import type { TooltipTheme } from '../../shared/tooltip.js';
+import { closeWhenIdle } from './overlay-view.js';
+import { GHOST_LAND_MS, GHOST_LEAVE_MS, GHOST_OPEN_MS, GHOST_PAGE, GHOST_SETTLE_MS } from './tab-ghost-page.js';
 
-const FRAME_MS = 16;
-const PAD = 24;
-// Crossing the tear-off line back and forth in one drag reuses the snapshot instead of encoding a new one on the main thread.
+const FOLLOW_MS = 8;
+const LAND_TIMEOUT_MS = 2000;
+// Wide enough to stay readable while the picture grows into the new window.
+const SNAPSHOT_WIDTH = 1280;
+// Leaving the sidebar again within a few seconds reuses the snapshot instead of encoding a new one on the main thread.
 const SNAPSHOT_REUSE_MS = 5000;
 
-// Wayland ignores setPosition, so the picture could not follow the cursor there.
+export interface CarriedTab {
+  id: string;
+  title: string;
+  icon: string | null;
+  photograph: () => Promise<NativeImage | null>;
+  theme: TooltipTheme;
+  /** The row the tab was lifted from, on the screen, and where in it the pointer holds it. */
+  row: Rectangle;
+  grab: Point;
+}
+
+interface Layer {
+  window: BrowserWindow;
+  origin: Point;
+  ready: Promise<void>;
+}
+
+type Call = [name: string, argument?: unknown];
+
+// Wayland does not let an app place its windows, so the tab could not follow the cursor there.
 export function canFollowCursor(
   platform: NodeJS.Platform = process.platform,
   session = process.env.XDG_SESSION_TYPE,
@@ -15,113 +48,196 @@ export function canFollowCursor(
   return platform !== 'linux' || ozone === 'x11' || (session !== 'wayland' && ozone !== 'wayland');
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function local({ x, y }: Point, origin: Point): Point {
+  return { x: x - origin.x, y: y - origin.y };
 }
 
-function page(title: string, image: string | null, dark: boolean): string {
-  return `<!doctype html><html class="${dark ? 'dark' : ''}"><head><meta charset="UTF-8"><style>
-  :root { --surface: #f7f7f8; --text: #1a1b1e; --border: rgb(16 18 24 / 0.14); --drop: rgb(16 18 24 / 0.22); }
-  :root.dark { --surface: #2a2b2f; --text: #ececef; --border: rgb(255 255 255 / 0.12); --drop: rgb(0 0 0 / 0.5); }
-  html, body { margin: 0; background: transparent; overflow: hidden; }
-  body { padding: ${PAD}px; box-sizing: border-box; width: 100vw; height: 100vh; }
-  .card {
-    width: 100%; height: 100%; box-sizing: border-box; border-radius: 12px; overflow: hidden;
-    display: flex; flex-direction: column; background: var(--surface); color: var(--text);
-    box-shadow: 0 0 0 0.5px var(--border), 0 12px 28px var(--drop);
-    font: 600 12px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-    opacity: 0; transform: scale(0.88) rotate(-1.5deg); transform-origin: ${GHOST_GRAB.x}px ${GHOST_GRAB.y}px;
-    transition: opacity 120ms ease-out, transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
-  }
-  .card.on { opacity: 0.96; transform: none; }
-  .title { flex: none; padding: 8px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .shot { flex: 1; background: center top / cover no-repeat ${image ? `url("${image}")` : 'transparent'}; }
-</style></head><body><div class="card"><div class="title">${escapeHtml(title)}</div><div class="shot"></div></div>
-<script>requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.card').classList.add('on')));</script>
-</body></html>`;
-}
-
-// A small floating picture of the tab that follows the cursor once a drag leaves the window, so the tab reads as pulled out.
+// The dragged tab once it leaves the sidebar: a small copy of its row that follows the cursor over the page, opens into
+// a picture of the new window outside this one, and grows into that window on release.
+//
+// It is drawn in still, see-through windows that cover one display each. Moving a window to the cursor instead ties the
+// motion to a main process timer, which Windows runs about every 30 ms and which stops while a new window opens.
 export class TabTearGhost {
-  private window: BrowserWindow | null = null;
+  private layers: Layer[] = [];
+  private displays = '';
   private timer: NodeJS.Timeout | null = null;
+  private idle: NodeJS.Timeout | null = null;
   private token = 0;
-  private snapshot: { contentsId: number; at: number; image: string | null } | null = null;
+  private phase: 'idle' | 'carried' | 'leaving' = 'idle';
+  private pictured = false;
+  private grab: Point = { x: 0, y: 0 };
+  private snapshot: { id: string; at: number; image: string } | null = null;
 
-  async show(source: { width: number; height: number }, title: string, contents: WebContents | null): Promise<void> {
+  get carrying(): boolean {
+    return this.phase === 'carried';
+  }
+
+  carry({ id, title, icon, photograph, theme, row, grab }: CarriedTab): void {
     const token = ++this.token;
-    if (this.window) return;
-    const size = ghostSize(source);
-    const image = await this.snapshotOf(contents, size.width);
-    if (token !== this.token) return;
-    const window = new BrowserWindow({
-      width: size.width + PAD * 2,
-      height: size.height + PAD * 2,
-      ...this.positionFor(screen.getCursorScreenPoint()),
-      frame: false,
-      transparent: true,
-      resizable: false,
-      movable: false,
-      focusable: false,
-      skipTaskbar: true,
-      hasShadow: false,
-      alwaysOnTop: true,
-      show: false,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    this.phase = 'carried';
+    this.pictured = false;
+    this.grab = grab;
+    if (this.idle) clearTimeout(this.idle);
+    this.cover();
+    const calm = reducedMotion();
+    const { width, height } = row;
+    this.draw((origin) => ['carry', { title, icon, theme, width, height, grab, calm, from: local(row, origin) }]);
+    this.follow();
+    for (const { window, ready } of this.layers) {
+      void ready.then(() => {
+        if (token === this.token && !window.isDestroyed()) window.showInactive();
+      });
+    }
+    this.timer ??= setInterval(() => this.follow(), FOLLOW_MS);
+    void this.snapshotOf(id, photograph).then((image) => {
+      if (image && token === this.token) this.draw(() => ['shot', image]);
     });
-    this.window = window;
-    window.setIgnoreMouseEvents(true);
-    window.setAlwaysOnTop(true, 'pop-up-menu');
-    window.webContents.on('will-navigate', (event) => event.preventDefault());
-    await window
-      .loadURL(
-        `data:text/html;charset=utf-8,${encodeURIComponent(page(title, image, nativeTheme.shouldUseDarkColors))}`,
-      )
-      .catch(() => undefined);
-    if (window.isDestroyed() || this.window !== window) return;
-    window.showInactive();
-    this.timer = setInterval(() => this.follow(), FRAME_MS);
+  }
+
+  // Opens the picture of the window the tab would get, shaped like `source`; null folds it back into the tab.
+  picture(source: { width: number; height: number } | null): void {
+    if (this.phase !== 'carried' || this.pictured === (source !== null)) return;
+    this.pictured = source !== null;
+    this.draw(() => (source ? ['open', ghostSize(source)] : ['fold']));
   }
 
   // The top left of the picture, where a window dropped now should open; null when no picture is showing.
   origin(): Point | null {
-    if (!this.window || this.window.isDestroyed()) return null;
-    const { x, y } = this.window.getBounds();
-    return { x: x + PAD, y: y + PAD };
+    if (this.phase !== 'carried' || !this.pictured) return null;
+    const { x, y } = screen.getCursorScreenPoint();
+    return { x: x - this.grab.x - GHOST_INSET, y: y - this.grab.y - GHOST_INSET };
+  }
+
+  // Grows the picture to where the new window will be. Called before that window opens, which keeps the main process
+  // busy for a moment, so the motion starts right on release.
+  land(target: Rectangle): void {
+    if (this.phase !== 'carried' || !this.pictured) return this.hide();
+    this.stopFollowing();
+    this.phase = 'leaving';
+    this.draw((origin) => ['land', { ...target, ...local(target, origin) }]);
+  }
+
+  // Gives way to `opened` once it is on screen.
+  uncover(opened: BaseWindow): void {
+    if (this.phase !== 'leaving') return;
+    const token = this.token;
+    const visible = opened.isVisible()
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => opened.once('show', () => resolve()));
+    void Promise.race([Promise.all([visible, later(GHOST_LAND_MS)]), later(LAND_TIMEOUT_MS)]).then(() => {
+      if (token === this.token) this.finish(GHOST_LEAVE_MS, () => ['leave']);
+    });
+  }
+
+  // The tab was let go inside the window: it glides into `to`, or fades where it is. When its page `opens` there, a cover
+  // hides the page's first frames and dissolves.
+  settle(to: Rectangle | null = null, opens = false): void {
+    if (this.phase !== 'carried') return;
+    this.stopFollowing();
+    this.finish(opens ? GHOST_OPEN_MS : GHOST_SETTLE_MS, (origin) => [
+      'settle',
+      to && { ...to, ...local(to, origin), opens },
+    ]);
   }
 
   hide(): void {
-    this.token++;
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    const window = this.window;
-    this.window = null;
-    if (window && !window.isDestroyed()) window.destroy();
+    this.reset();
+    this.draw(() => ['clear']);
+    for (const { window } of this.layers) if (!window.isDestroyed()) window.hide();
+    if (this.layers.length > 0) this.idle = closeWhenIdle(this.idle, () => this.destroy());
   }
 
-  private async snapshotOf(contents: WebContents | null, width: number): Promise<string | null> {
-    if (!contents || contents.isDestroyed()) return null;
-    const cached = this.snapshot;
-    if (cached && cached.contentsId === contents.id && Date.now() - cached.at < SNAPSHOT_REUSE_MS) return cached.image;
-    const shot = await contents.capturePage().catch(() => null);
-    const image =
-      shot && !shot.isEmpty()
-        ? `data:image/jpeg;base64,${shot
-            .resize({ width: width * 2 })
-            .toJPEG(75)
-            .toString('base64')}`
-        : null;
-    this.snapshot = { contentsId: contents.id, at: Date.now(), image };
-    return image;
+  destroy(): void {
+    this.reset();
+    if (this.idle) clearTimeout(this.idle);
+    this.idle = null;
+    this.snapshot = null;
+    for (const { window } of this.layers) if (!window.isDestroyed()) window.destroy();
+    this.layers = [];
+    this.displays = '';
+  }
+
+  private reset(): void {
+    this.token++;
+    this.stopFollowing();
+    this.phase = 'idle';
+    this.pictured = false;
+  }
+
+  private finish(ms: number, call: (origin: Point) => Call): void {
+    const token = ++this.token;
+    this.phase = 'leaving';
+    this.draw(call);
+    void later(ms + 40).then(() => {
+      if (token === this.token) this.hide();
+    });
   }
 
   private follow(): void {
-    if (!this.window || this.window.isDestroyed()) return this.hide();
-    const { x, y } = this.positionFor(screen.getCursorScreenPoint());
-    this.window.setPosition(x, y);
+    const cursor = screen.getCursorScreenPoint();
+    this.draw((origin) => ['follow', local(cursor, origin)]);
   }
 
-  private positionFor(cursor: Point): Point {
-    return { x: cursor.x - GHOST_GRAB.x - PAD, y: cursor.y - GHOST_GRAB.y - PAD };
+  private stopFollowing(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
   }
+
+  private draw(call: (origin: Point) => Call): void {
+    for (const { window, origin, ready } of this.layers) {
+      const [name, argument = null] = call(origin);
+      const script = `ghost.${name}(${JSON.stringify(argument)})`;
+      void ready
+        .then(() => (window.isDestroyed() ? undefined : window.webContents.executeJavaScript(script)))
+        .catch(() => undefined);
+    }
+  }
+
+  private cover(): void {
+    const displays = screen.getAllDisplays();
+    const key = JSON.stringify(displays.map(({ bounds, scaleFactor }) => [bounds, scaleFactor]));
+    if (key === this.displays && this.layers.every(({ window }) => !window.isDestroyed())) return;
+    for (const { window } of this.layers) if (!window.isDestroyed()) window.destroy();
+    this.displays = key;
+    this.layers = displays.map(createLayer);
+  }
+
+  private async snapshotOf(id: string, photograph: CarriedTab['photograph']): Promise<string | null> {
+    const cached = this.snapshot;
+    if (cached?.id === id && Date.now() - cached.at < SNAPSHOT_REUSE_MS) return cached.image;
+    const shot = await photograph();
+    if (!shot) return null;
+    const image = `data:image/jpeg;base64,${shot.resize({ width: SNAPSHOT_WIDTH }).toJPEG(75).toString('base64')}`;
+    this.snapshot = { id, at: Date.now(), image };
+    return image;
+  }
+}
+
+function createLayer({ bounds }: Display): Layer {
+  const window = new BrowserWindow({
+    ...bounds,
+    // One pixel short of the display, or Windows takes it for a full-screen app.
+    height: bounds.height - 1,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    focusable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  window.setIgnoreMouseEvents(true);
+  window.setAlwaysOnTop(true, 'pop-up-menu');
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  const ready = window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(GHOST_PAGE)}`).catch(() => undefined);
+  return { window, origin: { x: bounds.x, y: bounds.y }, ready };
+}
+
+export function reducedMotion(): boolean {
+  return systemPreferences.getAnimationSettings().prefersReducedMotion;
 }

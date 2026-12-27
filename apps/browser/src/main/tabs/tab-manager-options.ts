@@ -41,6 +41,7 @@ export interface TabManagerOptions {
   mayFocusPage?: () => boolean;
   onDeveloperEnded?: () => void;
   freezeBackground: () => boolean;
+  reducedMotion?: () => boolean;
   keepAwake?: (url: string) => boolean;
   pinnedTabsStayHome?: () => boolean;
   linkPeek?: () => boolean;

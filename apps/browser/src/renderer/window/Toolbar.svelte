@@ -2,7 +2,9 @@
   import type { TabId, TabSnapshot, UiAction } from '../../shared/types';
   import type { AgentSessionState } from '../../shared/agent';
   import { untrack } from 'svelte';
+  import { quadOut } from 'svelte/easing';
   import { t } from '../../shared/i18n';
+  import { PANE_GLIDE_MS } from '../../shared/split-layout';
   import { isNewTab, siteLabel } from './format';
   import { IS_MAC } from '../platform';
   import Icon from '../ui/Icon.svelte';
@@ -14,9 +16,12 @@
   import IconButton from '../ui/IconButton.svelte';
   import TabModeSwitch from './TabModeSwitch.svelte';
 
+  type Pane = { tab: TabSnapshot | null; x: number; width: number };
+
   let {
     panelCollapsed = false,
     panes = [],
+    gliding = false,
     leadingWidth = 0,
     span = false,
     activeTab,
@@ -33,7 +38,8 @@
     sidePanelVisible = false,
   }: {
     panelCollapsed?: boolean;
-    panes?: { tab: TabSnapshot | null; x: number; width: number }[];
+    panes?: Pane[];
+    gliding?: boolean;
     leadingWidth?: number;
     span?: boolean;
     activeTab: TabSnapshot | null;
@@ -61,6 +67,20 @@
   const PANE_CLOSE_WIDTH = 36;
   // The address fills the toolbar, so without a gap beside the caption buttons there is nothing to drag the window by.
   const DRAG_GAP = IS_MAC ? 0 : 48;
+
+  // The first split turns the one bar into two: the page's own bar shrinks from the full width along with its page.
+  function narrow(_node: Element, { pane }: { pane: Pane }) {
+    if (!gliding || !pane.tab || pane.tab.id !== activeTab?.id) return { duration: 0 };
+    const { x, width } = pane;
+    const left = panes[0].x;
+    const last = panes[panes.length - 1];
+    const full = last.x + last.width - left;
+    return {
+      duration: PANE_GLIDE_MS,
+      easing: quadOut,
+      css: (_t: number, u: number) => `left: ${x + (left - x) * u}px; width: ${width + (full - width) * u}px`,
+    };
+  }
 
   function paneAction(id: TabId, action: UiAction): void {
     if (id !== activeTab?.id) send({ type: 'activate-tab', id });
@@ -213,10 +233,12 @@
   </div>
 
   {#if split}
-    {#each panes as pane, index (index)}
+    {#each panes as pane, index (pane.tab?.id ?? '')}
       {@const tab = pane.tab}
       <div
         class="pane-bar"
+        class:incoming={!tab}
+        in:narrow|global={{ pane }}
         class:active={tab !== null && tab.id === activeTab?.id}
         class:last={index === panes.length - 1}
         style:left="{pane.x}px"
@@ -240,9 +262,18 @@
             </button>
             {#if tab.id === activeTab?.id}
               {#if tab.prompt}<PromptChip badge={tab.prompt} />{/if}
-              <PageActions {tab} />
+              <PageActions {tab} inSplit />
             {/if}
           </div>
+          <IconButton
+            size="lg"
+            variant="surface"
+            tone="muted"
+            class="pane-separate"
+            icon="separate"
+            label={t('toolbar.separateTabs')}
+            onclick={() => send({ type: 'unsplit-tab', id: tab.id })}
+          />
           <IconButton
             size="lg"
             variant="surface"
@@ -440,6 +471,14 @@
     padding: 0 calc(6px + var(--reserve, 0px)) 0 6px;
     border-radius: 10px 10px 0 0;
     background: var(--page);
+    transition:
+      left var(--pane-glide),
+      width var(--pane-glide);
+  }
+
+  /* The pane a dragged tab would open in is drawn over the whole column. */
+  .pane-bar.incoming {
+    background: transparent;
   }
 
   .pane-pill {

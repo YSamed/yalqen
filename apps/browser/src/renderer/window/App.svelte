@@ -3,7 +3,7 @@
   import { prefersReducedMotion } from 'svelte/motion';
   import { t } from '../../shared/i18n';
   import type { BrowserState } from '../../shared/types';
-  import { slotRect } from '../../shared/split-layout';
+  import { PANE_GLIDE_EASING, PANE_GLIDE_MS, slotRect } from '../../shared/split-layout';
   import type { TabGroup } from '../../shared/tab-groups';
   import type { LiveFolderView } from '../../shared/live-folders';
   import { reuseBrowserState } from '../../shared/browser-state';
@@ -19,6 +19,7 @@
   import DevToolsDivider from './DevToolsDivider.svelte';
   import SidebarNavigation from './SidebarNavigation.svelte';
   import TabPanel from './TabPanel.svelte';
+  import SplitDrop from './SplitDrop.svelte';
   import Toolbar from './Toolbar.svelte';
   import MenuButton from './MenuButton.svelte';
   import CaptionButtons from './CaptionButtons.svelte';
@@ -104,7 +105,13 @@
   const activeTabId = $derived(fields.get('activeTabId'));
   const selectedTabIds = $derived(fields.get('selectedTabIds'));
   let pageElement: HTMLElement | undefined = $state();
-  let splitDrop: 'left' | 'right' | null = $state(null);
+  // A tab dragged over the page, and kept after the drop until the split itself arrives.
+  let splitDrop = $state<{ side: 'left' | 'right'; id: string } | null>(null);
+  let splitDropElement: HTMLElement | undefined = $state();
+  let splitDropTimer = 0;
+  // While panes make room or close up they move along with their pages; a resized pane follows the pointer at once.
+  let gliding = $state(false);
+  let glideTimer = 0;
   const tabGroups = $derived(fields.get('tabGroups') ?? NO_GROUPS);
   const activeTab = $derived(tabs.find((tab) => tab.id === activeTabId) ?? null);
   const developer = $derived(fields.get('developer'));
@@ -276,13 +283,41 @@
   });
   const spanToolbar = $derived(sidebarVisible);
   const pageLeft = $derived(panelWidth + panelSlide);
+  const splitIndex = $derived(activeTabId ? splitGroups.findIndex((group) => group.includes(activeTabId)) : -1);
+  const incoming = $derived(splitDrop && !splitGroups[splitIndex]?.includes(splitDrop.id) ? splitDrop : null);
+
+  function onSplitDrop(side: 'left' | 'right' | null, id: string, dropped: boolean): void {
+    clearTimeout(splitDropTimer);
+    splitDrop = side && { side, id };
+    // A drop the main process turns down brings no new split.
+    if (dropped) splitDropTimer = window.setTimeout(() => (splitDrop = null), 600);
+  }
+
+  // Only the part the page will fill, under the pane's own toolbar.
+  function splitDropRect(): DOMRect | undefined {
+    const pane = splitDropElement?.getBoundingClientRect();
+    const page = pageElement?.getBoundingClientRect();
+    return pane && page && new DOMRect(pane.x, page.y, pane.width, page.height);
+  }
+
+  let paneLayout = { active: '', panes: '' };
+  $effect.pre(() => {
+    const next = { active: activeTabId ?? '', panes: `${splitGroups[splitIndex]?.join()}|${incoming?.side}` };
+    const moved = next.active === paneLayout.active && next.panes !== paneLayout.panes;
+    paneLayout = next;
+    if (!moved || prefersReducedMotion.current) return;
+    clearTimeout(glideTimer);
+    gliding = true;
+    // Long enough for a page that first has to finish the glide it was on.
+    glideTimer = window.setTimeout(() => (gliding = false), PANE_GLIDE_MS * 2 + 120);
+  });
+
   const splitPanes = $derived.by(() => {
     if (!spanToolbar || pageFullScreen || !activeTabId) return [];
-    const groupIndex = splitGroups.findIndex((group) => group.includes(activeTabId));
-    const ids: (string | null)[] = [...(splitGroups[groupIndex] ?? [activeTabId])];
-    const weights = splitDrop ? undefined : (splitWeights?.[groupIndex] ?? undefined);
-    if (splitDrop === 'left') ids.unshift(null);
-    else if (splitDrop === 'right') ids.push(null);
+    const ids: (string | null)[] = [...(splitGroups[splitIndex] ?? [activeTabId])];
+    const weights = incoming ? undefined : (splitWeights?.[splitIndex] ?? undefined);
+    if (incoming?.side === 'left') ids.unshift(null);
+    else if (incoming) ids.push(null);
     if (ids.length < 2) return [];
     const bounds = {
       x: pageLeft,
@@ -382,6 +417,7 @@
   class="shell"
   style:--page-right-inset="{pageRightInset}px"
   style:--card-top="{CARD_TOP}px"
+  style:--pane-glide={gliding ? `${PANE_GLIDE_MS}ms ${PANE_GLIDE_EASING}` : undefined}
   class:fills-corner={IS_WINDOWS}
   class:page-fills-corner={IS_WINDOWS && !sideVisible}
   class:fullscreen={pageFullScreen}
@@ -403,7 +439,8 @@
         {splitTabIds}
         {splitGroups}
         pageRect={() => pageElement?.getBoundingClientRect()}
-        onSplitDrop={(next) => (splitDrop = next)}
+        {onSplitDrop}
+        {splitDropRect}
         groups={tabGroups}
         slide={shownWidth - PANEL_WIDTH}
         topInset={CHROME_HEIGHT}
@@ -428,6 +465,7 @@
       <Toolbar
         panelCollapsed={collapsed}
         panes={splitPanes}
+        {gliding}
         {developer}
         modeSwitch={browser.modeSwitch ?? false}
         sidePanelVisible={sideVisible}
@@ -490,8 +528,17 @@
     ></div>
   {/if}
   {#if devToolsDivider}<DevToolsDivider rect={devToolsDivider} />{/if}
-  {#each splitPanes as pane, index (index)}
-    {#if pane.tab?.id === activeTabId}
+  {#each splitPanes as pane (pane.tab?.id ?? '')}
+    {#if incoming && !pane.tab}
+      <SplitDrop
+        bind:element={splitDropElement}
+        tab={tabs.find((tab) => tab.id === incoming.id) ?? null}
+        side={incoming.side}
+        x={pane.x}
+        width={pane.width}
+        top={toolbarHidden ? `${chromeHeight}px` : undefined}
+      />
+    {:else if !incoming && pane.tab?.id === activeTabId}
       <div
         class="pane-ring"
         style:left="{pane.x}px"
@@ -501,7 +548,7 @@
       ></div>
     {/if}
   {/each}
-  {#if !splitDrop}
+  {#if !incoming}
     {#each splitPanes.slice(0, -1) as pane, index (index)}
       <div
         class="split-divider"
@@ -534,7 +581,7 @@
         ? `0 0 ${PAGE_RADIUS}px ${PAGE_RADIUS}px`
         : `${PAGE_RADIUS}px`}
   >
-    {#each splitPanes as pane, index (index)}
+    {#each splitPanes.filter(({ tab }) => tab) as pane (pane.tab?.id)}
       <div
         class="pane-bg"
         style:left="{pane.x - pageLeft}px"
@@ -542,8 +589,12 @@
         style:border-radius={toolbarHidden ? `${PAGE_RADIUS}px` : `0 0 ${PAGE_RADIUS}px ${PAGE_RADIUS}px`}
       ></div>
     {/each}
-    <div class="viewport" aria-hidden="true">
-      {#if splitDrop}<div class="split-drop" class:left={splitDrop === 'left'}></div>{/if}
+    <!-- A page that glides back to full width uncovers this first. -->
+    <div
+      class="viewport"
+      style:background={gliding && splitPanes.length === 0 ? (activeTab?.pageColor ?? undefined) : undefined}
+      aria-hidden="true"
+    >
       {#if device}
         {#if !device.resizable}
           <div
@@ -848,6 +899,10 @@
     top: 0;
     bottom: 0;
     background: var(--page);
+    /* Unset, and so without a transition, unless the panes are gliding. */
+    transition:
+      left var(--pane-glide),
+      width var(--pane-glide);
   }
 
   .page.blank {
@@ -864,18 +919,6 @@
   .page.split .viewport,
   .page.blank .viewport {
     background: transparent;
-  }
-
-  .split-drop {
-    position: absolute;
-    inset: 0 0 0 50%;
-    border-radius: inherit;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    box-shadow: inset 0 0 0 2px var(--accent);
-  }
-
-  .split-drop.left {
-    inset: 0 50% 0 0;
   }
 
   .viewport {
