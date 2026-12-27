@@ -253,7 +253,7 @@ export function answerWindowOpen(
   c: TabListenerContext,
   tab: Tab,
   contents: WebContents,
-  { url, disposition, features }: HandlerDetails,
+  { url, disposition, features, referrer, postBody }: HandlerDetails,
 ): WindowOpenHandlerResponse {
   if (appLinkScheme(url)) {
     c.options.onAppLink?.(contents, url, tab.isPrivate);
@@ -275,18 +275,31 @@ export function answerWindowOpen(
       c.options.onPeek(url, tab.isPrivate, tab.developer);
       return { action: 'deny' };
     }
+    const background = disposition === 'background-tab' && c.options.openLinksInBackground?.() === true;
     if (opensInPlace(url) && !c.options.upgradeHttp(url)) {
       // Pages opened with window.open become tabs too, so they need the tab preload and its early dark theme.
       const webPreferences = pageWebPreferences(c.options.pagePreload, c.options.darkStart?.() ?? false);
+      // Chromium would create this page from the visible one, so it would believe it is on screen and wait for frames
+      // that never come. Created here it loads hidden, as in Chrome, and is laid out before it is shown. A form still
+      // goes through Chromium, which sends it as the page's own request.
+      if (background && !postBody && /^https?:/i.test(url)) {
+        c.openChild(url, tab, undefined, webPreferences, background, referrer);
+        return { action: 'deny' };
+      }
       return {
         action: 'allow',
         outlivesOpener: true,
         overrideBrowserWindowOptions: { webPreferences },
         createWindow: (options) =>
-          c.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences),
+          c.openChild(url, tab, (options as { webContents?: WebContents }).webContents, webPreferences, background),
       };
     }
-    c.open(url, { isPrivate: tab.isPrivate, developer: tab.developer, openedBy: { id: tab.id, kind: 'child' } });
+    c.open(url, {
+      activate: !background,
+      isPrivate: tab.isPrivate,
+      developer: tab.developer,
+      openedBy: { id: tab.id, kind: 'child' },
+    });
     return { action: 'deny' };
   }
   return { action: 'deny' };

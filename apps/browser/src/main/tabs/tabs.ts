@@ -3,6 +3,7 @@ import {
   WebContentsView,
   type HandlerDetails,
   type Rectangle,
+  type Referrer,
   type Session,
   type WebContents,
   type WebPreferences,
@@ -109,6 +110,7 @@ export class TabManager {
   private readonly colors = new PageColorSampler(
     () => this.placement.bounds.width,
     () => this.changed('lazy'),
+    (tab) => this.shown.includes(tab),
   );
   private readonly panes: TabSplits;
   private shown: Tab[] = [];
@@ -1491,6 +1493,8 @@ export class TabManager {
     opener: Tab,
     webContents: WebContents | undefined,
     webPreferences: WebPreferences,
+    background = false,
+    httpReferrer?: Referrer,
   ): WebContents {
     const tab = this.createRecord({ url }, opener.isPrivate, opener.developer);
     tab.space = opener.space;
@@ -1503,10 +1507,15 @@ export class TabManager {
       // An adopted WebContents keeps only the preferences given here, so the preload would be dropped.
       view = new WebContentsView({ webContents, webPreferences });
       this.mount(tab, view);
+    } else if (httpReferrer) {
+      view = this.createPageView(tab.isPrivate, tab.developer, tab.space);
+      this.mount(tab, view);
+      void view.webContents.loadURL(url, { httpReferrer });
     } else {
       view = this.ensureLive(tab);
     }
-    this.activate(tab.id);
+    if (background) this.changed(true);
+    else this.activate(tab.id);
     return view.webContents;
   }
 

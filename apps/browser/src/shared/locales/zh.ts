@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.backgroundTitle': '先打开，稍后阅读',
+  'whatsNew.backgroundBody': '用鼠标中键点击的链接可以留在当前标签页后面。请在“设置 › 标签页”中开启。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',
@@ -1091,6 +1093,9 @@ export const zh = {
   'settings.linkPeek': '在快速预览中打开链接',
   'settings.linkPeekHint':
     '适用于聊天中的链接，以及收藏夹和固定标签页中指向其他站点的链接。关闭后，收藏夹会在当前标签页打开链接，聊天和固定标签页则在新标签页打开。按住 Shift 点击始终打开快速预览。',
+  'settings.openLinksInBackground': '在后台打开新标签页',
+  'settings.openLinksInBackgroundHint':
+    '用鼠标中键或 Ctrl 点击在新标签页中打开的链接会留在当前标签页后面，方便先打开多个链接，稍后再看。',
   'settings.tabModes': '标签页模式',
   'settings.tabModesHint':
     '在地址栏添加普通、开发人员和私有开关。标签页会在同一窗口中以所选模式重新加载，并且窗口会呈现其外观。',
