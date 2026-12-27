@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { app } from 'electron';
-import { externalUrls, launchedWebApp } from './launch.js';
+import { asksForWindow, externalUrls, launchedWebApp } from './launch.js';
 
 function isFile(file: string): boolean {
   try {
@@ -30,6 +30,10 @@ export class ExternalUrlInbox {
       this.receive(externalUrls(argv.slice(1), workingDirectory, isFile));
       if (!this.open) this.queueWebApp(argv);
     });
+  }
+
+  asksForWindow(argv: readonly string[], workingDirectory: string): boolean {
+    return asksForWindow(argv.slice(1), workingDirectory, isFile);
   }
 
   deliverTo(open: (urls: string[]) => void): string[] {
