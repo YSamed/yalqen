@@ -2,10 +2,21 @@
   import type { SettingsValues, SettingsView } from '../../shared/types';
   import { t } from '../../shared/i18n';
   import { ACCENT_COLORS, accentHex, type AccentColorId } from '../../shared/accent';
+  import {
+    CHARCOAL,
+    frameAccent,
+    followingAccent,
+    followsAccent,
+    readableFrameAmount,
+    withAccent,
+    withWindowColors,
+    type FrameTheme,
+  } from '../../shared/frame-theme';
   import { DEFAULT_SPACE_ID, type SpaceView } from '../../shared/workspaces';
   import AccentPicker from '../ui/AccentPicker.svelte';
   import Button from '../ui/Button.svelte';
   import Icon, { type IconName } from '../ui/Icon.svelte';
+  import IconButton from '../ui/IconButton.svelte';
   import Select from '../ui/Select.svelte';
   import TextField from '../ui/TextField.svelte';
   import SettingRow from './SettingRow.svelte';
@@ -31,11 +42,16 @@
   const api = window.yalqenSettings;
   let busy = $state(false);
   let failed = $state(false);
+  let refusedHex = $state(0);
 
   const edited = $derived(profile === null ? undefined : settings.spaces.find((space) => space.id === profile));
   const names = $derived(new Map(settings.spaces.map((space) => [space.id, space.name])));
 
-  const colorOf = (space: SpaceView) => space.theme?.colors[0] ?? accentHex(settings.values.accentColor);
+  const colorOf = (space: SpaceView) =>
+    space.id === DEFAULT_SPACE_ID
+      ? accentHex(settings.values.accentColor)
+      : frameAccent(space.theme, accentHex(settings.values.accentColor));
+  // A profile from before window colors kept its accent in the first frame color, which may not be in the palette.
   const colorId = (space: SpaceView): AccentColorId =>
     ACCENT_COLORS.find(({ hex }) => hex === colorOf(space))?.id ?? settings.values.accentColor;
 
@@ -76,25 +92,65 @@
   const frameOf = (space: SpaceView) =>
     space.id === DEFAULT_SPACE_ID ? settings.values.frameTheme : (space.theme ?? settings.values.frameTheme);
 
-  function setIntensity(space: SpaceView, intensity: number): void {
-    const theme = { ...frameOf(space), intensity };
+  // Other profiles store their accent beside the frame, so a window color never changes it. The stored accent is
+  // always a palette color: an older first frame color outside the palette would be dropped and leave the window
+  // color as the accent.
+  function saveTheme(space: SpaceView, theme: FrameTheme): void {
     if (space.id === DEFAULT_SPACE_ID) void update({ frameTheme: theme });
-    else void api.setSpaceTheme(space.id, $state.snapshot(theme));
+    else void api.setSpaceTheme(space.id, $state.snapshot({ ...theme, accent: accentHex(colorId(space)) }));
   }
 
-  function setColor(space: SpaceView, id: AccentColorId): void {
-    if (space.id === DEFAULT_SPACE_ID) {
-      void update({
-        accentColor: id,
-        frameTheme: { ...settings.values.frameTheme, colors: [accentHex(id)], texture: 'none' },
-      });
-      return;
-    }
-    void api.setSpaceTheme(
-      space.id,
-      $state.snapshot({ ...(space.theme ?? settings.values.frameTheme), colors: [accentHex(id)], texture: 'none' }),
-    );
+  function setIntensity(space: SpaceView, intensity: number): void {
+    saveTheme(space, { ...frameOf(space), intensity });
   }
+
+  // Changes only the accent: a window color the user chose stays until they choose another.
+  function setColor(space: SpaceView, id: AccentColorId): void {
+    const theme = withAccent(frameOf(space), colorOf(space), accentHex(id));
+    if (space.id === DEFAULT_SPACE_ID) void update({ accentColor: id, frameTheme: theme });
+    else void api.setSpaceTheme(space.id, $state.snapshot({ ...theme, accent: accentHex(id) }));
+  }
+
+  const ownWindowColor = (space: SpaceView) => !followsAccent(frameOf(space), colorOf(space));
+
+  function setWindowColors(space: SpaceView, colors: string[]): void {
+    saveTheme(space, withWindowColors(frameOf(space), colors, colorOf(space)));
+  }
+
+  function setWindowColor(space: SpaceView, index: number, value: string): boolean {
+    const hex = value.trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(hex)) return false;
+    setWindowColors(
+      space,
+      frameOf(space).colors.map((color, at) => (at === index ? hex : color)),
+    );
+    return true;
+  }
+
+  function addWindowColor(space: SpaceView): void {
+    const { colors } = frameOf(space);
+    if (colors.length < 3) setWindowColors(space, [...colors, colors.at(-1)!]);
+  }
+
+  function removeWindowColor(space: SpaceView, index: number): void {
+    const { colors } = frameOf(space);
+    if (colors.length > 1) setWindowColors(space, colors.toSpliced(index, 1));
+  }
+
+  // readableFrameAmount lowers the mix when the sidebar text would stop being readable; say where that happens.
+  function softenedIn(space: SpaceView): string {
+    const { colors, intensity } = frameOf(space);
+    return (['light', 'dark'] as const)
+      .filter((scheme) => readableFrameAmount(colors, intensity, scheme) < intensity)
+      .map((scheme) => t(scheme === 'light' ? 'settings.themeLight' : 'settings.themeDark'))
+      .join(', ');
+  }
+
+  const textureOptions = $derived([
+    { value: 'none' as const, label: t('settings.windowTextureNone') },
+    { value: 'grain' as const, label: t('settings.windowTextureGrain') },
+    { value: 'dots' as const, label: t('settings.windowTextureDots') },
+  ]);
 
   // A space's own data lives under its id, so switching back to "own" finds the same passwords again.
   function share(id: string, value: string): void {
@@ -148,6 +204,73 @@
     <span class="label">{t('settings.themeColor')}</span>
     <AccentPicker label={t('settings.themeColor')} value={colorId(edited)} onchange={(id) => setColor(edited, id)} />
   </div>
+
+  <h2>{t('settings.windowColor')}</h2>
+  <div class="row">
+    <span class="label">
+      {t('settings.windowColorSource')}
+      <span class="hint">
+        {ownWindowColor(edited) ? t('settings.windowColorOwn') : t('settings.windowColorFollows')}
+      </span>
+    </span>
+    <span class="controls">
+      <Button variant="surface" onclick={() => setWindowColors(edited, [CHARCOAL])}>
+        {t('settings.windowColorCharcoal')}
+      </Button>
+      {#if ownWindowColor(edited)}
+        <Button variant="ghost" onclick={() => saveTheme(edited, followingAccent(frameOf(edited), colorOf(edited)))}>
+          {t('settings.windowColorFollow')}
+        </Button>
+      {/if}
+    </span>
+  </div>
+  {#each frameOf(edited).colors as color, index (`${edited.id}:${index}`)}
+    <div class="row">
+      <label class="label" for="window-color-{index}">{t('settings.windowColorStop', { number: index + 1 })}</label>
+      <span class="controls">
+        <input
+          id="window-color-{index}"
+          class="swatch"
+          type="color"
+          value={color}
+          onchange={(event) => setWindowColor(edited, index, event.currentTarget.value)}
+        />
+        <!-- A refused code recreates the field, because its own bound value would keep the typed text. -->
+        {#key `${color}:${refusedHex}`}
+          <TextField
+            class="hex"
+            value={color}
+            maxlength={7}
+            spellcheck={false}
+            autocomplete="off"
+            aria-label={t('settings.windowColorHex', { number: index + 1 })}
+            onchange={(event: Event) => {
+              if (!setWindowColor(edited, index, (event.currentTarget as HTMLInputElement).value)) refusedHex++;
+            }}
+          />
+        {/key}
+        {#if frameOf(edited).colors.length > 1}
+          <IconButton
+            icon="close"
+            size="sm"
+            label={t('settings.windowColorRemove', { number: index + 1 })}
+            onclick={() => removeWindowColor(edited, index)}
+          />
+        {/if}
+      </span>
+    </div>
+  {/each}
+  {#if frameOf(edited).colors.length < 3}
+    <div class="row">
+      <span class="label">
+        {t('settings.windowColorGradient')}
+        <span class="hint">{t('settings.windowColorGradientHint')}</span>
+      </span>
+      <Button variant="surface" icon="plus" onclick={() => addWindowColor(edited)}>
+        {t('settings.windowColorAdd')}
+      </Button>
+    </div>
+  {/if}
   <SettingRow title={t('settings.themeIntensity')} hint={t('settings.themeIntensityHint')} labelFor="theme-intensity">
     <input
       id="theme-intensity"
@@ -158,6 +281,32 @@
       onchange={(event) => setIntensity(edited, event.currentTarget.valueAsNumber)}
     />
   </SettingRow>
+  {#if softenedIn(edited)}
+    <p class="hint softened" role="status">{t('settings.windowColorSoftened', { themes: softenedIn(edited) })}</p>
+  {/if}
+  <div class="row">
+    <span class="label">{t('settings.windowTexture')}</span>
+    <Select
+      variant="ghost"
+      options={textureOptions}
+      value={frameOf(edited).texture}
+      aria-label={t('settings.windowTexture')}
+      onchange={(texture) => saveTheme(edited, { ...frameOf(edited), texture })}
+    />
+  </div>
+  {#if frameOf(edited).texture !== 'none'}
+    <SettingRow title={t('settings.windowTextureStrength')} labelFor="texture-strength">
+      <input
+        id="texture-strength"
+        type="range"
+        min="0"
+        max="100"
+        value={frameOf(edited).textureStrength}
+        onchange={(event) =>
+          saveTheme(edited, { ...frameOf(edited), textureStrength: event.currentTarget.valueAsNumber })}
+      />
+    </SettingRow>
+  {/if}
 
   <h2>{t('profiles.data')}</h2>
   <div class="row">
@@ -282,5 +431,25 @@
   }
   .actions.start {
     justify-content: flex-start;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .swatch {
+    width: var(--control-md);
+    height: var(--control-md);
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+  }
+  .controls :global(.hex) {
+    width: calc(var(--space-40) + var(--space-8));
+    font-family: var(--font-mono);
+  }
+  .softened {
+    margin: var(--space-3) var(--space-5) 0;
   }
 </style>

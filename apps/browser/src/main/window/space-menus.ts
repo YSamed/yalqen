@@ -10,6 +10,7 @@ import type { PageNotice } from './page-notice.js';
 import { exportSpaceWithDialog } from './import-dialogs.js';
 import { folderMenuTemplate } from './window-menus.js';
 import { ACCENT_COLORS, accentHex, type AccentColorId } from '../../shared/accent.js';
+import { frameAccent, withAccent } from '../../shared/frame-theme.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
 
@@ -131,15 +132,24 @@ export class SpaceMenus {
     };
   }
 
+  // Changes only the accent: a window color the user chose stays until they choose another.
   private setSpaceColor(space: SpaceView, color: AccentColorId): void {
-    const { frameTheme } = this.app.settings.get();
-    const theme = { ...(space.theme ?? frameTheme), colors: [accentHex(color)], texture: 'none' as const };
-    if (space.id === DEFAULT_SPACE_ID) this.app.updateSettings({ accentColor: color, frameTheme: theme });
-    else if (this.app.workspaces.setTheme(space.id, theme)) this.app.spacesChanged();
+    const { frameTheme, accentColor } = this.app.settings.get();
+    const hex = accentHex(color);
+    if (space.id === DEFAULT_SPACE_ID) {
+      this.app.updateSettings({ accentColor: color, frameTheme: withAccent(frameTheme, accentHex(accentColor), hex) });
+      return;
+    }
+    const current = space.theme ?? frameTheme;
+    const theme = { ...withAccent(current, frameAccent(space.theme, accentHex(accentColor)), hex), accent: hex };
+    if (this.app.workspaces.setTheme(space.id, theme)) this.app.spacesChanged();
   }
 
   private spaceEditMenu(space: SpaceView): Electron.MenuItemConstructorOptions[] {
-    const color = space.theme?.colors[0] ?? accentHex(this.app.settings.get().accentColor);
+    const color =
+      space.id === DEFAULT_SPACE_ID
+        ? accentHex(this.app.settings.get().accentColor)
+        : frameAccent(space.theme, accentHex(this.app.settings.get().accentColor));
     const openProfile = () => this.owner.tabs.openSettings(`profiles#profile=${encodeURIComponent(space.id)}`);
     const own = space.id !== DEFAULT_SPACE_ID;
     return [
