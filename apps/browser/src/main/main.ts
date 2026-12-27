@@ -503,7 +503,7 @@ function startBrowser(): void {
     path.join(userData, 'adblock-engine.bin'),
     (session, url) => siteProtections.isAllowed('adBlocking', url, session === privateBrowsing),
     (details) => threatGuard.blocked(details),
-    (session, details) => netRequest.decide(session, details),
+    (session, details) => extensionBridge.decideRequest(session, details),
     (session, details) => localPageVerdict(details, session !== privateBrowsing),
   );
   adBlocker.setEnabled(settings.get().adBlocking);

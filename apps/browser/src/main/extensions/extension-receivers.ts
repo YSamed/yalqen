@@ -1,5 +1,6 @@
 import type { ServiceWorkerMain, Session, WebContents } from 'electron';
 import { ExtensionBridgeChannel, extensionIdOf, type ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
+import type { Manifest } from './extension-manifest.js';
 
 type Send = (name: ExtensionBridgeEvent, args: unknown[]) => void;
 
@@ -77,14 +78,20 @@ export class ExtensionReceivers {
   dispatchInstalled(extensionId: string, details: unknown, attempt = 0): void {
     const extension = this.session.extensions.getExtension(extensionId);
     if (!extension) return;
-    this.session.serviceWorkers.startWorkerForScope(extension.url).then(
-      (worker) => {
-        if (!worker.isDestroyed()) worker.send(ExtensionBridgeChannel.event, 'runtime.onInstalled', [details]);
-      },
-      () => {
-        // The worker registers a moment after the extension loads.
-        if (attempt < 10) setTimeout(() => this.dispatchInstalled(extensionId, details, attempt + 1), 500);
-      },
-    );
+    // The worker registers and the background page opens a moment after the extension loads.
+    const retry = () => {
+      if (attempt < 10) setTimeout(() => this.dispatchInstalled(extensionId, details, attempt + 1), 500);
+    };
+    if ((extension.manifest as Manifest).manifest_version === 2) {
+      const page = [...this.pages].find(
+        ([contents, receiver]) => receiver.extensionId() === extensionId && contents.getType() === 'backgroundPage',
+      );
+      if (page && !page[0].isLoading()) page[1].send('runtime.onInstalled', [details]);
+      else retry();
+      return;
+    }
+    this.session.serviceWorkers.startWorkerForScope(extension.url).then((worker) => {
+      if (!worker.isDestroyed()) worker.send(ExtensionBridgeChannel.event, 'runtime.onInstalled', [details]);
+    }, retry);
   }
 }

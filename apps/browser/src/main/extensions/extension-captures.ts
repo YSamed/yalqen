@@ -38,6 +38,15 @@ export class ExtensionCaptures {
     return origin !== undefined && origin === pageOrigin(contents.getURL());
   }
 
+  /** Whether the extension may change this page: by its host permissions, or because the user invoked it there. */
+  mayChange(extensionId: string, contents: WebContents): boolean {
+    const { permissions, hosts } = this.grants.of(extensionId);
+    return (
+      hostPermitted(hosts, contents.getURL()) ||
+      (permissions.includes('activeTab') && this.wasInvoked(extensionId, contents))
+    );
+  }
+
   async visibleTab(extensionId: string, args: unknown[], caller?: WebContents): Promise<string> {
     const { permissions, hosts } = this.grants.of(extensionId);
     // shortcut: activeTab counts at any time, while Chrome grants it only after the user invokes the extension.

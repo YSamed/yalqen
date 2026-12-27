@@ -35,7 +35,7 @@ const MATCHED_RULES_KEPT_MS = 5 * 60_000;
 const MAX_MATCHED_RULES = 1_000;
 export const NET_REQUEST_PERMISSIONS = ['declarativeNetRequest', 'declarativeNetRequestWithHostAccess'] as const;
 
-const RESOURCE_TYPE: Record<string, string> = {
+export const RESOURCE_TYPE: Record<string, string> = {
   mainFrame: 'main_frame',
   subFrame: 'sub_frame',
   stylesheet: 'stylesheet',

@@ -100,6 +100,9 @@ export function iconSource(value: Record<string, unknown>): string | null {
   return sizedIcon(typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : null, ICON_SIZE);
 }
 
+// A page action of a Manifest V2 extension stays off until the extension shows it on a tab.
+const enabledAtFirst = (manifest: Manifest) => !manifest.page_action || manifest.manifest_version !== 2;
+
 // Values set without a tabId are global; a tab's own value wins until the tab closes.
 export class ActionApi {
   private readonly values = new Map<string, ActionValues>();
@@ -131,7 +134,7 @@ export class ActionApi {
       badge: value('badgeText') ?? '',
       badgeColor: value('badgeBackgroundColor') ?? DEFAULT_BADGE_BACKGROUND,
       popupUrl: this.popupUrl(extension, value('popup')) || null,
-      enabled: value('enabled') ?? true,
+      enabled: value('enabled') ?? enabledAtFirst(extension.manifest as Manifest),
       listens: this.listening.has(extensionId),
     };
   }
@@ -185,7 +188,7 @@ export class ActionApi {
       case 'disable':
         return set('enabled', method === 'enable');
       case 'isEnabled':
-        return value('enabled') ?? true;
+        return value('enabled') ?? enabledAtFirst(extension.manifest as Manifest);
       case 'openPopup':
         return this.openPopup(extensionId, options.windowId);
       case 'listen':

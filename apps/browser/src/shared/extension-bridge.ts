@@ -21,6 +21,7 @@ export const ExtensionBridgeChannel = {
   debuggerCall: 'yalqen-extension-bridge:debugger',
   omnibox: 'yalqen-extension-bridge:omnibox',
   browserCall: 'yalqen-extension-bridge:browser-call',
+  webRequest: 'yalqen-extension-bridge:web-request',
   subscribe: 'yalqen-extension-bridge:subscribe',
   event: 'yalqen-extension-bridge:event',
 } as const;
@@ -56,6 +57,7 @@ export type ExtensionBridgeEvent =
   | 'webNavigation.onErrorOccurred'
   | 'webNavigation.onHistoryStateUpdated'
   | 'webNavigation.onReferenceFragmentUpdated'
+  | 'webRequest.event'
   | 'commands.onCommand'
   | 'contextMenus.onClicked'
   | 'notifications.onClicked'
