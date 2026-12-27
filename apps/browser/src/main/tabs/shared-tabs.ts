@@ -3,7 +3,7 @@ export interface MirrorTab {
   url: string;
   title: string;
   faviconUrl: string | null;
-  pinnedUrl: string | null;
+  pinnedUrl: string;
   group: string | null;
   space: string;
   inactiveSince: number;
@@ -12,6 +12,8 @@ export interface MirrorTab {
 export interface MirrorState {
   tabs: MirrorTab[];
   groupParents: Record<string, Record<string, string>>;
+  // Spaces this window has opened, so another window does not fill them again with the tabs they were saved with.
+  spaces: string[];
 }
 
 export interface MirrorChange {
@@ -47,7 +49,7 @@ export function unionState(states: readonly MirrorState[]): MirrorState {
     for (const [space, parents] of Object.entries(state.groupParents))
       groupParents[space] = { ...parents, ...groupParents[space] };
   }
-  return { tabs, groupParents };
+  return { tabs, groupParents, spaces: [...new Set(states.flatMap((state) => state.spaces))] };
 }
 
 // Tabs the source also has take the source's order; the rest stay in the slots they held.

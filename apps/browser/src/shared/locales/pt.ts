@@ -1002,6 +1002,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.pinsTitle': 'Abas fixadas em todas as janelas',
+  'whatsNew.pinsBody': 'As janelas podem compartilhar só as abas fixadas. Ative em Configurações › Abas.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',
@@ -1148,9 +1150,9 @@ export const pt: Record<MessageKey, string> = {
   'settings.sidebarHoverOpen': 'Abrir a barra lateral oculta ao passar o mouse',
   'settings.sidebarHoverOpenHint':
     'Deixe o ponteiro na borda esquerda da janela para a barra lateral oculta deslizar para fora. Ela volta quando o ponteiro sai dela. Se você a ocultar pelo botão, ela fica oculta; clique duas vezes no espaço vazio dela para usar o ponteiro.',
-  'settings.sameTabsEveryWindow': 'As mesmas abas em todas as janelas',
+  'settings.sameTabsEveryWindow': 'Abas fixadas em todas as janelas',
   'settings.sameTabsEveryWindowHint':
-    'Abrir, fechar, mover e fixar abas em um espaço aparece em todas as janelas comuns. Uma página já aberta em outra janela fica onde está, e uma nova cópia carrega quando você clica nela. Janelas privadas e de desenvolvedor mantêm as próprias abas.',
+    'Fixar, desafixar e mover abas fixadas aparece em todas as janelas comuns, e uma nova janela abre com elas fechadas. Cada janela navega na própria cópia, e as outras abas ficam só na janela em que foram abertas. Janelas privadas e de desenvolvedor mantêm as próprias abas.',
   'settings.pinnedTabsStayHome': 'Manter as abas fixadas no site delas',
   'settings.pinnedTabsStayHomeHint':
     'As abas fixadas reabrem no endereço em que foram fixadas. Links e endereços digitados de outros sites abrem fora da aba fixada.',

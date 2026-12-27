@@ -55,6 +55,10 @@ export class TabSessions {
     this.seeded.add(space);
   }
 
+  seededSpaces(): string[] {
+    return [...this.seeded];
+  }
+
   forgetActive(tab: Tab): void {
     if (this.spaceActive.get(tab.space) === tab.id) this.spaceActive.delete(tab.space);
   }

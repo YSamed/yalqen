@@ -1364,12 +1364,21 @@ export class TabManager {
       if (partner) this.showVisible();
       this.changed(true);
     }
+    if (tab.pinnedUrl && !tab.isPrivate && this.options.sharesPins?.()) this.keepPin(tab, tab.pinnedUrl, index);
+    // A moved tab is new to its next window, so nothing done to the window it left reaches it there.
+    else tab.link = randomUUID();
     return tab;
   }
 
+  // Shared pins show in every window, so a pinned page that moves out leaves its tile here, closed.
+  private keepPin({ link, title, faviconUrl, group, space }: Tab, pinnedUrl: string, index: number): void {
+    const pin = this.createRecord({ link, url: pinnedUrl, title, faviconUrl, pinnedUrl, space });
+    pin.group = group;
+    this.tabs.splice(index, 0, pin);
+    this.changed(true);
+  }
+
   adopt(tab: DetachedTab): void {
-    // A moved tab is new to this window, so closing it in the window it left cannot close it here.
-    tab.link = randomUUID();
     tab.space = this.space;
     this.insertAfterActive(tab);
     this.sessions.dropForeignView(tab);

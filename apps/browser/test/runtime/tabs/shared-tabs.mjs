@@ -82,29 +82,36 @@ app
     }
     const [first, second] = managers;
     const [one, two] = windows;
-    for (const name of ['a', 'b', 'c', 'd']) first.tabs.push(first.createRecord({ id: name, url: page(name) }));
+    for (const name of ['a', 'b', 'c', 'd']) {
+      const url = page(name);
+      first.tabs.push(first.createRecord({ id: name, url, pinnedUrl: name === 'd' ? null : url }));
+    }
     first.activate('a');
     second.tabs.push(second.createRecord({ id: 's', url: page('s') }));
     second.activate('s');
     sync.join();
     const copyOf = (link) => second.tabs.find((tab) => tab.link === link);
+    assert.ok(copyOf('a') && !copyOf('d'));
+    console.log('PASS: a window gets the pinned tabs of another and none of its other tabs');
 
-    second.activate(copyOf('b').id);
-    first.close('b');
+    const shownCopy = copyOf('b');
+    second.activate(shownCopy.id);
+    first.togglePin('b');
     sync.flush();
-    assert.ok(!copyOf('b'));
-    settled(second, two);
-    console.log('PASS: closing the tab another window shows moves that window to a loaded neighbor');
+    assert.equal(settled(second, two), shownCopy);
+    assert.equal(shownCopy.pinnedUrl, null);
+    console.log('PASS: unpinning elsewhere keeps the page this window shows, as an ordinary tab');
 
     second.activate(copyOf('a').id);
-    second.split([copyOf('a').id, copyOf('c').id]);
-    assert.equal(second.splitOf(copyOf('a').id).length, 2);
-    first.close('c');
+    second.splitWithActive(copyOf('c').id);
+    first.togglePin('c');
     sync.flush();
-    assert.equal(second.splitOf(copyOf('a').id), undefined);
-    assert.equal(settled(second, two).link, 'a');
-    assert.equal(second.shown.length, 1);
-    console.log('PASS: closing a split partner elsewhere leaves the other pane alone on screen');
+    assert.equal(second.splitOf(copyOf('a').id).length, 2);
+    assert.equal(second.shown.length, 2);
+    second.unsplit(copyOf('a').id);
+    second.activate(copyOf('a').id);
+    sync.flush();
+    console.log('PASS: unpinning a split partner elsewhere leaves both panes on screen');
 
     first.tabs.find((tab) => tab.id === 'a').space = 'work';
     first.changed(true);
@@ -120,11 +127,9 @@ app
     assert.ok(second.tabs.includes(moved), 'the moved tab stays in its new window');
     assert.ok(moved.view, 'the moved page keeps running');
     assert.equal(settled(second, two), moved);
-    assert.ok(first.tabs.some((tab) => tab.link === moved.link));
-    assert.ok(!first.tabs.some((tab) => tab.link === 'd'));
-    assert.ok(!second.tabs.some((tab) => tab.link === 'd'));
+    assert.ok(!first.tabs.some((tab) => tab.link === moved.link || tab.link === 'd'));
     settled(first, one);
-    console.log('PASS: a tab dragged to another window keeps its page there and shows in both windows');
+    console.log('PASS: a tab dragged to another window keeps its page and shows only there');
   })
   .then(
     () => app.quit(),

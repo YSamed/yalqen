@@ -288,6 +288,23 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'pins'}
+      {#each [[96, 74], [226, 74]] as [x, y] (x)}
+        {@render slab(x, y, 108, 112, 10, 8)}
+        <g transform={plane(x, y)}>
+          {@render titlebar(108)}
+          <path class="line soft" d="M12 78H60M12 92H48" />
+        </g>
+        <g class="float">
+          {@render slab(x - 4, y + 18, 84, 26, 6, 4)}
+          <g transform={plane(x - 4, y + 18)}>
+            <rect class="glow" width="84" height="26" rx="6" />
+            {#each [8, 32, 56] as cx (cx)}
+              <rect class="tint" x={cx} y="4" width="18" height="18" rx="5" />
+            {/each}
+          </g>
+        </g>
+      {/each}
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

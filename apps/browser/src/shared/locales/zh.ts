@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.pinsTitle': '每个窗口都有固定标签页',
+  'whatsNew.pinsBody': '窗口之间可以只共享固定标签页。请在“设置 › 标签页”中开启。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',
@@ -1082,9 +1084,9 @@ export const zh = {
   'settings.sidebarHoverOpen': '悬停时打开隐藏的侧边栏',
   'settings.sidebarHoverOpenHint':
     '将指针停在窗口左边缘，隐藏的侧边栏会滑出；指针离开后它会收回。用侧边栏按钮隐藏后它会保持隐藏；双击侧边栏空白处可改用悬停打开。',
-  'settings.sameTabsEveryWindow': '每个窗口显示相同标签页',
+  'settings.sameTabsEveryWindow': '每个窗口显示固定标签页',
   'settings.sameTabsEveryWindowHint':
-    '在空间中打开、关闭、移动或固定标签页，会同步到每个普通窗口。已在其他窗口打开的页面会留在原处，点击时再加载新副本。隐私窗口和开发者窗口保留各自的标签页。',
+    '固定、取消固定和移动固定标签页，会同步到每个普通窗口；新窗口打开时这些标签页处于未加载状态。每个窗口浏览各自的副本，其他标签页只留在打开它们的窗口中。隐私窗口和开发者窗口保留各自的标签页。',
   'settings.pinnedTabsStayHome': '将固定标签页保留在其站点上',
   'settings.pinnedTabsStayHomeHint':
     '固定标签页会在其固定的地址重新打开。指向其他站点的链接和手动输入的地址会在固定标签页之外打开。',
