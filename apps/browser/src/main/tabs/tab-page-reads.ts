@@ -3,6 +3,7 @@ import type { TabId } from '../../shared/types.js';
 import { previewKind } from '../../shared/previews.js';
 import { PREVIEW_WORLD_ID, type PreviewTab } from './previews.js';
 import { captureFullPage } from '../devtools/page-debugger.js';
+import { pngOf } from '../devtools/png-encoder.js';
 import { MEASURE_STORAGE_SCRIPT, parseStorageUsage, type StorageUsage } from '../privacy/site-data.js';
 import { liveContents, type Tab } from './tab.js';
 import type { TabFreezer } from './tab-freezer.js';
@@ -77,7 +78,7 @@ export class TabPageReads {
     if (!tab || !contents) return null;
     const { title, url } = tab;
     try {
-      const png = fullPage ? await captureFullPage(contents) : (await contents.capturePage()).toPNG();
+      const png = fullPage ? await captureFullPage(contents) : await pngOf(await contents.capturePage());
       return { png, title, url };
     } finally {
       if (fullPage) releaseDebugger(tab, contents);
