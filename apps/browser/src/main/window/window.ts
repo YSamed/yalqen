@@ -81,6 +81,7 @@ import { WindowPageMenus } from './window-page-menus.js';
 import { WindowPageTools } from './window-page-tools.js';
 import { WindowPreviews } from './window-previews.js';
 import { canFollowCursor, TabTearGhost } from './tab-tear-ghost.js';
+import { placementOf, restoredPlacement, type WindowPlacement } from './window-placement.js';
 
 // The card toolbar is 41px tall inside a card inset 6px from the top; center the lights on it.
 const WINDOW_CONTROLS_INSET = { x: 18, y: 20 };
@@ -121,6 +122,7 @@ export class YalqenWindow {
   private titleBarSurfaceTone: 'light' | 'dark' | null = null;
   private actionContext: WindowActionContext | null = null;
   readonly window: BaseWindow;
+  placement: WindowPlacement;
   readonly tabs: TabManager;
   private readonly tearGhost = new TabTearGhost();
   readonly isPrivate: boolean;
@@ -194,14 +196,24 @@ export class YalqenWindow {
     void loadRenderer(this.uiContents, rendererPath('index.html'), { lang: getLocale() });
 
     const from = options.from?.window.getBounds();
-    const size = { width: from?.width ?? 1280, height: from?.height ?? 820 };
+    const restored = restoredPlacement(
+      options.saved?.placement,
+      screen.getAllDisplays().map((display) => display.workArea),
+      (bounds) => screen.getDisplayMatching(bounds).workArea,
+    );
+    const size = {
+      width: restored?.width ?? from?.width ?? 1280,
+      height: restored?.height ?? from?.height ?? 820,
+    };
     this.window = new BaseWindow({
       ...size,
       ...(options.at
         ? fitWindowToArea(options.at, size, screen.getDisplayNearestPoint(options.at).workArea)
-        : from
-          ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
-          : {}),
+        : restored
+          ? { x: restored.x, y: restored.y }
+          : from
+            ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
+            : {}),
       minWidth: 640,
       minHeight: 400,
       icon: app.icon,
@@ -211,6 +223,7 @@ export class YalqenWindow {
       visualEffectState: 'active',
       show: false,
     });
+    this.placement = restored ?? this.window.getBounds();
     this.messages = new WindowAgentMessages(this, () => {
       if (this.agentPanelOpen) this.pushState();
       else this.toggleAgentPanel();
@@ -381,6 +394,8 @@ export class YalqenWindow {
     this.window.on('minimize', () => this.menuBar.watch());
     this.window.on('maximize', () => this.pushState());
     this.window.on('unmaximize', () => this.pushState());
+    this.window.on('move', this.rememberPlacement);
+    this.window.on('resize', this.rememberPlacement);
     this.window.on('restore', () => this.menuBar.watch());
     this.window.on('closed', () => {
       this.menuBar.stop();
@@ -805,8 +820,18 @@ export class YalqenWindow {
   private reveal = (): void => {
     if (this.revealed || this.window.isDestroyed()) return;
     this.revealed = true;
+    if (this.placement.maximized) this.window.maximize();
     this.window.show();
     if (!this.uiContents.isDestroyed()) this.uiContents.setBackgroundThrottling(true);
+  };
+
+  private rememberPlacement = (): void => {
+    // A window saved as maximized only becomes maximized when it is shown.
+    if (!this.revealed) return;
+    const placement = placementOf(this.window);
+    if (!placement) return;
+    this.placement = placement;
+    if (!this.isPrivate) this.app.onWindowPlaced();
   };
 
   openAddress(): void {

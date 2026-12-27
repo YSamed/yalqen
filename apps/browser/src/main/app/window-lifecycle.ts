@@ -40,6 +40,7 @@ export function createWindowLifecycle({
   AppContext,
   | 'switchProfile'
   | 'onWindowChange'
+  | 'onWindowPlaced'
   | 'sharedTabActivity'
   | 'onPrivateTabsClosed'
   | 'onDeveloperTabsClosed'
@@ -61,6 +62,9 @@ export function createWindowLifecycle({
         store.scheduleSave(sessionSnapshot, persist === 'lazy' ? LAZY_SAVE_DELAY_MS : undefined);
         onSaved();
       }
+    },
+    onWindowPlaced: () => {
+      if (!quit.isQuitting) store.scheduleSave(sessionSnapshot);
     },
     sharedTabActivity: (window, link) => sharedTabs.activityOf(window.tabs, link),
     onPrivateTabsClosed: () => {
