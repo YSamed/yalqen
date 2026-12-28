@@ -86,6 +86,7 @@ test('unknown or mistyped fields fall back', () => {
       interfaceLanguage: 'system',
       pageTranslation: true,
       miniWindow: true,
+      largeMiniWindow: false,
       sameTabsEveryWindow: false,
       pictureInPicture: false,
       autoUpdate: true,

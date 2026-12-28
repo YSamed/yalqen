@@ -953,6 +953,8 @@ export const zh = {
   'whatsNew.settingsBody': '使用多个屏幕时，“设置”会在浏览器窗口上方打开，不再出现在其他屏幕上。',
   'whatsNew.pinnedTabsTitle': '固定标签页只在一处显示',
   'whatsNew.pinnedTabsBody': '已打开的固定标签页可以只显示在侧边栏顶部。请在“设置 › 标签页”中开启。',
+  'whatsNew.miniWindowTitle': '更大的迷你窗口',
+  'whatsNew.miniWindowBody': '来自其他应用的链接可以用接近浏览器大小的窗口打开。请在“设置 › 标签页”中开启。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',
@@ -1076,6 +1078,9 @@ export const zh = {
   'settings.miniWindow': '在迷你窗口中打开外部链接',
   'settings.miniWindowHint':
     '您从其他应用程序（例如 Slack 或 Mail）打开的链接会在小窗口中打开。按钮将其作为标签页移动到主窗口中。',
+  'settings.largeMiniWindow': '更大的迷你窗口',
+  'settings.largeMiniWindowHint':
+    '迷你窗口会在浏览器窗口上方打开，位于同一屏幕，大小与它几乎相同。没有显示浏览器窗口时，它会占据屏幕的大部分。',
   'settings.pictureInPicture': '迷你播放器',
   'settings.pictureInPictureHint':
     '当您离开播放视频的标签页时，视频将继续在小浮动窗口中播放。当您返回标签页时，它会关闭。',

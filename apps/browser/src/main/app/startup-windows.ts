@@ -1,4 +1,4 @@
-import { dialog, type BaseWindow } from 'electron';
+import { dialog, type BaseWindow, type Rectangle } from 'electron';
 import { accentHex } from '../../shared/accent.js';
 import { t } from '../../shared/i18n.js';
 import { spaceForUrl } from '../../shared/space-rules.js';
@@ -19,6 +19,7 @@ import { preloadPath, rendererPath } from './paths.js';
 interface StartupOptions {
   saved: SavedSession | null;
   mainWindow(): YalqenWindow | null;
+  shownMainBounds(): Rectangle | null;
   externalUrls: Pick<ExternalUrlInbox, 'deliverTo'>;
   webAppStore: Pick<WebAppStore, 'list'>;
   /** A web app opens next, so a launch with nothing to show needs no empty window. */
@@ -34,7 +35,7 @@ export function openStartupWindows(
     workspaces,
     openWindow,
   }: Pick<AppContext, 'settings' | 'daily' | 'icon' | 'httpsOnly' | 'workspaces' | 'openWindow'>,
-  { saved, mainWindow, externalUrls, webAppStore, webAppFollows }: StartupOptions,
+  { saved, mainWindow, shownMainBounds, externalUrls, webAppStore, webAppFollows }: StartupOptions,
 ): void {
   const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
   const savedWindows = saved?.windows ?? [];
@@ -50,6 +51,8 @@ export function openStartupWindows(
       createPageView: () => createPageView(preloadPath('page-preload'), daily),
       createOverlay: () => createOverlayView(preloadPath('peek-preload')),
       upgradeHttp: (target) => httpsOnly.upgrade(target),
+      large: settings.get().largeMiniWindow,
+      around: shownMainBounds,
       onPromote: (page) => {
         const window = mainWindow() ?? openWindow({});
         const id = window.tabs.adoptView(page.view, page, 'active');

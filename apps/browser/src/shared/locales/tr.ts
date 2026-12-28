@@ -1007,6 +1007,9 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.pinnedTabsTitle': 'Sabitlenmiş sekmeler tek yerde',
   'whatsNew.pinnedTabsBody':
     'Açık sabitlenmiş sekmeler yalnızca üstte görünebilir. Ayarlar › Sekmeler bölümünden açın.',
+  'whatsNew.miniWindowTitle': 'Daha büyük mini pencere',
+  'whatsNew.miniWindowBody':
+    'Diğer uygulamalardan gelen bağlantılar büyük açılabilir. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1131,6 +1134,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.miniWindow': 'Dış bağlantıları mini pencerede aç',
   'settings.miniWindowHint':
     'Slack veya Mail gibi başka bir uygulamadan açtığınız bağlantı küçük bir pencerede açılır. Bir düğme onu sekme olarak ana pencereye taşır.',
+  'settings.largeMiniWindow': 'Daha büyük mini pencere',
+  'settings.largeMiniWindowHint':
+    'Mini pencere tarayıcı penceresinin üzerinde, aynı ekranda ve neredeyse onun boyutunda açılır. Görünen bir tarayıcı penceresi yoksa ekranın büyük bölümünü kaplar.',
   'settings.pictureInPicture': 'Mini oynatıcı',
   'settings.pictureInPictureHint':
     'Video oynatan bir sekmeden ayrıldığınızda video küçük bir yüzen pencerede oynamaya devam eder. Sekmeye döndüğünüzde pencere kapanır.',

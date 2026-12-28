@@ -83,6 +83,7 @@ const DEFAULTS: Settings = {
   interfaceLanguage: 'system',
   pageTranslation: true,
   miniWindow: true,
+  largeMiniWindow: false,
   sameTabsEveryWindow: false,
   pictureInPicture: false,
   autoUpdate: true,
