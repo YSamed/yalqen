@@ -77,6 +77,9 @@ export const pt: Record<MessageKey, string> = {
   'settings.darkSites': 'Aparência escura em todos os sites',
   'settings.darkSitesHint':
     'Escurece páginas da web que não têm tema escuro próprio. Escolha outro comportamento para um site nas configurações dele.',
+  'settings.siteBadges': 'Mostrar contadores dos sites no ícone',
+  'settings.siteBadgesHint':
+    'Mostra no ícone do Yalqen o número de não lidas que sites como e-mail e chat definem. As notificações não mudam.',
   'boosts.accent': 'Cor de destaque',
   'boosts.background': 'Cor de fundo',
   'boosts.font': 'Fonte',
@@ -1002,6 +1005,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.badgeTitle': 'Um ícone mais discreto',
+  'whatsNew.badgeBody': 'Oculte em Configurações › Geral o número de não lidas que os sites põem no ícone.',
   'whatsNew.moveTabTitle': 'Mova uma aba para outra janela',
   'whatsNew.moveTabBody': 'Arraste uma aba da barra lateral para outra janela. A página continua rodando.',
   'whatsNew.backgroundTitle': 'Abra agora, leia depois',
