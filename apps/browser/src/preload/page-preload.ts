@@ -7,6 +7,7 @@ import { setupPasswordFields } from './password-fields.js';
 import { setupInternalPageApis, setupSettingsApi } from './internal-page-apis.js';
 import { setupTabTransition } from './tab-transition.js';
 import { setupMediaSession } from './media-session.js';
+import { holdMediaUntilShown } from './background-media.js';
 import {
   BoostChannel,
   DARK_BORDER,
@@ -66,5 +67,6 @@ if (window === window.top && (location.protocol === 'https:' || location.protoco
     void webFrame.executeJavaScriptInIsolatedWorld(READER_WORLD, [{ code }]).catch(() => {});
   });
   setupMediaSession();
+  if (typeof process !== 'undefined' && process.argv?.includes('--yalqen-hold-media')) holdMediaUntilShown();
   setupPasswordFields();
 }

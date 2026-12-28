@@ -308,7 +308,13 @@ function startBrowser(): void {
     window.focus();
     return window;
   };
+  // Settings and a large mini window open over the browser window, on whichever screen it is.
+  const shownMainBounds = () => {
+    const window = mainWindow()?.window;
+    return window && !window.isDestroyed() && window.isVisible() && !window.isMinimized() ? window.getBounds() : null;
+  };
   const settingsWindow = new SettingsWindow({
+    around: shownMainBounds,
     preload: preloadPath('page-preload'),
     session: daily,
     icon: appIcon,
@@ -650,6 +656,7 @@ function startBrowser(): void {
       });
       if (enabled) for (const tabs of tabSets()) tabs.archiveInactive(Date.now(), OFFERED_ARCHIVE_HOURS);
     },
+    windowAt: registry.windowAt,
     chatPreferences: stores.chatPreferences,
     downloads,
     favorites: stores.favorites,
@@ -850,11 +857,13 @@ function startBrowser(): void {
   app.on('activate', () => {
     if (started && windows.length === 0 && !quit.isQuitting) openWindow({});
   });
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     if (!started || quit.isQuitting) return;
     const webApp = launchedWebApp(argv);
     if (webApp && openWebApp(webApp)) return;
-    (registry.current() ?? openWindow({})).focus();
+    const current = registry.current();
+    const another = !current || externalUrls.asksForWindow(argv, workingDirectory);
+    (another ? openWindow({ from: current ?? undefined }) : current).focus();
   });
 
   const prewarmCommandBar = () => {
@@ -876,6 +885,7 @@ function startBrowser(): void {
     openStartupWindows(context, {
       saved,
       mainWindow,
+      shownMainBounds,
       externalUrls,
       webAppStore,
       webAppFollows: launched.length > 0,

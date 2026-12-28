@@ -996,6 +996,25 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateLater': 'Daha sonra',
   'whatsNew.badgeTitle': 'Daha sade bir simge',
   'whatsNew.badgeBody': 'Sitelerin simgede gösterdiği okunmamış sayısını Ayarlar › Genel bölümünden gizleyin.',
+  'whatsNew.moveTabTitle': 'Sekmeyi başka pencereye taşıyın',
+  'whatsNew.moveTabBody': 'Kenar çubuğundaki sekmeyi başka bir pencereye sürükleyin. Sayfa çalışmaya devam eder.',
+  'whatsNew.backgroundTitle': 'Şimdi açın, sonra okuyun',
+  'whatsNew.backgroundBody': 'Orta tıkladığınız bağlantılar arkada açılabilir. Ayarlar › Sekmeler bölümünden açın.',
+  'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
+  'whatsNew.downloadsBody':
+    'Kenar çubuğundaki indirme düğmesi ilerlemeyi, dosya hazır olunca da onay işaretini gösterir.',
+  'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
+  'whatsNew.extensionPinsBody': 'Kenar çubuğundaki uzantılar düğmesine sağ tıklayıp sabitlenecekleri seçin.',
+  'whatsNew.privateTabTitle': 'İki tıkla gizli sekme',
+  'whatsNew.privateTabBody': 'Kenar çubuğuna sağ tıklayıp Yeni gizli sekme öğesini seçin. Aynı pencerede açılır.',
+  'whatsNew.settingsTitle': 'Ayarlar aynı ekranda',
+  'whatsNew.settingsBody': 'Birden fazla ekranınız varsa Ayarlar, tarayıcı penceresinin üzerinde, aynı ekranda açılır.',
+  'whatsNew.pinnedTabsTitle': 'Sabitlenmiş sekmeler tek yerde',
+  'whatsNew.pinnedTabsBody':
+    'Açık sabitlenmiş sekmeler yalnızca üstte görünebilir. Ayarlar › Sekmeler bölümünden açın.',
+  'whatsNew.miniWindowTitle': 'Daha büyük mini pencere',
+  'whatsNew.miniWindowBody':
+    'Diğer uygulamalardan gelen bağlantılar büyük açılabilir. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1120,6 +1139,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.miniWindow': 'Dış bağlantıları mini pencerede aç',
   'settings.miniWindowHint':
     'Slack veya Mail gibi başka bir uygulamadan açtığınız bağlantı küçük bir pencerede açılır. Bir düğme onu sekme olarak ana pencereye taşır.',
+  'settings.largeMiniWindow': 'Daha büyük mini pencere',
+  'settings.largeMiniWindowHint':
+    'Mini pencere tarayıcı penceresinin üzerinde, aynı ekranda ve neredeyse onun boyutunda açılır. Görünen bir tarayıcı penceresi yoksa ekranın büyük bölümünü kaplar.',
   'settings.pictureInPicture': 'Mini oynatıcı',
   'settings.pictureInPictureHint':
     'Video oynatan bir sekmeden ayrıldığınızda video küçük bir yüzen pencerede oynamaya devam eder. Sekmeye döndüğünüzde pencere kapanır.',
@@ -1147,9 +1169,15 @@ export const tr: Record<MessageKey, string> = {
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',
+  'settings.pinnedTilesOnly': 'Açık sabitlenmiş sekmeleri yalnızca üstte göster',
+  'settings.pinnedTilesOnlyHint':
+    'Açık bir sabitlenmiş sekme normalde sekme listesinde de bir satır alır. Bu ayar açıkken yalnızca kenar çubuğunun üstündeki sabitlenenler arasında kalır. Klasörlerdeki sabitlenmiş sekmeler klasörlerinde kalır.',
   'settings.linkPeek': 'Bağlantıları önizlemede aç',
   'settings.linkPeekHint':
     'Sohbetteki bağlantılara, favorilerde ve sabitlenmiş sekmelerde başka sitelere giden bağlantılara uygulanır. Kapalıyken favoriler aynı sekmede, sohbet ve sabitlenmiş sekmeler yeni sekmede açar. Shift ile tıklama her zaman önizleme açar.',
+  'settings.openLinksInBackground': 'Yeni sekmeleri arka planda aç',
+  'settings.openLinksInBackgroundHint':
+    'Orta fare tuşu veya ⌘/Ctrl ile tıklayarak yeni sekmede açtığınız bağlantılar geçerli sekmenin arkasında kalır; böylece birkaçını açıp sonra okuyabilirsiniz.',
   'settings.tabModes': 'Sekme modları',
   'settings.tabModesHint':
     'Adres çubuğuna Normal, Geliştirici ve Gizli seçicisi ekler. Sekme seçilen modda aynı pencerede yeniden yüklenir ve pencere onun görünümünü alır.',
@@ -1852,6 +1880,11 @@ export const tr: Record<MessageKey, string> = {
 
   'extensions.openStore': 'Chrome Web Mağazası’nı aç',
   'extensions.manage': 'Uzantıları yönet…',
+  'extensions.pinToSidebar': 'Kenar çubuğuna sabitle',
+  'extensions.noneToPin': 'Sabitlenecek uzantı yok',
+  'extensions.unpinFromSidebar': 'Kenar çubuğundan kaldır',
+  'extensions.options': 'Seçenekler',
+  'extensions.morePinned': 'Diğer sabitlenmiş uzantılar',
   'extensions.invalidStoreId': 'Geçerli bir Chrome Web Mağazası adresi veya uzantı kimliği girin',
 
   'picker.start': 'Ajan için seçmek istediğiniz öğeye tıklayın',

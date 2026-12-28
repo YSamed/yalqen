@@ -16,7 +16,8 @@ function page(id, url, options = {}) {
     },
     getMediaSourceId: (consumer) => `stream-${id}-${consumer.id}`,
     capturePage: async () => ({
-      toDataURL: () => 'data:png',
+      isEmpty: () => true,
+      toPNG: () => Buffer.from('png'),
       toJPEG: (quality) => Buffer.from(`q${quality}`),
     }),
     ...options,
@@ -64,7 +65,10 @@ test('invoking an extension outside a tab or on another profile grants nothing',
 test('a picture of the visible tab needs a permission and keeps the asked format', async () => {
   const tab = page(1, 'https://a.example/');
   const api = setup([tab]);
-  assert.equal(await api.visibleTab(EXTENSION, [{ format: 'png' }]), 'data:png');
+  assert.equal(
+    await api.visibleTab(EXTENSION, [{ format: 'png' }]),
+    `data:image/png;base64,${Buffer.from('png').toString('base64')}`,
+  );
   const jpeg = (quality) => `data:image/jpeg;base64,${Buffer.from(`q${quality}`).toString('base64')}`;
   assert.equal(await api.visibleTab(EXTENSION, []), jpeg(92));
   assert.equal(await api.visibleTab(EXTENSION, [1, { quality: 400 }]), jpeg(100));

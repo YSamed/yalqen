@@ -15,6 +15,7 @@ import { sanitizeStartupUrls } from '../../shared/startup-pages.js';
 import { sanitizeSpaceRules } from '../../shared/space-rules.js';
 import { sanitizeSidebarWidgets } from '../../shared/sidebar-widgets.js';
 import { DEFAULT_ACCENT, isAccentColor } from '../../shared/accent.js';
+import { sanitizeExtensionPins } from '../../shared/extension-pins.js';
 import { DEFAULT_FRAME_THEME, sanitizeFrameTheme } from '../../shared/frame-theme.js';
 import { JsonFile, readSaved } from '../storage/json-file.js';
 import { isAutoArchiveHours } from '../tabs/auto-archive.js';
@@ -46,8 +47,11 @@ const DEFAULTS: Settings = {
   panelOpensOnHover: true,
   addressInSidebar: false,
   sidebarHoverOpen: true,
+  pinnedExtensions: [],
   pinnedTabsStayHome: true,
+  pinnedTilesOnly: false,
   linkPeek: true,
+  openLinksInBackground: false,
   tabModes: false,
   autoDeveloperMode: true,
   bookmarksPanel: false,
@@ -80,6 +84,7 @@ const DEFAULTS: Settings = {
   interfaceLanguage: 'system',
   pageTranslation: true,
   miniWindow: true,
+  largeMiniWindow: false,
   sameTabsEveryWindow: false,
   pictureInPicture: false,
   autoUpdate: true,
@@ -164,6 +169,7 @@ export function sanitizeSettings(data: unknown, base: Settings = DEFAULTS): Sett
     startupBehavior: oneOf('startupBehavior', STARTUP_BEHAVIORS),
     startupUrls: listOf('startupUrls', sanitizeStartupUrls),
     spaceRules: listOf('spaceRules', sanitizeSpaceRules),
+    pinnedExtensions: listOf('pinnedExtensions', sanitizeExtensionPins),
     sidebarWidgets: sanitizeSidebarWidgets(input.sidebarWidgets, base.sidebarWidgets),
     sidebarFooterItems: sanitizeSidebarFooterItems(input.sidebarFooterItems, base.sidebarFooterItems),
     discardAfterMinutes: isDiscardAfterMinutes(discardAfterMinutes) ? discardAfterMinutes : base.discardAfterMinutes,
