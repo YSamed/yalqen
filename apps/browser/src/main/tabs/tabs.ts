@@ -109,8 +109,6 @@ export class TabManager {
   private readonly colors = new PageColorSampler(
     () => this.placement.bounds.width,
     () => this.changed('lazy'),
-    () => this.options.window,
-    () => this.active(),
   );
   private readonly panes: TabSplits;
   private shown: Tab[] = [];
@@ -1385,7 +1383,6 @@ export class TabManager {
   }
 
   destroyAll(): void {
-    this.colors.stopRecheck();
     for (const tab of this.tabs) {
       tab.autoReload = null;
       this.destroyView(tab);
