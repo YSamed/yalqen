@@ -78,6 +78,7 @@ test('a tab dropped on the screen finds the window used last there, without the 
   const right = open(registry, 'right', at(100));
   const minimized = open(registry, 'minimized', at(300, { isMinimized: () => true }));
   open(registry, 'full screen', at(400, { isFullScreen: () => true }));
+  const elsewhere = open(registry, 'elsewhere', { ...at(500), outOfSight: true });
   registry.setCurrent(right);
   registry.setCurrent(left);
   const found = (x, except) => registry.windowAt({ x, y: 50 }, except)?.name ?? null;
@@ -88,6 +89,9 @@ test('a tab dropped on the screen finds the window used last there, without the 
   assert.equal(found(320, left), null);
   assert.equal(found(420, left), process.platform === 'darwin' ? null : 'full screen');
   assert.equal(found(250, minimized), null);
+  assert.equal(found(520, left), null);
+  elsewhere.outOfSight = false;
+  assert.equal(found(520, left), 'elsewhere');
   registry.closed(right);
   assert.equal(found(120, left), 'middle');
 });
