@@ -70,8 +70,8 @@ app
     siteBadges = false;
     badge.refreshAppBadge();
     await shows('', 'turning site badges off clears the icon at once');
-    await run(mail, 'setAppBadge(7)');
     await run(mail, 'clearAppBadge()');
+    await run(mail, 'setAppBadge(7)');
     // The preload sends without waiting, so give the main process time to handle the calls before checking.
     await new Promise((resolve) => setTimeout(resolve, 300));
     assert.equal(app.dock.getBadge(), '', 'with site badges off the calls resolve and the icon stays clear');
