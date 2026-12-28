@@ -105,6 +105,7 @@ export interface AppContext {
   installWebApp(window: YalqenWindow): void;
   switchProfile(profile: ProfileKind, from: YalqenWindow): void;
   onWindowChange(persist: PersistChange, window: YalqenWindow): void;
+  onWindowPlaced(): void;
   sharedTabActivity(window: YalqenWindow, link: string): number | null;
   onPrivateTabsClosed(): void;
   onDeveloperTabsClosed(): void;

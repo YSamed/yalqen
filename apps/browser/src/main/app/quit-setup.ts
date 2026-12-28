@@ -43,7 +43,11 @@ export function createQuit({
   const windowsToSave = () =>
     windows
       .filter((window) => !window.isPrivate)
-      .map((window) => ({ ...window.tabs.toSavedWindow(), ...(window.webApp && { webAppId: window.webApp.id }) }));
+      .map((window) => ({
+        ...window.tabs.toSavedWindow(),
+        ...(window.webApp && { webAppId: window.webApp.id }),
+        placement: window.placement,
+      }));
   const sessionSnapshot = (): SavedSession => {
     const saved = windowsToSave();
     return {
