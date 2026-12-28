@@ -1002,6 +1002,9 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
+  'whatsNew.extensionPinsBody':
+    'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',
   'whatsNew.privateTabTitle': 'Uma aba privada em dois cliques',
   'whatsNew.privateTabBody': 'Clique com o botão direito na barra lateral e escolha Nova aba privada, na mesma janela.',
   'whatsNew.settingsTitle': 'Configurações na mesma tela',
@@ -1878,6 +1881,11 @@ export const pt: Record<MessageKey, string> = {
 
   'extensions.openStore': 'Abrir a Chrome Web Store',
   'extensions.manage': 'Gerenciar extensões…',
+  'extensions.pinToSidebar': 'Fixar na barra lateral',
+  'extensions.noneToPin': 'Nenhuma extensão para fixar',
+  'extensions.unpinFromSidebar': 'Desafixar da barra lateral',
+  'extensions.options': 'Opções',
+  'extensions.morePinned': 'Mais extensões fixadas',
   'extensions.invalidStoreId': 'Digite uma URL válida da Chrome Web Store ou o ID de uma extensão',
 
   'picker.start': 'Clique em um elemento para selecioná-lo para o agente',

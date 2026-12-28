@@ -563,6 +563,7 @@ export class YalqenWindow {
       panelCollapsed: this.app.settings.get().panelCollapsed,
       addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
       sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
+      pinnedExtensions: this.extensionActions.pinnedExtensionViews(),
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible
@@ -978,6 +979,10 @@ export class YalqenWindow {
       goInHistory: (direction) => this.goInHistory(direction),
       openSiteInfo: (anchor) => this.menus.openSiteInfo(anchor),
       openExtensionsMenu: (anchor) => this.extensionActions.openExtensionsMenu(anchor),
+      runPinnedExtension: (id, anchor) => this.extensionActions.runPinnedExtension(id, anchor),
+      openPinnedExtensionsMenu: (anchor) => this.extensionActions.openPinnedExtensionsMenu(anchor),
+      openExtensionPinsMenu: (anchor) => this.extensionActions.openExtensionPinsMenu(anchor),
+      openPinnedExtensionMenu: (id, anchor) => this.extensionActions.openPinnedExtensionMenu(id, anchor),
       announceOrganize: (motion) => {
         if (!this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.tabsOrganized, motion);
       },

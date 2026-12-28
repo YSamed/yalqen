@@ -991,6 +991,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
+  'whatsNew.extensionPinsBody': 'Kenar çubuğundaki uzantılar düğmesine sağ tıklayıp sabitlenecekleri seçin.',
   'whatsNew.privateTabTitle': 'İki tıkla gizli sekme',
   'whatsNew.privateTabBody': 'Kenar çubuğuna sağ tıklayıp Yeni gizli sekme öğesini seçin. Aynı pencerede açılır.',
   'whatsNew.settingsTitle': 'Ayarlar aynı ekranda',
@@ -1851,6 +1853,11 @@ export const tr: Record<MessageKey, string> = {
 
   'extensions.openStore': 'Chrome Web Mağazası’nı aç',
   'extensions.manage': 'Uzantıları yönet…',
+  'extensions.pinToSidebar': 'Kenar çubuğuna sabitle',
+  'extensions.noneToPin': 'Sabitlenecek uzantı yok',
+  'extensions.unpinFromSidebar': 'Kenar çubuğundan kaldır',
+  'extensions.options': 'Seçenekler',
+  'extensions.morePinned': 'Diğer sabitlenmiş uzantılar',
   'extensions.invalidStoreId': 'Geçerli bir Chrome Web Mağazası adresi veya uzantı kimliği girin',
 
   'picker.start': 'Ajan için seçmek istediğiniz öğeye tıklayın',

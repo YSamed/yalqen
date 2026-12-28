@@ -320,6 +320,20 @@
           <circle class="line hands" cx="62" cy="50" r="8" />
         </g>
       </g>
+    {:else if name === 'extensions'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(232, 44, 88, 88, 14, 12)}
+        <g transform={plane(232, 44)}>
+          <rect class="tint" x="8" y="8" width="72" height="72" rx="9" />
+          <rect class="glow" x="8" y="8" width="72" height="72" rx="9" />
+          <path class="line hands" d="M24 34H36A8 8 0 1 1 52 34H64V46A8 8 0 1 0 64 60V68H24Z" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

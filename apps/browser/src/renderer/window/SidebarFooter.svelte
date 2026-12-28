@@ -6,6 +6,7 @@
   import Icon from '../ui/Icon.svelte';
   import { anchorRect } from './anchor';
   import { footerButton } from './footer-buttons';
+  import { splitExtensionPins, type PinnedExtensionView } from '../../shared/extension-pins';
 
   let {
     profile,
@@ -15,11 +16,13 @@
     activeTabId,
     downloads,
     cleanableTabs,
+    pinnedExtensions = [],
   }: {
     profile: ProfileKind;
     spaces: SpaceView[];
     activeSpaceId: string;
     footerItems: SidebarFooterItem[];
+    pinnedExtensions?: PinnedExtensionView[];
     activeTabId: TabId | null;
     downloads: DownloadsSummary;
     cleanableTabs: number;
@@ -27,6 +30,7 @@
 
   const send = window.yalqen.send;
   const activeSpace = $derived(spaces.find((space) => space.id === activeSpaceId));
+  const extensionPins = $derived(splitExtensionPins(pinnedExtensions));
   let moreButton: HTMLButtonElement | undefined = $state();
 
   function openSidebarMenu(kind: SidebarMenuKind, from: HTMLElement | undefined = moreButton): void {
@@ -113,6 +117,45 @@
 
 <svelte:window ondragovercapture={trackDrag} ondropcapture={trackDrag} ondragleavecapture={leaveWindow} />
 
+{#if pinnedExtensions.length > 0 && profile !== 'developer'}
+  <div class="extension-pins" role="toolbar" aria-label={t('toolbar.extensions')}>
+    {#each extensionPins.shown as extension (extension.id)}
+      <button
+        type="button"
+        class="footer-button tool-button extension-pin"
+        aria-label={extension.title}
+        title={extension.badge ? `${extension.title} (${extension.badge})` : extension.title}
+        onclick={(e) => send({ type: 'run-pinned-extension', id: extension.id, anchor: anchorRect(e.currentTarget) })}
+        oncontextmenu={(e) => {
+          e.preventDefault();
+          send({ type: 'open-pinned-extension-menu', id: extension.id, anchor: anchorRect(e.currentTarget) });
+        }}
+      >
+        {#if extension.icon}<img src={extension.icon} alt="" width="16" height="16" draggable="false" />{:else}<Icon
+            name="extensions"
+            size={16}
+          />{/if}
+      </button>
+    {/each}
+    {#if extensionPins.overflow.length > 0}
+      <button
+        type="button"
+        class="footer-button tool-button extension-more"
+        aria-label={t('extensions.morePinned')}
+        title={t('extensions.morePinned')}
+        aria-haspopup="menu"
+        onclick={(e) => send({ type: 'open-pinned-extensions-menu', anchor: anchorRect(e.currentTarget) })}
+        oncontextmenu={(e) => {
+          e.preventDefault();
+          send({ type: 'open-extension-pins-menu', anchor: anchorRect(e.currentTarget) });
+        }}
+      >
+        <Icon name="extensions" size={16} />
+      </button>
+    {/if}
+  </div>
+{/if}
+
 <div class="spaces">
   {#if profile === 'developer'}
     <button type="button" class="footer-button chats-button" onclick={() => openSidebarMenu('chats')}>
@@ -150,6 +193,10 @@
           ondragend={finishDrag}
           onclick={(e) => button.run(e.currentTarget)}
           oncontextmenu={(e) => {
+            if (item === 'extensions') {
+              e.preventDefault();
+              send({ type: 'open-extension-pins-menu', anchor: anchorRect(e.currentTarget) });
+            }
             if (item !== 'spaces') return;
             e.preventDefault();
             send({ type: 'open-space-menu', id: activeSpaceId });
@@ -263,5 +310,11 @@
     flex: none;
     align-items: center;
     padding-top: 8px;
+  }
+  .extension-pins {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding-top: var(--space-4);
   }
 </style>

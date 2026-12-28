@@ -56,6 +56,8 @@ export class ExtensionManager {
   private readonly changingAccess = new Set<string>();
   private readonly sessionSites = new Map<string, Set<string>>();
   private readonly loadingIds = new Set<string>();
+  // Pinned extensions ask for these on every interface update, so each is read from disk once while it is loaded.
+  private readonly menuIcons = new Map<string, NativeImage | null>();
 
   constructor(
     directory: string,
@@ -99,7 +101,7 @@ export class ExtensionManager {
           id: extension.id,
           requestAccess: this.accessFor(entry.path).mode === 'click',
           title: actionTitle(manifest, extension.name),
-          icon: this.icon(entry.path, manifest, MENU_ICON_SIZE),
+          icon: this.menuIcon(entry.path, manifest),
           popupUrl: extensionPage(extension.url, popupPage(manifest)),
           optionsUrl: extensionPage(extension.url, optionsPage(manifest)),
         },
@@ -408,6 +410,7 @@ export class ExtensionManager {
     const id = this.ids.get(directory);
     if (!id) return;
     this.ids.delete(directory);
+    this.menuIcons.delete(directory);
     if (this.browsing.extensions.getExtension(id)) this.browsing.extensions.removeExtension(id);
   }
 
@@ -420,6 +423,15 @@ export class ExtensionManager {
     const locale = typeof manifest.default_locale === 'string' ? manifest.default_locale : null;
     const file = locale ? resolveInside(directory, path.join('_locales', locale, 'messages.json')) : null;
     return file ? parseMessages(readJson(file)) : {};
+  }
+
+  private menuIcon(directory: string, manifest: Manifest): NativeImage | null {
+    let icon = this.menuIcons.get(directory);
+    if (icon === undefined) {
+      icon = this.icon(directory, manifest, MENU_ICON_SIZE);
+      this.menuIcons.set(directory, icon);
+    }
+    return icon;
   }
 
   private icon(directory: string, manifest: Manifest, size: number): NativeImage | null {

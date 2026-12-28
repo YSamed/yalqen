@@ -413,6 +413,7 @@
         {downloads}
         {profile}
         {footerItems}
+        pinnedExtensions={fields.get('pinnedExtensions') ?? []}
         {favorites}
         {liveFolders}
         {spaces}
