@@ -15,6 +15,7 @@ import { PROCEED_THREAT_URL } from '../privacy/threat-guard.js';
 import { isActivation, mayOpenWindow, opensInPlace, opensPeek } from './popups.js';
 import { answerPausedRequest, needsDebugger, rulesFor } from './tab-overrides.js';
 import { pageWebPreferences } from './page-view.js';
+import { sideButtonBounceFilter } from './side-button-bounce.js';
 import { captureHistory, liveContents, type Tab } from './tab.js';
 import { listenForArticles } from './tab-reader.js';
 import type { TabManagerOptions } from './tab-manager-options.js';
@@ -125,6 +126,10 @@ function listenForInput(c: TabListenerContext, tab: Tab, view: WebContentsView, 
     const modifier = input.control || input.meta || input.alt || input.shift;
     if (input.type === 'keyDown' && input.key === 'Escape' && !modifier && tab.loading) contents.stop();
     if (input.type === 'keyDown' && SCROLL_KEYS.has(input.key)) sampleAfterScroll();
+  });
+  const bouncedSideButton = sideButtonBounceFilter();
+  listen('before-mouse-event', (event, mouse) => {
+    if (bouncedSideButton(mouse.type, mouse.button)) event.preventDefault();
   });
   // A left-button drag covers the scrollbar thumb.
   listen('input-event', (_event, input) => {
