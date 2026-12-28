@@ -1,6 +1,7 @@
 import { ClipboardItem, WebContentsView, clipboard, type BaseWindow, type WebContents } from 'electron';
 import { t } from '../../shared/i18n.js';
 import { canViewSource, formatAddress, type AddressFormat } from '../devtools/page-export.js';
+import { pngDataUrl, pngOf } from '../devtools/png-encoder.js';
 import { formatLocation } from '../agent-bridge/component-source.js';
 import {
   CAPTURE_AREA_SCRIPT,
@@ -26,7 +27,7 @@ async function windowLayers(window: BaseWindow): Promise<Parameters<typeof froze
         view.webContents.capturePage().catch(() => null),
         new Promise<null>((resolve) => setTimeout(resolve, LAYER_CAPTURE_MS, null)),
       ]);
-      return image && !image.isEmpty() ? [{ src: image.toDataURL(), ...view.getBounds() }] : [];
+      return image && !image.isEmpty() ? [{ ...view.getBounds(), src: await pngDataUrl(image) }] : [];
     }),
   );
   return layers.flat();
@@ -113,7 +114,7 @@ export class WindowPageTools {
     const image = await contents.capturePage(rect);
     if (image.isEmpty()) return false;
     await clipboard.write([
-      new ClipboardItem({ 'image/png': new Blob([new Uint8Array(image.toPNG())], { type: 'image/png' }) }),
+      new ClipboardItem({ 'image/png': new Blob([new Uint8Array(await pngOf(image))], { type: 'image/png' }) }),
     ]);
     this.owner.showNotice([t('capture.copied')]);
     return true;
