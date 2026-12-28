@@ -941,6 +941,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.miniExtensionsTitle': '迷你窗口中的扩展',
+  'whatsNew.miniExtensionsBody': '您的扩展现在也能在迷你窗口的页面上运行，可从窗口顶部打开。',
   'whatsNew.fadedTitle': '区分已关闭的标签页',
   'whatsNew.fadedBody': '已关闭或已清空的标签页可以显示为淡色。请在“设置 › 标签页”中开启。',
   'whatsNew.badgeTitle': '更安静的应用图标',

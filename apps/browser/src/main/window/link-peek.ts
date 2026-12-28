@@ -9,9 +9,17 @@ import type {
 } from 'electron';
 import { getLocale } from '../../shared/i18n.js';
 import { peekLayout, peekOrigin, type PeekFrame } from '../../shared/link-peek.js';
-import { PeekChannel, type PeekAction, type PeekColors, type PeekState, type TabId } from '../../shared/types.js';
+import {
+  PeekChannel,
+  type AnchorRect,
+  type PeekAction,
+  type PeekColors,
+  type PeekState,
+  type TabId,
+} from '../../shared/types.js';
 import { isActivation, isPeekable, mayOpenWindow, opensPopup } from '../tabs/popups.js';
 import { loadRenderer } from '../app/dev-renderer.js';
+import { sanitizeAnchor } from '../extensions/extension-popup.js';
 import { hasLinkHints } from '../pages/link-hints.js';
 import { raiseToTop } from './overlay-view.js';
 
@@ -55,6 +63,13 @@ export interface LinkPeekHost {
   upgradeHttp: (url: string) => string | null;
   onPromote: (page: PeekedPage, split: boolean) => WindowOpener;
   onClosed: () => void;
+  extensions?: () => PeekExtensions | null;
+}
+
+/** The extensions button in the header. */
+export interface PeekExtensions {
+  available(): boolean;
+  openMenu(anchor: AnchorRect): void;
 }
 
 interface OpenPeek {
@@ -313,6 +328,7 @@ export class LinkPeek {
     onOverlay('ipc-message', (_event, channel, message: unknown) => {
       if (channel === PeekChannel.action) this.run(current, message as PeekAction);
       else if (channel === PeekChannel.frame) this.setFrame(current, message as PeekFrame);
+      else if (channel === PeekChannel.extensions) this.host.extensions?.()?.openMenu(sanitizeAnchor(message));
     });
     page.setWindowOpenHandler((details) => {
       const { url, disposition, features } = details;
@@ -352,6 +368,7 @@ export class LinkPeek {
       canGoBack: page.navigationHistory.canGoBack(),
       canGoForward: page.navigationHistory.canGoForward(),
       canSplit: this.host.canSplit?.() ?? false,
+      hasExtensions: this.host.extensions?.()?.available() ?? false,
       closing,
     };
     current.overlay.webContents.send(PeekChannel.update, state);

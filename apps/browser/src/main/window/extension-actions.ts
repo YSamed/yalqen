@@ -1,4 +1,4 @@
-import { Menu, dialog, type NativeImage } from 'electron';
+import { Menu, dialog, type NativeImage, type WebContents } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
 import { t } from '../../shared/i18n.js';
@@ -13,11 +13,22 @@ import { withBadgeDot } from '../extensions/action-api.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
 
+interface ActionsOwner extends Pick<YalqenWindow, 'window' | 'isPrivate' | 'isDeveloper' | 'sidePanelExtension'> {
+  tabs: {
+    activeContents(): WebContents | null;
+    readonly activeUrl: string;
+    open(url: string, options: { isPrivate: boolean }): unknown;
+    openSettings(pane?: string): void;
+  };
+  /** The mini window has no side panel and no place for the site access question. */
+  mini?: boolean;
+}
+
 export class ExtensionActions {
   private readonly iconUrls = new WeakMap<NativeImage, string>();
 
   constructor(
-    private readonly owner: Pick<YalqenWindow, 'tabs' | 'window' | 'isPrivate' | 'isDeveloper' | 'sidePanelExtension'>,
+    private readonly owner: ActionsOwner,
     private readonly app: Pick<
       AppContext,
       'daily' | 'extensions' | 'extensionBridge' | 'extensionAccess' | 'extensionPopup' | 'settings' | 'updateSettings'
@@ -53,7 +64,7 @@ export class ExtensionActions {
       return {
         ...action,
         ...(state && { ...state, icon: withBadgeDot(state.icon ?? action.icon, state.badge, state.badgeColor) }),
-        sidePanel: action.id && bridge.sidePanelUrl(action.id, tab) ? action.id : null,
+        sidePanel: !this.owner.mini && action.id && bridge.sidePanelUrl(action.id, tab) ? action.id : null,
         sidePanelOnAction: action.id ? bridge.opensSidePanelOnAction(action.id) : false,
       };
     });
@@ -163,7 +174,11 @@ export class ExtensionActions {
     const template = extensionsMenuTemplate(this.extensionActions(), {
       ...this.extensionActionHandlers(anchor),
       sidePanelOpen: this.owner.sidePanelExtension,
-      canRequestAccess: !this.owner.isPrivate && !this.owner.isDeveloper && /^https?:/.test(this.owner.tabs.activeUrl),
+      canRequestAccess:
+        !this.owner.mini &&
+        !this.owner.isPrivate &&
+        !this.owner.isDeveloper &&
+        /^https?:/.test(this.owner.tabs.activeUrl),
       requestAccess: (directory) => {
         const contents = this.owner.tabs.activeContents();
         const url = this.owner.tabs.activeUrl;

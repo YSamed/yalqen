@@ -988,6 +988,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.miniExtensionsTitle': 'Extensions in the mini window',
+  'whatsNew.miniExtensionsBody': 'Your extensions now work on pages in a mini window. Open them from its header.',
   'whatsNew.fadedTitle': 'Tell closed tabs apart',
   'whatsNew.fadedBody': 'Tabs that are closed or emptied can look faded. Turn it on in Settings › Tabs.',
   'whatsNew.badgeTitle': 'A quieter app icon',

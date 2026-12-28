@@ -10,6 +10,7 @@ import type { takeDamagedFiles } from '../storage/json-file.js';
 import { createPageView } from '../tabs/page-view.js';
 import { pinnedOnly, type SavedSession } from '../tabs/persistence.js';
 import { openMiniWindow } from '../window/mini-window.js';
+import { miniWindowExtensions, type ExtensionMiniWindow } from '../window/mini-window-extensions.js';
 import { createOverlayView } from '../window/overlay-view.js';
 import type { AppContext, YalqenWindow } from '../window/window.js';
 import type { ExternalUrlInbox } from './external-urls.js';
@@ -24,19 +25,15 @@ interface StartupOptions {
   webAppStore: Pick<WebAppStore, 'list'>;
   /** A web app opens next, so a launch with nothing to show needs no empty window. */
   webAppFollows?: boolean;
+  watchMiniWindow(mini: ExtensionMiniWindow): void;
 }
 
 export function openStartupWindows(
-  {
-    settings,
-    daily,
-    icon: appIcon,
-    httpsOnly,
-    workspaces,
-    openWindow,
-  }: Pick<AppContext, 'settings' | 'daily' | 'icon' | 'httpsOnly' | 'workspaces' | 'openWindow'>,
-  { saved, mainWindow, shownMainBounds, externalUrls, webAppStore, webAppFollows }: StartupOptions,
+  context: Pick<AppContext, 'icon' | 'httpsOnly' | 'workspaces' | 'openWindow' | 'settings'> &
+    Parameters<typeof miniWindowExtensions>[1],
+  { saved, mainWindow, shownMainBounds, externalUrls, webAppStore, webAppFollows, watchMiniWindow }: StartupOptions,
 ): void {
+  const { settings, daily, icon: appIcon, httpsOnly, workspaces, openWindow } = context;
   const restoring = settings.get().startupBehavior === 'restore' || saved?.resume === true;
   const savedWindows = saved?.windows ?? [];
   const restored = (restoring ? savedWindows : savedWindows.map(pinnedOnly)).filter((window) => window.tabs.length > 0);
@@ -53,6 +50,7 @@ export function openStartupWindows(
       upgradeHttp: (target) => httpsOnly.upgrade(target),
       large: settings.get().largeMiniWindow,
       around: shownMainBounds,
+      attachExtensions: (mini) => miniWindowExtensions(mini, context, watchMiniWindow),
       onPromote: (page) => {
         const window = mainWindow() ?? openWindow({});
         const id = window.tabs.adoptView(page.view, page, 'active');
