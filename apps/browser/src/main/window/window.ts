@@ -392,7 +392,14 @@ export class YalqenWindow {
     this.window.on('enter-full-screen', syncFullScreen);
     this.window.on('leave-full-screen', syncFullScreen);
     this.window.on('minimize', () => this.menuBar.watch());
-    this.window.on('maximize', () => this.pushState());
+    this.window.on('maximize', () => {
+      this.pushState();
+      // The first time a window is maximized, Windows makes its content 2 px taller right after the last resize event,
+      // which left a white line under the page.
+      setImmediate(() => {
+        if (!this.window.isDestroyed()) this.applyLayout();
+      });
+    });
     this.window.on('unmaximize', () => this.pushState());
     this.window.on('move', this.rememberPlacement);
     this.window.on('resize', this.rememberPlacement);
