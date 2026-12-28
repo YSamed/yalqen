@@ -1002,6 +1002,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.moveTabTitle': 'Mova uma aba para outra janela',
+  'whatsNew.moveTabBody': 'Arraste uma aba da barra lateral para outra janela. A página continua rodando.',
   'whatsNew.backgroundTitle': 'Abra agora, leia depois',
   'whatsNew.backgroundBody':
     'Links abertos com o botão do meio podem ficar atrás da aba. Ative em Configurações › Abas.',

@@ -8,7 +8,7 @@ import whatsNew from '../../../dist/shared/whats-new.js';
 import log from '../../../dist/main/app/whats-new-log.js';
 import card from '../../../dist/main/window/whats-new-card.js';
 
-const { WHATS_NEW, itemsFor, releaseToAnnounce } = whatsNew;
+const { WHATS_NEW, itemsFor, releaseToAnnounce, stepDot } = whatsNew;
 const item = { art: 'split', title: 'whatsNew.splitTitle', body: 'whatsNew.splitBody' };
 const releases = [
   { version: '0.5.32', items: [{ ...item, platform: 'darwin' }] },
@@ -47,16 +47,30 @@ test('the seen version survives a restart, so a first install stays quiet on its
   }
 });
 
-test('the list is newest first and every system gets one to six features', () => {
+test('the list is newest first and every system gets a feature', () => {
   const versions = WHATS_NEW.map((release) => release.version);
   assert.deepEqual(
     versions,
     versions.toSorted((a, b) => b.localeCompare(a, 'en', { numeric: true })),
   );
   for (const platform of ['darwin', 'win32', 'linux']) {
-    const count = itemsFor(WHATS_NEW[0], platform).length;
-    assert.ok(count >= 1 && count <= 6);
+    const drawings = itemsFor(WHATS_NEW[0], platform).map(({ art }) => art);
+    assert.ok(drawings.length >= 1);
+    assert.equal(new Set(drawings).size, drawings.length, 'the card tells its features apart by their drawing');
   }
+});
+
+test('at most seven dots show and they follow the step, so any number of features fits', () => {
+  const row = (step, total) => Array.from({ length: total }, (_, index) => stepDot(index, step, total));
+  for (const total of [1, 6, 7, 8, 40]) {
+    for (let step = 0; step < total; step++) {
+      const dots = row(step, total);
+      assert.equal(dots[step], 'shown');
+      assert.equal(dots.filter((dot) => dot !== 'hidden').length, Math.min(total, 7));
+    }
+  }
+  assert.deepEqual(row(0, 9).slice(5), ['shown', 'edge', 'hidden', 'hidden']);
+  assert.deepEqual(row(4, 9), ['hidden', 'edge', 'shown', 'shown', 'shown', 'shown', 'shown', 'edge', 'hidden']);
 });
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));

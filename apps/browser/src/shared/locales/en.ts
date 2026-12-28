@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.moveTabTitle': 'Move a tab to another window',
+  'whatsNew.moveTabBody': 'Drag a tab from the sidebar onto another window. Its page keeps running.',
   'whatsNew.backgroundTitle': 'Open now, read later',
   'whatsNew.backgroundBody': 'Links you middle-click can stay behind the current tab. Turn it on in Settings › Tabs.',
   'whatsNew.downloadsTitle': 'Downloads at a glance',

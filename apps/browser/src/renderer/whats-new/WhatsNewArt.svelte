@@ -351,6 +351,23 @@
           <path class="line hands" d="M14 90H62" />
         </g>
       </g>
+    {:else if name === 'move-tab'}
+      {#each [84, 232] as x (x)}
+        {@render slab(x, 82, 116, 106, 10, 8)}
+        <g transform={plane(x, 82)}>
+          {@render titlebar(116)}
+          <path class="line soft" d="M12 40H58M12 56H46" />
+          <rect class="ghost" x="10" y="70" width="60" height="20" rx="5" />
+        </g>
+      {/each}
+      <g class="float">
+        {@render slab(168, 54, 92, 28, 7, 14)}
+        <g transform={plane(168, 54)}>
+          <rect class="glow" width="92" height="28" rx="7" />
+          <rect class="tint" x="8" y="7" width="14" height="14" rx="4" />
+          <path class="line hands" d="M32 14H72" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

@@ -61,6 +61,37 @@ test('closing the window used last hands over to the newest one left', () => {
   assert.deepEqual(registry.windows, []);
 });
 
+test('a tab dropped on the screen finds the window used last there, without the one it comes from', () => {
+  const registry = registryModule.createWindowRegistry();
+  const at = (x, options = {}) => ({
+    window: {
+      getBounds: () => ({ x, y: 0, width: 100, height: 100 }),
+      isDestroyed: () => false,
+      isVisible: () => true,
+      isMinimized: () => false,
+      isFullScreen: () => false,
+      ...options,
+    },
+  });
+  const left = open(registry, 'left', at(0));
+  const middle = open(registry, 'middle', at(50));
+  const right = open(registry, 'right', at(100));
+  const minimized = open(registry, 'minimized', at(300, { isMinimized: () => true }));
+  open(registry, 'full screen', at(400, { isFullScreen: () => true }));
+  registry.setCurrent(right);
+  registry.setCurrent(left);
+  const found = (x, except) => registry.windowAt({ x, y: 50 }, except)?.name ?? null;
+  assert.equal(found(60, middle), 'left');
+  assert.equal(found(60, left), 'middle');
+  assert.equal(found(120, left), 'right');
+  assert.equal(found(100, right), 'middle');
+  assert.equal(found(320, left), null);
+  assert.equal(found(420, left), process.platform === 'darwin' ? null : 'full screen');
+  assert.equal(found(250, minimized), null);
+  registry.closed(right);
+  assert.equal(found(120, left), 'middle');
+});
+
 test('every window is visited even when one of them closes on the way', () => {
   const registry = registryModule.createWindowRegistry();
   const seen = [];

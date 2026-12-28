@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.moveTabTitle': '将标签页移到另一个窗口',
+  'whatsNew.moveTabBody': '从侧边栏将标签页拖到另一个窗口，页面会继续运行。',
   'whatsNew.backgroundTitle': '先打开，稍后阅读',
   'whatsNew.backgroundBody': '用鼠标中键点击的链接可以留在当前标签页后面。请在“设置 › 标签页”中开启。',
   'whatsNew.downloadsTitle': '下载进度一目了然',

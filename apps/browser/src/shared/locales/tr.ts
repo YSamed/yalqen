@@ -991,6 +991,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.moveTabTitle': 'Sekmeyi başka pencereye taşıyın',
+  'whatsNew.moveTabBody': 'Kenar çubuğundaki sekmeyi başka bir pencereye sürükleyin. Sayfa çalışmaya devam eder.',
   'whatsNew.backgroundTitle': 'Şimdi açın, sonra okuyun',
   'whatsNew.backgroundBody': 'Orta tıkladığınız bağlantılar arkada açılabilir. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
