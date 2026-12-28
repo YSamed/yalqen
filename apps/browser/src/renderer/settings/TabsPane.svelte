@@ -26,6 +26,7 @@
 <SettingToggle setting="sidebarHoverOpen" {values} {update} />
 <SettingToggle setting="sameTabsEveryWindow" {values} {update} />
 <SettingToggle setting="pinnedTabsStayHome" {values} {update} />
+<SettingToggle setting="pinnedTilesOnly" {values} {update} />
 <SettingToggle setting="linkPeek" {values} {update} />
 <SettingToggle setting="openLinksInBackground" {values} {update} />
 <SettingToggle setting="recentTabCycling" {values} {update} />

@@ -1004,6 +1004,9 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.privateTabBody': 'Kenar çubuğuna sağ tıklayıp Yeni gizli sekme öğesini seçin. Aynı pencerede açılır.',
   'whatsNew.settingsTitle': 'Ayarlar aynı ekranda',
   'whatsNew.settingsBody': 'Birden fazla ekranınız varsa Ayarlar, tarayıcı penceresinin üzerinde, aynı ekranda açılır.',
+  'whatsNew.pinnedTabsTitle': 'Sabitlenmiş sekmeler tek yerde',
+  'whatsNew.pinnedTabsBody':
+    'Açık sabitlenmiş sekmeler yalnızca üstte görünebilir. Ayarlar › Sekmeler bölümünden açın.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1155,6 +1158,9 @@ export const tr: Record<MessageKey, string> = {
   'settings.pinnedTabsStayHome': 'Sabitlenmiş sekmeleri kendi sitelerinde tut',
   'settings.pinnedTabsStayHomeHint':
     'Sabitlenmiş sekmeler sabitlendikleri adreste yeniden açılır. Başka sitelere giden bağlantılar ve yazılan adresler sabitlenmiş sekmenin dışında açılır.',
+  'settings.pinnedTilesOnly': 'Açık sabitlenmiş sekmeleri yalnızca üstte göster',
+  'settings.pinnedTilesOnlyHint':
+    'Açık bir sabitlenmiş sekme normalde sekme listesinde de bir satır alır. Bu ayar açıkken yalnızca kenar çubuğunun üstündeki sabitlenenler arasında kalır. Klasörlerdeki sabitlenmiş sekmeler klasörlerinde kalır.',
   'settings.linkPeek': 'Bağlantıları önizlemede aç',
   'settings.linkPeekHint':
     'Sohbetteki bağlantılara, favorilerde ve sabitlenmiş sekmelerde başka sitelere giden bağlantılara uygulanır. Kapalıyken favoriler aynı sekmede, sohbet ve sabitlenmiş sekmeler yeni sekmede açar. Shift ile tıklama her zaman önizleme açar.',

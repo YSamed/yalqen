@@ -197,6 +197,7 @@ export class TabManager {
       groupParents: () => this.groupParents,
       collapsedGroups: () => this.folders.collapsedGroups,
       selected: () => this.selected,
+      pinnedTilesOnly: () => options.pinnedTilesOnly?.() === true,
       find: views.find,
       changed: views.changed,
     });
@@ -379,7 +380,7 @@ export class TabManager {
     return {
       activeSpaceId: this.space,
       tabs: this.here.map((tab) => this.snapshot(tab)),
-      listOrder: this.listOrder().map((tab) => tab.id),
+      listOrder: this.order.rows().map((tab) => tab.id),
       organizableTabs: this.folders.organizeCandidates().length,
       activeTabId: this.activeId,
       selectedTabIds: this.selectedTabIds,

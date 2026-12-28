@@ -48,6 +48,7 @@ const DEFAULTS: Settings = {
   sidebarHoverOpen: true,
   pinnedExtensions: [],
   pinnedTabsStayHome: true,
+  pinnedTilesOnly: false,
   linkPeek: true,
   openLinksInBackground: false,
   tabModes: false,

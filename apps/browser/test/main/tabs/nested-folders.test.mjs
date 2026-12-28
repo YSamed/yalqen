@@ -269,16 +269,3 @@ test('Cmd+number counts only the tabs the sidebar shows, skipping collapsed fold
   assert.equal(pick(-1), 'd');
   assert.equal(pick(1), 'c');
 });
-
-test('Cmd+number skips an open pinned tab, which has only its tile, but not one in a folder', () => {
-  const m = manager();
-  const pin = m.find('a');
-  pin.pinnedUrl = pin.url;
-  m.openedPinned.set('a', null);
-  let picked = null;
-  m.activate = (id) => (picked = id);
-  const pick = (index) => (m.selectByIndex(index), picked);
-  assert.deepEqual([pick(0), pick(1)], ['b', 'c']);
-  pin.group = 'Work';
-  assert.equal(pick(-1), 'a');
-});
