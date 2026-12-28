@@ -13,7 +13,8 @@
   const FILLED_MS = 1200;
   let filling = $state(false);
   let lastState: UpdateStatus['state'] | null = null;
-  $effect(() => {
+  // Runs before the page changes, so the finished bar is still the same one and glides to its end.
+  $effect.pre(() => {
     const state = view.update.state;
     // The view is replaced on every settings change, so the timer must outlive a rerun of this effect.
     if (lastState === 'downloading' && state === 'ready') {

@@ -83,9 +83,11 @@ app
     await eventually(`${bar}?.style.width === '36%'`);
     console.log('PASS: each progress report moves the update bar, which glides for a second');
 
+    await run(`${bar}.dataset.same = 'yes'`);
     update = { state: 'ready', version: '9.9.9' };
     settingsPage.broadcastSettings(view);
     await eventually(`${bar}?.style.width === '100%'`);
+    assert.equal(await run(`${bar}.dataset.same`), 'yes', 'a new bar would jump to its end instead of gliding');
     await eventually(`!${bar}`);
     console.log('PASS: a finished download fills the bar before it gives way to the restart button');
   })
