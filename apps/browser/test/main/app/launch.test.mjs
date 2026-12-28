@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import launch from '../../../dist/main/app/launch.js';
 
-const { externalUrls, launchedWebApp, miniWindowUrl } = launch;
+const { asksForWindow, externalUrls, launchedWebApp, miniWindowUrl } = launch;
 const home = path.resolve('/home/a');
 const doc = path.join(home, 'doc.pdf');
 const page = path.join(home, 'sayfa ben.html');
@@ -38,6 +38,17 @@ test('file addresses are kept', () => {
     externalUrls(['file:///tmp/x.html'], '/', () => false),
     ['file:///tmp/x.html'],
   );
+});
+
+test('starting again with nothing to open asks for another window', () => {
+  assert.equal(asksForWindow([], home, isFile), true);
+  assert.equal(asksForWindow(['.', '--no-sandbox'], home, isFile), true);
+});
+
+test('links, files and a chosen profile stay in the open windows', () => {
+  assert.equal(asksForWindow(['https://example.com/'], home, isFile), false);
+  assert.equal(asksForWindow(['doc.pdf'], home, isFile), false);
+  assert.equal(asksForWindow(['--yalqen-profile=default'], home, isFile), false);
 });
 
 test('one web link goes to the mini window when the setting is on', () => {
