@@ -219,7 +219,7 @@
     aria-haspopup="dialog"
     onclick={() => openSidebarMenu('tabs')}
   >
-    <Icon name="down" size={16} />
+    <Icon name="more" size={16} />
     {#if downloads.active > 0 && profile === 'developer'}<span class="download-dot" aria-hidden="true"></span>{/if}
   </button>
 </div>

@@ -13,6 +13,8 @@ export type WhatsNewArt =
   | 'reading'
   | 'web-app'
   | 'report'
+  | 'private-tab'
+  | 'settings'
   | 'extensions'
   | 'update';
 
@@ -35,7 +37,11 @@ export interface WhatsNewRelease {
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
     version: '0.5.35',
-    items: [{ art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' }],
+    items: [
+      { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },
+      { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
+      { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },
+    ],
   },
   {
     version: '0.5.34',

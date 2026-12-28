@@ -1005,6 +1005,10 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
   'whatsNew.extensionPinsBody':
     'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',
+  'whatsNew.privateTabTitle': 'Uma aba privada em dois cliques',
+  'whatsNew.privateTabBody': 'Clique com o botão direito na barra lateral e escolha Nova aba privada, na mesma janela.',
+  'whatsNew.settingsTitle': 'Configurações na mesma tela',
+  'whatsNew.settingsBody': 'Com mais de uma tela, as Configurações abrem sobre a janela do navegador, na mesma tela.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',

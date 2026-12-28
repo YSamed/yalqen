@@ -208,6 +208,12 @@
     return states.length > 0 ? `${tab.title} (${states.join(', ')})` : tab.title;
   }
 
+  // A scrolled tab list starts autoscroll on a middle press, which swallows the middle click that closes a tab.
+  function blockListAutoscroll(event: MouseEvent): void {
+    if (event.button === 1 && event.target instanceof Node && drag.lists?.contains(event.target))
+      event.preventDefault();
+  }
+
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || drag.escape()) return;
     if (selectedTabIds.length > 0) send({ type: 'clear-tab-selection' });
@@ -345,6 +351,7 @@
   onpointercancel={() => drag.end()}
   onkeydown={onKeyDown}
   onblur={() => drag.end()}
+  onmousedown={blockListAutoscroll}
 />
 
 <aside

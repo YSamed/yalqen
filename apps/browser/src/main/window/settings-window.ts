@@ -1,13 +1,19 @@
-import { BrowserWindow, type Session } from 'electron';
+import { BrowserWindow, screen, type Rectangle, type Session } from 'electron';
 import { SETTINGS_URL } from '../../shared/types.js';
 import { IS_MAC } from '../platform.js';
+import { centeredBounds } from './centered-bounds.js';
 import { themeNativeTitleBar, windowBackground } from './native-title-bar.js';
+
+const WIDTH = 820;
+const HEIGHT = 640;
 
 export interface SettingsWindowHost {
   preload: string;
   session: Session;
   icon: string;
   openTab: (url: string) => void;
+  // The browser window settings open over, or null when none is shown.
+  around: () => Rectangle | null;
 }
 
 export class SettingsWindow {
@@ -28,15 +34,22 @@ export class SettingsWindow {
     target.searchParams.set('window', '');
     const url = target.toString();
     const existing = this.browserWindow;
+    const around = this.host.around();
     if (existing) {
       if (pane) void existing.loadURL(url);
+      // Left on another screen, it follows the browser there.
+      if (around && screen.getDisplayMatching(existing.getBounds()).id !== screen.getDisplayMatching(around).id) {
+        const { width, height } = existing.getBounds();
+        existing.setBounds(centeredBounds(width, height, around, screen.getDisplayMatching(around).workArea));
+      }
       existing.show();
       existing.focus();
       return;
     }
     const window = new BrowserWindow({
-      width: 820,
-      height: 640,
+      ...(around
+        ? centeredBounds(WIDTH, HEIGHT, around, screen.getDisplayMatching(around).workArea)
+        : { width: WIDTH, height: HEIGHT }),
       minWidth: 640,
       minHeight: 420,
       show: false,
