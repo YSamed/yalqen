@@ -288,6 +288,52 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'private-tab'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136M12 42H58M12 58H50" />
+        <rect class="ghost" x="8" y="70" width="54" height="16" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(224, 46, 100, 72, 12, 9)}
+        <g transform={plane(224, 46)}>
+          <rect class="glow" width="100" height="72" rx="12" />
+          <path class="tint" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
+          <path class="line hands" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
+        </g>
+      </g>
+    {:else if name === 'settings'}
+      <rect class="ghost" width="72" height="54" rx="8" transform={plane(62, 18)} />
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(222, 44, 96, 76, 12, 12)}
+        <g transform={plane(222, 44)}>
+          <rect class="tint" x="8" y="8" width="80" height="60" rx="8" />
+          <rect class="glow" width="96" height="76" rx="12" />
+          <path class="line hands" d="M20 26H40M56 26H76M20 50H54M70 50H76" />
+          <circle class="line hands" cx="48" cy="26" r="8" />
+          <circle class="line hands" cx="62" cy="50" r="8" />
+        </g>
+      </g>
+    {:else if name === 'extensions'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(232, 44, 88, 88, 14, 12)}
+        <g transform={plane(232, 44)}>
+          <rect class="tint" x="8" y="8" width="72" height="72" rx="9" />
+          <rect class="glow" x="8" y="8" width="72" height="72" rx="9" />
+          <path class="line hands" d="M24 34H36A8 8 0 1 1 52 34H64V46A8 8 0 1 0 64 60V68H24Z" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

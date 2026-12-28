@@ -23,6 +23,8 @@ export interface SettingsValues {
   panelOpensOnHover: boolean;
   addressInSidebar: boolean;
   sidebarHoverOpen: boolean;
+  /** Extension ids pinned to the sidebar, in the order they were pinned. */
+  pinnedExtensions: string[];
   pinnedTabsStayHome: boolean;
   linkPeek: boolean;
   tabModes: boolean;
