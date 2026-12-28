@@ -568,6 +568,7 @@ export class YalqenWindow {
       addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
       sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
       pinnedExtensions: this.extensionActions.pinnedExtensionViews(),
+      dimUnloadedTabs: this.app.settings.get().dimUnloadedTabs,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible

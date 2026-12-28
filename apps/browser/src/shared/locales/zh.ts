@@ -941,6 +941,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.fadedTitle': '区分已关闭的标签页',
+  'whatsNew.fadedBody': '已关闭或已清空的标签页可以显示为淡色。请在“设置 › 标签页”中开启。',
   'whatsNew.badgeTitle': '更安静的应用图标',
   'whatsNew.badgeBody': '可在“设置 › 常规”中隐藏网站在 Yalqen 图标上显示的未读数。',
   'whatsNew.moveTabTitle': '将标签页移到另一个窗口',
@@ -1105,6 +1107,8 @@ export const zh = {
   'settings.sidebarHoverOpen': '悬停时打开隐藏的侧边栏',
   'settings.sidebarHoverOpenHint':
     '将指针停在窗口左边缘，隐藏的侧边栏会滑出；指针离开后它会收回。用侧边栏按钮隐藏后它会保持隐藏；双击侧边栏空白处可改用悬停打开。',
+  'settings.dimUnloadedTabs': '淡化已关闭的标签页',
+  'settings.dimUnloadedTabsHint': '您关闭的固定标签页和为节省内存而清空的标签页会显示为淡色，直到再次打开。',
   'settings.sameTabsEveryWindow': '每个窗口显示相同标签页',
   'settings.sameTabsEveryWindowHint':
     '在空间中打开、关闭、移动或固定标签页，会同步到每个普通窗口。已在其他窗口打开的页面会留在原处，点击时再加载新副本。隐私窗口和开发者窗口保留各自的标签页。',

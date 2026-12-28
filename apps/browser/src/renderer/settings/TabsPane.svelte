@@ -24,6 +24,7 @@
   {update}
 />
 <SettingToggle setting="sidebarHoverOpen" {values} {update} />
+<SettingToggle setting="dimUnloadedTabs" {values} {update} />
 <SettingToggle setting="sameTabsEveryWindow" {values} {update} />
 <SettingToggle setting="pinnedTabsStayHome" {values} {update} />
 <SettingToggle setting="pinnedTilesOnly" {values} {update} />
