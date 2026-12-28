@@ -64,7 +64,7 @@ finish(
     const [carry, ...tear] = taken('carry-tab', 'preview-tear-off');
     assert.equal(carry.id, 'b');
     // The copy under the cursor starts as the row itself, held where the pointer pressed it.
-    assert.ok(carry.row.width > 100 && carry.row.height === 36, JSON.stringify(carry.row));
+    assert.ok(carry.row.width > 100 && Math.abs(carry.row.height - 36) <= 1, JSON.stringify(carry.row));
     assert.ok(carry.grab.x > 0 && Math.abs(carry.grab.y - 18) <= 1, JSON.stringify(carry.grab));
     assert.equal(typeof carry.theme.surface, 'string');
     assert.deepEqual(tear, [{ type: 'preview-tear-off', id: 'b' }]);

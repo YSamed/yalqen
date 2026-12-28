@@ -67,6 +67,8 @@ export class TabTearGhost {
   private token = 0;
   private phase: 'idle' | 'carried' | 'leaving' = 'idle';
   private pictured = false;
+  private source: { width: number; height: number } | null = null;
+  private taken: () => boolean = () => false;
   private grab: Point = { x: 0, y: 0 };
   private snapshot: { id: string; at: number; image: string } | null = null;
 
@@ -78,6 +80,7 @@ export class TabTearGhost {
     const token = ++this.token;
     this.phase = 'carried';
     this.pictured = false;
+    this.source = null;
     this.grab = grab;
     if (this.idle) clearTimeout(this.idle);
     this.cover();
@@ -96,11 +99,20 @@ export class TabTearGhost {
     });
   }
 
-  // Opens the picture of the window the tab would get, shaped like `source`; null folds it back into the tab.
-  picture(source: { width: number; height: number } | null): void {
-    if (this.phase !== 'carried' || this.pictured === (source !== null)) return;
-    this.pictured = source !== null;
-    this.draw(() => (source ? ['open', ghostSize(source)] : ['fold']));
+  // Opens the picture of the window the tab would get, shaped like `source`; null folds it back into the tab, and so does
+  // the cursor over a window that takes the tab itself.
+  picture(source: { width: number; height: number } | null, taken: () => boolean = () => false): void {
+    if (this.phase !== 'carried') return;
+    this.source = source;
+    this.taken = taken;
+    this.turn();
+  }
+
+  private turn(): void {
+    const size = this.source && !this.taken() ? this.source : null;
+    if (this.pictured === (size !== null)) return;
+    this.pictured = size !== null;
+    this.draw(() => (size ? ['open', ghostSize(size)] : ['fold']));
   }
 
   // The top left of the picture, where a window dropped now should open; null when no picture is showing.
@@ -178,6 +190,7 @@ export class TabTearGhost {
   private follow(): void {
     const cursor = screen.getCursorScreenPoint();
     this.draw((origin) => ['follow', local(cursor, origin)]);
+    this.turn();
   }
 
   private stopFollowing(): void {
@@ -227,6 +240,8 @@ function createLayer({ bounds }: Display): Layer {
     focusable: false,
     skipTaskbar: true,
     hasShadow: false,
+    // Without it, macOS moves the window below the menu bar and beside Stage Manager when it shows.
+    enableLargerThanScreen: true,
     alwaysOnTop: true,
     show: false,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },

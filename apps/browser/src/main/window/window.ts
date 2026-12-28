@@ -972,7 +972,8 @@ export class YalqenWindow {
   previewTearOff(id: TabId | null): void {
     // The new window opens with this one's outer size.
     const tears = id !== null && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1;
-    this.tearGhost.picture(tears ? this.window.getBounds() : null);
+    const taken = () => this.app.windowAt(screen.getCursorScreenPoint(), this) !== null;
+    this.tearGhost.picture(tears ? this.window.getBounds() : null, taken);
   }
 
   private onScreen(rect: AnchorRect): AnchorRect {

@@ -21,7 +21,9 @@ const source = { width: 640, height: 480 };
 const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')}`;
 const theme = { surface: '#ffffff', text: '#111111', border: '#dddddd', accent: '#0a84ff', dark: false };
 const grab = { x: 20, y: 10 };
-const layer = () => BrowserWindow.getAllWindows()[0];
+// One layer covers each display, from its very corner. The pointer of this test is on the main one.
+const layer = () =>
+  BrowserWindow.getAllWindows().find((window) => window.getBounds().x === 0 && window.getBounds().y === 0);
 const run = (script) => layer().webContents.executeJavaScript(script);
 const box = (id) =>
   run(`(() => { const { x, y, width, height } = document.getElementById('${id}').getBoundingClientRect();
@@ -71,10 +73,20 @@ finish(
     ghost.picture(source);
     await waitUntil(async () => (await box('picture')).width === 300, 'the picture to open');
     assert.deepEqual(ghost.origin(), { x: 330, y: 280 });
+    const folded = () => run("getComputedStyle(document.getElementById('picture')).opacity === '0'");
     ghost.picture(null);
-    await waitUntil(() => run("getComputedStyle(document.getElementById('picture')).opacity === '0'"), 'it to fold');
+    await waitUntil(folded, 'it to fold');
     assert.equal(ghost.origin(), null);
     console.log('PASS: a picture of the new window opens behind the tab outside the window and folds back inside it');
+
+    let taken = true;
+    ghost.picture(source, () => taken);
+    assert.equal(ghost.origin(), null);
+    taken = false;
+    await waitUntil(async () => ghost.origin() !== null && !(await folded()), 'the picture past the other window');
+    taken = true;
+    await waitUntil(async () => ghost.origin() === null && (await folded()), 'it to fold over the other window');
+    console.log('PASS: over a window that takes the tab there is no picture of a new one');
 
     ghost.settle({ x: 200, y: 100, ...source }, true);
     assert.equal(ghost.carrying, false);
