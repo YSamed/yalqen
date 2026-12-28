@@ -91,9 +91,11 @@ export class TabOrder {
 
   selectByIndex(index: number): void {
     const parents = this.host.groupParents();
+    // An open pinned tab outside a folder has only its tile, so it takes no number.
     const shown = (tab: Tab) =>
-      !tab.group ||
-      ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.host.collapsedGroups().has(name));
+      tab.group
+        ? ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.host.collapsedGroups().has(name))
+        : !tab.pinnedUrl;
     const tab = tabForShortcut(this.listOrder().filter(shown), index);
     if (tab) this.manager.activate(tab.id);
   }
