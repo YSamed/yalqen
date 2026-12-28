@@ -67,6 +67,6 @@ if (window === window.top && (location.protocol === 'https:' || location.protoco
     void webFrame.executeJavaScriptInIsolatedWorld(READER_WORLD, [{ code }]).catch(() => {});
   });
   setupMediaSession();
-  holdMediaUntilShown();
+  if (typeof process !== 'undefined' && process.argv?.includes('--yalqen-hold-media')) holdMediaUntilShown();
   setupPasswordFields();
 }

@@ -39,7 +39,7 @@ const server = http.createServer((request, response) => {
   }
   response.setHeader('Content-Type', 'text/html');
   response.end(
-    request.url === '/video'
+    request.url.startsWith('/video')
       ? `<title>Video</title><audio id="media" src="/silence.wav" loop></audio>
          <script>media.play().catch(() => {});</script>`
       : `<title>Home</title><body style="margin:0"><a href="/video" style="display:block;height:200px">Video</a>`,
@@ -127,5 +127,14 @@ finish(
     await waitUntil(() => !linked.isLoading(), 'the page to load again');
     await waitUntil(() => linked.executeJavaScript('!media.paused'), 'a later page in the shown tab to play at once');
     console.log('PASS: once shown, the tab plays its media, and so do later pages in it');
+
+    manager.activate(homeId);
+    await linked.executeJavaScript(`location.href = '/video?next'`);
+    await waitUntil(
+      () => linked.getURL() === `${origin}/video?next` && !linked.isLoading(),
+      'the next page to load behind',
+    );
+    await waitUntil(() => linked.executeJavaScript('!media.paused'), 'a tab that played before to go on behind');
+    console.log('PASS: a tab that was shown before plays its next page behind the current tab');
   }),
 );

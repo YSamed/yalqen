@@ -1430,6 +1430,7 @@ export class TabManager {
       this.options.pagePreload,
       this.sessions.sessionFor({ isPrivate, developer, space }),
       this.options.darkStart?.() ?? false,
+      this.options.openLinksInBackground?.() ?? false,
     );
   }
 
