@@ -5,6 +5,7 @@ import { ACTION_BINDING, TabRuntime } from '../agent-bridge/runtime-buffer.js';
 import type { PageInfo, ResponseBody } from '../agent-bridge/tools.js';
 import { attachDebugger, captureFullPage, sendCommands } from '../devtools/page-debugger.js';
 import { NO_OVERRIDES, OBSERVED_NETWORK_ENABLE } from '../devtools/page-overrides.js';
+import { pngOf } from '../devtools/png-encoder.js';
 import type { PageOverrides } from '../../shared/types.js';
 import type { Tab } from './tab.js';
 import { releaseDebugger } from './tab-overrides.js';
@@ -90,7 +91,7 @@ export async function screenshot(contents: WebContents, fullPage: boolean): Prom
   const image = await contents.capturePage();
   if (image.isEmpty())
     throw new Error('The tab is not visible. Switch to it in Yalqen, or ask for a full-page screenshot.');
-  return image.toPNG();
+  return pngOf(image);
 }
 
 export async function responseBody(contents: WebContents, requestId: string): Promise<ResponseBody | null> {

@@ -1,11 +1,7 @@
-import { parentPort } from 'node:worker_threads';
+import { answerFromWorker } from '../app/worker-job.js';
 import { normalizeThreatDomains } from './threat-domains.js';
 
-parentPort?.once('message', (bytes: Uint8Array) => {
-  try {
-    const { text: normalized, starts } = normalizeThreatDomains(Buffer.from(bytes).toString('utf8'));
-    parentPort?.postMessage({ text: normalized, starts }, [starts.buffer]);
-  } catch (error) {
-    parentPort?.postMessage({ error: (error as Error).message });
-  }
-});
+void answerFromWorker(
+  (bytes: Uint8Array) => normalizeThreatDomains(Buffer.from(bytes).toString('utf8')),
+  ({ starts }) => [starts.buffer],
+);

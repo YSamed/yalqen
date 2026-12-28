@@ -1,6 +1,7 @@
 import { webContents as allWebContents, type Session, type WebContents } from 'electron';
 import { extensionIdOf } from '../../shared/extension-bridge.js';
 import { objectOf } from '../../shared/untyped.js';
+import { pngDataUrl } from '../devtools/png-encoder.js';
 import { pageMhtml } from './browser-apis.js';
 import { debuggableUrl } from './debugger-policy.js';
 import type { ExtensionBridgeHost } from './extension-bridge-host.js';
@@ -47,7 +48,7 @@ export class ExtensionCaptures {
     const options = objectOf(typeof first === 'object' && first !== null ? first : second);
     const window = typeof first === 'number' && first !== -2 ? first : this.tabs.currentWindow(caller);
     const image = await this.tabs.active(window).capturePage();
-    if (options.format === 'png') return image.toDataURL();
+    if (options.format === 'png') return pngDataUrl(image);
     const quality = typeof options.quality === 'number' ? Math.max(0, Math.min(100, options.quality)) : 92;
     return `data:image/jpeg;base64,${image.toJPEG(quality).toString('base64')}`;
   }
