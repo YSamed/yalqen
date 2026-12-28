@@ -15,6 +15,8 @@ export interface SettingsValues {
   customSearchTemplate: string | null;
   theme: ThemeSource;
   darkSites: boolean;
+  /** Whether a number a site sets with navigator.setAppBadge() shows on the app icon. */
+  siteBadges: boolean;
   frameTheme: import('./frame-theme').FrameTheme;
   startupBehavior: 'restore' | 'new-tab' | 'pages';
   startupUrls: string[];

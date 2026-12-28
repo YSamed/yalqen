@@ -15,6 +15,7 @@ import type { ProxyControl } from '../privacy/proxy.js';
 import type { LocalThreatLists } from '../privacy/threat-lists.js';
 import type { SharedTabs } from '../tabs/shared-tabs.js';
 import type { TabManager } from '../tabs/tabs.js';
+import { refreshAppBadge } from './app-badge.js';
 import type { createPrivacyServices } from './privacy-services.js';
 import type { Settings, SettingsStore } from './settings.js';
 import type { Updater } from './updater.js';
@@ -46,6 +47,7 @@ const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify
 function applyLook(previous: Settings, next: Settings, { registry, boosts, refreshAppMenu }: SettingsEffects): void {
   nativeTheme.themeSource = next.theme;
   if (next.darkSites !== previous.darkSites) refreshAppMenu();
+  if (next.siteBadges !== previous.siteBadges) refreshAppBadge();
   if (
     next.darkSites !== previous.darkSites ||
     differs([next.darkSitesAlways, next.darkSitesNever], [previous.darkSitesAlways, previous.darkSitesNever])
