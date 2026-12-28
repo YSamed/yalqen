@@ -150,6 +150,8 @@ export class YalqenWindow {
     pageRadius: 16,
   };
   private glassApplied: boolean;
+  /** On macOS also a window in another space or fully covered by others, which isVisible() still calls visible. */
+  outOfSight = false;
   private revealed = false;
   private openPopups = 0;
   private revealPending = false;
@@ -381,6 +383,8 @@ export class YalqenWindow {
     this.uiContents.on('input-event', (_event, input) => {
       if (input.type === 'mouseDown') this.peek.close();
     });
+    this.window.on('hide', () => (this.outOfSight = true));
+    this.window.on('show', () => (this.outOfSight = false));
     this.window.on('blur', () => {
       this.tooltip.hide();
       this.previews.overlay.hide();
