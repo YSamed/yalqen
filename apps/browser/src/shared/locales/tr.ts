@@ -1158,7 +1158,7 @@ export const tr: Record<MessageKey, string> = {
     'Sohbetteki bağlantılara, favorilerde ve sabitlenmiş sekmelerde başka sitelere giden bağlantılara uygulanır. Kapalıyken favoriler aynı sekmede, sohbet ve sabitlenmiş sekmeler yeni sekmede açar. Shift ile tıklama her zaman önizleme açar.',
   'settings.openLinksInBackground': 'Yeni sekmeleri arka planda aç',
   'settings.openLinksInBackgroundHint':
-    'Orta fare tuşu veya Ctrl ile tıklayarak yeni sekmede açtığınız bağlantılar geçerli sekmenin arkasında kalır; böylece birkaçını açıp sonra okuyabilirsiniz.',
+    'Orta fare tuşu veya ⌘/Ctrl ile tıklayarak yeni sekmede açtığınız bağlantılar geçerli sekmenin arkasında kalır; böylece birkaçını açıp sonra okuyabilirsiniz.',
   'settings.tabModes': 'Sekme modları',
   'settings.tabModesHint':
     'Adres çubuğuna Normal, Geliştirici ve Gizli seçicisi ekler. Sekme seçilen modda aynı pencerede yeniden yüklenir ve pencere onun görünümünü alır.',

@@ -1172,7 +1172,7 @@ export const pt: Record<MessageKey, string> = {
     'Vale para links no chat e para links de outros sites nos preferidos e nas abas fixadas. Desativado, os preferidos abrem esses links na mesma aba, e o chat e as abas fixadas abrem em uma nova aba. Shift+clique sempre abre uma prévia.',
   'settings.openLinksInBackground': 'Abrir novas abas em segundo plano',
   'settings.openLinksInBackgroundHint':
-    'Links abertos em uma nova aba com o botão do meio do mouse ou Ctrl+clique ficam atrás da aba atual, para você abrir vários e ler depois.',
+    'Links abertos em uma nova aba com o botão do meio do mouse ou ⌘/Ctrl+clique ficam atrás da aba atual, para você abrir vários e ler depois.',
   'settings.tabModes': 'Modos de aba',
   'settings.tabModesHint':
     'Adiciona à barra de endereço uma chave Normal, Desenvolvedor e Privado. A aba recarrega no modo escolhido, na mesma janela, e a janela assume a aparência dele.',
