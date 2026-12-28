@@ -51,4 +51,5 @@
 
 <h2>{t('settings.miniSection')}</h2>
 <SettingToggle setting="miniWindow" {values} {update} />
+<SettingToggle setting="largeMiniWindow" disabled={!values.miniWindow} {values} {update} />
 <SettingToggle setting="pictureInPicture" {values} {update} />

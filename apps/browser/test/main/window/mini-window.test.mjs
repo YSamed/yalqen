@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import miniWindow from '../../../dist/main/window/mini-window.js';
 
-const { miniWindowBounds } = miniWindow;
+const { miniWindowBounds, openingBounds } = miniWindow;
 const screen = { x: 0, y: 0, width: 1920, height: 1040 };
 
-test('a link from another app opens almost as large as the browser window, centered over it', () => {
+test('the mini window opens at its small size unless the setting makes it large', () => {
+  const around = () => ({ x: 100, y: 50, width: 1600, height: 900 });
+  assert.deepEqual(openingBounds({ large: false, around }), { width: 480, height: 680 });
+});
+
+test('with the setting on, a link from another app opens almost as large as the browser window, centered over it', () => {
   assert.deepEqual(miniWindowBounds({ x: 100, y: 50, width: 1600, height: 900 }, screen), {
     x: 180,
     y: 95,

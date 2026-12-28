@@ -999,6 +999,8 @@ export const en = {
   'whatsNew.settingsBody': 'With more than one screen, Settings opens over the browser window, not on another screen.',
   'whatsNew.pinnedTabsTitle': 'Pinned tabs in one place',
   'whatsNew.pinnedTabsBody': 'Open pinned tabs can stay only at the top of the sidebar. Turn it on in Settings › Tabs.',
+  'whatsNew.miniWindowTitle': 'A larger mini window',
+  'whatsNew.miniWindowBody': 'Links from other apps can open almost at browser size. Turn it on in Settings › Tabs.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
@@ -1126,6 +1128,9 @@ export const en = {
   'settings.miniWindow': 'Open outside links in a mini window',
   'settings.miniWindowHint':
     'A link you open from another app, such as Slack or Mail, opens in a small window. A button moves it into the main window as a tab.',
+  'settings.largeMiniWindow': 'Larger mini window',
+  'settings.largeMiniWindowHint':
+    'The mini window opens over the browser window, on the same screen, and almost as large as it. When no browser window is shown, it takes most of the screen.',
   'settings.pictureInPicture': 'Mini player',
   'settings.pictureInPictureHint':
     'When you leave a tab that plays a video, the video keeps playing in a small floating window. It closes when you return to the tab.',

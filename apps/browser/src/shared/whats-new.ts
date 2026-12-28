@@ -19,6 +19,7 @@ export type WhatsNewArt =
   | 'background-tab'
   | 'move-tab'
   | 'pinned-tab'
+  | 'mini-window'
   | 'update';
 
 interface WhatsNewItem {
@@ -45,6 +46,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
       { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },
       { art: 'background-tab', title: 'whatsNew.backgroundTitle', body: 'whatsNew.backgroundBody' },
       { art: 'pinned-tab', title: 'whatsNew.pinnedTabsTitle', body: 'whatsNew.pinnedTabsBody' },
+      { art: 'mini-window', title: 'whatsNew.miniWindowTitle', body: 'whatsNew.miniWindowBody' },
       { art: 'update', title: 'whatsNew.downloadsTitle', body: 'whatsNew.downloadsBody' },
       { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
       { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },

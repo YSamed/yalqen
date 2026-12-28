@@ -66,6 +66,8 @@ export interface SettingsValues {
   interfaceLanguage: InterfaceLanguage;
   pageTranslation: boolean;
   miniWindow: boolean;
+  /** The mini window opens almost as large as the browser window, over it. */
+  largeMiniWindow: boolean;
   sameTabsEveryWindow: boolean;
   pictureInPicture: boolean;
   autoUpdate: boolean;

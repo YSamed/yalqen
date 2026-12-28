@@ -390,6 +390,22 @@
           />
         </g>
       </g>
+    {:else if name === 'mini-window'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M12 42H30M12 58H26M12 74H30M12 90H24" />
+      </g>
+      <g class="float">
+        {@render slab(144, 42, 176, 112, 11, 10)}
+        <g transform={plane(144, 42)}>
+          {@render titlebar(176)}
+          <rect class="glow" width="176" height="112" rx="11" />
+          <rect class="tint" x="14" y="34" width="46" height="62" rx="5" />
+          <rect class="ghost" x="14" y="34" width="46" height="62" rx="5" />
+          <path class="line hands" d="M76 48 146 90M146 68V90H120" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>
