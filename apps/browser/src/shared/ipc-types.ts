@@ -20,7 +20,7 @@ import type { VisualComparisonApi } from './visual-comparison.js';
 export type UiAction =
   | { type: 'new-tab'; url?: string }
   | { type: 'open-chat-link'; url: string }
-  | { type: 'activate-tab'; id: TabId; animate?: boolean }
+  | { type: 'activate-tab'; id: TabId }
   | { type: 'select-tab'; id: TabId; mode: 'toggle' | 'range' }
   | { type: 'clear-tab-selection' }
   | { type: 'clean-tabs' }
@@ -113,7 +113,6 @@ export const PageChannel = {
   passkeyCancel: 'yalqen:passkey-cancel',
   passkeyConditional: 'yalqen:passkey-conditional',
   passkeyPick: 'yalqen:passkey-pick',
-  tabTransition: 'yalqen:tab-transition',
   swipe: 'yalqen:page-swipe',
   swipeStart: 'yalqen:page-swipe-start',
   pointerDown: 'yalqen:page-pointer-down',

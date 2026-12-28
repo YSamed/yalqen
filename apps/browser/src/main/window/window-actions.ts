@@ -75,7 +75,7 @@ const HANDLERS: ActionHandlers = {
     if (isTabMode(action.mode) && w.tabs.activeTabId) void w.tabs.setMode(w.tabs.activeTabId, action.mode);
   },
   'activate-tab': (w, action) => {
-    w.tabs.activate(action.id, action.animate === true);
+    w.tabs.activate(action.id);
   },
   'switch-space': (w, action) => {
     w.tabs.switchSpace(action.id);

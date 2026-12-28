@@ -5,7 +5,6 @@ import { setupAutofill } from './autofill.js';
 import { setupPageGestures } from './page-gestures.js';
 import { setupPasswordFields } from './password-fields.js';
 import { setupInternalPageApis, setupSettingsApi } from './internal-page-apis.js';
-import { setupTabTransition } from './tab-transition.js';
 import { setupMediaSession } from './media-session.js';
 import { holdMediaUntilShown } from './background-media.js';
 import {
@@ -21,7 +20,6 @@ import {
 import { READER_OPEN_CHANNEL, READER_WORLD } from '../shared/reader.js';
 
 setupAutofill();
-setupTabTransition();
 
 if (window === window.top && /^https?:/.test(location.protocol)) {
   contextBridge.exposeInIsolatedWorld(DARK_WORLD, DARK_FETCH_KEY, (url: string) =>

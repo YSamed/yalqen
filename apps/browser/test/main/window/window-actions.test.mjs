@@ -36,7 +36,7 @@ function fakeContext({ isPrivate = false } = {}) {
 test('actions reach the same tab and window calls the switch made', () => {
   const { context, calls } = fakeContext();
   runWindowAction(context, { type: 'new-tab', url: 'https://a.test/' });
-  runWindowAction(context, { type: 'activate-tab', id: 'tab-2', animate: true });
+  runWindowAction(context, { type: 'activate-tab', id: 'tab-2' });
   runWindowAction(context, { type: 'activate-tab', id: 'tab-3' });
   runWindowAction(context, { type: 'go-back' });
   runWindowAction(context, { type: 'navigate', input: 'yalqen' });
@@ -45,8 +45,8 @@ test('actions reach the same tab and window calls the switch made', () => {
   runWindowAction(context, { type: 'create-space' });
   assert.deepEqual(calls, [
     ['tabs.openInActiveMode', 'https://a.test/'],
-    ['tabs.activate', 'tab-2', true],
-    ['tabs.activate', 'tab-3', false],
+    ['tabs.activate', 'tab-2'],
+    ['tabs.activate', 'tab-3'],
     ['goInHistory', 'back'],
     ['openInput', 'yalqen'],
     ['tabs.stop'],
