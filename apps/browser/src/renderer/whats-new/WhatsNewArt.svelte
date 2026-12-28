@@ -288,6 +288,21 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'private-tab'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136M12 42H58M12 58H50" />
+        <rect class="ghost" x="8" y="70" width="54" height="16" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(224, 46, 100, 72, 12, 9)}
+        <g transform={plane(224, 46)}>
+          <rect class="glow" width="100" height="72" rx="12" />
+          <path class="tint" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
+          <path class="line hands" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

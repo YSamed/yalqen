@@ -4,9 +4,11 @@ import listeners from '../../../dist/main/tabs/tab-listeners.js';
 
 const { attachTabListeners } = listeners;
 
-// The events TabManager listened to on each page before the listeners moved out, in order.
+// The events TabManager listened to on each page before the listeners moved out, in order,
+// plus 'before-mouse-event' for bounced mouse side buttons.
 const EVENTS = [
   'before-input-event',
+  'before-mouse-event',
   'input-event',
   'did-navigate',
   'focus',
@@ -99,6 +101,19 @@ test('a page gets the same listeners, in the same order, as before the move', ()
     handlers.map(([event]) => event),
     EVENTS,
   );
+});
+
+test('a mouse side button that repeats right after its release does not reach the page', () => {
+  const { fire } = fakePage();
+  const press = (type) => {
+    let prevented = false;
+    fire('before-mouse-event', { preventDefault: () => (prevented = true) }, { type, button: 'back' });
+    return prevented;
+  };
+  assert.equal(press('mouseDown'), false);
+  assert.equal(press('mouseUp'), false);
+  assert.equal(press('mouseDown'), true);
+  assert.equal(press('mouseUp'), true);
 });
 
 test('Escape stops a loading page and a pinch zooms the page view', () => {

@@ -848,11 +848,13 @@ function startBrowser(): void {
   app.on('activate', () => {
     if (started && windows.length === 0 && !quit.isQuitting) openWindow({});
   });
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     if (!started || quit.isQuitting) return;
     const webApp = launchedWebApp(argv);
     if (webApp && openWebApp(webApp)) return;
-    (registry.current() ?? openWindow({})).focus();
+    const current = registry.current();
+    const another = !current || externalUrls.asksForWindow(argv, workingDirectory);
+    (another ? openWindow({ from: current ?? undefined }) : current).focus();
   });
 
   const prewarmCommandBar = () => {
