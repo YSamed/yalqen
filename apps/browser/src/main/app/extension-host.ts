@@ -128,10 +128,9 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
   const watchMiniWindow = (mini: ExtensionMiniWindow) => {
     const { window, contents } = mini;
     miniWindows.add(mini);
-    window.once('closed', () => {
-      miniWindows.delete(mini);
-      extensionPopup.close(window);
-    });
+    // Not on `closed`: Windows crashes when the popup loses focus and goes away while its window is closing.
+    window.once('close', () => extensionPopup.close(window));
+    window.once('closed', () => miniWindows.delete(mini));
     watchWindow(window, 'popup');
     contents.once('did-start-navigation', () => {
       if (!window.isDestroyed()) extensionBridge.tabsChanged(window.id, contents);
