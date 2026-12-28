@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.backgroundTitle': 'Open now, read later',
+  'whatsNew.backgroundBody': 'Links you middle-click can stay behind the current tab. Turn it on in Settings › Tabs.',
   'whatsNew.downloadsTitle': 'Downloads at a glance',
   'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
   'whatsNew.extensionPinsTitle': 'Extensions in the sidebar',
@@ -1150,6 +1152,9 @@ export const en = {
   'settings.linkPeek': 'Open links in a peek',
   'settings.linkPeekHint':
     'Applies to links in chat, and to links to other sites in favorites and pinned tabs. When off, favorites open them in the same tab, and chat and pinned tabs open them in a new tab. Shift-click always opens a peek.',
+  'settings.openLinksInBackground': 'Open new tabs in the background',
+  'settings.openLinksInBackgroundHint':
+    'Links you open in a new tab with the middle mouse button or ⌘/Ctrl-click stay behind the current tab, so you can open several and read them later.',
   'settings.tabModes': 'Tab modes',
   'settings.tabModesHint':
     'Adds a Normal, Developer and Private switch to the address bar. The tab reloads in the mode picked, in the same window, and the window takes its look.',

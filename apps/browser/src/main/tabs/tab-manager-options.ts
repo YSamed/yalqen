@@ -42,6 +42,7 @@ export interface TabManagerOptions {
   onDeveloperEnded?: () => void;
   freezeBackground: () => boolean;
   keepAwake?: (url: string) => boolean;
+  openLinksInBackground?: () => boolean;
   pinnedTabsStayHome?: () => boolean;
   linkPeek?: () => boolean;
   isFavorite?: (url: string) => boolean;

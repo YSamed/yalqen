@@ -1002,6 +1002,9 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.backgroundTitle': 'Abra agora, leia depois',
+  'whatsNew.backgroundBody':
+    'Links abertos com o botão do meio podem ficar atrás da aba. Ative em Configurações › Abas.',
   'whatsNew.downloadsTitle': 'Acompanhe os downloads',
   'whatsNew.downloadsBody':
     'O botão de downloads da barra lateral mostra o progresso e avisa quando o arquivo está pronto.',
@@ -1167,6 +1170,9 @@ export const pt: Record<MessageKey, string> = {
   'settings.linkPeek': 'Abrir links em uma prévia',
   'settings.linkPeekHint':
     'Vale para links no chat e para links de outros sites nos preferidos e nas abas fixadas. Desativado, os preferidos abrem esses links na mesma aba, e o chat e as abas fixadas abrem em uma nova aba. Shift+clique sempre abre uma prévia.',
+  'settings.openLinksInBackground': 'Abrir novas abas em segundo plano',
+  'settings.openLinksInBackgroundHint':
+    'Links abertos em uma nova aba com o botão do meio do mouse ou ⌘/Ctrl+clique ficam atrás da aba atual, para você abrir vários e ler depois.',
   'settings.tabModes': 'Modos de aba',
   'settings.tabModesHint':
     'Adiciona à barra de endereço uma chave Normal, Desenvolvedor e Privado. A aba recarrega no modo escolhido, na mesma janela, e a janela assume a aparência dele.',

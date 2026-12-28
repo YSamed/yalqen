@@ -334,6 +334,23 @@
           <path class="line hands" d="M24 34H36A8 8 0 1 1 52 34H64V46A8 8 0 1 0 64 60V68H24Z" />
         </g>
       </g>
+    {:else if name === 'background-tab'}
+      <g class="float late">
+        {@render slab(196, 34, 130, 96, 9, 5)}
+        <g transform={plane(196, 34)}>
+          <rect class="tint" width="130" height="96" rx="9" />
+          <path class="line soft" d="M14 18H80M14 32H60" />
+        </g>
+      </g>
+      <g class="float">
+        {@render slab(140, 74, 168, 112, 11, 9)}
+        <g transform={plane(140, 74)}>
+          {@render titlebar(168)}
+          <rect class="glow" width="168" height="112" rx="11" />
+          <path class="line soft" d="M14 40H104M14 56H86M14 72H118" />
+          <path class="line hands" d="M14 90H62" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

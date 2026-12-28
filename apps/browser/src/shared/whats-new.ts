@@ -16,6 +16,7 @@ export type WhatsNewArt =
   | 'private-tab'
   | 'settings'
   | 'extensions'
+  | 'background-tab'
   | 'update';
 
 interface WhatsNewItem {
@@ -39,6 +40,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
     version: '0.5.35',
     items: [
       { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },
+      { art: 'background-tab', title: 'whatsNew.backgroundTitle', body: 'whatsNew.backgroundBody' },
       { art: 'update', title: 'whatsNew.downloadsTitle', body: 'whatsNew.downloadsBody' },
       { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
       { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },

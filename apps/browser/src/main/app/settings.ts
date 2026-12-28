@@ -49,6 +49,7 @@ const DEFAULTS: Settings = {
   pinnedExtensions: [],
   pinnedTabsStayHome: true,
   linkPeek: true,
+  openLinksInBackground: false,
   tabModes: false,
   autoDeveloperMode: true,
   bookmarksPanel: false,
