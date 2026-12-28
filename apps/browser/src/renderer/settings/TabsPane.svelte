@@ -27,7 +27,9 @@
 <SettingToggle setting="dimUnloadedTabs" {values} {update} />
 <SettingToggle setting="sameTabsEveryWindow" {values} {update} />
 <SettingToggle setting="pinnedTabsStayHome" {values} {update} />
+<SettingToggle setting="pinnedTilesOnly" {values} {update} />
 <SettingToggle setting="linkPeek" {values} {update} />
+<SettingToggle setting="openLinksInBackground" {values} {update} />
 <SettingToggle setting="recentTabCycling" {values} {update} />
 <SettingToggle setting="pageSwipe" {values} {update} />
 <SettingToggle setting="tabModes" {values} {update} />
@@ -50,4 +52,5 @@
 
 <h2>{t('settings.miniSection')}</h2>
 <SettingToggle setting="miniWindow" {values} {update} />
+<SettingToggle setting="largeMiniWindow" disabled={!values.miniWindow} {values} {update} />
 <SettingToggle setting="pictureInPicture" {values} {update} />

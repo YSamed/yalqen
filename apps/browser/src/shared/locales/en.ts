@@ -74,6 +74,9 @@ export const en = {
   'settings.darkSites': 'Dark appearance on all sites',
   'settings.darkSitesHint':
     'Darkens web pages that have no dark theme of their own. Choose a different behavior for one site from its site settings.',
+  'settings.siteBadges': 'Show site badges on the app icon',
+  'settings.siteBadgesHint':
+    'Shows the unread count that sites such as mail and chat set on the Yalqen icon. Notifications are not affected.',
   'boosts.accent': 'Accent color',
   'boosts.background': 'Background color',
   'boosts.font': 'Font',
@@ -987,6 +990,24 @@ export const en = {
   'whatsNew.updateLater': 'Later',
   'whatsNew.fadedTitle': 'Tell closed tabs apart',
   'whatsNew.fadedBody': 'Tabs that are closed or emptied can look faded. Turn it on in Settings › Tabs.',
+  'whatsNew.badgeTitle': 'A quieter app icon',
+  'whatsNew.badgeBody': 'Hide the unread count that sites set on the Yalqen icon in Settings › General.',
+  'whatsNew.moveTabTitle': 'Move a tab to another window',
+  'whatsNew.moveTabBody': 'Drag a tab from the sidebar onto another window. Its page keeps running.',
+  'whatsNew.backgroundTitle': 'Open now, read later',
+  'whatsNew.backgroundBody': 'Links you middle-click can stay behind the current tab. Turn it on in Settings › Tabs.',
+  'whatsNew.downloadsTitle': 'Downloads at a glance',
+  'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
+  'whatsNew.extensionPinsTitle': 'Extensions in the sidebar',
+  'whatsNew.extensionPinsBody': 'Right-click the extensions button in the sidebar and choose which ones to pin.',
+  'whatsNew.privateTabTitle': 'A private tab in two clicks',
+  'whatsNew.privateTabBody': 'Right-click the sidebar and choose New Private Tab. It opens in the same window.',
+  'whatsNew.settingsTitle': 'Settings on the same screen',
+  'whatsNew.settingsBody': 'With more than one screen, Settings opens over the browser window, not on another screen.',
+  'whatsNew.pinnedTabsTitle': 'Pinned tabs in one place',
+  'whatsNew.pinnedTabsBody': 'Open pinned tabs can stay only at the top of the sidebar. Turn it on in Settings › Tabs.',
+  'whatsNew.miniWindowTitle': 'A larger mini window',
+  'whatsNew.miniWindowBody': 'Links from other apps can open almost at browser size. Turn it on in Settings › Tabs.',
   'whatsNew.keyboardTitle': 'Browse without the mouse',
   'whatsNew.keyboardBody': 'Type > in the address bar for commands, or click links by letter from the View menu.',
   'whatsNew.webAppsTitle': 'Turn any site into an app',
@@ -1114,6 +1135,9 @@ export const en = {
   'settings.miniWindow': 'Open outside links in a mini window',
   'settings.miniWindowHint':
     'A link you open from another app, such as Slack or Mail, opens in a small window. A button moves it into the main window as a tab.',
+  'settings.largeMiniWindow': 'Larger mini window',
+  'settings.largeMiniWindowHint':
+    'The mini window opens over the browser window, on the same screen, and almost as large as it. When no browser window is shown, it takes most of the screen.',
   'settings.pictureInPicture': 'Mini player',
   'settings.pictureInPictureHint':
     'When you leave a tab that plays a video, the video keeps playing in a small floating window. It closes when you return to the tab.',
@@ -1144,9 +1168,15 @@ export const en = {
   'settings.pinnedTabsStayHome': 'Keep pinned tabs on their site',
   'settings.pinnedTabsStayHomeHint':
     'Pinned tabs reopen at the address they were pinned at. Links and typed addresses for other sites open outside the pinned tab.',
+  'settings.pinnedTilesOnly': 'Show open pinned tabs only at the top',
+  'settings.pinnedTilesOnlyHint':
+    'An open pinned tab normally takes a row in the tab list too. Turn this on to keep it only among the pinned tabs at the top of the sidebar. Pinned tabs in folders stay in their folder.',
   'settings.linkPeek': 'Open links in a peek',
   'settings.linkPeekHint':
     'Applies to links in chat, and to links to other sites in favorites and pinned tabs. When off, favorites open them in the same tab, and chat and pinned tabs open them in a new tab. Shift-click always opens a peek.',
+  'settings.openLinksInBackground': 'Open new tabs in the background',
+  'settings.openLinksInBackgroundHint':
+    'Links you open in a new tab with the middle mouse button or ⌘/Ctrl-click stay behind the current tab, so you can open several and read them later.',
   'settings.tabModes': 'Tab modes',
   'settings.tabModesHint':
     'Adds a Normal, Developer and Private switch to the address bar. The tab reloads in the mode picked, in the same window, and the window takes its look.',
@@ -1846,6 +1876,11 @@ export const en = {
 
   'extensions.openStore': 'Open Chrome Web Store',
   'extensions.manage': 'Manage Extensions…',
+  'extensions.pinToSidebar': 'Pin to the sidebar',
+  'extensions.noneToPin': 'No extensions to pin',
+  'extensions.unpinFromSidebar': 'Unpin from the sidebar',
+  'extensions.options': 'Options',
+  'extensions.morePinned': 'More pinned extensions',
   'extensions.invalidStoreId': 'Enter a valid Chrome Web Store URL or extension ID',
 
   'picker.start': 'Click an element to select it for the agent',

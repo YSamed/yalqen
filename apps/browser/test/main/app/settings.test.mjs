@@ -41,6 +41,7 @@ test('unknown or mistyped fields fall back', () => {
       customSearchTemplate: null,
       theme: 'dark',
       darkSites: false,
+      siteBadges: true,
       frameTheme: { colors: ['#1d9a6c'], intensity: 50, texture: 'none', textureStrength: 40 },
       startupBehavior: 'restore',
       startupUrls: [],
@@ -49,9 +50,12 @@ test('unknown or mistyped fields fall back', () => {
       panelOpensOnHover: true,
       addressInSidebar: false,
       sidebarHoverOpen: true,
+      pinnedExtensions: [],
       dimUnloadedTabs: false,
       pinnedTabsStayHome: true,
+      pinnedTilesOnly: false,
       linkPeek: true,
+      openLinksInBackground: false,
       tabModes: false,
       autoDeveloperMode: true,
       bookmarksPanel: false,
@@ -84,6 +88,7 @@ test('unknown or mistyped fields fall back', () => {
       interfaceLanguage: 'system',
       pageTranslation: true,
       miniWindow: true,
+      largeMiniWindow: false,
       sameTabsEveryWindow: false,
       pictureInPicture: false,
       autoUpdate: true,
@@ -110,6 +115,13 @@ test('unknown or mistyped fields fall back', () => {
   );
   assert.equal(sanitizeSettings(null).searchEngine, 'google');
   assert.equal(sanitizeSettings({ customSearchTemplate: '  ' }).customSearchTemplate, null);
+});
+
+test('site badges on the app icon are on by default and stay off once turned off', () => {
+  assert.equal(sanitizeSettings(null).siteBadges, true);
+  assert.equal(sanitizeSettings({ siteBadges: false }).siteBadges, false);
+  assert.equal(sanitizeSettings({ siteBadges: 'no' }).siteBadges, true);
+  assert.equal(sanitizeSettings({ siteBadges: 0 }, sanitizeSettings({ siteBadges: false })).siteBadges, false);
 });
 
 test('keeping pinned tabs on their site is off by default and kept once turned on', () => {

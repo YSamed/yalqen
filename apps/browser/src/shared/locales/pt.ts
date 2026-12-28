@@ -77,6 +77,9 @@ export const pt: Record<MessageKey, string> = {
   'settings.darkSites': 'Aparência escura em todos os sites',
   'settings.darkSitesHint':
     'Escurece páginas da web que não têm tema escuro próprio. Escolha outro comportamento para um site nas configurações dele.',
+  'settings.siteBadges': 'Mostrar contadores dos sites no ícone',
+  'settings.siteBadgesHint':
+    'Mostra no ícone do Yalqen o número de não lidas que sites como e-mail e chat definem. As notificações não mudam.',
   'boosts.accent': 'Cor de destaque',
   'boosts.background': 'Cor de fundo',
   'boosts.font': 'Fonte',
@@ -1004,6 +1007,27 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateLater': 'Mais tarde',
   'whatsNew.fadedTitle': 'Reconheça as abas fechadas',
   'whatsNew.fadedBody': 'Abas fechadas ou esvaziadas podem ficar esmaecidas. Ative em Configurações › Abas.',
+  'whatsNew.badgeTitle': 'Um ícone mais discreto',
+  'whatsNew.badgeBody': 'Oculte em Configurações › Geral o número de não lidas que os sites põem no ícone.',
+  'whatsNew.moveTabTitle': 'Mova uma aba para outra janela',
+  'whatsNew.moveTabBody': 'Arraste uma aba da barra lateral para outra janela. A página continua rodando.',
+  'whatsNew.backgroundTitle': 'Abra agora, leia depois',
+  'whatsNew.backgroundBody':
+    'Links abertos com o botão do meio podem ficar atrás da aba. Ative em Configurações › Abas.',
+  'whatsNew.downloadsTitle': 'Acompanhe os downloads',
+  'whatsNew.downloadsBody':
+    'O botão de downloads da barra lateral mostra o progresso e avisa quando o arquivo está pronto.',
+  'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
+  'whatsNew.extensionPinsBody':
+    'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',
+  'whatsNew.privateTabTitle': 'Uma aba privada em dois cliques',
+  'whatsNew.privateTabBody': 'Clique com o botão direito na barra lateral e escolha Nova aba privada, na mesma janela.',
+  'whatsNew.settingsTitle': 'Configurações na mesma tela',
+  'whatsNew.settingsBody': 'Com mais de uma tela, as Configurações abrem sobre a janela do navegador, na mesma tela.',
+  'whatsNew.pinnedTabsTitle': 'Abas fixadas em um só lugar',
+  'whatsNew.pinnedTabsBody': 'Abas fixadas abertas podem ficar só no topo. Ative em Configurações › Abas.',
+  'whatsNew.miniWindowTitle': 'Uma minijanela maior',
+  'whatsNew.miniWindowBody': 'Links de outros apps podem abrir em tamanho grande. Ative em Configurações › Abas.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',
@@ -1129,6 +1153,9 @@ export const pt: Record<MessageKey, string> = {
   'settings.miniWindow': 'Abrir links externos em uma minijanela',
   'settings.miniWindowHint':
     'Um link aberto de outro app, como o Slack ou o Mail, abre em uma janela pequena. Um botão o leva para a janela principal como aba.',
+  'settings.largeMiniWindow': 'Minijanela maior',
+  'settings.largeMiniWindowHint':
+    'A minijanela abre sobre a janela do navegador, na mesma tela e quase do mesmo tamanho. Sem uma janela do navegador à mostra, ela ocupa a maior parte da tela.',
   'settings.pictureInPicture': 'Miniplayer',
   'settings.pictureInPictureHint':
     'Quando você sai de uma aba que está tocando vídeo, o vídeo continua em uma pequena janela flutuante. Ela fecha quando você volta para a aba.',
@@ -1159,9 +1186,15 @@ export const pt: Record<MessageKey, string> = {
   'settings.pinnedTabsStayHome': 'Manter as abas fixadas no site delas',
   'settings.pinnedTabsStayHomeHint':
     'As abas fixadas reabrem no endereço em que foram fixadas. Links e endereços digitados de outros sites abrem fora da aba fixada.',
+  'settings.pinnedTilesOnly': 'Mostrar abas fixadas abertas só no topo',
+  'settings.pinnedTilesOnlyHint':
+    'Normalmente, uma aba fixada aberta também ocupa uma linha na lista de abas. Ative para mantê-la só entre as abas fixadas, no topo da barra lateral. As abas fixadas em pastas continuam na pasta.',
   'settings.linkPeek': 'Abrir links em uma prévia',
   'settings.linkPeekHint':
     'Vale para links no chat e para links de outros sites nos preferidos e nas abas fixadas. Desativado, os preferidos abrem esses links na mesma aba, e o chat e as abas fixadas abrem em uma nova aba. Shift+clique sempre abre uma prévia.',
+  'settings.openLinksInBackground': 'Abrir novas abas em segundo plano',
+  'settings.openLinksInBackgroundHint':
+    'Links abertos em uma nova aba com o botão do meio do mouse ou ⌘/Ctrl+clique ficam atrás da aba atual, para você abrir vários e ler depois.',
   'settings.tabModes': 'Modos de aba',
   'settings.tabModesHint':
     'Adiciona à barra de endereço uma chave Normal, Desenvolvedor e Privado. A aba recarrega no modo escolhido, na mesma janela, e a janela assume a aparência dele.',
@@ -1879,6 +1912,11 @@ export const pt: Record<MessageKey, string> = {
 
   'extensions.openStore': 'Abrir a Chrome Web Store',
   'extensions.manage': 'Gerenciar extensões…',
+  'extensions.pinToSidebar': 'Fixar na barra lateral',
+  'extensions.noneToPin': 'Nenhuma extensão para fixar',
+  'extensions.unpinFromSidebar': 'Desafixar da barra lateral',
+  'extensions.options': 'Opções',
+  'extensions.morePinned': 'Mais extensões fixadas',
   'extensions.invalidStoreId': 'Digite uma URL válida da Chrome Web Store ou o ID de uma extensão',
 
   'picker.start': 'Clique em um elemento para selecioná-lo para o agente',

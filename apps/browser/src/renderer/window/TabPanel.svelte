@@ -31,6 +31,7 @@
   import type { TabGroup } from '../../shared/tab-groups';
   import type { LiveFolderKind, LiveFolderView } from '../../shared/live-folders';
   import type { SpaceView } from '../../shared/workspaces';
+  import type { PinnedExtensionView } from '../../shared/extension-pins';
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
   import { flyIntoFolders, organizeReasonKey } from './organize-motion';
@@ -61,8 +62,9 @@
     pageRect,
     onSplitDrop,
     agents = { waiting: 0, working: 0 },
-    downloads = { active: 0, progress: null, started: 0 },
+    downloads = { active: 0, progress: null, started: 0, completed: 0 },
     footerItems = [],
+    pinnedExtensions = [],
     tabOf,
   }: {
     tabs: TabSnapshot[];
@@ -91,6 +93,7 @@
     agents?: { waiting: number; working: number };
     downloads?: DownloadsSummary;
     footerItems?: SidebarFooterItem[];
+    pinnedExtensions?: PinnedExtensionView[];
     /** Looks a tab up through a signal of its own, so a change to one tab re-renders only its row. */
     tabOf?: (id: TabId) => TabSnapshot | undefined;
   } = $props();
@@ -205,6 +208,12 @@
       ...devStates(tab),
     ].filter(Boolean);
     return states.length > 0 ? `${tab.title} (${states.join(', ')})` : tab.title;
+  }
+
+  // A scrolled tab list starts autoscroll on a middle press, which swallows the middle click that closes a tab.
+  function blockListAutoscroll(event: MouseEvent): void {
+    if (event.button === 1 && event.target instanceof Node && drag.lists?.contains(event.target))
+      event.preventDefault();
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -345,6 +354,7 @@
   onpointercancel={() => drag.end()}
   onkeydown={onKeyDown}
   onblur={() => drag.end()}
+  onmousedown={blockListAutoscroll}
 />
 
 <aside
@@ -517,6 +527,7 @@
         {spaces}
         {activeSpaceId}
         {footerItems}
+        {pinnedExtensions}
         {activeTabId}
         {downloads}
         cleanableTabs={cleanableCount}

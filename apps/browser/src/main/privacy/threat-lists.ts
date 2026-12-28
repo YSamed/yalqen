@@ -1,8 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { Worker } from 'node:worker_threads';
 import {
   DomainList,
   loadThreatDomains,
@@ -11,6 +10,8 @@ import {
   type NormalizedDomains,
 } from './threat-domains.js';
 import { boundedBody } from '../app/bounded-body.js';
+import { runInWorker } from '../app/worker-job.js';
+import { fileHashes } from './file-hashes.js';
 import type { ThreatListsView } from '../../shared/types.js';
 import type { BrowserFetch } from '../app/browser-fetch.js';
 
@@ -65,32 +66,9 @@ function conditionalHeaders(response: Response): Record<string, string> {
 }
 
 function normalizeInWorker(bytes: Buffer): Promise<NormalizedDomains> {
-  return new Promise((resolve, reject) => {
-    let worker: Worker;
-    try {
-      worker = new Worker(path.join(__dirname, 'threat-domains-worker.js'));
-    } catch {
-      resolve(normalizeThreatDomains(bytes.toString('utf8')));
-      return;
-    }
-    let settled = false;
-    worker.once('message', (result: NormalizedDomains | { error: string }) => {
-      settled = true;
-      void worker.terminate();
-      if ('error' in result) reject(new Error(result.error));
-      else resolve(result);
-    });
-    worker.once('error', () => {
-      if (settled) return;
-      settled = true;
-      try {
-        resolve(normalizeThreatDomains(bytes.toString('utf8')));
-      } catch (error) {
-        reject(error as Error);
-      }
-    });
-    worker.postMessage(bytes);
-  });
+  return runInWorker(path.join(__dirname, 'threat-domains-worker.js'), bytes, () =>
+    normalizeThreatDomains(bytes.toString('utf8')),
+  );
 }
 
 export class LocalThreatLists {
@@ -160,10 +138,8 @@ export class LocalThreatLists {
 
   async checkFile(file: string): Promise<string | null> {
     if (!this.enabled() || !this.hashes.size) return null;
-    const algorithms = [createHash('md5'), createHash('sha1'), createHash('sha256')];
-    for await (const chunk of fs.createReadStream(file)) for (const hash of algorithms) hash.update(chunk);
-    for (const hash of algorithms) if (this.hashes.has(hash.digest('hex'))) return HASH_SOURCE;
-    return null;
+    const hashes = await fileHashes(file);
+    return hashes.some((hash) => this.hashes.has(hash)) ? HASH_SOURCE : null;
   }
 
   update(force = false): Promise<void> {

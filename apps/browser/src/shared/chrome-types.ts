@@ -81,6 +81,7 @@ export interface BrowserState {
   panelCollapsed: boolean;
   addressInSidebar?: boolean;
   sidebarHoverOpen?: boolean;
+  pinnedExtensions?: import('./extension-pins').PinnedExtensionView[];
   dimUnloadedTabs?: boolean;
   drawnCaption?: boolean;
   tabModes?: boolean;
@@ -120,6 +121,8 @@ export interface DownloadsSummary {
   active: number;
   progress: number | null;
   started: number;
+  /** Downloads that finished since the app started, so the sidebar can mark each one, however fast. */
+  completed: number;
 }
 
 export interface ChromeLayout {

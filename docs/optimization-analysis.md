@@ -1157,3 +1157,66 @@ Kenardan gösterme ve gizleme de 20 hareketin 20'sinde 0 piksel farkla ilerledi.
 #### Yeniden ölçmek için
 
 `--remote-debugging-port=0` ile açılan uygulamada CDP `Tracing` kullanın; `contentTracing` bu Electron sürümünde JSON yazmaz. `PipelineReporter` olayları her karenin ekrana çıktığı anı verir. İzlemede çok sayıda `ThrottleUndrawnFrames` varsa pencere örtülüdür ve o koşu geçersizdir. İşlemci süresi yerine `proc_pid_rusage` komut sayısını karşılaştırın; süre, çekirdeğin hızına göre iki kat oynar.
+
+## 16. Ağır işler worker'da (2026-12-27)
+
+Soru: Electron'un ağır kalan parçaları Rust gibi bir dille yazılmalı mı? Taban: `origin/main` @ `efe6b612` (v0.5.34).
+
+Sonuç: hayır. Kalan duruşların nedeni dil değil, işin ana iş parçacığında yapılmasıdır. PNG sıkıştırma, zip açma ve karma hesabı zaten C/C++ kodudur ve yine de pencereleri durdurur. Üç iş worker'a taşındı.
+
+Ortak yol `main/app/worker-job.ts` dosyasıdır. Worker açılamazsa iş eskisi gibi ana süreçte yapılır. `adblock-engine.ts` ve `threat-lists.ts` içindeki iki elle yazılmış kopya da bu yola geçti. Beş worker'ın `app.asar` içinden açıldığı denendi.
+
+| İş | Ana sürecin en uzun duruşu | Toplam süre |
+| --- | --- | --- |
+| Sayfa görüntüsü, 2560×1410 | 111 → 2,9 ms | 114 → 125 ms |
+| Sayfa görüntüsü, Retina 2940×1680 | 154 → 2,7 ms | 159 → 167 ms |
+| Eklenti paketi, 300 dosya, 11 MB | 43 → 1,8 ms | 43 → 60 ms |
+| Eklenti paketi, 1.500 dosya, 86 MB | 272 → 3,1 ms | 271 → 294 ms |
+| 1 GB indirmenin denetimi | İşlemci süresi 2.058 → 25 ms | 2,10 → 2,03 sn |
+
+Apple M4 üzerinde, görünmeyen pencerede ölçüldü. Görüntüler 7, paketler 3 koşunun ortancasıdır; indirme 2 kez ölçüldü. Eklenti paketleri deneme için üretildi.
+
+#### OPT-48: Ekran görüntüsü worker'da PNG olur
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | `toPNG` ve `toDataURL` bütün pencereleri durdurur. 2363×1356 boyutunda bir fotoğrafta bu 370 ms sürdü. |
+| Değişiklik | `main/devtools/png-encoder.ts`: ana süreç yalnız pikselleri kopyalar, worker PNG dosyasını yazar. Ekran görüntüsünü kaydetme, alan kopyalama, sorun bildirme, ajanın `take_screenshot` aracı ve eklentilerin `captureVisibleTab` çağrısı bu yolu kullanır. |
+| Dosya boyutu | Chromium'un dosyasının %91-%102'si. |
+| Renk | sRGB ve Display P3 ekranda çözülen pikseller Chromium'un dosyasıyla birebir aynıdır ve P3 profili dosyada kalır. |
+| Sınır | Başka bir renk profili kullanan ekranda dosyayı eskisi gibi Chromium yazar, bu yüzden orada kazanç yoktur. macOS'ta denenen iki ekranı Chromium sRGB ve P3 saydı; biri kendi profili olan bir LG'dir. |
+| Test | `test/runtime/devtools/png-encoder.mjs`, sıkıştırmayı ana süreçte kapatır ve sonucu `toPNG` ile karşılaştırır. Chromium P3 profilinin adını değiştirirse bu test düşer. |
+| Durum | Uygulandı |
+
+#### OPT-49: Eklenti paketi worker'da açılır
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Paket kurulumda ve arka plandaki güncellemede açılır. Güncellemedeki duruş kullanıcının o anki işine denk gelebilir. |
+| Değişiklik | `main/extensions/zip-worker.ts`. Uygulamanın dili worker'a gönderilir, çünkü hata iletilerini kullanıcı görür. |
+| Durum | Uygulandı |
+
+#### OPT-50: Büyük indirmeler worker'da denetlenir
+
+| Alan | Değer |
+| --- | --- |
+| Kanıt | Biten her indirmenin MD5, SHA-1 ve SHA-256 değeri ana süreçte hesaplanıyordu. Pencere donmaz, ama ana süreç 1 GB için 2 sn meşgul kalır. |
+| Değişiklik | `main/privacy/file-hashes.ts`: 8 MB ve üzeri dosyalar worker'da okunur. |
+| Neden sınır var | Aynı anda biten 100 KB'lik 200 indirme ana süreçte 43 ms sürer. Her birine worker açmak 705 ms sürdü. |
+| Durum | Uygulandı |
+
+#### Denenip bırakılanlar
+
+- **Rust.** Altı gerçek sitede bizim JavaScript kodumuz işlemci süresinin %1'idir. Kod, uygulamanın 262 MB'sinin 11 MB'si ve belleğinin yaklaşık %10'udur. Rust ile yazılan PNG kodlayıcı ana süreci 1,2 ms durdurdu; worker ile arasındaki fark hissedilmez. Rust ayrıca dört sürüm hedefine ikinci bir derleme zinciri ekler.
+- **Satır süzgeci olmayan PNG.** Yazılı sayfada dosya %7 küçülür, fotoğrafta %40 büyür.
+- **P3 ekranda sRGB pikseller.** `toBitmap` ayar verilmezse sRGB'ye çevirir. Bu, ana süreci 31 ms durdurur ve geniş renkleri kırpar.
+- **Başka profilli ekranda P3 pikseller.** Çeviri sRGB'de en çok 8/255 fark bıraktı ve P3 dışındaki renkleri kırpar.
+
+#### Ele alınmayanlar
+
+- **Tam sayfa görüntüsü.** Bu PNG'yi Chromium kendi ana iş parçacığında yazar: 2363×2405 için 247 ms. `optimizeForSpeed` bunu 60 ms'ye indirir, dosya 1,6 kat büyür.
+- **Windows ve Linux** ölçülmedi.
+
+#### Yeniden ölçmek için
+
+macOS görünmeyen bir test penceresini her zaman çizmez. O zaman `capturePage` "Current display surface not available for capture" hatası verir ve `window/capture-window-area.mjs` değişmemiş kodla da düşer. Ölçümden önce bir görüntü gelene kadar bekleyin; gelmezse koşu geçersizdir. Başka renk profilleri `--force-color-profile=generic-rgb` ile denenir.
