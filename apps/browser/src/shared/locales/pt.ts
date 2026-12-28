@@ -1005,6 +1005,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.fadedTitle': 'Reconheça as abas fechadas',
+  'whatsNew.fadedBody': 'Abas fechadas ou esvaziadas podem ficar esmaecidas. Ative em Configurações › Abas.',
   'whatsNew.badgeTitle': 'Um ícone mais discreto',
   'whatsNew.badgeBody': 'Oculte em Configurações › Geral o número de não lidas que os sites põem no ícone.',
   'whatsNew.moveTabTitle': 'Mova uma aba para outra janela',
@@ -1175,6 +1177,9 @@ export const pt: Record<MessageKey, string> = {
   'settings.sidebarHoverOpen': 'Abrir a barra lateral oculta ao passar o mouse',
   'settings.sidebarHoverOpenHint':
     'Deixe o ponteiro na borda esquerda da janela para a barra lateral oculta deslizar para fora. Ela volta quando o ponteiro sai dela. Se você a ocultar pelo botão, ela fica oculta; clique duas vezes no espaço vazio dela para usar o ponteiro.',
+  'settings.dimUnloadedTabs': 'Esmaecer abas fechadas',
+  'settings.dimUnloadedTabsHint':
+    'Abas fixadas que você fechou e abas esvaziadas para economizar memória ficam esmaecidas até abrirem de novo.',
   'settings.sameTabsEveryWindow': 'As mesmas abas em todas as janelas',
   'settings.sameTabsEveryWindowHint':
     'Abrir, fechar, mover e fixar abas em um espaço aparece em todas as janelas comuns. Uma página já aberta em outra janela fica onde está, e uma nova cópia carrega quando você clica nela. Janelas privadas e de desenvolvedor mantêm as próprias abas.',

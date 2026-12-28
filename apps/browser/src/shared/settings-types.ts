@@ -27,6 +27,8 @@ export interface SettingsValues {
   sidebarHoverOpen: boolean;
   /** Extension ids pinned to the sidebar, in the order they were pinned. */
   pinnedExtensions: string[];
+  /** Tabs whose page is not loaded look faded in the sidebar. */
+  dimUnloadedTabs: boolean;
   pinnedTabsStayHome: boolean;
   /** An open pinned tab outside a folder shows only among the pinned tabs, without a row in the tab list. */
   pinnedTilesOnly: boolean;
