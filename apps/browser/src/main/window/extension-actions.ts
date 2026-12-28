@@ -1,4 +1,4 @@
-import { Menu, dialog } from 'electron';
+import { Menu, dialog, type NativeImage } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
 import { t } from '../../shared/i18n.js';
@@ -14,6 +14,8 @@ import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
 
 export class ExtensionActions {
+  private readonly iconUrls = new WeakMap<NativeImage, string>();
+
   constructor(
     private readonly owner: Pick<YalqenWindow, 'tabs' | 'window' | 'isPrivate' | 'isDeveloper' | 'sidePanelExtension'>,
     private readonly app: Pick<
@@ -91,9 +93,16 @@ export class ExtensionActions {
     return this.pinnedExtensionActions().map((action) => ({
       id: action.id!,
       title: action.title,
-      icon: action.icon && !action.icon.isEmpty() ? action.icon.toDataURL() : null,
+      icon: this.iconUrl(action.icon),
       badge: action.badge || null,
     }));
+  }
+
+  private iconUrl(icon: NativeImage | null): string | null {
+    if (!icon || icon.isEmpty()) return null;
+    const url = this.iconUrls.get(icon) ?? icon.toDataURL();
+    this.iconUrls.set(icon, url);
+    return url;
   }
 
   runPinnedExtension(id: string, anchor: AnchorRect): void {
