@@ -1,17 +1,26 @@
-import { Menu, dialog } from 'electron';
+import { Menu, dialog, type NativeImage } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
-import { extensionsMenuTemplate, runAction } from '../extensions/action-menu.js';
+import { t } from '../../shared/i18n.js';
+import {
+  actionTarget,
+  extensionPinsMenuTemplate,
+  extensionsMenuTemplate,
+  runAction,
+} from '../extensions/action-menu.js';
+import { splitExtensionPins, toggleExtensionPin, type PinnedExtensionView } from '../../shared/extension-pins.js';
 import { withBadgeDot } from '../extensions/action-api.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
 
 export class ExtensionActions {
+  private readonly iconUrls = new WeakMap<NativeImage, string>();
+
   constructor(
     private readonly owner: Pick<YalqenWindow, 'tabs' | 'window' | 'isPrivate' | 'isDeveloper' | 'sidePanelExtension'>,
     private readonly app: Pick<
       AppContext,
-      'daily' | 'extensions' | 'extensionBridge' | 'extensionAccess' | 'extensionPopup'
+      'daily' | 'extensions' | 'extensionBridge' | 'extensionAccess' | 'extensionPopup' | 'settings' | 'updateSettings'
     >,
     private readonly anchor: () => AnchorRect,
   ) {}
@@ -70,6 +79,83 @@ export class ExtensionActions {
       anchor,
       onOpenUrl: (target) => this.owner.tabs.open(target, { isPrivate: false }),
     });
+  }
+
+  // Pinned extensions in pin order, skipping any that were removed or are not loaded.
+  private pinnedExtensionActions() {
+    const pins = this.app.settings.get().pinnedExtensions;
+    if (this.owner.isPrivate || pins.length === 0) return [];
+    const actions = this.extensionActions();
+    return pins.flatMap((id) => actions.find((action) => action.id === id) ?? []);
+  }
+
+  pinnedExtensionViews(): PinnedExtensionView[] {
+    return this.pinnedExtensionActions().map((action) => ({
+      id: action.id!,
+      title: action.title,
+      icon: this.iconUrl(action.icon),
+      badge: action.badge || null,
+    }));
+  }
+
+  private iconUrl(icon: NativeImage | null): string | null {
+    if (!icon || icon.isEmpty()) return null;
+    const url = this.iconUrls.get(icon) ?? icon.toDataURL();
+    this.iconUrls.set(icon, url);
+    return url;
+  }
+
+  runPinnedExtension(id: string, anchor: AnchorRect): void {
+    const action = this.pinnedExtensionActions().find((candidate) => candidate.id === id);
+    if (action) runAction(action, this.extensionActionHandlers(anchor));
+  }
+
+  openPinnedExtensionsMenu(anchor: AnchorRect): void {
+    const { overflow } = splitExtensionPins(this.pinnedExtensionActions());
+    if (overflow.length === 0) return;
+    const handlers = this.extensionActionHandlers(anchor);
+    Menu.buildFromTemplate(
+      overflow.map((action) => ({
+        label: action.badge ? `${action.title} (${action.badge})` : action.title,
+        icon: action.icon ?? undefined,
+        enabled: actionTarget(action) !== null,
+        click: () => runAction(action, handlers),
+      })),
+    ).popup({ window: this.owner.window, x: Math.round(anchor.x + anchor.width + 4), y: Math.round(anchor.y) });
+  }
+
+  private toggleExtensionPin(id: string): void {
+    this.app.updateSettings({ pinnedExtensions: toggleExtensionPin(this.app.settings.get().pinnedExtensions, id) });
+  }
+
+  openExtensionPinsMenu(anchor: AnchorRect): void {
+    if (this.owner.isPrivate) return;
+    const template = extensionPinsMenuTemplate(
+      this.extensionActions(),
+      new Set(this.app.settings.get().pinnedExtensions),
+      (id) => this.toggleExtensionPin(id),
+    );
+    Menu.buildFromTemplate(template).popup({
+      window: this.owner.window,
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y + anchor.height + 4),
+    });
+  }
+
+  openPinnedExtensionMenu(id: string, anchor: AnchorRect): void {
+    const action = this.pinnedExtensionActions().find((candidate) => candidate.id === id);
+    if (!action) return;
+    Menu.buildFromTemplate([
+      { label: t('extensions.unpinFromSidebar'), click: () => this.toggleExtensionPin(id) },
+      ...(action.optionsUrl
+        ? [
+            {
+              label: t('extensions.options'),
+              click: () => this.owner.tabs.open(action.optionsUrl!, { isPrivate: false }),
+            },
+          ]
+        : []),
+    ]).popup({ window: this.owner.window, x: Math.round(anchor.x + anchor.width + 4), y: Math.round(anchor.y) });
   }
 
   openExtensionsMenu(anchor: AnchorRect): void {

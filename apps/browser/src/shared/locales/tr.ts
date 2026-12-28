@@ -993,6 +993,15 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateLater': 'Daha sonra',
   'whatsNew.backgroundTitle': 'Şimdi açın, sonra okuyun',
   'whatsNew.backgroundBody': 'Orta tıkladığınız bağlantılar arkada açılabilir. Ayarlar › Sekmeler bölümünden açın.',
+  'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
+  'whatsNew.downloadsBody':
+    'Kenar çubuğundaki indirme düğmesi ilerlemeyi, dosya hazır olunca da onay işaretini gösterir.',
+  'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
+  'whatsNew.extensionPinsBody': 'Kenar çubuğundaki uzantılar düğmesine sağ tıklayıp sabitlenecekleri seçin.',
+  'whatsNew.privateTabTitle': 'İki tıkla gizli sekme',
+  'whatsNew.privateTabBody': 'Kenar çubuğuna sağ tıklayıp Yeni gizli sekme öğesini seçin. Aynı pencerede açılır.',
+  'whatsNew.settingsTitle': 'Ayarlar aynı ekranda',
+  'whatsNew.settingsBody': 'Birden fazla ekranınız varsa Ayarlar, tarayıcı penceresinin üzerinde, aynı ekranda açılır.',
   'whatsNew.keyboardTitle': 'Fare olmadan gezinin',
   'whatsNew.keyboardBody': 'Komutlar için adres çubuğuna > yazın. Görünüm menüsünden bağlantılara harfle tıklayın.',
   'whatsNew.webAppsTitle': 'Siteleri uygulamaya dönüştürün',
@@ -1852,6 +1861,11 @@ export const tr: Record<MessageKey, string> = {
 
   'extensions.openStore': 'Chrome Web Mağazası’nı aç',
   'extensions.manage': 'Uzantıları yönet…',
+  'extensions.pinToSidebar': 'Kenar çubuğuna sabitle',
+  'extensions.noneToPin': 'Sabitlenecek uzantı yok',
+  'extensions.unpinFromSidebar': 'Kenar çubuğundan kaldır',
+  'extensions.options': 'Seçenekler',
+  'extensions.morePinned': 'Diğer sabitlenmiş uzantılar',
   'extensions.invalidStoreId': 'Geçerli bir Chrome Web Mağazası adresi veya uzantı kimliği girin',
 
   'picker.start': 'Ajan için seçmek istediğiniz öğeye tıklayın',

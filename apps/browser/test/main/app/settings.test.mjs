@@ -49,6 +49,7 @@ test('unknown or mistyped fields fall back', () => {
       panelOpensOnHover: true,
       addressInSidebar: false,
       sidebarHoverOpen: true,
+      pinnedExtensions: [],
       pinnedTabsStayHome: true,
       linkPeek: true,
       openLinksInBackground: false,
