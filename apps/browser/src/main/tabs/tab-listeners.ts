@@ -136,6 +136,8 @@ function listenForInput(c: TabListenerContext, tab: Tab, view: WebContentsView, 
     if (input.type === 'mouseWheel' || (input.type === 'mouseMove' && input.modifiers?.includes('leftbuttondown'))) {
       sampleAfterScroll();
     }
+    // A click can repaint the page without a navigation, as a site's own dark mode button does.
+    if (input.type === 'mouseUp') c.colors.samplePageColor(tab, view);
   });
 
   const allowPinch = () => void contents.setVisualZoomLevelLimits(1, MAX_PINCH_ZOOM).catch(() => {});
