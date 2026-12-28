@@ -14,6 +14,7 @@ export type WhatsNewArt =
   | 'web-app'
   | 'report'
   | 'private-tab'
+  | 'settings'
   | 'update';
 
 interface WhatsNewItem {
@@ -35,7 +36,10 @@ export interface WhatsNewRelease {
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
     version: '0.5.35',
-    items: [{ art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' }],
+    items: [
+      { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
+      { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },
+    ],
   },
   {
     version: '0.5.34',
