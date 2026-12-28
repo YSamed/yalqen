@@ -1005,6 +1005,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.miniExtensionsTitle': 'Extensões na minijanela',
+  'whatsNew.miniExtensionsBody': 'Suas extensões agora funcionam nas páginas da minijanela. Abra-as pelo cabeçalho.',
   'whatsNew.fadedTitle': 'Reconheça as abas fechadas',
   'whatsNew.fadedBody': 'Abas fechadas ou esvaziadas podem ficar esmaecidas. Ative em Configurações › Abas.',
   'whatsNew.badgeTitle': 'Um ícone mais discreto',

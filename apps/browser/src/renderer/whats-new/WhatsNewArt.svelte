@@ -437,6 +437,25 @@
           <path class="line hands" d="M30 13H90" />
         </g>
       </g>
+    {:else if name === 'mini-extensions'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H84M16 58H66M16 74H78M16 90H58M16 106H72" />
+      </g>
+      <g class="float">
+        {@render slab(218, 32, 96, 124, 11, 11)}
+        <g transform={plane(218, 32)}>
+          {@render titlebar(96)}
+          <rect class="glow" width="96" height="124" rx="11" />
+          <rect class="tint" x="12" y="36" width="72" height="72" rx="9" />
+          <path
+            class="line hands"
+            transform="translate(4 26)"
+            d="M24 34H36A8 8 0 1 1 52 34H64V46A8 8 0 1 0 64 60V68H24Z"
+          />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

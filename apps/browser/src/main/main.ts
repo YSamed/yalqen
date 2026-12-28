@@ -371,7 +371,7 @@ function startBrowser(): void {
       },
     },
   );
-  const { extensionPopup, extensionBridge, watchExtensionWindow } = createExtensionHost({
+  const { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow } = createExtensionHost({
     daily,
     windows,
     mainWindow,
@@ -889,6 +889,7 @@ function startBrowser(): void {
       externalUrls,
       webAppStore,
       webAppFollows: launched.length > 0,
+      watchMiniWindow,
     });
     launched.forEach(openWebApp);
     const damaged = takeDamagedFiles();

@@ -15,6 +15,7 @@
   import { IS_MAC } from '../platform';
   import Icon from '../ui/Icon.svelte';
   import IconButton from '../ui/IconButton.svelte';
+  import { anchorRect } from '../window/anchor';
   import LoadProgress from '../window/LoadProgress.svelte';
 
   const OPEN_MS = 260;
@@ -219,6 +220,14 @@
       {#if docked}<span class="title">{current?.title}</span>{/if}
       <span class="url">{current ? displayHost(current.url) : ''}</span>
     </div>
+    {#if current?.hasExtensions}
+      <IconButton
+        icon="extensions"
+        label={t('toolbar.extensions')}
+        aria-haspopup="menu"
+        onclick={(event) => api.openExtensions(anchorRect(event.currentTarget))}
+      />
+    {/if}
     {#if !docked}
       <IconButton
         icon="split"
