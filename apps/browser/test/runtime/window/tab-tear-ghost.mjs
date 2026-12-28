@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BaseWindow, BrowserWindow, screen } from 'electron';
+import { app, BaseWindow, BrowserWindow, screen, systemPreferences } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
 import { finish, waitUntil } from '../../helpers/interface-harness.mjs';
 import tearGhost from '../../../dist/main/window/tab-tear-ghost.js';
@@ -34,6 +34,9 @@ finish(
     // The pointer of whoever runs the test would move the picture.
     let pointer = { x: 300, y: 260 };
     screen.getCursorScreenPoint = () => pointer;
+    // The macOS and Windows machines on GitHub ask for reduced motion, which leaves out the cover and the glides.
+    const animations = systemPreferences.getAnimationSettings();
+    systemPreferences.getAnimationSettings = () => ({ ...animations, prefersReducedMotion: false });
     // The window the tab is dragged from; without one, closing the layer would close the last window and quit.
     windows.push(new BaseWindow({ ...source, show: false }));
     const ghost = new tearGhost.TabTearGhost();
