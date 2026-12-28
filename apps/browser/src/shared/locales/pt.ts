@@ -1002,6 +1002,9 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'A atualização foi baixada. Ao reiniciar, ela é instalada e suas abas abertas voltam.',
   'whatsNew.updateInstall': 'Reiniciar',
   'whatsNew.updateLater': 'Mais tarde',
+  'whatsNew.downloadsTitle': 'Acompanhe os downloads',
+  'whatsNew.downloadsBody':
+    'O botão de downloads da barra lateral mostra o progresso e avisa quando o arquivo está pronto.',
   'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
   'whatsNew.extensionPinsBody':
     'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',

@@ -61,7 +61,7 @@
     pageRect,
     onSplitDrop,
     agents = { waiting: 0, working: 0 },
-    downloads = { active: 0, progress: null, started: 0 },
+    downloads = { active: 0, progress: null, started: 0, completed: 0 },
     footerItems = [],
     pinnedExtensions = [],
     tabOf,

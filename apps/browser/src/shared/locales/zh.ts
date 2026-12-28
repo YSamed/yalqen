@@ -939,6 +939,8 @@ export const zh = {
   'whatsNew.updateBody': '更新已下载。重新启动即可使用，打开的标签页会恢复。',
   'whatsNew.updateInstall': '重新启动',
   'whatsNew.updateLater': '稍后',
+  'whatsNew.downloadsTitle': '下载进度一目了然',
+  'whatsNew.downloadsBody': '侧边栏的下载按钮会显示进度，文件就绪后显示对勾。',
   'whatsNew.extensionPinsTitle': '侧边栏中的扩展',
   'whatsNew.extensionPinsBody': '右键点击侧边栏中的扩展按钮，选择要固定的扩展。',
   'whatsNew.privateTabTitle': '两次点击打开私人标签',

@@ -991,6 +991,9 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.updateBody': 'Güncelleme indirildi. Yeniden başlatınca yüklenir, açık sekmeleriniz geri gelir.',
   'whatsNew.updateInstall': 'Yeniden başlat',
   'whatsNew.updateLater': 'Daha sonra',
+  'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
+  'whatsNew.downloadsBody':
+    'Kenar çubuğundaki indirme düğmesi ilerlemeyi, dosya hazır olunca da onay işaretini gösterir.',
   'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
   'whatsNew.extensionPinsBody': 'Kenar çubuğundaki uzantılar düğmesine sağ tıklayıp sabitlenecekleri seçin.',
   'whatsNew.privateTabTitle': 'İki tıkla gizli sekme',

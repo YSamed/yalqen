@@ -33,6 +33,15 @@
   const extensionPins = $derived(splitExtensionPins(pinnedExtensions));
   let moreButton: HTMLButtonElement | undefined = $state();
 
+  // Each finished download plays a short check on the downloads button, so even an instant one is noticed.
+  let doneKey = $state(0);
+  let seenCompleted: number | null = null;
+  $effect(() => {
+    const completed = downloads.completed;
+    if (seenCompleted !== null && completed > seenCompleted) doneKey++;
+    seenCompleted = completed;
+  });
+
   function openSidebarMenu(kind: SidebarMenuKind, from: HTMLElement | undefined = moreButton): void {
     if (!from) return;
     send({
@@ -205,7 +214,30 @@
           {#if item === 'spaces' && activeSpace?.icon}<span class="space-icon">
               {activeSpace.icon}
             </span>{:else}<Icon name={button.icon} size={16} />{/if}
-          {#if item === 'downloads' && downloads.active > 0}<span class="download-dot" aria-hidden="true"></span>{/if}
+          {#if item === 'downloads'}
+            {#if downloads.active > 0}
+              <svg
+                class="ring"
+                class:indeterminate={downloads.progress === null}
+                viewBox="0 0 28 28"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="14"
+                  cy="14"
+                  r="12.5"
+                  pathLength="100"
+                  stroke-dasharray="{downloads.progress === null ? 25 : Math.max(2, downloads.progress * 100)} 100"
+                />
+              </svg>
+            {/if}
+            {#key doneKey}
+              {#if doneKey > 0}
+                <span class="done" aria-hidden="true"><Icon name="check" size={12} /></span>
+                <span class="done-ripple" aria-hidden="true"></span>
+              {/if}
+            {/key}
+          {/if}
         </button>
       {/each}
     </div>
@@ -233,6 +265,107 @@
     height: 6px;
     border-radius: var(--radius-round);
     background: light-dark(#b07a00, #e6c278);
+  }
+  /* A full turn of the spinner and the time the check stays up have no step on the duration scale. */
+  .tool-button {
+    --spin-duration: 1s;
+    --done-duration: 1.4s;
+  }
+  .ring {
+    position: absolute;
+    inset: 4px;
+    width: calc(100% - 8px);
+    height: calc(100% - 8px);
+    transform: rotate(-90deg);
+    pointer-events: none;
+  }
+  .ring circle {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    transition: stroke-dasharray var(--duration-base) linear;
+  }
+  .ring.indeterminate {
+    animation: spin var(--spin-duration) linear infinite;
+  }
+  @keyframes spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .done,
+  .done-ripple {
+    position: absolute;
+    border-radius: var(--radius-round);
+    pointer-events: none;
+  }
+  .done {
+    inset: 7px;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: #fff;
+    animation: done-pop var(--done-duration) var(--ease-out) both;
+  }
+  .done-ripple {
+    inset: 4px;
+    border: 1.8px solid var(--accent);
+    opacity: 0;
+    animation: done-ripple var(--duration-slow) var(--ease-out) var(--duration-fast) both;
+  }
+  @keyframes done-pop {
+    0% {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+    18% {
+      transform: scale(1.12);
+      opacity: 1;
+    }
+    30% {
+      transform: scale(1);
+    }
+    80% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(0.8);
+      opacity: 0;
+    }
+  }
+  @keyframes done-ripple {
+    from {
+      transform: scale(0.85);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1.45);
+      opacity: 0;
+    }
+  }
+  @keyframes done-hold {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring.indeterminate {
+      animation: none;
+    }
+    .done-ripple {
+      display: none;
+    }
+    .done {
+      animation: done-hold var(--done-duration) step-end both;
+    }
   }
   .footer-button {
     display: flex;

@@ -985,6 +985,8 @@ export const en = {
   'whatsNew.updateBody': 'The update is downloaded. Restart to use it; your open tabs come back.',
   'whatsNew.updateInstall': 'Restart',
   'whatsNew.updateLater': 'Later',
+  'whatsNew.downloadsTitle': 'Downloads at a glance',
+  'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
   'whatsNew.extensionPinsTitle': 'Extensions in the sidebar',
   'whatsNew.extensionPinsBody': 'Right-click the extensions button in the sidebar and choose which ones to pin.',
   'whatsNew.privateTabTitle': 'A private tab in two clicks',
