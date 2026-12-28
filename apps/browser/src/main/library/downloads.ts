@@ -70,7 +70,7 @@ export function isActive(entry: DownloadEntry): boolean {
   return entry.state === 'progressing' || entry.state === 'paused' || entry.state === 'checking';
 }
 
-export function downloadsSummary(entries: readonly DownloadEntry[]): Omit<DownloadsSummary, 'started'> {
+export function downloadsSummary(entries: readonly DownloadEntry[]): Omit<DownloadsSummary, 'started' | 'completed'> {
   const active = entries.filter(isActive);
   const known = active.every((entry) => entry.totalBytes > 0);
   const total = active.reduce((sum, entry) => sum + entry.totalBytes, 0);
@@ -100,6 +100,7 @@ export class DownloadStore {
   private readonly json: JsonFile;
   private entries: DownloadEntry[] = [];
   private started = 0;
+  private completed = 0;
 
   constructor(directory: string) {
     this.file = path.join(directory, 'downloads.json');
@@ -121,7 +122,7 @@ export class DownloadStore {
   }
 
   summary(profile?: string | null): DownloadsSummary {
-    return { ...downloadsSummary(this.of(profile)), started: this.started };
+    return { ...downloadsSummary(this.of(profile)), started: this.started, completed: this.completed };
   }
 
   get(id: string): DownloadEntry | undefined {
@@ -140,6 +141,7 @@ export class DownloadStore {
     const entry = this.entries.find((item) => item.id === id);
     if (!entry) return;
     const stateChanged = patch.state !== undefined && patch.state !== entry.state;
+    if (stateChanged && patch.state === 'completed' && !entry.screenshot) this.completed++;
     Object.assign(entry, patch);
     if (stateChanged) this.save();
   }

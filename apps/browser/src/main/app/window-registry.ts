@@ -7,6 +7,13 @@ export type WindowRegistry = ReturnType<typeof createWindowRegistry>;
 export function createWindowRegistry() {
   const windows: YalqenWindow[] = [];
   let current: YalqenWindow | null = null;
+  // Oldest use first, which is also how the windows are stacked.
+  const stack = new Set<YalqenWindow>();
+  const raise = (window: YalqenWindow) => {
+    stack.delete(window);
+    stack.add(window);
+    current = window;
+  };
 
   const each = (run: (window: YalqenWindow) => void) => {
     for (const window of [...windows]) run(window);
@@ -16,7 +23,16 @@ export function createWindowRegistry() {
   const remove = (window: YalqenWindow) => {
     const index = windows.indexOf(window);
     if (index >= 0) windows.splice(index, 1);
+    stack.delete(window);
   };
+  const windowAt = ({ x, y }: { x: number; y: number }, except: YalqenWindow) =>
+    [...stack].findLast(({ window }) => {
+      if (window === except.window || window.isDestroyed() || !window.isVisible() || window.isMinimized()) return false;
+      // On macOS it is in a space of its own, but its bounds would still catch every drop on the desktop.
+      if (process.platform === 'darwin' && window.isFullScreen()) return false;
+      const { x: left, y: top, width, height } = window.getBounds();
+      return x >= left && x < left + width && y >= top && y < top + height;
+    }) ?? null;
 
   return {
     windows,
@@ -25,12 +41,11 @@ export function createWindowRegistry() {
     focusedFirst,
     remove,
     current: () => current,
-    setCurrent: (window: YalqenWindow) => {
-      current = window;
-    },
+    windowAt,
+    setCurrent: raise,
     add: (window: YalqenWindow) => {
       windows.push(window);
-      current = window;
+      raise(window);
     },
     closed: (window: YalqenWindow) => {
       remove(window);
