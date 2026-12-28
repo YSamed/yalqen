@@ -27,6 +27,8 @@ export interface SettingsValues {
   pinnedExtensions: string[];
   pinnedTabsStayHome: boolean;
   linkPeek: boolean;
+  /** Links opened in a new tab with the middle button or Ctrl-click stay behind the current tab. */
+  openLinksInBackground: boolean;
   tabModes: boolean;
   autoDeveloperMode: boolean;
   bookmarksPanel: boolean;

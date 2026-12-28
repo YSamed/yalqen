@@ -656,6 +656,7 @@ function startBrowser(): void {
       });
       if (enabled) for (const tabs of tabSets()) tabs.archiveInactive(Date.now(), OFFERED_ARCHIVE_HOURS);
     },
+    windowAt: registry.windowAt,
     chatPreferences: stores.chatPreferences,
     downloads,
     favorites: stores.favorites,

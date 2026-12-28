@@ -913,8 +913,25 @@ export class YalqenWindow {
     if (id) this.moveTabToNewWindow(id);
   }
 
+  // A tab dropped on another window opens there. Returns whether there was a window at that point.
+  private moveTabToWindowAt(id: TabId, at: { x: number; y: number }): boolean {
+    // The page measures the screen in its own display's scale, which is wrong on a display with another one.
+    const target = this.app.windowAt(canFollowCursor() ? screen.getCursorScreenPoint() : at, this);
+    if (!target) return false;
+    const takesTabs =
+      target.isPrivate === this.isPrivate && target.isDeveloper === this.isDeveloper && !target.webApp && !this.webApp;
+    const tab = takesTabs ? this.tabs.detach(id) : null;
+    this.tearGhost.hide();
+    if (!tab) return true;
+    tab.group = null;
+    target.tabs.adopt(tab);
+    target.focus();
+    return true;
+  }
+
   // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
   moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
+    if (at && this.moveTabToWindowAt(id, at)) return;
     // Dropped while the tab's picture follows the cursor, the window opens right where the picture is.
     at = (at && this.tearGhost.origin()) ?? at;
     const tab = this.tabs.detach(id);

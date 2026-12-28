@@ -16,6 +16,8 @@ export type WhatsNewArt =
   | 'private-tab'
   | 'settings'
   | 'extensions'
+  | 'background-tab'
+  | 'move-tab'
   | 'update';
 
 interface WhatsNewItem {
@@ -38,7 +40,9 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
     version: '0.5.35',
     items: [
+      { art: 'move-tab', title: 'whatsNew.moveTabTitle', body: 'whatsNew.moveTabBody' },
       { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },
+      { art: 'background-tab', title: 'whatsNew.backgroundTitle', body: 'whatsNew.backgroundBody' },
       { art: 'update', title: 'whatsNew.downloadsTitle', body: 'whatsNew.downloadsBody' },
       { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
       { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },
@@ -91,6 +95,16 @@ export interface WhatsNewApi {
 
 export function itemsFor(release: WhatsNewRelease | undefined, platform: string): WhatsNewItem[] {
   return release?.items.filter((item) => !item.platform || item.platform === platform) ?? [];
+}
+
+const DOTS = 7;
+
+/** At most seven step dots show, and the row follows the step, so a release can hold any number of features. */
+export function stepDot(index: number, step: number, total: number): 'shown' | 'edge' | 'hidden' {
+  const first = Math.max(0, Math.min(step - Math.floor(DOTS / 2), total - DOTS));
+  const last = Math.min(first + DOTS, total) - 1;
+  if (index < first || index > last) return 'hidden';
+  return (index === first && first > 0) || (index === last && last < total - 1) ? 'edge' : 'shown';
 }
 
 function isNewer(version: string, than: string): boolean {

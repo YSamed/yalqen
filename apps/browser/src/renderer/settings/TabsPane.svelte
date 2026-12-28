@@ -27,6 +27,7 @@
 <SettingToggle setting="sameTabsEveryWindow" {values} {update} />
 <SettingToggle setting="pinnedTabsStayHome" {values} {update} />
 <SettingToggle setting="linkPeek" {values} {update} />
+<SettingToggle setting="openLinksInBackground" {values} {update} />
 <SettingToggle setting="recentTabCycling" {values} {update} />
 <SettingToggle setting="pageSwipe" {values} {update} />
 <SettingToggle setting="tabModes" {values} {update} />
