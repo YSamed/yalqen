@@ -941,6 +941,8 @@ export const zh = {
   'whatsNew.updateLater': '稍后',
   'whatsNew.privateTabTitle': '两次点击打开私人标签',
   'whatsNew.privateTabBody': '右键点击侧边栏，选择“新的私人标签”，即可在同一窗口中打开。',
+  'whatsNew.settingsTitle': '设置在同一屏幕打开',
+  'whatsNew.settingsBody': '使用多个屏幕时，“设置”会在浏览器窗口上方打开，不再出现在其他屏幕上。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',

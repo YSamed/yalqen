@@ -303,6 +303,23 @@
           <path class="line hands" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
         </g>
       </g>
+    {:else if name === 'settings'}
+      <rect class="ghost" width="72" height="54" rx="8" transform={plane(62, 18)} />
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(222, 44, 96, 76, 12, 12)}
+        <g transform={plane(222, 44)}>
+          <rect class="tint" x="8" y="8" width="80" height="60" rx="8" />
+          <rect class="glow" width="96" height="76" rx="12" />
+          <path class="line hands" d="M20 26H40M56 26H76M20 50H54M70 50H76" />
+          <circle class="line hands" cx="48" cy="26" r="8" />
+          <circle class="line hands" cx="62" cy="50" r="8" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

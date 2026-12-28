@@ -1004,6 +1004,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.updateLater': 'Mais tarde',
   'whatsNew.privateTabTitle': 'Uma aba privada em dois cliques',
   'whatsNew.privateTabBody': 'Clique com o botão direito na barra lateral e escolha Nova aba privada, na mesma janela.',
+  'whatsNew.settingsTitle': 'Configurações na mesma tela',
+  'whatsNew.settingsBody': 'Com mais de uma tela, as Configurações abrem sobre a janela do navegador, na mesma tela.',
   'whatsNew.keyboardTitle': 'Navegue sem o mouse',
   'whatsNew.keyboardBody': 'Digite > na barra de endereço para comandos ou clique em links por letra no menu Exibir.',
   'whatsNew.webAppsTitle': 'Transforme um site em app',
