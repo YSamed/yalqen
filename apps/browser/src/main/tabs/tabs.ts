@@ -4,6 +4,7 @@ import {
   type HandlerDetails,
   type NativeImage,
   type Rectangle,
+  type Referrer,
   type Session,
   type WebContents,
   type WebPreferences,
@@ -111,6 +112,7 @@ export class TabManager {
   private readonly colors = new PageColorSampler(
     () => this.placement.bounds.width,
     () => this.changed('lazy'),
+    (tab) => this.shown.includes(tab),
   );
   private readonly panes: TabSplits;
   private shown: Tab[] = [];
@@ -199,6 +201,7 @@ export class TabManager {
       groupParents: () => this.groupParents,
       collapsedGroups: () => this.folders.collapsedGroups,
       selected: () => this.selected,
+      pinnedTilesOnly: () => options.pinnedTilesOnly?.() === true,
       find: views.find,
       changed: views.changed,
     });
@@ -382,7 +385,7 @@ export class TabManager {
     return {
       activeSpaceId: this.space,
       tabs: this.here.map((tab) => this.snapshot(tab)),
-      listOrder: this.listOrder().map((tab) => tab.id),
+      listOrder: this.order.rows().map((tab) => tab.id),
       organizableTabs: this.folders.organizeCandidates().length,
       activeTabId: this.activeId,
       selectedTabIds: this.selectedTabIds,
@@ -1469,6 +1472,7 @@ export class TabManager {
       this.options.pagePreload,
       this.sessions.sessionFor({ isPrivate, developer, space }),
       this.options.darkStart?.() ?? false,
+      this.options.openLinksInBackground?.() ?? false,
     );
   }
 
@@ -1532,6 +1536,8 @@ export class TabManager {
     opener: Tab,
     webContents: WebContents | undefined,
     webPreferences: WebPreferences,
+    background = false,
+    httpReferrer?: Referrer,
   ): WebContents {
     const tab = this.createRecord({ url }, opener.isPrivate, opener.developer);
     tab.space = opener.space;
@@ -1544,10 +1550,15 @@ export class TabManager {
       // An adopted WebContents keeps only the preferences given here, so the preload would be dropped.
       view = new WebContentsView({ webContents, webPreferences });
       this.mount(tab, view);
+    } else if (httpReferrer) {
+      view = this.createPageView(tab.isPrivate, tab.developer, tab.space);
+      this.mount(tab, view);
+      void view.webContents.loadURL(url, { httpReferrer });
     } else {
       view = this.ensureLive(tab);
     }
-    this.activate(tab.id);
+    if (background) this.changed(true);
+    else this.activate(tab.id);
     return view.webContents;
   }
 

@@ -13,7 +13,7 @@ import {
   readUpdateManifest,
   updateManifestUrl,
 } from './extension-updates.js';
-import { extractZip } from './zip.js';
+import { extractInWorker } from './zip.js';
 
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 
@@ -172,7 +172,7 @@ export class ExtensionUpdater {
     const { zip, key } = await downloadCrx(id, fetchFile, process.versions.chrome, { ...update, signal });
     if (!key) throw mismatch();
     removeDirectory(staging);
-    extractZip(zip, staging);
+    await extractInWorker(zip, staging);
     const next = readManifest(staging);
     if (
       !next ||

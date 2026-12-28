@@ -43,7 +43,9 @@ export interface TabManagerOptions {
   freezeBackground: () => boolean;
   reducedMotion?: () => boolean;
   keepAwake?: (url: string) => boolean;
+  openLinksInBackground?: () => boolean;
   pinnedTabsStayHome?: () => boolean;
+  pinnedTilesOnly?: () => boolean;
   linkPeek?: () => boolean;
   isFavorite?: (url: string) => boolean;
   pictureInPicture?: () => boolean;

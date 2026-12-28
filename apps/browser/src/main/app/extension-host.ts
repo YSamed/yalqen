@@ -1,4 +1,5 @@
-import type { Session } from 'electron';
+import type { BaseWindow, Session } from 'electron';
+import type { ExtensionMiniWindow } from '../window/mini-window-extensions.js';
 import type { YalqenWindow, WindowOptions } from '../window/window.js';
 import { preloadPath } from './paths.js';
 import { ExtensionBridge } from '../extensions/extension-bridge.js';
@@ -20,6 +21,11 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
   const extensionWindows = () => focusedFirst().filter((window) => !window.isPrivate && !window.window.isDestroyed());
   const extensionWindowById = (id: number | null) =>
     id === null ? mainWindow() : extensionWindows().find((window) => window.window.id === id);
+  const miniWindows = new Set<ExtensionMiniWindow>();
+  const miniById = (id: number | null) => [...miniWindows].find((mini) => mini.window.id === id);
+  // A page moved into a tab belongs to that tab's window, also while its mini window is still closing.
+  const miniOf = (contents: Electron.WebContents) =>
+    tabsWindowOf(contents) ? undefined : [...miniWindows].find((mini) => mini.contents === contents);
   const extensionPopupWindows = new ExtensionPopupWindows(daily, {
     created: (state) => extensionBridge.windowCreated(state),
     removed: (id) => extensionBridge.windowRemoved(id),
@@ -32,18 +38,23 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
         if (active) window.focus();
         return window.tabs.openContents(url, active);
       },
-      close: (contents) => tabsWindowOf(contents)?.tabs.closeContents(contents) ?? false,
-      isTab: (contents) => tabsWindowOf(contents) !== undefined,
+      close: (contents) => {
+        const mini = miniOf(contents);
+        mini?.window.close();
+        return mini !== undefined || (tabsWindowOf(contents)?.tabs.closeContents(contents) ?? false);
+      },
+      isTab: (contents) => tabsWindowOf(contents) !== undefined || miniOf(contents) !== undefined,
       windowId: (contents) =>
         (tabsWindowOf(contents) ?? windows.find((window) => window.ownsExtensionSidePanel(contents)))?.window.id ??
+        miniOf(contents)?.window.id ??
         extensionPopup.windowId(contents) ??
         extensionPopupWindows.windowId(contents) ??
         WINDOW_ID_NONE,
-      isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? false,
+      isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? miniOf(contents) !== undefined,
       tabControl: (contents) => tabsWindowOf(contents)?.tabs.extensionControl(contents) ?? null,
       groupControl: (windowId) => extensionWindowById(windowId)?.tabs.extensionGroups() ?? null,
       viewType: (contents) =>
-        tabsWindowOf(contents) || extensionPopupWindows.windowId(contents) !== undefined
+        tabsWindowOf(contents) || miniOf(contents) || extensionPopupWindows.windowId(contents) !== undefined
           ? 'TAB'
           : windows.some((window) => window.ownsExtensionSidePanel(contents))
             ? 'SIDE_PANEL'
@@ -52,19 +63,37 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
               : null,
       windows: () => [
         ...extensionWindows().map((window) => ({ id: window.window.id, focused: window.window.isFocused() })),
+        ...[...miniWindows].map(({ window }) => ({
+          id: window.id,
+          focused: window.isFocused(),
+          type: 'popup' as const,
+        })),
         ...extensionPopupWindows.states(),
       ],
       openPopupWindow: (url, options) => extensionPopupWindows.create(url, options),
       focusWindow: (id) => {
         if (extensionPopupWindows.focus(id)) return true;
-        const window = extensionWindowById(id);
+        const window = miniById(id)?.window ?? extensionWindowById(id);
         window?.focus();
         return window !== undefined;
       },
-      removeWindow: (id) => extensionPopupWindows.remove(id),
-      openAction: (extensionId, contents) =>
-        ((contents && tabsWindowOf(contents)) ?? mainWindow())?.openExtensionAction(extensionId),
+      removeWindow: (id) => {
+        const mini = miniById(id);
+        mini?.window.close();
+        return mini !== undefined || extensionPopupWindows.remove(id);
+      },
+      openAction: (extensionId, contents) => {
+        const mini = contents && miniOf(contents);
+        if (mini) mini.openAction(extensionId);
+        else ((contents && tabsWindowOf(contents)) ?? mainWindow())?.openExtensionAction(extensionId);
+      },
       openActionPopup: (windowId, popupUrl) => {
+        const mini = miniById(windowId);
+        if (mini) {
+          const url = popupUrl(mini.contents);
+          if (url) mini.openActionPopup(url);
+          return url ? 'opened' : 'no-popup';
+        }
         const window = extensionWindowById(windowId);
         if (!window) return 'no-window';
         const url = popupUrl(window.tabs.activeContents());
@@ -83,17 +112,30 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
     },
     preloadPath('extension-apis'),
   );
-  const watchExtensionWindow = (window: YalqenWindow) => {
-    const { id } = window.window;
-    extensionBridge.windowCreated({ id, focused: window.window.isFocused() });
-    window.window.on('focus', () => extensionBridge.windowFocusChanged(id));
-    window.window.on('blur', () =>
+  const watchWindow = (window: BaseWindow, type?: 'popup') => {
+    const { id } = window;
+    extensionBridge.windowCreated({ id, focused: window.isFocused(), type });
+    window.on('focus', () => extensionBridge.windowFocusChanged(id));
+    window.on('blur', () =>
       setImmediate(() => {
-        if (!extensionWindows().some((other) => other.window.isFocused()))
+        if (![...extensionWindows(), ...miniWindows].some((other) => other.window.isFocused()))
           extensionBridge.windowFocusChanged(WINDOW_ID_NONE);
       }),
     );
-    window.window.once('closed', () => extensionBridge.windowRemoved(id));
+    window.once('closed', () => extensionBridge.windowRemoved(id));
   };
-  return { extensionPopup, extensionBridge, watchExtensionWindow };
+  const watchExtensionWindow = (window: YalqenWindow) => watchWindow(window.window);
+  const watchMiniWindow = (mini: ExtensionMiniWindow) => {
+    const { window, contents } = mini;
+    miniWindows.add(mini);
+    window.once('closed', () => {
+      miniWindows.delete(mini);
+      extensionPopup.close(window);
+    });
+    watchWindow(window, 'popup');
+    contents.once('did-start-navigation', () => {
+      if (!window.isDestroyed()) extensionBridge.tabsChanged(window.id, contents);
+    });
+  };
+  return { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow };
 }

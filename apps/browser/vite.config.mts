@@ -8,7 +8,10 @@ const DEV_PORT = Number(process.env.YALQEN_DEV_SERVER_PORT ?? 5173);
 const DEV_HOST = '127.0.0.1';
 const POLICY = /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/;
 
-const PLATFORM_DEFINE = { __YALQEN_PLATFORM__: JSON.stringify(process.platform) };
+// The renderer is built for one platform. A Windows build made elsewhere (WSL with Wine) names its target here.
+const PLATFORM_DEFINE = {
+  __YALQEN_PLATFORM__: JSON.stringify(process.env.YALQEN_TARGET_PLATFORM ?? process.platform),
+};
 
 function devServerPolicy(): Plugin {
   return {

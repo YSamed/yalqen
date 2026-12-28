@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../../shared/i18n';
-  import { WHATS_NEW, itemsFor } from '../../shared/whats-new';
+  import { WHATS_NEW, itemsFor, stepDot } from '../../shared/whats-new';
   import { PLATFORM } from '../platform';
   import Button from '../ui/Button.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -86,7 +86,7 @@
       <div class="dots">
         {#each items as { art }, index (art)}
           <button
-            class="dot"
+            class={['dot', stepDot(index, step, items.length)]}
             aria-label={t('whatsNew.step', { current: index + 1, total: items.length })}
             aria-current={index === step ? 'step' : undefined}
             onclick={() => go(index)}
@@ -180,6 +180,14 @@
     border: 0;
     border-radius: var(--radius-sm);
     background: none;
+    transition:
+      padding var(--control-press),
+      visibility var(--control-press);
+  }
+
+  .dot.hidden {
+    padding: 0;
+    visibility: hidden;
   }
 
   .dot::before {
@@ -191,7 +199,17 @@
     opacity: 0.22;
     transition:
       width var(--control-press),
+      scale var(--control-press),
       opacity var(--control-press);
+  }
+
+  .dot.edge::before {
+    scale: 0.6;
+  }
+
+  .dot.hidden::before {
+    width: 0;
+    opacity: 0;
   }
 
   .dot:hover::before {

@@ -78,7 +78,7 @@
     device: null,
     zoom: 1,
     defaultZoom: 1,
-    downloads: { active: 0, progress: null, started: 0 },
+    downloads: { active: 0, progress: null, started: 0, completed: 0 },
     profile: 'personal',
     agentPanelOpen: false,
     agentSession: { ...EMPTY_AGENT_SESSION },
@@ -442,6 +442,7 @@
         {onSplitDrop}
         {splitDropRect}
         groups={tabGroups}
+        dimUnloaded={fields.get('dimUnloadedTabs') ?? false}
         slide={shownWidth - PANEL_WIDTH}
         topInset={CHROME_HEIGHT}
         navigation={toolbarHidden ? sidebarNavigation : undefined}
@@ -450,6 +451,7 @@
         {downloads}
         {profile}
         {footerItems}
+        pinnedExtensions={fields.get('pinnedExtensions') ?? []}
         {favorites}
         {liveFolders}
         {spaces}

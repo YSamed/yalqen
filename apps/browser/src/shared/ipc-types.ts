@@ -99,6 +99,10 @@ export type UiAction =
   | { type: 'open-sidebar-menu'; kind: SidebarMenuKind; anchor: AnchorRect; footer?: AnchorRect }
   | { type: 'set-sidebar-footer-items'; items: SidebarFooterItem[] }
   | { type: 'open-extensions-menu'; anchor: AnchorRect }
+  | { type: 'run-pinned-extension'; id: string; anchor: AnchorRect }
+  | { type: 'open-pinned-extensions-menu'; anchor: AnchorRect }
+  | { type: 'open-extension-pins-menu'; anchor: AnchorRect }
+  | { type: 'open-pinned-extension-menu'; id: string; anchor: AnchorRect }
   | { type: 'open-site-prompt'; anchor: AnchorRect; auto: boolean }
   | { type: 'close-site-prompt' }
   | { type: 'open-history' }

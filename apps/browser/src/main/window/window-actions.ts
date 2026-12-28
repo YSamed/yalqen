@@ -52,6 +52,10 @@ export interface WindowActionContext {
   goInHistory(direction: HistoryDirection): void;
   openSiteInfo(anchor: AnchorRect | null): Promise<void>;
   openExtensionsMenu(anchor: AnchorRect): void;
+  runPinnedExtension(id: string, anchor: AnchorRect): void;
+  openPinnedExtensionsMenu(anchor: AnchorRect): void;
+  openExtensionPinsMenu(anchor: AnchorRect): void;
+  openPinnedExtensionMenu(id: string, anchor: AnchorRect): void;
   setTitleBarTone(tone: 'light' | 'dark' | null): void;
   announceOrganize(motion: OrganizeMotion): void;
 }
@@ -363,6 +367,18 @@ const HANDLERS: ActionHandlers = {
   },
   'open-extensions-menu': (w, action) => {
     w.openExtensionsMenu(sanitizeAnchor(action.anchor));
+  },
+  'run-pinned-extension': (w, action) => {
+    if (typeof action.id === 'string') w.runPinnedExtension(action.id, sanitizeAnchor(action.anchor));
+  },
+  'open-pinned-extensions-menu': (w, action) => {
+    w.openPinnedExtensionsMenu(sanitizeAnchor(action.anchor));
+  },
+  'open-extension-pins-menu': (w, action) => {
+    w.openExtensionPinsMenu(sanitizeAnchor(action.anchor));
+  },
+  'open-pinned-extension-menu': (w, action) => {
+    if (typeof action.id === 'string') w.openPinnedExtensionMenu(action.id, sanitizeAnchor(action.anchor));
   },
   'open-site-prompt': (w, action) => {
     w.app.sitePrompts.open(w.tabs.activeContents(), sanitizeAnchor(action.anchor), action.auto === true);

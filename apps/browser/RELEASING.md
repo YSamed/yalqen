@@ -22,7 +22,7 @@ Run Release, Release (macOS), Release (Windows) or Release (Linux) from the Acti
 
 The first launch after an update shows a card with the features listed for that exact version in `src/shared/whats-new.ts`. Every feature that users can see gets its place on that card, in the same pull request as the feature:
 
-1. Put the next patch version first in the list, or add to it when it is already there. A card holds at most six features; when there are more, keep the ones people will notice.
+1. Put the next patch version first in the list, or add to it when it is already there.
 2. Add the title and a text of at most two lines to every file in `src/shared/locales/`. Say where to turn the feature on when it is off by default.
 3. Draw it in `src/renderer/whats-new/WhatsNewArt.svelte`.
 
