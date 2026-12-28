@@ -15,6 +15,8 @@ export interface SettingsValues {
   customSearchTemplate: string | null;
   theme: ThemeSource;
   darkSites: boolean;
+  /** Whether a number a site sets with navigator.setAppBadge() shows on the app icon. */
+  siteBadges: boolean;
   frameTheme: import('./frame-theme').FrameTheme;
   startupBehavior: 'restore' | 'new-tab' | 'pages';
   startupUrls: string[];
@@ -23,8 +25,16 @@ export interface SettingsValues {
   panelOpensOnHover: boolean;
   addressInSidebar: boolean;
   sidebarHoverOpen: boolean;
+  /** Extension ids pinned to the sidebar, in the order they were pinned. */
+  pinnedExtensions: string[];
+  /** Tabs whose page is not loaded look faded in the sidebar. */
+  dimUnloadedTabs: boolean;
   pinnedTabsStayHome: boolean;
+  /** An open pinned tab outside a folder shows only among the pinned tabs, without a row in the tab list. */
+  pinnedTilesOnly: boolean;
   linkPeek: boolean;
+  /** Links opened in a new tab with the middle button or Ctrl-click stay behind the current tab. */
+  openLinksInBackground: boolean;
   tabModes: boolean;
   autoDeveloperMode: boolean;
   bookmarksPanel: boolean;
@@ -60,6 +70,8 @@ export interface SettingsValues {
   interfaceLanguage: InterfaceLanguage;
   pageTranslation: boolean;
   miniWindow: boolean;
+  /** The mini window opens almost as large as the browser window, over it. */
+  largeMiniWindow: boolean;
   sameTabsEveryWindow: boolean;
   pictureInPicture: boolean;
   autoUpdate: boolean;

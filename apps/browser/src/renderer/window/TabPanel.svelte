@@ -31,6 +31,7 @@
   import type { TabGroup } from '../../shared/tab-groups';
   import type { LiveFolderKind, LiveFolderView } from '../../shared/live-folders';
   import type { SpaceView } from '../../shared/workspaces';
+  import type { PinnedExtensionView } from '../../shared/extension-pins';
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
   import { flyIntoFolders, organizeReasonKey } from './organize-motion';
@@ -47,6 +48,7 @@
     organizableTabs = 0,
     groups,
     slide = 0,
+    dimUnloaded = false,
     topInset,
     navigation,
     fullWidth,
@@ -60,8 +62,9 @@
     pageRect,
     onSplitDrop,
     agents = { waiting: 0, working: 0 },
-    downloads = { active: 0, progress: null, started: 0 },
+    downloads = { active: 0, progress: null, started: 0, completed: 0 },
     footerItems = [],
+    pinnedExtensions = [],
     tabOf,
   }: {
     tabs: TabSnapshot[];
@@ -74,6 +77,7 @@
     organizableTabs?: number;
     groups: TabGroup[];
     slide?: number;
+    dimUnloaded?: boolean;
     topInset: number;
     navigation?: Snippet;
     fullWidth: number;
@@ -89,6 +93,7 @@
     agents?: { waiting: number; working: number };
     downloads?: DownloadsSummary;
     footerItems?: SidebarFooterItem[];
+    pinnedExtensions?: PinnedExtensionView[];
     /** Looks a tab up through a signal of its own, so a change to one tab re-renders only its row. */
     tabOf?: (id: TabId) => TabSnapshot | undefined;
   } = $props();
@@ -205,6 +210,12 @@
     return states.length > 0 ? `${tab.title} (${states.join(', ')})` : tab.title;
   }
 
+  // A scrolled tab list starts autoscroll on a middle press, which swallows the middle click that closes a tab.
+  function blockListAutoscroll(event: MouseEvent): void {
+    if (event.button === 1 && event.target instanceof Node && drag.lists?.contains(event.target))
+      event.preventDefault();
+  }
+
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || drag.escape()) return;
     if (selectedTabIds.length > 0) send({ type: 'clear-tab-selection' });
@@ -305,6 +316,7 @@
           class:private={tab.isPrivate}
           class:active={tab.id === activeTabId || !!merged?.some((member) => member.id === activeTabId)}
           class:split={!!merged}
+          class:unloaded={!tab.live}
           class:selected={selected.has(tab.id)}
           class:lifted={draggingListed && tab.id === drag.dragId}
           class:returning={tab.id === drag.returningId}
@@ -342,10 +354,12 @@
   onpointercancel={() => drag.end()}
   onkeydown={onKeyDown}
   onblur={() => drag.end()}
+  onmousedown={blockListAutoscroll}
 />
 
 <aside
   class="panel card"
+  class:dim-unloaded={dimUnloaded}
   class:dragging={drag.dragId !== null}
   aria-label={t('tabPanel.tabs')}
   onwheel={(event) => spaceSwipe.wheel(event, spaces, activeSpaceId)}
@@ -405,6 +419,7 @@
             <li
               class="favorite"
               class:active={tab.id === activeTabId}
+              class:unloaded={!tab.live}
               class:selected={selected.has(tab.id)}
               class:lifted={draggingPinned && tab.id === drag.dragId}
               class:returning={tab.id === drag.returningId}
@@ -512,6 +527,7 @@
         {spaces}
         {activeSpaceId}
         {footerItems}
+        {pinnedExtensions}
         {activeTabId}
         {downloads}
         cleanableTabs={cleanableCount}
@@ -951,5 +967,11 @@
 
   .spacer {
     flex: 1;
+  }
+
+  .dim-unloaded .favorite.unloaded:not(.active) :global(.tile),
+  .dim-unloaded .row.unloaded:not(.active) {
+    opacity: 0.5;
+    filter: grayscale(1);
   }
 </style>

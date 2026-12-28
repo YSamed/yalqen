@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import crypto, { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -190,6 +190,24 @@ test('file verification streams bytes and matches all supported hash algorithms 
     assert.equal(calls, 2, 'checking files never contacts a remote service');
     await assert.rejects(service.checkFile(path.join(dir, 'missing')));
   }
+});
+
+test('a large download is hashed off the main thread', async (t) => {
+  const payload = Buffer.alloc(9 * 1024 * 1024, 42);
+  const hash = createHash('md5').update(payload).digest('hex');
+  const { dir, service } = fixture(
+    t,
+    async (url) => new Response(url === DOMAIN_FEED ? 'bad.example' : `${hash};fixture`),
+  );
+  await service.update(true);
+  const file = path.join(dir, 'large.bin');
+  fs.writeFileSync(file, payload);
+  t.mock.method(crypto, 'createHash', () => {
+    throw new Error('the download was hashed on the main thread');
+  });
+  assert.equal(await service.checkFile(file), HASH_SOURCE);
+  fs.appendFileSync(file, 'x');
+  assert.equal(await service.checkFile(file), null);
 });
 
 test('warning tokens cannot be forged, replayed in another tab, or applied after navigating away', () => {

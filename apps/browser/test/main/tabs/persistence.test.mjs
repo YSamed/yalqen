@@ -191,11 +191,13 @@ test('without session restore only pinned tabs are kept, reset to their pinned p
       { ...tab('https://mail.example/inbox'), id: 'pinned', pinnedUrl: 'https://mail.example/', history },
       { ...tab('https://chat.example/'), id: 'legacy', keepAlive: true },
     ],
+    placement: { x: 10, y: 20, width: 900, height: 700 },
   };
 
   const kept = pinnedOnly(window);
 
   assert.equal(kept.activeTabId, null);
+  assert.deepEqual(kept.placement, window.placement);
   assert.deepEqual(
     kept.tabs.map(({ id, url, pinnedUrl, history }) => ({ id, url, pinnedUrl, history })),
     [

@@ -1,12 +1,33 @@
-import { BaseWindow, type WebContents, type WebContentsView } from 'electron';
+import { BaseWindow, screen, type Rectangle, type WebContents, type WebContentsView } from 'electron';
 import { PEEK_HEADER } from '../../shared/link-peek.js';
 import type { PeekColors } from '../../shared/types.js';
 import { IS_MAC } from '../platform.js';
+import { centeredBounds } from './centered-bounds.js';
 import { LinkPeek, type PeekedPage, type PeekExtensions, type WindowOpener } from './link-peek.js';
 import { themeNativeTitleBar } from './native-title-bar.js';
 
 const WIDTH = 480;
 const HEIGHT = 680;
+const OVER_WINDOW = 0.9;
+const OVER_SCREEN = 0.8;
+
+// Almost as large as the browser window when one is shown, else as the screen; never smaller than usual nor off screen.
+export function miniWindowBounds(around: Rectangle | null, workArea: Rectangle): Rectangle {
+  const base = around ?? workArea;
+  const share = around ? OVER_WINDOW : OVER_SCREEN;
+  const width = Math.max(WIDTH, Math.round(base.width * share));
+  const height = Math.max(HEIGHT, Math.round(base.height * share));
+  return centeredBounds(width, height, base, workArea);
+}
+
+export function openingBounds({ large, around }: Pick<MiniWindowHost, 'large' | 'around'>): Partial<Rectangle> {
+  if (!large) return { width: WIDTH, height: HEIGHT };
+  const browser = around();
+  const display = browser
+    ? screen.getDisplayMatching(browser)
+    : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  return miniWindowBounds(browser, display.workArea);
+}
 
 export interface MiniWindowHost {
   page: string;
@@ -16,6 +37,10 @@ export interface MiniWindowHost {
   createOverlay: () => WebContentsView;
   upgradeHttp: (url: string) => string | null;
   onPromote: (page: PeekedPage) => WindowOpener;
+  /** Whether it opens almost as large as the browser window. */
+  large: boolean;
+  /** The browser window it opens over, or null when none is shown. */
+  around: () => Rectangle | null;
   // Called before the page loads anything, so extensions know its tab from the first request.
   attachExtensions: (mini: MiniWindow) => PeekExtensions;
 }
@@ -27,8 +52,7 @@ export interface MiniWindow {
 
 export function openMiniWindow(url: string, host: MiniWindowHost): void {
   const window = new BaseWindow({
-    width: WIDTH,
-    height: HEIGHT,
+    ...openingBounds(host),
     minWidth: 320,
     minHeight: 400,
     title: 'Yalqen',

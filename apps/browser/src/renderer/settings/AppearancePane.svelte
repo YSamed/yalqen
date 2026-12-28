@@ -54,6 +54,7 @@
   preview={themePreview}
 />
 <SettingToggle setting="darkSites" {values} {update} />
+<SettingToggle setting="siteBadges" {values} {update} />
 <SettingRow title={t('settings.pageZoom')} hint={t('settings.pageZoomHint')} labelFor="default-zoom">
   <Select
     controlled

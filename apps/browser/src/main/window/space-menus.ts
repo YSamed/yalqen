@@ -1,6 +1,6 @@
 import { dialog, type MessageBoxSyncOptions } from 'electron';
 import { t } from '../../shared/i18n.js';
-import { IpcChannel } from '../../shared/types.js';
+import { IpcChannel, NEW_TAB_URL } from '../../shared/types.js';
 import { isLiveFolderKind, LIVE_FOLDER_KINDS, liveFolderSource } from '../../shared/live-folders.js';
 import { colorSwatch } from './menu-swatch.js';
 import { shortcutAccelerator, type ShortcutId } from '../../shared/shortcuts.js';
@@ -172,6 +172,9 @@ export class SpaceMenus {
     const separator = { type: 'separator' } as const;
     this.popup([
       { label: t('menu.newTab'), ...shortcut('newTab'), click: () => this.owner.handleAction({ type: 'new-tab' }) },
+      ...(persistent
+        ? [{ label: t('menu.newPrivateTab'), click: () => tabs.open(NEW_TAB_URL, { isPrivate: true }) }]
+        : []),
       {
         label: t('menu.reopenClosedTab'),
         ...shortcut('reopenClosedTab'),
