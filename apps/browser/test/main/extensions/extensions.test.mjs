@@ -13,6 +13,7 @@ import popup from '../../../dist/main/extensions/extension-popup.js';
 import actionMenu from '../../../dist/main/extensions/action-menu.js';
 import errors from '../../../dist/main/extensions/extension-errors.js';
 import i18n from '../../../dist/shared/i18n.js';
+import { tempFolder } from '../../helpers/temp-folder.mjs';
 
 i18n.setLocale('tr');
 
@@ -33,7 +34,7 @@ const { popupBounds, sanitizeAnchor } = popup;
 const { extensionsMenuTemplate } = actionMenu;
 const { errorMessage } = errors;
 const { crxPayload, crxPublicKey, crxUrl, extensionIdOfKey, parseStoreId } = store;
-const { extractZip } = zip;
+const { extractInWorker, extractZip } = zip;
 const { extensionInfo, installPrompt, isSupportedManifest, parseManifest, permissionSummary } = webStoreApi;
 
 const STORE_ID = 'abcdefghijklmnopabcdefghijklmnop';
@@ -318,6 +319,18 @@ test('zip files cannot write outside the destination', () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('packages unpack off the main thread and report errors in the chosen language', async (t) => {
+  const destination = path.join(tempFolder('zip-worker'), 'ext');
+  t.mock.method(zlib, 'inflateRawSync', () => {
+    throw new Error('the package was unpacked on the main thread');
+  });
+  const script = 'export const value = 1;\n'.repeat(10_000);
+  await extractInWorker(buildZip([['js/app.js', script, true]]), destination);
+  assert.equal(fs.readFileSync(path.join(destination, 'js', 'app.js'), 'utf8'), script);
+  await assert.rejects(extractInWorker(buildZip([['../escape.txt', 'x', true]]), destination), /geçersiz dosya yolu/);
+  assert.equal(fs.existsSync(path.join(destination, '..', 'escape.txt')), false);
 });
 
 test('store manifests must be valid json and at least manifest v3', () => {

@@ -29,7 +29,7 @@ import {
 } from './extension-manifest.js';
 import { downloadCrx, parseStoreId } from './chrome-web-store.js';
 import { JsonFile } from '../storage/json-file.js';
-import { extractZip } from './zip.js';
+import { extractInWorker } from './zip.js';
 import { ExtensionUpdater, type ConfirmUpdatePermissions, type UpdateOptions } from './extension-updater.js';
 import type { ExtensionAction } from './action-menu.js';
 import { errorMessage } from './extension-errors.js';
@@ -207,7 +207,7 @@ export class ExtensionManager {
       const staging = `${target}.tmp`;
       fs.rmSync(staging, { recursive: true, force: true });
       try {
-        extractZip(zip, staging);
+        await extractInWorker(zip, staging);
         if (key) this.pinExtensionId(staging, key);
         this.unload(target);
         fs.rmSync(target, { recursive: true, force: true });

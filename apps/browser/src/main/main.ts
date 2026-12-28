@@ -308,7 +308,7 @@ function startBrowser(): void {
     window.focus();
     return window;
   };
-  // Settings open over the browser window, on whichever screen it is.
+  // Settings and a large mini window open over the browser window, on whichever screen it is.
   const shownMainBounds = () => {
     const window = mainWindow()?.window;
     return window && !window.isDestroyed() && window.isVisible() && !window.isMinimized() ? window.getBounds() : null;
@@ -883,6 +883,7 @@ function startBrowser(): void {
     openStartupWindows(context, {
       saved,
       mainWindow,
+      shownMainBounds,
       externalUrls,
       webAppStore,
       webAppFollows: launched.length > 0,

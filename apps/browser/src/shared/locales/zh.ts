@@ -951,6 +951,10 @@ export const zh = {
   'whatsNew.privateTabBody': '右键点击侧边栏，选择“新的私人标签”，即可在同一窗口中打开。',
   'whatsNew.settingsTitle': '设置在同一屏幕打开',
   'whatsNew.settingsBody': '使用多个屏幕时，“设置”会在浏览器窗口上方打开，不再出现在其他屏幕上。',
+  'whatsNew.pinnedTabsTitle': '固定标签页只在一处显示',
+  'whatsNew.pinnedTabsBody': '已打开的固定标签页可以只显示在侧边栏顶部。请在“设置 › 标签页”中开启。',
+  'whatsNew.miniWindowTitle': '更大的迷你窗口',
+  'whatsNew.miniWindowBody': '来自其他应用的链接可以用接近浏览器大小的窗口打开。请在“设置 › 标签页”中开启。',
   'whatsNew.keyboardTitle': '无需鼠标即可浏览',
   'whatsNew.keyboardBody': '在地址栏输入 > 可运行命令，也可从“查看”菜单用字母点击链接。',
   'whatsNew.webAppsTitle': '把网站变成应用',
@@ -1074,6 +1078,9 @@ export const zh = {
   'settings.miniWindow': '在迷你窗口中打开外部链接',
   'settings.miniWindowHint':
     '您从其他应用程序（例如 Slack 或 Mail）打开的链接会在小窗口中打开。按钮将其作为标签页移动到主窗口中。',
+  'settings.largeMiniWindow': '更大的迷你窗口',
+  'settings.largeMiniWindowHint':
+    '迷你窗口会在浏览器窗口上方打开，位于同一屏幕，大小与它几乎相同。没有显示浏览器窗口时，它会占据屏幕的大部分。',
   'settings.pictureInPicture': '迷你播放器',
   'settings.pictureInPictureHint':
     '当您离开播放视频的标签页时，视频将继续在小浮动窗口中播放。当您返回标签页时，它会关闭。',
@@ -1100,6 +1107,9 @@ export const zh = {
   'settings.pinnedTabsStayHome': '将固定标签页保留在其站点上',
   'settings.pinnedTabsStayHomeHint':
     '固定标签页会在其固定的地址重新打开。指向其他站点的链接和手动输入的地址会在固定标签页之外打开。',
+  'settings.pinnedTilesOnly': '仅在顶部显示已打开的固定标签页',
+  'settings.pinnedTilesOnlyHint':
+    '已打开的固定标签页通常也会在标签页列表中占一行。开启后，它只显示在侧边栏顶部的固定标签页中。文件夹中的固定标签页仍留在文件夹里。',
   'settings.linkPeek': '在快速预览中打开链接',
   'settings.linkPeekHint':
     '适用于聊天中的链接，以及收藏夹和固定标签页中指向其他站点的链接。关闭后，收藏夹会在当前标签页打开链接，聊天和固定标签页则在新标签页打开。按住 Shift 点击始终打开快速预览。',

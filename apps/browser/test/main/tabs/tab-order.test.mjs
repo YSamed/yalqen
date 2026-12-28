@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import tabs from '../../../dist/main/tabs/tabs.js';
 
-function fixture() {
-  const manager = new tabs.TabManager({ window: {}, closed: [], freezeBackground: () => false, onChange() {} });
+function fixture(options = {}) {
+  const manager = new tabs.TabManager({
+    window: {},
+    closed: [],
+    freezeBackground: () => false,
+    onChange() {},
+    ...options,
+  });
   for (const id of ['a', 'other', 'b', 'c', 'd']) {
     const space = id === 'other' ? 'elsewhere' : manager.activeSpaceId;
     manager.tabs.push(manager.createRecord({ id, space, url: 'https://' + id + '.example/' }));
@@ -59,4 +65,25 @@ test('relative and recent shortcuts wrap within the active space and skip remove
   );
   manager.selectRecent(-1);
   assert.equal(manager.activeTabId, 'd');
+});
+
+test('an open pinned tab that shows only at the top has no row, number or place in a range', () => {
+  let tilesOnly = false;
+  const manager = fixture({ pinnedTilesOnly: () => tilesOnly });
+  const pin = manager.find('b');
+  pin.pinnedUrl = pin.url;
+  manager.openedPinned.set('b', 'a');
+  const rows = () => manager.order.rows().map(({ id }) => id);
+  assert.deepEqual(rows(), ['a', 'b', 'c', 'd']);
+  tilesOnly = true;
+  assert.deepEqual(rows(), ['a', 'c', 'd']);
+  manager.selectByIndex(1);
+  assert.equal(manager.activeTabId, 'c');
+  manager.selectTab('a', 'range');
+  assert.deepEqual(manager.selectedTabIds, ['a', 'c']);
+  manager.selectRecent(1);
+  manager.selectRecent(1);
+  assert.equal(manager.activeTabId, 'b');
+  pin.group = 'Work';
+  assert.deepEqual(rows(), ['a', 'c', 'd', 'b']);
 });
