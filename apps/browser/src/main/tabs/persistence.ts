@@ -4,6 +4,7 @@ import type { NavigationEntry, NavigationHistory } from 'electron';
 import type { OpenedBy } from '../../shared/tab-organize.js';
 import type { TabId } from '../../shared/types.js';
 import { JsonFile, readSaved } from '../storage/json-file.js';
+import type { WindowPlacement } from '../window/window-placement.js';
 
 export interface SavedHistory {
   entries: NavigationEntry[];
@@ -72,6 +73,7 @@ export interface SavedWindow extends SavedGroups {
   seededSpaces?: string[];
   splits?: SavedSplit[];
   webAppId?: string;
+  placement?: WindowPlacement;
 }
 
 export interface SavedSession {
@@ -93,6 +95,7 @@ export function pinnedOnly(window: SavedWindow): SavedWindow {
     ...(window.spaceGroups && { spaceGroups: window.spaceGroups }),
     ...(window.seededSpaces && { seededSpaces: window.seededSpaces }),
     ...(window.webAppId && { webAppId: window.webAppId }),
+    ...(window.placement && { placement: window.placement }),
   };
 }
 
