@@ -28,6 +28,8 @@ export function createWindowRegistry() {
   const windowAt = ({ x, y }: { x: number; y: number }, except: YalqenWindow) =>
     [...stack].findLast(({ window }) => {
       if (window === except.window || window.isDestroyed() || !window.isVisible() || window.isMinimized()) return false;
+      // On macOS it is in a space of its own, but its bounds would still catch every drop on the desktop.
+      if (process.platform === 'darwin' && window.isFullScreen()) return false;
       const { x: left, y: top, width, height } = window.getBounds();
       return x >= left && x < left + width && y >= top && y < top + height;
     }) ?? null;
