@@ -26,6 +26,8 @@ export interface SettingsValues {
   /** Extension ids pinned to the sidebar, in the order they were pinned. */
   pinnedExtensions: string[];
   pinnedTabsStayHome: boolean;
+  /** An open pinned tab outside a folder shows only among the pinned tabs, without a row in the tab list. */
+  pinnedTilesOnly: boolean;
   linkPeek: boolean;
   /** Links opened in a new tab with the middle button or Ctrl-click stay behind the current tab. */
   openLinksInBackground: boolean;

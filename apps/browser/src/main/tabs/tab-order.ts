@@ -13,6 +13,7 @@ interface OrderHost {
   groupParents(): Map<string, string>;
   collapsedGroups(): ReadonlySet<string>;
   selected(): ReadonlySet<TabId>;
+  pinnedTilesOnly(): boolean;
   find(id: TabId): Tab | undefined;
   changed(persist: boolean): void;
 }
@@ -34,8 +35,14 @@ export class TabOrder {
     return tabListOrder(this.host.here(), this.host.openedPinned, this.host.groupParents());
   }
 
-  selectionOrder(): Tab[] {
+  /** The rows of the sidebar, where an open pinned tab outside a folder may have only its tile. */
+  rows(): Tab[] {
     const ordered = this.listOrder();
+    return this.host.pinnedTilesOnly() ? ordered.filter((tab) => !tab.pinnedUrl || tab.group) : ordered;
+  }
+
+  selectionOrder(): Tab[] {
+    const ordered = this.rows();
     const seen = new Set(ordered.map((tab) => tab.id));
     return [...this.host.here().filter((tab) => tab.pinnedUrl && !seen.has(tab.id)), ...ordered];
   }
@@ -94,7 +101,7 @@ export class TabOrder {
     const shown = (tab: Tab) =>
       !tab.group ||
       ![tab.group, ...groupAncestors(parents, tab.group)].some((name) => this.host.collapsedGroups().has(name));
-    const tab = tabForShortcut(this.listOrder().filter(shown), index);
+    const tab = tabForShortcut(this.rows().filter(shown), index);
     if (tab) this.manager.activate(tab.id);
   }
 

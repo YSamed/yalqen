@@ -368,6 +368,28 @@
           <path class="line hands" d="M32 14H72" />
         </g>
       </g>
+    {:else if name === 'pinned-tab'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136M12 62H58M12 78H50" />
+        {#each [8, 27, 46] as x (x)}
+          <rect class="tint" {x} y="31" width="15" height="15" rx="4" />
+        {/each}
+        <rect class="ghost" x="8" y="92" width="54" height="16" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(236, 40, 84, 84, 18, 12)}
+        <g transform={plane(236, 40)}>
+          <rect class="tint" x="8" y="8" width="68" height="68" rx="12" />
+          <rect class="glow" x="8" y="8" width="68" height="68" rx="12" />
+          <path
+            class="line hands"
+            transform="translate(10 10) scale(4)"
+            d="M5.5 2.5h5M6.5 2.5v4l-2 2v1h7v-1l-2-2v-4M8 9.5v4"
+          />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

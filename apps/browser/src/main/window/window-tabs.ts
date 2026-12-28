@@ -83,6 +83,7 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
     keepAwake: (url) => keepsAwake(app.settings.get().keepAwakeSites, url),
     openLinksInBackground: () => app.settings.get().openLinksInBackground,
     pinnedTabsStayHome: () => app.settings.get().pinnedTabsStayHome,
+    pinnedTilesOnly: () => app.settings.get().pinnedTilesOnly,
     linkPeek: () => app.settings.get().linkPeek,
     isFavorite: (url) => app.favorites.has(url),
     pictureInPicture: () => app.settings.get().pictureInPicture,
