@@ -1,4 +1,4 @@
-import type { BaseWindow, Session } from 'electron';
+import { BaseWindow, type Session } from 'electron';
 import type { ExtensionMiniWindow } from '../window/mini-window-extensions.js';
 import type { YalqenWindow, WindowOptions } from '../window/window.js';
 import { preloadPath } from './paths.js';
@@ -6,16 +6,25 @@ import { ExtensionBridge } from '../extensions/extension-bridge.js';
 import { WINDOW_ID_NONE } from '../../shared/extension-bridge.js';
 import { ExtensionPopup } from '../extensions/extension-popup.js';
 import { ExtensionPopupWindows } from '../extensions/extension-windows.js';
+import type { ExtensionManager } from '../extensions/extensions.js';
 
 interface ExtensionHostOptions {
   daily: Session;
+  extensions: Pick<ExtensionManager, 'opensPanelOnAction' | 'setOpensPanelOnAction'>;
   windows: readonly YalqenWindow[];
   mainWindow(): YalqenWindow | null;
   openWindow(options: WindowOptions): YalqenWindow;
   focusedFirst(): readonly YalqenWindow[];
 }
 
-export function createExtensionHost({ daily, windows, mainWindow, openWindow, focusedFirst }: ExtensionHostOptions) {
+export function createExtensionHost({
+  daily,
+  extensions,
+  windows,
+  mainWindow,
+  openWindow,
+  focusedFirst,
+}: ExtensionHostOptions) {
   const extensionPopup = new ExtensionPopup();
   const tabsWindowOf = (contents: Electron.WebContents) => windows.find((window) => window.tabs.hasContents(contents));
   const extensionWindows = () => focusedFirst().filter((window) => !window.isPrivate && !window.window.isDestroyed());
@@ -30,6 +39,12 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
     created: (state) => extensionBridge.windowCreated(state),
     removed: (id) => extensionBridge.windowRemoved(id),
   });
+  const windowId = (contents: Electron.WebContents) =>
+    (tabsWindowOf(contents) ?? windows.find((window) => window.ownsExtensionSidePanel(contents)))?.window.id ??
+    miniOf(contents)?.window.id ??
+    extensionPopup.windowId(contents) ??
+    extensionPopupWindows.windowId(contents) ??
+    WINDOW_ID_NONE;
   const extensionBridge = new ExtensionBridge(
     daily,
     {
@@ -44,12 +59,7 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
         return mini !== undefined || (tabsWindowOf(contents)?.tabs.closeContents(contents) ?? false);
       },
       isTab: (contents) => tabsWindowOf(contents) !== undefined || miniOf(contents) !== undefined,
-      windowId: (contents) =>
-        (tabsWindowOf(contents) ?? windows.find((window) => window.ownsExtensionSidePanel(contents)))?.window.id ??
-        miniOf(contents)?.window.id ??
-        extensionPopup.windowId(contents) ??
-        extensionPopupWindows.windowId(contents) ??
-        WINDOW_ID_NONE,
+      windowId,
       isActive: (contents) => tabsWindowOf(contents)?.tabs.isActiveContents(contents) ?? miniOf(contents) !== undefined,
       tabControl: (contents) => tabsWindowOf(contents)?.tabs.extensionControl(contents) ?? null,
       groupControl: (windowId) => extensionWindowById(windowId)?.tabs.extensionGroups() ?? null,
@@ -109,6 +119,8 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
       },
       sidePanelOpen: (extensionId, windowId) => extensionWindowById(windowId)?.sidePanelExtension === extensionId,
       refreshSidePanel: (windowId) => extensionWindowById(windowId)?.syncExtensionSidePanel(),
+      opensPanelOnAction: (extensionId) => extensions.opensPanelOnAction(extensionId),
+      setOpensPanelOnAction: (extensionId, opens) => extensions.setOpensPanelOnAction(extensionId, opens),
     },
     preloadPath('extension-apis'),
   );
@@ -136,5 +148,6 @@ export function createExtensionHost({ daily, windows, mainWindow, openWindow, fo
       if (!window.isDestroyed()) extensionBridge.tabsChanged(window.id, contents);
     });
   };
-  return { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow };
+  const windowOfPage = (contents: Electron.WebContents) => BaseWindow.fromId(windowId(contents));
+  return { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow, windowOfPage };
 }

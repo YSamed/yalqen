@@ -108,6 +108,24 @@ test('restricted runtime copies preserve source packages and refuse symbolic lin
   assert.throws(() => prepareRestrictedExtension(path.join(source, 'nested-runtime'), source, original));
 });
 
+test('a store package is copied again only when its manifest changes, and a folder of the user every time', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-access-copy-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, 'source');
+  fs.mkdirSync(source);
+  fs.writeFileSync(path.join(source, 'manifest.json'), '{}');
+  const copy = (version, content, fromStore) => {
+    fs.writeFileSync(path.join(source, 'content.js'), content);
+    const manifest = { manifest_version: 3, name: 'Test', version };
+    const runtime = prepareRestrictedExtension(path.join(root, 'runtime'), source, manifest, fromStore);
+    return fs.readFileSync(path.join(runtime, 'content.js'), 'utf8');
+  };
+  assert.equal(copy('1', 'first', true), 'first');
+  assert.equal(copy('1', 'second', true), 'first');
+  assert.equal(copy('2', 'second', true), 'second');
+  assert.equal(copy('2', 'third', false), 'third');
+});
+
 function fixture({ cancelPage = false, reloadFails = false, changeAfter = false } = {}) {
   const page = {};
   let policy = { mode: 'all', sites: [] };

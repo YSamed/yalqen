@@ -26,6 +26,8 @@ interface ExtensionsMenuHandlers {
   canRequestAccess?: boolean;
   toggleSidePanel?(extensionId: string): void;
   sidePanelOpen?: string | null;
+  /** What the extension itself adds to the menu of its button. */
+  ownItems?(extensionId: string): MenuItemConstructorOptions[];
 }
 
 /** The right-click menu of the extensions button: each extension with a check when it is pinned to the sidebar. */
@@ -48,6 +50,26 @@ export function extensionPinsMenuTemplate(
     { label: t('extensions.pinToSidebar'), enabled: false },
     ...(pinnable.length > 0 ? pinnable : [{ label: t('extensions.noneToPin'), enabled: false }]),
   ];
+}
+
+/** The menu of one extension starts with what the extension itself adds. */
+export function ownItemsFirst(
+  own: MenuItemConstructorOptions[],
+  items: MenuItemConstructorOptions[],
+): MenuItemConstructorOptions[] {
+  return own.length > 0 ? [...own, { type: 'separator' }, ...items] : items;
+}
+
+/** The right-click menu of an extension that is pinned to the sidebar. */
+export function pinnedExtensionMenuTemplate(
+  { optionsUrl }: Pick<ExtensionAction, 'optionsUrl'>,
+  own: MenuItemConstructorOptions[],
+  handlers: { unpin(): void; openOptions(url: string): void },
+): MenuItemConstructorOptions[] {
+  return ownItemsFirst(own, [
+    { label: t('extensions.unpinFromSidebar'), click: handlers.unpin },
+    ...(optionsUrl ? [{ label: t('extensions.options'), click: () => handlers.openOptions(optionsUrl) }] : []),
+  ]);
 }
 
 const panelOnAction = (action: ExtensionAction) => Boolean(action.sidePanel && action.sidePanelOnAction);
@@ -77,6 +99,7 @@ export function extensionItems(
   action: ExtensionAction,
   handlers: ExtensionsMenuHandlers,
 ): MenuItemConstructorOptions[] {
+  const own = (action.id && handlers.ownItems?.(action.id)) || [];
   return [
     {
       label: action.badge ? `${action.title} (${action.badge})` : action.title,
@@ -84,6 +107,7 @@ export function extensionItems(
       enabled: actionTarget(action) !== null,
       click: () => runAction(action, handlers),
     },
+    ...(own.length > 0 ? [{ label: t('extensions.ownMenu', { name: action.title }), submenu: own }] : []),
     ...(action.sidePanel && handlers.toggleSidePanel
       ? [
           {

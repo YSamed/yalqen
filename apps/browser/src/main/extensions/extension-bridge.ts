@@ -32,11 +32,14 @@ import { callCookies, chromeCookieChange, hostPermitted } from './extension-cook
 import { ExtensionGrants } from './extension-grants.js';
 import type { LibraryStores } from './extension-library.js';
 import { ExtensionLibraryApi } from './extension-library-api.js';
-import { ExtensionMenus } from './extension-menus.js';
+import { permissionSet, type Manifest, type PermissionSet } from './extension-manifest.js';
+import { ExtensionMenus, type MenuClickInfo } from './extension-menus.js';
 import { ExtensionNativePorts } from './extension-native-ports.js';
 import { frameList } from './extension-navigation.js';
 import { ExtensionNotifications } from './extension-notifications.js';
 import { ExtensionOmnibox } from './extension-omnibox.js';
+import type { ExtensionPermissionRequests } from './extension-permission-requests.js';
+import { allPermissions, hasPermissions, isEmpty } from './extension-permissions.js';
 import { ExtensionPrivacy, type PrivacyServicesHost } from './extension-privacy.js';
 import { ExtensionProxy } from './extension-proxy.js';
 import { ExtensionReceivers } from './extension-receivers.js';
@@ -95,7 +98,7 @@ export class ExtensionBridge {
   };
   private readonly handled = new WeakSet<ServiceWorkerMain>();
   private readonly grants = new ExtensionGrants();
-  private readonly menus = new ExtensionMenus();
+  private menus = new ExtensionMenus();
   private readonly nativePorts = new ExtensionNativePorts();
   private readonly speech = new ExtensionSpeech((extensionId, requestId, event) =>
     this.receivers.sendTo(extensionId, 'tts.onUtteranceEvent', [requestId, event]),
@@ -119,6 +122,8 @@ export class ExtensionBridge {
   private readonly scripts: UserScriptApi;
   private netRequest: NetRequestRules | null = null;
   private browserApis: ExtensionBrowserApis | null = null;
+  private permissionRequests: Pick<ExtensionPermissionRequests, 'request' | 'remove'> | null = null;
+  private readonly reloading = new Set<string>();
 
   constructor(
     private readonly session: Session,
@@ -127,7 +132,12 @@ export class ExtensionBridge {
   ) {
     const { grants } = this;
     const receivers = new ExtensionReceivers(session);
-    const tabs = new ExtensionTabs(host, grants, (windowId, name) => this.groups.groupId(windowId, name));
+    const tabs = new ExtensionTabs(
+      host,
+      grants,
+      (windowId, name) => this.groups.groupId(windowId, name),
+      (id, contents) => this.captures.wasInvoked(id, contents),
+    );
     const deliver = (id: string, name: ExtensionBridgeEvent, args: unknown[], patienceMs?: number) =>
       receivers.deliver(id, name, args, patienceMs);
     const targetTab = (id: unknown, caller?: WebContents) => tabs.target(id, caller);
@@ -136,7 +146,7 @@ export class ExtensionBridge {
     this.tabs = tabs;
     this.captures = new ExtensionCaptures(session, host, tabs, grants);
     this.library = new ExtensionLibraryApi(grants, receivers);
-    this.privacy = new ExtensionPrivacy(session, grants, deliver);
+    this.privacy = new ExtensionPrivacy(grants, deliver);
     this.proxy = new ExtensionProxy(grants, deliver);
     this.windowsApi = new ExtensionWindowsApi(host, tabs);
     this.scripts = new UserScriptApi(session);
@@ -213,15 +223,13 @@ export class ExtensionBridge {
     for (const extension of extensions.getAllExtensions()) this.grants.add(extension);
     extensions.on('extension-loaded', (_event, extension) => {
       this.grants.add(extension);
-      // A restricted extension runs from a copy that is rebuilt on load, which drops the files of its user scripts.
+      this.menus.loaded(extension);
+      // A restricted extension runs from a copy, and building that again drops the files of its user scripts.
       this.scripts.restore(extension);
     });
     extensions.on('extension-unloaded', (_event, { id }) => {
       this.grants.remove(id);
-      this.menus.call(id, 'removeAll', []);
-      this.notifications.forget(id);
-      this.sidePanels.forget(id);
-      this.actions.forget(id);
+      if (!this.reloading.has(id)) this.forgetSetup(id);
       this.library.forget(id);
       this.silentAuth.cancel(id);
       this.nativePorts.forget(id);
@@ -229,6 +237,13 @@ export class ExtensionBridge {
       this.speech.forget(id);
       this.captures.forget(id);
     });
+  }
+
+  // What an extension shows in the browser interface only while it runs, unlike its menus.
+  private forgetSetup(id: string): void {
+    this.notifications.forget(id);
+    this.sidePanels.forget(id);
+    this.actions.forget(id);
   }
 
   private attachWorker(versionId: number): void {
@@ -305,6 +320,7 @@ export class ExtensionBridge {
     const args = listOf(raw);
     if (namespace === 'privacy') return this.privacy.call(extensionId, method, args);
     if (namespace === 'proxy') return this.proxy.call(extensionId, method, args);
+    if (namespace === 'permissions') return this.permissions(extensionId, method, args, caller);
     this.grants.check(extensionId, namespace);
     if (namespace === 'tts') return this.speech.call(extensionId, method, args);
     if (namespace === 'search' && method === 'query') return this.search(extensionId, args[0], caller);
@@ -316,6 +332,19 @@ export class ExtensionBridge {
       seesUrls: this.grants.seesUrls(extensionId),
       tab: (contents) => this.tabs.describe(contents, extensionId),
     });
+  }
+
+  private permissions(id: string, method: string, [query, clicked]: unknown[], caller?: WebContents): unknown {
+    const manifest = this.grants.manifest(id);
+    const wanted = permissionSet(query);
+    if (method === 'getAll') return allPermissions(manifest);
+    if (method === 'contains') return hasPermissions(manifest, wanted);
+    if (method === 'remove') return this.permissionRequests?.remove(id, wanted);
+    if (method !== 'request') throw new Error('Unsupported permissions method');
+    if (hasPermissions(manifest, wanted)) return true;
+    if (!(caller ? clicked === true : this.receivers.justUsed(id)))
+      throw new Error('This function must be called during a user gesture');
+    return this.permissionRequests?.request(id, wanted, caller);
   }
 
   private search(extensionId: string, query: unknown, caller?: WebContents): undefined {
@@ -334,6 +363,34 @@ export class ExtensionBridge {
 
   chooseDownloadName(entry: DownloadEntry): Promise<string | null> | null {
     return this.library.chooseDownloadName(entry);
+  }
+
+  attachPermissions(requests: Pick<ExtensionPermissionRequests, 'request' | 'remove'>): void {
+    this.permissionRequests = requests;
+  }
+
+  /** What an extension may do from now on, before the reload that tells Electron. Waits until its worker knows too. */
+  async permissionsChanged(id: string, manifest: Manifest, removed?: PermissionSet): Promise<void> {
+    this.grants.add({ id, manifest });
+    if (removed) void this.receivers.deliver(id, 'permissions.onRemoved', [removed]);
+    await this.receivers.deliver(id, 'permissions.granted', [allPermissions(manifest).permissions]);
+  }
+
+  /** Reloads an extension whose permissions changed. It keeps its badge and side panel, unlike one that is turned off. */
+  async reload(id: string, added: PermissionSet, load: () => Promise<unknown>): Promise<void> {
+    this.reloading.add(id);
+    try {
+      await load();
+    } finally {
+      this.reloading.delete(id);
+      if (!this.grants.knows(id)) this.forgetSetup(id);
+    }
+    if (!isEmpty(added)) this.receivers.tellNewWorker(id, 'permissions.onAdded', [added]);
+    this.receivers.reloadPages(id);
+  }
+
+  attachMenus(menus: ExtensionMenus): void {
+    this.menus = menus;
   }
 
   attachPrivacy(host: PrivacyServicesHost): void {
@@ -365,7 +422,7 @@ export class ExtensionBridge {
   }
 
   dispatchInstalled(extensionId: string, details: unknown): void {
-    this.receivers.dispatchInstalled(extensionId, details);
+    this.receivers.tellNewWorker(extensionId, 'runtime.onInstalled', [details]);
   }
 
   forgetUserScripts(extensionId: string): void {
@@ -401,14 +458,24 @@ export class ExtensionBridge {
 
   menuItems(contents: WebContents, params: ContextMenuParams): MenuItemConstructorOptions[] {
     if (contents.session !== this.session) return [];
-    return this.session.extensions.getAllExtensions().flatMap(({ id, name }) =>
-      this.grants.has(id, 'contextMenus')
-        ? this.menus.template(id, name, params, (info) => {
-            this.invoked(id, contents);
-            this.receivers.deliver(id, 'contextMenus.onClicked', [info, this.tabs.describeTab(contents, id)]);
-          })
-        : [],
-    );
+    return this.session.extensions
+      .getAllExtensions()
+      .flatMap(({ id, name }) =>
+        this.grants.has(id, 'contextMenus') ? this.menus.template(id, name, params, this.menuClick(id, contents)) : [],
+      );
+  }
+
+  /** What an extension adds to the menu of its button, for the tab that is open. */
+  buttonItems(id: string, contents: WebContents | null): MenuItemConstructorOptions[] {
+    if (!this.grants.has(id, 'contextMenus') || (contents && contents.session !== this.session)) return [];
+    return this.menus.buttonTemplate(id, this.menuClick(id, contents));
+  }
+
+  private menuClick(id: string, contents: WebContents | null): (info: MenuClickInfo) => void {
+    return (info) => {
+      this.invoked(id, contents);
+      this.receivers.deliver(id, 'contextMenus.onClicked', [info, this.tabs.describeTab(contents, id)]);
+    };
   }
 
   // Pages and the browser UI both call this, so a shortcut works wherever focus is.
@@ -437,10 +504,6 @@ export class ExtensionBridge {
 
   sidePanelUrl(extensionId: string, tab: WebContents | null): string | null {
     return this.grants.has(extensionId, 'sidePanel') ? this.sidePanels.panelUrl(extensionId, tab) : null;
-  }
-
-  opensSidePanelOnAction(extensionId: string): boolean {
-    return this.sidePanels.opensOnAction(extensionId);
   }
 
   toggleSidePanel(extensionId: string, windowId: number, tab: WebContents | null): void {

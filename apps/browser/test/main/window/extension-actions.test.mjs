@@ -9,7 +9,7 @@ function setup({ pins, isPrivate = false }) {
     settings: { get: () => settings },
     updateSettings: (patch) => (settings = { ...settings, ...patch }),
     extensions: { actions: () => loaded },
-    extensionBridge: { actionState: () => null, sidePanelUrl: () => null, opensSidePanelOnAction: () => false },
+    extensionBridge: { actionState: () => null, sidePanelUrl: () => null },
   };
   const owner = { isPrivate, tabs: { activeContents: () => null } };
   const actions = new module.ExtensionActions(owner, app, () => null);

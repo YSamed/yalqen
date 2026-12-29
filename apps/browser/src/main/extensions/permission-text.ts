@@ -62,7 +62,7 @@ const DESCRIBED: Record<string, MessageKey> = {
   webNavigation: 'permissionText.history',
 };
 
-const PERMISSION_NAME = /^[a-z][A-Za-z.]{0,40}$/;
+export const PERMISSION_NAME = /^[a-z][A-Za-z.]{0,40}$/;
 const HOST_PATTERN = /^(\*|https?|wss?|ftp|file):\/\/([^/]*)\//;
 
 function patternHost(permission: string): string | null {
@@ -71,6 +71,10 @@ function patternHost(permission: string): string | null {
   if (!match) return null;
   return match[1] === 'file' ? '*' : match[2].replace(/^\*\./, '');
 }
+
+/** Describes a permission that the lines leave out, for a question about nothing else. */
+export const silentLine = (name: string): string =>
+  name === 'contextMenus' ? t('permissionText.contextMenus') : t('permissionText.feature', { name });
 
 export function permissionLines(permissions: string[]): string[] {
   const lines = new Set<string>();

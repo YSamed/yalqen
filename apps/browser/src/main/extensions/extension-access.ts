@@ -5,7 +5,7 @@ import type { ExtensionSiteAccess } from '../../shared/types.js';
 import { extensionSite } from '../../shared/extension-sites.js';
 import { t } from '../../shared/i18n.js';
 import { extensionIdOfKey } from './chrome-web-store.js';
-import type { Manifest } from './extension-manifest.js';
+import { readManifest, type Manifest } from './extension-manifest.js';
 import { stringsOf } from '../../shared/untyped.js';
 
 function intersect(pattern: string, site: string): string | null {
@@ -81,12 +81,19 @@ export function runtimeExtensionPath(root: string, directory: string): string {
   return path.join(root, createHash('sha256').update(resolvedExtensionPath(directory)).digest('hex'));
 }
 
-export function prepareRestrictedExtension(root: string, directory: string, manifest: Manifest): string {
+/** Copies an extension to run it with another manifest. The files of a store package change only with its version. */
+export function prepareRestrictedExtension(
+  root: string,
+  directory: string,
+  manifest: Manifest,
+  fromStore = false,
+): string {
   const target = runtimeExtensionPath(root, directory);
   if (target.startsWith(resolvedExtensionPath(directory) + path.sep))
     throw new Error(t('extensions.accessPackageFailed'));
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   if (fs.lstatSync(root).isSymbolicLink()) throw new Error(t('extensions.accessPackageFailed'));
+  if (fromStore && JSON.stringify(readManifest(target)) === JSON.stringify(manifest)) return target;
   validatePackage(directory);
   const staging = `${target}.${randomUUID()}.tmp`;
   try {
@@ -101,7 +108,7 @@ export function prepareRestrictedExtension(root: string, directory: string, mani
   }
 }
 
-function validatePackage(directory: string): void {
+export function validatePackage(directory: string): void {
   let bytes = 0;
   let files = 0;
   const pending = [directory];

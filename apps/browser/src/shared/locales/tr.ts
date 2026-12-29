@@ -299,6 +299,7 @@ export const tr: Record<MessageKey, string> = {
     'Sınırlı erişim paketi güvenli biçimde hazırlanamadı (128 MB / 50.000 dosya; sembolik bağlantı kabul edilmez).',
   'extensions.accessDuplicate': 'Aynı kimliğe sahip bir uzantı zaten yüklü.',
   'extensions.allowCurrentSite': '{name} için bu siteye izin ver…',
+  'extensions.ownMenu': '{name} menüsü',
   'extensions.showSidePanel': '{name} yan panelini göster',
   'extensions.hideSidePanel': '{name} yan panelini gizle',
   'extensionsPanel.siteAccess': 'Site erişimi',
@@ -1020,6 +1021,11 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.dragExtensionsBody': 'Kenar çubuğundaki uzantılar düğmesini açıp uzantıyı çubuğun altına sürükleyin.',
   'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
   'whatsNew.extensionPinsBody': 'Kenar çubuğundaki uzantılar düğmesine sağ tıklayıp sabitlenecekleri seçin.',
+  'whatsNew.permissionsTitle': 'Uzantılar ek izin isteyebilir',
+  'whatsNew.permissionsBody': 'Uzantınız yeni bir izin isterse Yalqen ne istediğini gösterir. Kararı siz verirsiniz.',
+  'whatsNew.extensionMenusTitle': 'Uzantı menüleri artık kalıcı',
+  'whatsNew.extensionMenusBody':
+    'Uzantıların sağ tık menüleri yeniden açılışta kaybolmaz. Düğmelerine ekledikleri de görünür.',
   'whatsNew.privateTabTitle': 'İki tıkla gizli sekme',
   'whatsNew.privateTabBody': 'Kenar çubuğuna sağ tıklayıp Yeni gizli sekme öğesini seçin. Aynı pencerede açılır.',
   'whatsNew.settingsTitle': 'Ayarlar aynı ekranda',
@@ -1871,6 +1877,8 @@ export const tr: Record<MessageKey, string> = {
   'permissionText.topSites': 'En sık ziyaret ettiğiniz sitelerin listesini okuyabilir',
   'permissionText.readingList': 'Okuma listesindeki kayıtları okuyup değiştirebilir',
   'permissionText.tabGroups': 'Sekme gruplarınızı görüntüleyip yönetebilir',
+  'permissionText.contextMenus': 'Sağ tık menüsüne öğe ekleyebilir',
+  'permissionText.feature': '“{name}” tarayıcı özelliğini kullanabilir',
   'webStoreApi.remove': 'Kaldır',
 
   'siteData.localStorage': 'Yerel depolama',
@@ -1950,6 +1958,9 @@ export const tr: Record<MessageKey, string> = {
     'Bu güncelleme yeni izinler için onay istiyor. İncelemek için Güncellemeleri kontrol et düğmesine basın.',
   'extensions.updatePermissionsPrompt': '{name} güncellemesi için yeni izinlere onay verilsin mi?',
   'extensions.updateAllow': 'İzin ver ve güncelle',
+  'extensions.permissionsPrompt': '“{name}” uzantısına ek izin verilsin mi?',
+  'extensions.permissionsMessage': 'Şunları da yapabilecek:',
+  'extensions.permissionsAllow': 'İzin ver',
   'extensionsPanel.automaticUpdates': 'Mağaza uzantılarını otomatik güncelle',
   'extensionsPanel.automaticUpdatesHint':
     'Açılıştan sonra ve altı saatte bir kontrol eder. Yeni izinler için onayınız gerekir. Klasörden yüklenen uzantıları siz yönetirsiniz.',

@@ -32,7 +32,7 @@ function fakePanels() {
   const extension = { url: BASE, manifest: { side_panel: { default_path: 'panel.html' } } };
   const session = { extensions: { getExtension: (id) => (id === 'ext' ? extension : null) } };
   const tabs = new Map([5, 15].map((id) => [id, { id }]));
-  const state = { active: 5, open: true, refreshed: [], events: [] };
+  const state = { active: 5, open: true, refreshed: [], events: [], buttons: new Map() };
   const host = {
     windowId: () => 1,
     isActive: (tab) => tab.id === state.active,
@@ -40,6 +40,8 @@ function fakePanels() {
     refreshSidePanel: (windowId) => state.refreshed.push(windowId),
     openSidePanel: () => null,
     closeSidePanel() {},
+    opensPanelOnAction: (id) => state.buttons.get(id) ?? false,
+    setOpensPanelOnAction: (id, opens) => state.buttons.set(id, opens),
   };
   const api = new sidePanelApi.SidePanelApi(
     session,
@@ -65,6 +67,20 @@ test('per-tab side panel options override the global ones and refresh an open pa
   assert.equal(api.panelUrl('ext', tabs.get(5)), null);
   assert.equal(api.panelUrl('ext', tabs.get(15)), `${BASE}other.html`);
   assert.equal(api.panelUrl('unknown', tabs.get(15)), null);
+});
+
+test('whether the button opens the panel lasts longer than the extension runs, unlike its other options', () => {
+  const { api } = fakePanels();
+  const opens = () => api.call('ext', 'getPanelBehavior', []).openPanelOnActionClick;
+  api.call('ext', 'setOptions', [{ path: 'global.html' }]);
+  api.call('ext', 'setPanelBehavior', [{ openPanelOnActionClick: true }]);
+  api.forget('ext');
+  assert.equal(opens(), true);
+  assert.equal(api.panelUrl('ext', null), `${BASE}panel.html`);
+  api.call('ext', 'setPanelBehavior', [{}]);
+  assert.equal(opens(), true);
+  api.call('ext', 'setPanelBehavior', [{ openPanelOnActionClick: false }]);
+  assert.equal(opens(), false);
 });
 
 test('closing a tab drops only its own side panel options', () => {

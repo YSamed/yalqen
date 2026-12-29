@@ -31,7 +31,7 @@ const {
   withManifestKey,
 } = manifests;
 const { popupBounds, sanitizeAnchor } = popup;
-const { extensionsMenuTemplate } = actionMenu;
+const { extensionsMenuTemplate, pinnedExtensionMenuTemplate } = actionMenu;
 const { errorMessage } = errors;
 const { crxPayload, crxPublicKey, crxUrl, extensionIdOfKey, parseStoreId } = store;
 const { extractInWorker, extractZip } = zip;
@@ -88,6 +88,14 @@ test('saved extensions keep unique absolute folders', () => {
     ],
   );
   assert.deepEqual(sanitizeSavedExtensions({}), []);
+  const buttons = [true, false, 'yes', undefined].map((value, index) => ({
+    path: `/ext/${index}`,
+    sidePanelOnAction: value,
+  }));
+  assert.deepEqual(
+    sanitizeSavedExtensions(buttons).map((entry) => entry.sidePanelOnAction),
+    [true, undefined, undefined, undefined],
+  );
 });
 
 test('the toolbar action is read from manifest v3 and v2 keys', () => {
@@ -216,6 +224,33 @@ test('the extensions menu opens popups, falls back to options and links to manag
     extensionsMenuTemplate([], handlers).map((item) => item.label),
     ['Chrome Web Mağazası’nı aç', 'Uzantıları yönet…'],
   );
+});
+
+test('what an extension adds to its button has a menu of its own under the extension', () => {
+  const own = [{ label: 'Bu sitede aç' }];
+  const items = extensionsMenuTemplate(
+    [
+      { id: 'a', title: 'Alfa', icon: null, popupUrl: 'chrome-extension://a/popup.html', optionsUrl: null },
+      { id: 'z', title: 'Zeta', icon: null, popupUrl: 'chrome-extension://z/popup.html', optionsUrl: null },
+    ],
+    { openPopup: () => {}, openStore: () => {}, manage: () => {}, ownItems: (id) => (id === 'a' ? own : []) },
+  );
+  assert.deepEqual(
+    items.slice(0, 3).map((item) => item.label),
+    ['Alfa', 'Alfa menüsü', 'Zeta'],
+  );
+  assert.equal(items[1].submenu, own);
+
+  const calls = [];
+  const handlers = { unpin: () => calls.push('unpin'), openOptions: (url) => calls.push(url) };
+  const pinned = pinnedExtensionMenuTemplate({ optionsUrl: 'chrome-extension://a/options.html' }, own, handlers);
+  assert.deepEqual(
+    pinned.map((item) => item.label ?? '-'),
+    ['Bu sitede aç', '-', 'Kenar çubuğundan kaldır', 'Seçenekler'],
+  );
+  for (const item of pinned.slice(2)) item.click();
+  assert.deepEqual(calls, ['unpin', 'chrome-extension://a/options.html']);
+  assert.equal(pinnedExtensionMenuTemplate({ optionsUrl: null }, [], handlers).length, 1);
 });
 
 test('extensions with a side panel get a toggle, and the action opens the panel when asked to', () => {

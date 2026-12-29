@@ -53,6 +53,8 @@ import { ScreenshotWatcher } from './library/screenshot-watcher.js';
 import { createExtensionHost } from './app/extension-host.js';
 import { NetRequestRules } from './extensions/net-request.js';
 import { InstallEvents } from './extensions/install-events.js';
+import { ExtensionPermissionRequests } from './extensions/extension-permission-requests.js';
+import { ExtensionMenus } from './extensions/extension-menus.js';
 import { ExtensionProxyStore } from './extensions/extension-proxy.js';
 import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
@@ -372,17 +374,36 @@ function startBrowser(): void {
         privacyServices.forget(id);
         netRequest.forget(id);
         installEvents.forget(id);
+        extensionMenus.forget(id);
         extensionBridge.forgetUserScripts(id);
       },
     },
   );
-  const { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow } = createExtensionHost({
+  const { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow, windowOfPage } = createExtensionHost({
     daily,
+    extensions,
     windows,
     mainWindow,
     focusedFirst: registry.focusedFirst,
     openWindow: (options) => openWindow(options),
   });
+  extensionBridge.attachPermissions(
+    new ExtensionPermissionRequests({
+      extensions,
+      confirm: (request, contents) => {
+        const window = mainWindow();
+        return extensionPopup.stayOpen(contents, () =>
+          confirmDialog.confirm(
+            (contents && windowOfPage(contents)) ?? window?.window,
+            request,
+            contents ?? window?.tabs.activeContents() ?? undefined,
+          ),
+        );
+      },
+      changed: (id, manifest, removed) => extensionBridge.permissionsChanged(id, manifest, removed),
+      reload: (id, added) => extensionBridge.reload(id, added, () => extensions.reload(id)),
+    }),
+  );
   const extensionAccess = new ExtensionAccessController({
     extensions,
     askMessage: (contents, options, look) => sitePrompts.askMessage(contents, options, look),
@@ -516,6 +537,8 @@ function startBrowser(): void {
   );
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
+  const extensionMenus = new ExtensionMenus(path.join(userData, 'extension-menus.json'));
+  extensionBridge.attachMenus(extensionMenus);
   const installEvents = new InstallEvents(daily, path.join(userData, 'extension-versions.json'), (id, details) =>
     extensionBridge.dispatchInstalled(id, details),
   );
@@ -887,6 +910,7 @@ function startBrowser(): void {
     extensions.stopUpdates();
     extensions.saveNow();
     netRequest.saveNow();
+    extensionMenus.saveNow();
     saveStores(stores);
   });
   app.on('activate', () => {

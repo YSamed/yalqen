@@ -53,7 +53,7 @@ test('an old filter cache is usable immediately without downloading lists', asyn
   let fetches = 0;
   try {
     fs.writeFileSync(cache, ElectronBlocker.empty().serialize());
-    const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
     fs.utimesSync(cache, old, old);
 
     const result = await adblockEngine.loadEngine(cache, async () => {
@@ -142,7 +142,7 @@ test('scriptlets that rewrite YouTube player requests stay out of YouTube only',
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-adblock-'));
   const cache = path.join(dir, 'filters.bin');
   try {
-    const rules = ['kept', 'xhr-edit', 'fetch-edit', 'node-text, serverContract'];
+    const rules = ['kept', 'xhr-edit', 'fetch-edit', 'inbound-edit', 'node-text, serverContract'];
     const engine = ElectronBlocker.parse(
       ['youtube.com', 'example.com'].flatMap((site) => rules.map((rule) => `${site}##+js(${rule})`)).join('\n'),
       { loadCosmeticFilters: true },
@@ -154,6 +154,7 @@ test('scriptlets that rewrite YouTube player requests stay out of YouTube only',
           scriptlet('kept', 'function kept() {}'),
           scriptlet('xhr-edit', 'function trustedJsonEditXhrRequest() {}'),
           scriptlet('fetch-edit', 'function jsonEditFetchRequest() {}'),
+          scriptlet('inbound-edit', 'function trustedEditInboundObject() {}'),
           scriptlet('node-text', 'function nodeText() {}'),
         ],
       }),
@@ -163,10 +164,11 @@ test('scriptlets that rewrite YouTube player requests stay out of YouTube only',
     const { blocker } = await loadEngine(cache);
     const youtube = pageScriptlets(blocker, 'https://www.youtube.com/watch?v=1');
     assert.match(youtube, /function kept/);
-    assert.doesNotMatch(youtube, /JsonEdit|jsonEdit|serverContract/);
+    assert.doesNotMatch(youtube, /JsonEdit|jsonEdit|EditInbound|serverContract/);
     const other = pageScriptlets(blocker, 'https://example.com/');
     assert.match(other, /trustedJsonEditXhrRequest/);
     assert.match(other, /jsonEditFetchRequest/);
+    assert.match(other, /trustedEditInboundObject/);
     assert.match(other, /serverContract/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

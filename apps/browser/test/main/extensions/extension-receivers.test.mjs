@@ -29,7 +29,7 @@ test('only an event that must arrive is tried again while the worker cannot star
     await new Promise(setImmediate);
   };
 
-  receivers.deliver('a', 'commands.onCommand', []);
+  receivers.deliver('a', 'privacy.onChange', []);
   await pass(1000);
   assert.equal(starts, 1);
 
@@ -40,8 +40,27 @@ test('only an event that must arrive is tried again while the worker cannot star
   assert.deepEqual(sent, ['webRequest.onAuthRequired']);
 
   ready = false;
+  receivers.deliver('a', 'contextMenus.onClicked', []);
+  await pass(500);
+  ready = true;
+  await pass(200);
+  assert.deepEqual(sent.slice(1), ['contextMenus.onClicked'], 'a click while the extension restarts is not lost');
+
+  ready = false;
   starts = 0;
   receivers.deliver('a', 'webRequest.onAuthRequired', [], 1000);
   await pass(3000);
   assert.ok(starts > 5 && starts <= 11, `a worker that never starts is given up (${starts})`);
+});
+
+test('a worker may ask for permissions only right after the user used the extension', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const receivers = new extensionReceivers.ExtensionReceivers({ extensions: { getExtension: () => null } });
+  assert.equal(receivers.justUsed('a'), false);
+  receivers.deliver('a', 'privacy.onChange', []);
+  assert.equal(receivers.justUsed('a'), false, 'an event that is not a click does not count');
+  receivers.deliver('a', 'action.onClicked', []);
+  assert.deepEqual([receivers.justUsed('a'), receivers.justUsed('b')], [true, false]);
+  t.mock.timers.tick(5000);
+  assert.equal(receivers.justUsed('a'), false);
 });

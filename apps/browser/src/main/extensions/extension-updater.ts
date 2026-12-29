@@ -5,6 +5,7 @@ import { t } from '../../shared/i18n.js';
 import { downloadCrx } from './chrome-web-store.js';
 import { errorMessage } from './extension-errors.js';
 import { readManifest, type Manifest, type SavedExtension } from './extension-manifest.js';
+import { withGranted } from './extension-permissions.js';
 import {
   addedPermissions,
   EXTENSION_CHECK_INTERVAL_MS,
@@ -134,7 +135,7 @@ export class ExtensionUpdater {
       const staged = await this.stage(entry, id, controller.signal);
       if (!staged) return null;
       clearTimeout(timeout);
-      const permissions = addedPermissions(staged.previous, staged.next);
+      const permissions = addedPermissions(withGranted(staged.previous, entry.granted), staged.next);
       if (permissions.length > 0 && (!confirm || !(await confirm(String(staged.previous.name ?? id), permissions))))
         return t('extensions.updateNeedsPermission');
       if (

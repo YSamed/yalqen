@@ -13,7 +13,7 @@ import {
 } from '../../shared/web-store.js';
 import { parseStoreId } from './chrome-web-store.js';
 import type { ExtensionManager } from './extensions.js';
-import type { Manifest } from './extension-manifest.js';
+import { contentScriptSites, type Manifest } from './extension-manifest.js';
 import { permissionLines } from './permission-text.js';
 import type { ConfirmRequest } from '../../shared/types.js';
 import { listOf, objectOf, stringsOf } from '../../shared/untyped.js';
@@ -51,11 +51,10 @@ export function isSupportedManifest(manifest: Manifest): boolean {
 }
 
 export function permissionSummary(manifest: Manifest): string[] {
-  const contentScriptSites = listOf(manifest.content_scripts).flatMap((script) => stringsOf(objectOf(script).matches));
   return permissionLines([
     ...stringsOf(manifest.permissions),
     ...stringsOf(manifest.host_permissions),
-    ...contentScriptSites,
+    ...contentScriptSites(manifest),
   ]);
 }
 

@@ -96,8 +96,10 @@ Yalqen 没有账号，也没有自己的服务器。您的数据保存在您电�
 | 历史记录                 | `history.db`（SQLite）                                  | 否                             |
 | 书签、阅读列表、下载列表 | `bookmarks.json`、`reading-list.json`、`downloads.json` | 否                             |
 | 网站权限                 | `permissions.json`                                      | 否                             |
+| 扩展及其权限             | `extensions.json`                                       | 否                             |
 | 每个网站的阅读器视图     | `reader.json`                                           | 否                             |
 | 安装为应用的网站         | `web-apps.json`、`web-app-icons/`（Windows、Linux）     | 否                             |
+| 扩展添加的右键菜单项目   | `extension-menus.json`                                  | 否                             |
 | VPN 扩展最近设置的代理   | `extension-proxy.json`                                  | 否                             |
 | 密码                     | `passwords.json`                                        | 密码已加密；网站和用户名未加密 |
 | 保存的地址和银行卡       | `autofill.json`                                         | 是                             |
@@ -115,28 +117,28 @@ Yalqen 没有账号，也没有自己的服务器。您的数据保存在您电�
 
 Yalqen 不收集使用数据。除了您打开的网站以及页面和扩展加载的内容，它还会连接：
 
-| 服务                                              | 时间和用途                                                                                                                | 如何关闭                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 您的搜索引擎或正在输入的网站                      | 打开地址栏或输入时会提前建立连接。只有按下 Enter 后，搜索引擎才会收到您输入的文字；建议来自您自己的标签页、书签和历史记录 | 在**常规**中选择搜索引擎                                         |
-| DNS                                               | 解析每个网站名称。**自动**使用系统的 DNS 服务商，对方支持时会加密                                                         | **高级 › 安全 DNS**（Cloudflare、Google、Quad9 或关闭）          |
-| `raw.githubusercontent.com`、`filters.adtidy.org` | 广告拦截列表，超过 7 天时更新                                                                                             | **隐私 › 广告拦截器**                                            |
-| `hole.cert.pl`、`raw.githubusercontent.com`       | 钓鱼网站列表每 5 分钟更新，恶意文件列表每天更新。页面和文件在您的电脑上检查                                               | **隐私 › 网络钓鱼和恶意下载防护**                                |
-| GitHub Releases                                   | 应用更新：启动 30 秒后以及每 6 小时检查。更新组件会发送一个随机的安装 ID，Yalqen 不使用它                                 | **关于 › 自动检查更新**                                          |
-| `clients2.google.com`                             | 商店扩展更新：启动 60 秒后以及每 6 小时检查                                                                               | **扩展 › 自动更新应用商店扩展**                                  |
-| Google 的组件服务器                               | 首次启动时下载用于受保护视频的 Widevine 模块，之后获取其更新                                                              | 将**隐私 › 默认权限 › 受保护内容（DRM）** 设为**阻止**，然后重启 |
-| Google 的下载服务器                               | 拼写检查词典，每种语言下载一次。仅限 Windows 和 Linux                                                                     | —                                                                |
-| `translate.googleapis.com`                        | 翻译页面或所选文字时发送文字。右键点击所选文字时会建立连接                                                                | **常规 › 页面翻译**                                              |
-| `mail.google.com`                                 | 指针停在 Gmail 标签页或收藏上时，读取未读邮件                                                                             | —                                                                |
-| `api.frankfurter.dev`                             | 在地址栏输入货币换算时获取汇率。金额不会发送                                                                              | —                                                                |
-| 每个动态文件夹的来源                              | 启动 15 秒后以及每 30 分钟                                                                                                | 删除动态文件夹                                                   |
-| Anthropic、OpenAI 或 Google                       | 使用 AI 面板时。请见[发送的内容](../.github/SECURITY.md#agent-connection)（英文）                                         | 不使用该面板                                                     |
-| 您的 iPhone                                       | 连接后，在本地网络中。请见[保护方式](../.github/SECURITY.md#iphone-link)（英文）                                          | **常规 › iPhone › 断开连接**                                     |
+| 服务                                        | 时间和用途                                                                                                                | 如何关闭                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 您的搜索引擎或正在输入的网站                | 打开地址栏或输入时会提前建立连接。只有按下 Enter 后，搜索引擎才会收到您输入的文字；建议来自您自己的标签页、书签和历史记录 | 在**常规**中选择搜索引擎                                         |
+| DNS                                         | 解析每个网站名称。**自动**使用系统的 DNS 服务商，对方支持时会加密                                                         | **高级 › 安全 DNS**（Cloudflare、Google、Quad9 或关闭）          |
+| `cdn.ghostery.com`、`filters.adtidy.org`    | 广告拦截列表，每天更新                                                                                                    | **隐私 › 广告拦截器**                                            |
+| `hole.cert.pl`、`raw.githubusercontent.com` | 钓鱼网站列表每 5 分钟更新，恶意文件列表每天更新。页面和文件在您的电脑上检查                                               | **隐私 › 网络钓鱼和恶意下载防护**                                |
+| GitHub Releases                             | 应用更新：启动 30 秒后以及每 6 小时检查。更新组件会发送一个随机的安装 ID，Yalqen 不使用它                                 | **关于 › 自动检查更新**                                          |
+| `clients2.google.com`                       | 商店扩展更新：启动 60 秒后以及每 6 小时检查                                                                               | **扩展 › 自动更新应用商店扩展**                                  |
+| Google 的组件服务器                         | 首次启动时下载用于受保护视频的 Widevine 模块，之后获取其更新                                                              | 将**隐私 › 默认权限 › 受保护内容（DRM）** 设为**阻止**，然后重启 |
+| Google 的下载服务器                         | 拼写检查词典，每种语言下载一次。仅限 Windows 和 Linux                                                                     | —                                                                |
+| `translate.googleapis.com`                  | 翻译页面或所选文字时发送文字。右键点击所选文字时会建立连接                                                                | **常规 › 页面翻译**                                              |
+| `mail.google.com`                           | 指针停在 Gmail 标签页或收藏上时，读取未读邮件                                                                             | —                                                                |
+| `api.frankfurter.dev`                       | 在地址栏输入货币换算时获取汇率。金额不会发送                                                                              | —                                                                |
+| 每个动态文件夹的来源                        | 启动 15 秒后以及每 30 分钟                                                                                                | 删除动态文件夹                                                   |
+| Anthropic、OpenAI 或 Google                 | 使用 AI 面板时。请见[发送的内容](../.github/SECURITY.md#agent-connection)（英文）                                         | 不使用该面板                                                     |
+| 您的 iPhone                                 | 连接后，在本地网络中。请见[保护方式](../.github/SECURITY.md#iphone-link)（英文）                                          | **常规 › iPhone › 断开连接**                                     |
 
 **高级 › 代理服务器**适用于页面、扩展和上述连接，但不包括 AI 面板和 iPhone。关闭此设置时，[VPN 扩展](#兼容性)可以覆盖相同的连接。
 
 ## 兼容性
 
-- **Chrome 扩展**：在普通窗口中可用。在私人窗口、开发者窗口以及拥有独立配置文件的空间中不可用。请见使用 Bitwarden、uBlock Origin Lite 和 Dark Reader 进行的 [macOS 测试](README.md#chrome-web-store-compatibility)（英文）。
+- **Chrome 扩展**：在普通窗口中可用。在私人窗口、开发者窗口以及拥有独立配置文件的空间中不可用。扩展之后申请更多权限时，Yalqen 会显示其申请的内容，未经您允许不会授予。允许后，扩展会在几秒内重新启动，可能会要求您重新解锁；请刷新之前已打开的标签页，扩展才能在其中继续工作。有些扩展会在其按钮的菜单中添加项目，例如为某个网站启用扩展：请右键点击固定在侧边栏中的扩展，或在扩展菜单中点击其旁边的三个点。请见使用 Bitwarden、uBlock Origin Lite 和 Dark Reader 进行的 [macOS 测试](README.md#chrome-web-store-compatibility)（英文）。
 - **VPN 扩展**：Yalqen 自身不提供 VPN。Chrome 网上应用店中的 VPN 扩展（例如 [Proton VPN](https://chromewebstore.google.com/detail/jplgfhpmjnbigmhklmmbgecoobifkmpa)）可以让流量通过其服务商的服务器。它覆盖安装它的那个已保存配置文件的所有窗口（包括私人窗口）以及 Yalqen 自身的连接，但不包括其他已保存的配置文件、AI 面板、iPhone 连接和电脑上的其他程序。VPN 服务器没有响应时，页面会直接失败，不会改用您的普通连接。安装扩展后请重新启动一次 Yalqen，连接 VPN 后请刷新已打开的标签页，并重新开始正在进行的下载。请见[已知限制和测试](README.md#vpn-extensions)（英文）。
 - **受 DRM 保护的视频和音频**：通过 Widevine（软件，L3）播放，因此部分服务不提供 HD 或 4K。Widevine 没有 Linux arm64 模块，受保护的视频无法在该平台播放。请见[已测试的服务](README.md#drm-playback)（英文）。
 - **macOS 上的通行密钥**：Yalqen 可以创建通行密钥，并用 Touch ID 解锁（**设置 › 隐私 › Touch ID 密钥**）。这些密钥保留在这台 Mac 上。iCloud 钥匙串、密码管理器或手机中的通行密钥暂不可用，因为 Apple 需要逐一批准每个浏览器（[#745](https://github.com/YSamed/yalqen/issues/745)）。

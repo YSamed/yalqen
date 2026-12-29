@@ -2,6 +2,7 @@ import type { ServiceWorkerMain, WebContents } from 'electron';
 import { extensionTabUrl } from '../../shared/extension-bridge.js';
 import { objectOf } from '../../shared/untyped.js';
 import type { ExtensionBridgeHost } from './extension-bridge-host.js';
+import { hostPermitted } from './extension-cookies.js';
 import type { ExtensionGrants } from './extension-grants.js';
 
 // The pages extensions know as tabs. The id of a tab is the id of its web contents.
@@ -11,8 +12,9 @@ export class ExtensionTabs {
 
   constructor(
     private readonly host: ExtensionBridgeHost,
-    private readonly grants: Pick<ExtensionGrants, 'seesUrls'>,
+    private readonly grants: Pick<ExtensionGrants, 'of' | 'seesUrls'>,
     private readonly groupId: (windowId: number, name: string) => number,
+    private readonly wasInvoked: (extensionId: string, contents: WebContents) => boolean,
   ) {}
 
   add(contents: WebContents): void {
@@ -98,8 +100,18 @@ export class ExtensionTabs {
       discarded: false,
       autoDiscardable: true,
       status: contents.isLoading() ? 'loading' : 'complete',
-      ...(this.grants.seesUrls(extensionId) ? { url: contents.getURL(), title: contents.getTitle() } : {}),
+      ...(this.seesPage(extensionId, contents) ? { url: contents.getURL(), title: contents.getTitle() } : {}),
     };
+  }
+
+  // Chrome also names a page to an extension that may run on it, or that the user just used there.
+  private seesPage(extensionId: string, contents: WebContents): boolean {
+    const { permissions, hosts } = this.grants.of(extensionId);
+    return (
+      this.grants.seesUrls(extensionId) ||
+      hostPermitted(hosts, contents.getURL()) ||
+      (permissions.includes('activeTab') && this.wasInvoked(extensionId, contents))
+    );
   }
 
   describeTab(contents: WebContents | null, extensionId: string): Record<string, unknown> | undefined {
