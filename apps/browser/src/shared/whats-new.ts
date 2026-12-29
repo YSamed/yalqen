@@ -25,6 +25,8 @@ export type WhatsNewArt =
   | 'faded'
   | 'mini-extensions'
   | 'drag'
+  | 'silent-update'
+  | 'web-files'
   | 'update';
 
 interface WhatsNewItem {
@@ -60,6 +62,13 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
       { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
       { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },
       { art: 'badge', title: 'whatsNew.badgeTitle', body: 'whatsNew.badgeBody' },
+      {
+        art: 'silent-update',
+        title: 'whatsNew.silentUpdateTitle',
+        body: 'whatsNew.silentUpdateBody',
+        platform: 'win32',
+      },
+      { art: 'web-files', title: 'whatsNew.webFilesTitle', body: 'whatsNew.webFilesBody', platform: 'win32' },
     ],
   },
   {
