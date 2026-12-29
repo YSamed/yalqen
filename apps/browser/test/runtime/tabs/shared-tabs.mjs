@@ -125,6 +125,30 @@ app
     assert.ok(!second.tabs.some((tab) => tab.link === 'd'));
     settled(first, one);
     console.log('PASS: a tab dragged to another window keeps its page there and shows in both windows');
+
+    const pinnedUrl = page('pinned');
+    first.tabs.push(first.createRecord({ id: 'p', url: pinnedUrl, pinnedUrl, title: 'pinned', group: 'Mail' }));
+    first.activate('p');
+    sync.flush();
+    const slot = first.tabs.findIndex((tab) => tab.id === 'p');
+    const torn = first.detach('p');
+    const pin = first.tabs[slot];
+    assert.equal(pin.pinnedUrl, pinnedUrl, 'the pin stays in its place');
+    assert.deepEqual([pin.link, pin.title, pin.group, pin.view], ['p', 'pinned', 'Mail', null]);
+    assert.notEqual(pin.id, torn.id);
+    assert.notEqual(settled(first, one), pin, 'the pin left behind does not load its page again');
+    second.adopt(torn);
+    sync.flush();
+    assert.equal(settled(second, two), torn);
+    assert.deepEqual([torn.pinnedUrl, torn.group], [null, null]);
+    for (const manager of managers)
+      assert.equal(manager.tabs.filter((tab) => tab.pinnedUrl === pinnedUrl).length, 1, 'each window has one pin');
+    second.activate(second.tabs.find((tab) => tab !== torn).id);
+    second.tabClosing.closeApproved(torn.id);
+    sync.flush();
+    assert.ok(!second.tabs.includes(torn));
+    for (const manager of managers) assert.ok(manager.tabs.some((tab) => tab.link === 'p' && tab.pinnedUrl));
+    console.log('PASS: a pinned tab dragged out of its window stays pinned there and opens as a plain tab');
   })
   .then(
     () => app.quit(),
