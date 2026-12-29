@@ -146,7 +146,10 @@ finish(
 
     // Moved to the main window the page stays the same tab, in another window.
     const miniId = first.window.id;
-    await first.overlay.executeJavaScript("[...document.querySelectorAll('header button')].at(-2).click()");
+    // The click closes its own window, sometimes before the answer to this call is back.
+    await first.overlay
+      .executeJavaScript("[...document.querySelectorAll('header button')].at(-2).click()")
+      .catch(() => {});
     await waitUntil(() => first.window.isDestroyed(), 'the mini window to close');
     await waitUntil(async () => (await inExtension('seen')).includes(`window removed:${miniId}`), 'windows.onRemoved');
     assert.equal(popup(), undefined);
