@@ -5,6 +5,7 @@ export type WhatsNewArt =
   | 'subtitles'
   | 'translate'
   | 'proxy'
+  | 'vpn'
   | 'player'
   | 'pet'
   | 'archive'
@@ -46,6 +47,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
     version: '0.5.35',
     items: [
+      { art: 'vpn', title: 'whatsNew.vpnTitle', body: 'whatsNew.vpnBody' },
       { art: 'move-tab', title: 'whatsNew.moveTabTitle', body: 'whatsNew.moveTabBody' },
       { art: 'drag', title: 'whatsNew.dragTitle', body: 'whatsNew.dragBody' },
       { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },

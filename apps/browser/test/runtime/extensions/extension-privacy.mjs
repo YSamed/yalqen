@@ -42,6 +42,10 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
       return get('passwordSavingEnabled');
     }
     if (message === 'fixed') return new Promise((resolve) => chrome.privacy.network.webRTCIPHandlingPolicy.get({}, resolve));
+    if (message === 'set-webrtc') {
+      await chrome.privacy.network.webRTCIPHandlingPolicy.set({ value: 'disable_non_proxied_udp' });
+      return 'ok';
+    }
     return changes;
   })().then(reply, (error) => reply('error:' + error.message));
   return true;
@@ -134,7 +138,13 @@ app
       levelOfControl: 'controlled_by_this_extension',
     });
     assert.deepEqual(await send('fixed'), { value: 'default', levelOfControl: 'not_controllable' });
+    assert.equal(
+      await send('set-webrtc'),
+      "error:Can't modify regular settings from an extension.",
+      'refused while no proxy sets the policy, so no extension is told it took effect',
+    );
     webRtc = 'disable_non_proxied_udp';
+    assert.equal(await send('set-webrtc'), 'ok', 'accepted once pages already use the policy');
     assert.deepEqual(
       await send('fixed'),
       { value: 'disable_non_proxied_udp', levelOfControl: 'not_controllable' },

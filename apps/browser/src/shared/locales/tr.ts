@@ -1001,6 +1001,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.miniExtensionsBody': 'Uzantılarınız artık mini penceredeki sayfalarda da çalışır. Üst çubuğundan açın.',
   'whatsNew.fadedTitle': 'Kapalı sekmeleri ayırt edin',
   'whatsNew.fadedBody': 'Kapalı veya boşaltılmış sekmeler soluk görünebilir. Ayarlar › Sekmeler bölümünden açın.',
+  'whatsNew.vpnTitle': 'VPN uzantıları artık çalışıyor',
+  'whatsNew.vpnBody': 'Chrome Web Mağazası’ndan Proton VPN gibi bir uzantı kurun. Gizli sekmeler de VPN kullanır.',
   'whatsNew.badgeTitle': 'Daha sade bir simge',
   'whatsNew.badgeBody': 'Sitelerin simgede gösterdiği okunmamış sayısını Ayarlar › Genel bölümünden gizleyin.',
   'whatsNew.moveTabTitle': 'Sekmeyi başka pencereye taşıyın',
@@ -1740,6 +1742,10 @@ export const tr: Record<MessageKey, string> = {
   'errorPage.proxyTitle': 'Proxy sunucusu bağlanmadı',
   'errorPage.proxyMessage':
     "Proxy sunucunuz bağlanmadığı için {host} açılmadı. Normal bağlantınız kullanılmadı. Ayarlar'dan proxy'yi denetleyin ya da kapatın.",
+  'errorPage.extensionProxyMessage':
+    'VPN ya da proxy uzantınız sunucusuna bağlanamadığı için {host} açılmadı. Normal bağlantınız kullanılmadı. Uzantıda başka bir sunucu seçin ya da bağlantısını kesin.',
+  'errorPage.throughProxyMessage':
+    '{host} proxy ya da VPN sunucunuz üzerinden açılamadı. Adresi denetleyin. Adres doğruysa site kapalı olabilir ya da başka bir sunucu gerekebilir.',
   'errorPage.systemProxyMessage':
     "Bu bilgisayarda ayarlı proxy sunucusu bağlanmadığı için {host} açılmadı. Sisteminizin ağ ayarlarındaki proxy'yi denetleyin.",
   'errorPage.httpsOnlyTitle': 'Bu site güvenli bağlantıyı desteklemiyor',

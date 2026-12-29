@@ -54,7 +54,7 @@ test('an active proxy is the only route, otherwise the system settings apply', (
 test('the start-up switch follows the setting and gives a launch proxy back when it is off', () => {
   const commandLine = fakeCommandLine();
   const proxySwitch = new ProxySwitch(commandLine);
-  proxySwitch.set('socks5://127.0.0.1:1080');
+  proxySwitch.set(proxyConfig(ON));
   assert.equal(commandLine.switches.get('proxy-server'), 'socks5://127.0.0.1:1080');
   proxySwitch.set(null);
   assert.equal(commandLine.hasSwitch('proxy-server'), false);
@@ -62,9 +62,61 @@ test('the start-up switch follows the setting and gives a launch proxy back when
   const launched = fakeCommandLine('http://launch.test:80');
   const own = new ProxySwitch(launched);
   assert.equal(own.launchServer, 'http://launch.test:80');
-  own.set('socks5://127.0.0.1:1080');
+  own.set(proxyConfig(ON));
   own.set(null);
   assert.equal(launched.switches.get('proxy-server'), 'http://launch.test:80');
+});
+
+test('the start-up switches carry a script and a bypass list, and only for the route in use', () => {
+  const commandLine = fakeCommandLine('http://launch.test:80');
+  const switches = () => Object.fromEntries([...commandLine.switches].filter(([name]) => name.startsWith('proxy-')));
+  const proxySwitch = new ProxySwitch(commandLine);
+  proxySwitch.set({ mode: 'fixed_servers', proxyRules: 'https://vpn.test:443', proxyBypassRules: '<local>' });
+  assert.deepEqual(switches(), {
+    'proxy-server': 'https://vpn.test:443',
+    'proxy-bypass-list': '<local>',
+  });
+  proxySwitch.set({ mode: 'pac_script', pacScript: 'data:,x' });
+  assert.deepEqual(switches(), { 'proxy-pac-url': 'data:,x' });
+  proxySwitch.set(null);
+  assert.deepEqual(switches(), { 'proxy-server': 'http://launch.test:80' });
+});
+
+test('pages look up no hosts early while a proxy is in use, and other page settings stay', () => {
+  const commandLine = fakeCommandLine();
+  commandLine.appendSwitch('blink-settings', 'other=1');
+  const settings = () => commandLine.getSwitchValue('blink-settings');
+  const proxySwitch = new ProxySwitch(commandLine);
+  proxySwitch.set(proxyConfig(ON));
+  proxySwitch.set({ mode: 'pac_script', pacScript: 'data:,x' });
+  assert.equal(settings(), 'other=1,dnsPrefetchingEnabled=false');
+  proxySwitch.set({ mode: 'direct' });
+  assert.equal(settings(), 'other=1');
+  proxySwitch.expect(true);
+  assert.equal(settings(), 'other=1,dnsPrefetchingEnabled=false', 'nor once an extension could connect');
+  proxySwitch.expect(false);
+  assert.equal(settings(), 'other=1');
+  proxySwitch.set(proxyConfig(ON));
+  proxySwitch.set(null);
+  assert.equal(settings(), 'other=1');
+});
+
+test('the route an extension left behind is in use from the first session on', async () => {
+  const route = { mode: 'fixed_servers', proxyRules: 'https://vpn.test:443' };
+  const page = fakeContents();
+  const control = new ProxyControl(OFF, { contents: () => [page], extension: route });
+  const session = fakeSession();
+  control.addSession(session);
+  assert.deepEqual(session.configs, [route]);
+  assert.deepEqual(page.policies, ['disable_non_proxied_udp']);
+
+  control.apply(ON);
+  assert.deepEqual(session.configs.at(-1), proxyConfig(ON), 'the setting of the user comes first');
+  control.apply(OFF);
+  assert.deepEqual(session.configs.at(-1), route);
+  await control.applyExtension(null);
+  assert.deepEqual(session.configs.at(-1), { mode: 'system' });
+  assert.equal(page.policies.at(-1), 'default');
 });
 
 test('WebRTC may only use the proxy while it is on', () => {
@@ -152,6 +204,27 @@ test('open connections are closed once a proxy route is in place, so none keep g
   control.apply(OFF);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(events, ['proxy:system', 'app:system'], 'turning it off leaves open connections alone');
+});
+
+test('an extension that only changes servers keeps open connections, any other change closes them', async () => {
+  let closed = 0;
+  const control = new ProxyControl(OFF, { contents: () => [], probe: async () => true });
+  control.addSession({ setProxy: async () => {}, closeAllConnections: async () => void closed++ });
+  const closes = async (config) => {
+    closed = 0;
+    await control.applyExtension(config);
+    return closed === 1;
+  };
+  const server = (proxyRules, proxyBypassRules = 'a.test') => ({ mode: 'fixed_servers', proxyRules, proxyBypassRules });
+
+  assert.equal(await closes(server('https://one.test:1')), true, 'from no proxy');
+  assert.equal(await closes(server('https://two.test:1')), false, 'to another server');
+  assert.equal(await closes(server('https://two.test:1', 'b.test')), true, 'other exceptions');
+  assert.equal(await closes(server('http=one.test:1', 'b.test')), true, 'to rules that can leave a scheme direct');
+  assert.equal(await closes(server('https://one.test:1', 'b.test')), true, 'from rules that can leave a scheme direct');
+  assert.equal(await closes({ mode: 'pac_script', pacScript: 'data:,x' }), true, 'to a script');
+  assert.equal(await closes(server('https://one.test:1', 'b.test')), true, 'from a script');
+  assert.equal(await closes({ mode: 'direct' }), false, 'to no proxy');
 });
 
 test('the status follows the latest check of the proxy server', async () => {

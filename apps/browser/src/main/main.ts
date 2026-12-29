@@ -9,7 +9,6 @@ import {
   dialog,
   ipcMain,
   nativeTheme,
-  net,
   session,
   shell,
   webContents,
@@ -23,7 +22,7 @@ import { SiteProtections } from './privacy/site-protections.js';
 import { LocalThreatLists } from './privacy/threat-lists.js';
 import { ThreatGuard } from './privacy/threat-guard.js';
 import { installAgentConnections } from './app/agent-setup.js';
-import { browserFetch } from './app/browser-fetch.js';
+import { appFetch, browserFetch, onProxyLogin } from './app/browser-fetch.js';
 import { benchPlanFromEnv, prepareBenchApp, runBench } from './bench/bench-driver.js';
 import { importableBrowsers } from './library/browser-import.js';
 import { createWindowOverlays } from './app/window-overlays.js';
@@ -54,6 +53,7 @@ import { ScreenshotWatcher } from './library/screenshot-watcher.js';
 import { createExtensionHost } from './app/extension-host.js';
 import { NetRequestRules } from './extensions/net-request.js';
 import { InstallEvents } from './extensions/install-events.js';
+import { ExtensionProxyStore } from './extensions/extension-proxy.js';
 import { ExtensionManager } from './extensions/extensions.js';
 import { registerExtensionsIpc } from './extensions/extensions-ipc.js';
 import { registerWebStoreApi } from './extensions/web-store-api.js';
@@ -63,7 +63,7 @@ import { initializeLocalPages } from './pages/local-page-store.js';
 import { registerInternalScheme } from './pages/internal-pages.js';
 import { createBrowserSync } from './app/browser-sync.js';
 import { HttpsOnly, hostResolverOptions } from './privacy/https-only.js';
-import { ProxyControl, ProxySwitch, webRtcPolicy } from './privacy/proxy.js';
+import { ProxyControl, ProxySwitch, proxyConfig } from './privacy/proxy.js';
 import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
@@ -163,7 +163,10 @@ if (primary && !bench) startCrashLog();
 const launchSettings = new SettingsStore(app.getPath('userData')).get();
 // Before the app is ready, so the default session and every one after it start on the proxy.
 const proxySwitch = new ProxySwitch(app.commandLine);
-proxySwitch.set(activeProxyServer(launchSettings.proxy));
+const extensionProxyStore = new ExtensionProxyStore(app.getPath('userData'));
+proxySwitch.set(
+  activeProxyServer(launchSettings.proxy) ? proxyConfig(launchSettings.proxy) : extensionProxyStore.config,
+);
 const chosenLanguage = launchSettings.interfaceLanguage;
 if (chosenLanguage !== 'system')
   app.commandLine.appendSwitch('lang', chosenLanguage === 'pt' ? 'pt-BR' : chosenLanguage);
@@ -179,6 +182,7 @@ function startBrowser(): void {
   const proxy = new ProxyControl(settings.get().proxy, {
     contents: () => webContents.getAllWebContents(),
     proxySwitch,
+    extension: extensionProxyStore.config,
     onStatus: () => broadcastView(),
   });
   proxy.addSession(app);
@@ -331,7 +335,7 @@ function startBrowser(): void {
   let started = false;
   const liveFolderRefresher = new LiveFolderRefresher({
     store: liveFolders,
-    fetch: (url, init) => net.fetch(url, init),
+    fetch: appFetch,
     changed: pushState,
   });
   const persistentProfiles = new ProfileController(
@@ -352,7 +356,7 @@ function startBrowser(): void {
     daily,
     settings,
     updateSettings: (patch) => updateSettings(patch),
-    webRtcPolicy: () => webRtcPolicy(settings.get().proxy),
+    webRtcPolicy: () => proxy.webRtcPolicy(),
   });
   const extensions = new ExtensionManager(
     userData,
@@ -360,6 +364,7 @@ function startBrowser(): void {
     () => {
       pushState();
       broadcastExtensions(() => extensions.list());
+      if (!extensions.changing) followProxyExtensions();
     },
     {
       automatic: () => settings.get().autoUpdateExtensions,
@@ -488,6 +493,27 @@ function startBrowser(): void {
     readingListChanged,
     searchEngine,
   });
+  extensionBridge.proxy.attach({
+    store: extensionProxyStore,
+    userControlled: () => proxy.userControlled(),
+    apply: (config) => proxy.applyExtension(config).then(broadcastView),
+  });
+  app.on('login', (event, _contents, { url }, info, callback) => {
+    if (!info.isProxy) return;
+    event.preventDefault();
+    void extensionBridge.proxy
+      .authenticate({ ...info, url })
+      .then((credentials) => (credentials ? callback(credentials.username, credentials.password) : callback()));
+  });
+  function followProxyExtensions(): void {
+    extensionBridge.proxy.releaseUnloaded();
+    proxySwitch.expect(extensionBridge.proxy.possible);
+    broadcastView();
+  }
+  onProxyLogin((info) => extensionBridge.proxy.authenticate({ ...info, url: 'browser' }));
+  app.on('web-contents-created', (_event, contents) =>
+    contents.on('did-fail-load', (_failed, _code, error) => extensionBridge.proxy.failed(error)),
+  );
   const netRequest = new NetRequestRules(daily, path.join(userData, 'extension-net-rules.json'));
   extensionBridge.attachNetRequest(netRequest);
   const installEvents = new InstallEvents(daily, path.join(userData, 'extension-versions.json'), (id, details) =>
@@ -509,7 +535,11 @@ function startBrowser(): void {
     path.join(userData, 'adblock-engine.bin'),
     (session, url) => siteProtections.isAllowed('adBlocking', url, session === privateBrowsing),
     (details) => threatGuard.blocked(details),
-    (session, details) => netRequest.decide(session, details),
+    (session, details) => {
+      // Extensions get no request events of their own beside this listener, and a VPN renews its password on one.
+      extensionBridge.proxy.requested();
+      return netRequest.decide(session, details);
+    },
     (session, details) => localPageVerdict(details, session !== privateBrowsing),
   );
   adBlocker.setEnabled(settings.get().adBlocking);
@@ -541,7 +571,12 @@ function startBrowser(): void {
   nativeTheme.themeSource = settings.get().theme;
   let deviceId = DEFAULT_DEVICE_ID;
 
-  const settingsView = () => settingsViewOf({ settings, updater, threatLists, workspaces, privacyServices, proxy });
+  const proxyExtension = () => {
+    const { controller } = extensionBridge.proxy;
+    return (controller && daily.extensions.getExtension(controller)?.name) || null;
+  };
+  const settingsView = () =>
+    settingsViewOf({ settings, updater, threatLists, workspaces, privacyServices, proxy, proxyExtension });
   const broadcastView = () => broadcastSettings(settingsView);
   const updater = new Updater({
     load: app.isPackaged && !bench && !updatedByPackageManager() ? loadAutoUpdater : null,
@@ -908,6 +943,7 @@ function startBrowser(): void {
 
   void extensions.loadAll().then(() => {
     bench?.mark('extensions-loaded');
+    followProxyExtensions();
     if (!bench) extensions.scheduleUpdates();
     openInitialWindows();
     folderSync?.start();

@@ -1,4 +1,5 @@
 import type { BaseWindow, ContextMenuParams, Session, WebContents } from 'electron';
+import type { ProxySource } from '../pages/error-page.js';
 import type {
   CommandPage,
   FindResult,
@@ -84,8 +85,8 @@ export interface TabManagerOptions {
   sitePrompt?: (contents: WebContents | null) => SitePromptBadge | null;
   upgradeHttp: (url: string) => string | null;
   httpsOnlyWarning: (https: string, http: string) => string;
-  /** Whether Yalqen's own proxy setting is on, so a proxy error page can say which proxy failed. */
-  proxyOn?: () => boolean;
+  /** Whose proxy is in use, so a proxy error page can say which one failed. */
+  proxySource?: () => ProxySource;
   onProceedHttp: (token: string, currentUrl: string) => string | null;
   confirmHttpRedirect: (url: string, contents: WebContents) => Promise<boolean>;
   onContextMenu: (contents: WebContents, params: ContextMenuParams) => void;

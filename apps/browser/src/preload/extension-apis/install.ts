@@ -9,6 +9,7 @@ import { installLibrary } from './library.js';
 import { installActions } from './actions.js';
 import { installWindowsAndDownloads } from './windows-and-downloads.js';
 import { installNetworkPermissions } from './network-permissions.js';
+import { installProxy } from './proxy.js';
 
 export default function installExtensionApis(api: Bridge): void {
   const context = createApiContext(api);
@@ -23,4 +24,5 @@ export default function installExtensionApis(api: Bridge): void {
   installActions(context);
   installWindowsAndDownloads(context);
   installNetworkPermissions(context);
+  installProxy(context);
 }

@@ -41,10 +41,14 @@ export class ExtensionPrivacy {
   }
 
   call(extensionId: string, method: string, [service, details]: unknown[]): unknown {
-    // Read-only, and readable without the permission as before; it reports what pages really use.
+    // Readable without the permission as before; it reports what pages really use.
     if (service === 'webRTCIPHandlingPolicy') {
-      if (method !== 'get') throw new Error("Can't modify regular settings from an extension.");
-      return { value: this.host?.webRtcPolicy?.() ?? 'default', levelOfControl: 'not_controllable' };
+      const current = this.host?.webRtcPolicy?.() ?? 'default';
+      if (method === 'get') return { value: current, levelOfControl: 'not_controllable' };
+      // The proxy sets this policy, so a request only succeeds when pages already use the value it asks for.
+      const wanted = method === 'clear' ? 'default' : objectOf(details).value;
+      if ((method === 'set' || method === 'clear') && wanted === current) return undefined;
+      throw new Error("Can't modify regular settings from an extension.");
     }
     if (!this.mayUse(extensionId)) throw new Error('Missing privacy permission');
     if (!this.host || !isPrivacyService(service)) throw new Error('Unsupported privacy setting');

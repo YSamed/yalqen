@@ -1,4 +1,10 @@
-import type { HandlerDetails, WebContents, WebContentsView, WindowOpenHandlerResponse } from 'electron';
+import {
+  net,
+  type HandlerDetails,
+  type WebContents,
+  type WebContentsView,
+  type WindowOpenHandlerResponse,
+} from 'electron';
 import { t } from '../../shared/i18n.js';
 import { NEW_TAB_URL, PageChannel } from '../../shared/types.js';
 import { unreadCount } from '../../shared/unread.js';
@@ -6,7 +12,15 @@ import { withoutHash } from '../address-bar/url.js';
 import { NO_OVERRIDES } from '../devtools/page-overrides.js';
 import type { PausedRequest } from '../devtools/request-rules.js';
 import { isSameVisit } from '../library/history.js';
-import { describeError, ERR_ABORTED, errorPageScript, isCertificateError, isProxyError } from '../pages/error-page.js';
+import {
+  describeError,
+  ERR_ABORTED,
+  ERR_INTERNET_DISCONNECTED,
+  errorPageScript,
+  isCertificateError,
+  isProxyError,
+  neverAsked,
+} from '../pages/error-page.js';
 import { internalNavigation, isAllowedFrom } from '../pages/internal-navigation.js';
 import { appLinkScheme } from '../privacy/app-links.js';
 import { PROCEED_URL } from '../privacy/certificates.js';
@@ -460,8 +474,10 @@ function listenForLoads(
     tab.agent?.timeline.navigation(tab.url);
   });
   let failure: string | null = null;
-  listen('did-fail-load', (_event, code, name, url, isMainFrame) => {
-    if (!isMainFrame || code === ERR_ABORTED) return;
+  listen('did-fail-load', (_event, error, name, url, isMainFrame) => {
+    if (!isMainFrame || error === ERR_ABORTED) return;
+    // Without internet the proxy cannot be reached either, but it is not to blame.
+    const code = isProxyError(error) && !net.isOnline() ? ERR_INTERNET_DISCONNECTED : error;
     const upgrade = tab.upgrade;
     const threat = code === -20 ? c.options.threatGuard?.warning(contents, url) : null;
     if (threat) {
@@ -474,13 +490,12 @@ function listenForLoads(
         false,
         { title: t('threats.pageTitle'), message: t('threats.pageMessage', { host: new URL(url).hostname }) },
       );
-    } else if (upgrade && withoutHash(url) === withoutHash(upgrade.https)) {
+    } else if (upgrade && !neverAsked(code) && withoutHash(url) === withoutHash(upgrade.https)) {
       const token = c.options.httpsOnlyWarning(upgrade.https, upgrade.http);
       failure = errorPageScript(c.options.pageTheme, code, name, url, `${PROCEED_HTTP_URL}${token}`, true);
     } else {
       const token = isCertificateError(code) ? c.options.certificateToken(url) : null;
-      // A proxy error while Yalqen's own proxy is off came from the system's proxy, not from the setting.
-      const text = isProxyError(code) && c.options.proxyOn?.() === false ? describeError(code, url, false) : undefined;
+      const text = isProxyError(code) ? describeError(code, url, c.options.proxySource?.()) : undefined;
       failure = errorPageScript(
         c.options.pageTheme,
         code,

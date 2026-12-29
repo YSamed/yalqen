@@ -34,7 +34,7 @@ interface SettingsEffects {
   screenshots: Pick<ScreenshotWatcher, 'setEnabled'>;
   agentBridge: Pick<AgentBridge, 'sync'>;
   adBlocker: Pick<AdBlocker, 'setEnabled'>;
-  extensionBridge: Pick<ExtensionBridge, 'privacyChanged'>;
+  extensionBridge: Pick<ExtensionBridge, 'privacyChanged' | 'proxy'>;
   privacyServices: Pick<ReturnType<typeof createPrivacyServices>, 'changed'>;
   folderSync(): Pick<FolderSync, 'start' | 'changed'> | null;
   blockCookies(blocked: boolean): void;
@@ -86,6 +86,7 @@ function applyServices(previous: Settings, next: Settings, effects: SettingsEffe
   adBlocker.setEnabled(next.adBlocking);
   effects.blockCookies(next.blockThirdPartyCookies);
   for (const service of effects.privacyServices.changed(previous, next)) extensionBridge.privacyChanged(service);
+  if (differs(next.proxy, previous.proxy)) extensionBridge.proxy.changed();
 }
 
 // Saves a settings change and brings everything that follows a setting in line with it.

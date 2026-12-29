@@ -1012,6 +1012,8 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.miniExtensionsBody': 'Suas extensões agora funcionam nas páginas da minijanela. Abra-as pelo cabeçalho.',
   'whatsNew.fadedTitle': 'Reconheça as abas fechadas',
   'whatsNew.fadedBody': 'Abas fechadas ou esvaziadas podem ficar esmaecidas. Ative em Configurações › Abas.',
+  'whatsNew.vpnTitle': 'Extensões de VPN agora funcionam',
+  'whatsNew.vpnBody': 'Adicione uma pela Chrome Web Store, como Proton VPN. Ela também cobre as abas privadas.',
   'whatsNew.badgeTitle': 'Um ícone mais discreto',
   'whatsNew.badgeBody': 'Oculte em Configurações › Geral o número de não lidas que os sites põem no ícone.',
   'whatsNew.moveTabTitle': 'Mova uma aba para outra janela',
@@ -1764,6 +1766,10 @@ export const pt: Record<MessageKey, string> = {
   'errorPage.proxyTitle': 'O servidor proxy não conectou',
   'errorPage.proxyMessage':
     '{host} não foi aberto porque seu servidor proxy não conectou. Sua conexão normal não foi usada. Verifique o proxy nas Configurações ou desative-o.',
+  'errorPage.extensionProxyMessage':
+    '{host} não foi aberto porque sua extensão de VPN ou proxy não alcançou o servidor dela. Sua conexão normal não foi usada. Escolha outro servidor na extensão ou desconecte-a.',
+  'errorPage.throughProxyMessage':
+    'Não foi possível abrir {host} pelo seu servidor proxy ou VPN. Confira o endereço. Se estiver certo, o site pode estar fora do ar, ou outro servidor pode alcançá-lo.',
   'errorPage.systemProxyMessage':
     '{host} não foi aberto porque o servidor proxy configurado neste computador não se conectou. Verifique o proxy nas configurações de rede do sistema.',
   'errorPage.httpsOnlyTitle': 'Este site não tem suporte a conexões seguras',

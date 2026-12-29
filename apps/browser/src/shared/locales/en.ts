@@ -995,6 +995,8 @@ export const en = {
   'whatsNew.miniExtensionsBody': 'Your extensions now work on pages in a mini window. Open them from its header.',
   'whatsNew.fadedTitle': 'Tell closed tabs apart',
   'whatsNew.fadedBody': 'Tabs that are closed or emptied can look faded. Turn it on in Settings › Tabs.',
+  'whatsNew.vpnTitle': 'VPN extensions now work',
+  'whatsNew.vpnBody': 'Add one such as Proton VPN from the Chrome Web Store and connect. It covers private tabs too.',
   'whatsNew.badgeTitle': 'A quieter app icon',
   'whatsNew.badgeBody': 'Hide the unread count that sites set on the Yalqen icon in Settings › General.',
   'whatsNew.moveTabTitle': 'Move a tab to another window',
@@ -1730,6 +1732,10 @@ export const en = {
   'errorPage.proxyTitle': "The proxy server didn't connect",
   'errorPage.proxyMessage':
     "{host} wasn't opened because your proxy server didn't connect. Your normal connection wasn't used. Check the proxy in Settings, or turn it off.",
+  'errorPage.extensionProxyMessage':
+    "{host} wasn't opened because your VPN or proxy extension couldn't reach its server. Your normal connection wasn't used. Pick another server in the extension, or disconnect it.",
+  'errorPage.throughProxyMessage':
+    "{host} couldn't be opened through your proxy or VPN server. Check the address. If it's correct, the site may be down, or another server may reach it.",
   'errorPage.systemProxyMessage':
     "{host} wasn't opened because the proxy server set up on this computer didn't connect. Check the proxy in your system's network settings.",
   'errorPage.httpsOnlyTitle': "This site doesn't support secure connections",

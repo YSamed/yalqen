@@ -98,6 +98,7 @@ Yalqen has no account and no server of its own. It keeps your data in one folder
 | Site permissions                           | `permissions.json`                                      | No                                           |
 | Reader view, for each site                 | `reader.json`                                           | No                                           |
 | Sites installed as apps                    | `web-apps.json`, `web-app-icons/` (Windows, Linux)      | No                                           |
+| Last proxy set by a VPN extension          | `extension-proxy.json`                                  | No                                           |
 | Passwords                                  | `passwords.json`                                        | The password; the site and user name are not |
 | Saved addresses and cards                  | `autofill.json`                                         | Yes                                          |
 | Cookies                                    | in `Partitions/`                                        | Yes                                          |
@@ -131,11 +132,11 @@ Yalqen collects no usage data. Besides the sites you open and what they and your
 | Anthropic, OpenAI or Google                       | When you use the AI panel. See [what is sent](../.github/SECURITY.md#agent-connection)                                                                                                  | Do not use the panel                                                                       |
 | Your iPhone                                       | On the local network, after you connect it. See [how it is protected](../.github/SECURITY.md#iphone-link)                                                                               | **General › iPhone › Disconnect**                                                          |
 
-**Advanced › Proxy server** covers pages, extensions and these connections, except the AI panel and the iPhone.
+**Advanced › Proxy server** covers pages, extensions and these connections, except the AI panel and the iPhone. While it is off, a [VPN extension](#vpn-extensions) can cover the same.
 
 ## Chrome Web Store compatibility
 
-Extensions work in regular windows. They do not run in private or developer windows, or in spaces with their own profile.
+Extensions work in regular windows. They do not run in private or developer windows, or in spaces with their own profile. The connection of a [VPN extension](#vpn-extensions) covers those windows too.
 
 These workflows passed in an isolated macOS Apple silicon profile on November 26, 2026, using the Yalqen 0.5.0 app bundle code with castLabs Electron 45.2.1+wvcus (Chromium 156.0.8078.75). The test used the original Chrome Web Store packages and Yalqen’s store installer.
 
@@ -146,6 +147,36 @@ These workflows passed in an isolated macOS Apple silicon profile on November 26
 | [Dark Reader](https://chromewebstore.google.com/detail/eimadpbcbfnmbkopoojfekhnkhdbieeh)                | 4.9.135        | The extension inserted its stylesheet into a light test page and changed the computed background color from `rgb(255, 255, 255)` to `rgb(24, 26, 27)`.                                                                                     |
 
 The test used the default browser session. This run covered macOS. Windows and Linux were untested.
+
+## VPN extensions
+
+Yalqen has no VPN of its own. A VPN extension from the Chrome Web Store, such as [Proton VPN](https://chromewebstore.google.com/detail/jplgfhpmjnbigmhklmmbgecoobifkmpa), can send Yalqen's traffic through its provider's server. The provider decides whether you need an account.
+
+- **What it covers:** pages in every window of the persistent profile you installed it in, also private and developer windows and spaces with their own profile, and [Yalqen's own connections](#network-connections). The VPN server looks up the site names. The AI panel, the iPhone link and other programs on your computer do not use the VPN.
+- **Other persistent profiles:** they run separately, each with its own extensions. Install the extension in every profile that needs the VPN.
+- **When the VPN server does not answer:** pages fail instead of using your normal connection. Pick another server in the extension, or disconnect it.
+- **After a restart:** Yalqen uses the last server again before the first page loads.
+- **Who controls the proxy:** **Settings › Advanced › Proxy server** shows the name of the extension. When you turn that setting on, it replaces the VPN.
+
+Known limitations:
+
+- Calls, downloads and live connections that started before you connected stay outside the VPN. Reload those tabs after you connect, and start the downloads again.
+- A tab that was open before you installed the extension can still ask your DNS provider for site names that its page lists in advance. Restart Yalqen once after the installation.
+- In calls, sound and picture use the VPN, but your DNS provider sees the name of the call server. Calls do not connect when the service offers no TCP relay.
+- Yalqen always keeps calls on the VPN while one is connected, so the extension's own WebRTC switch changes nothing.
+- The Widevine module for protected video cannot be downloaded or updated while a VPN is connected that asks for a password, as Proton VPN does.
+- The extension can leave out addresses. Proton VPN leaves out its account server and your local network.
+- If `extension-proxy.json` is damaged, the first page after a restart can load without the VPN.
+
+On December 28, 2026, Proton VPN 1.3.17 passed these checks in an isolated macOS Apple silicon profile, using a development build with castLabs Electron 45.5.0+wvcus and a Proton account:
+
+| Check                  | Result                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address that sites see | A Proton VPN address in regular and private windows and in a space with its own profile                                                                                     |
+| Use for 21 minutes     | 154 requests without an error, while the extension renewed its password twice. Direct connections went only to Proton's servers, and DNS lookups only asked for their names |
+| Restart                | The first page loaded through the VPN                                                                                                                                       |
+
+1VPN 4.3.2 and VeePN 6.0.2 also connected, each in a new profile. Windows and Linux were not tested.
 
 ## DRM playback
 

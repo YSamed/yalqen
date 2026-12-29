@@ -12,11 +12,13 @@
     update,
     threatLists,
     proxyStatus,
+    proxyExtension,
   }: {
     values: SettingsValues;
     update: (patch: Partial<SettingsValues>) => Promise<void>;
     threatLists: ThreatListsView | undefined;
     proxyStatus: ProxyStatus;
+    proxyExtension: string | null;
   } = $props();
 
   const dnsOptions = [
@@ -48,6 +50,7 @@
   );
   const proxyServerText = $derived(`${values.proxy.host}:${values.proxy.port ?? ''}`);
   const proxyDetail = $derived.by(() => {
+    if (proxyExtension) return t('settings.controlledByExtension', { name: proxyExtension });
     if (!values.proxy.enabled) return draftComplete ? undefined : t('settings.proxyNeedsAddress');
     if (proxyStatus === 'reachable') return t('settings.proxyReachable', { server: proxyServerText });
     if (proxyStatus === 'unreachable') return t('settings.proxyUnreachable', { server: proxyServerText });

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import listeners from '../../../dist/main/tabs/tab-listeners.js';
 
-const { attachTabListeners } = listeners;
+const require = createRequire(import.meta.url);
+let online = true;
+require('electron');
+require.cache[require.resolve('electron')].exports = { net: { isOnline: () => online } };
+const { attachTabListeners } = require('../../../dist/main/tabs/tab-listeners.js');
 
 // The events TabManager listened to on each page before the listeners moved out, in order,
 // plus 'before-mouse-event' for bounced mouse side buttons.
@@ -75,8 +79,20 @@ function fakePage() {
   };
   const tab = { id: 'tab-1', url: 'https://a.test/', loading: false };
   const zooms = [];
+  const options = {
+    pageTheme: '',
+    certificateToken: () => null,
+    proxySource: () => 'extension',
+    httpsOnlyWarning: () => 'token',
+  };
   const context = new Proxy(
-    { activeId: 'tab-1', zoomView: (...args) => zooms.push(args), options: {} },
+    {
+      activeId: 'tab-1',
+      zoomView: (...args) => zooms.push(args),
+      options,
+      colors: { samplePageColor: () => {} },
+      translation: { detectLanguage: () => {} },
+    },
     { get: (target, key) => (key in target ? target[key] : () => undefined) },
   );
   attachTabListeners(context, tab, { webContents: contents }, listen, disposers);
@@ -130,4 +146,25 @@ test('Escape stops a loading page and a pinch zooms the page view', () => {
     zooms.map(([, , direction]) => direction),
     [1, -1],
   );
+});
+
+test('a failed page blames neither the VPN for a missing connection nor the site for a dead VPN', () => {
+  const failed = (code, { upgraded = false } = {}) => {
+    const { calls, tab, fire } = fakePage();
+    if (upgraded) tab.upgrade = { https: 'https://a.test/', http: 'http://a.test/' };
+    fire('did-fail-load', {}, code, 'ERR', 'https://a.test/', true);
+    fire('did-finish-load');
+    const [, script] = calls.find(([name]) => name === 'executeJavaScript');
+    return /<h1>([^<]*)</.exec(script)[1];
+  };
+  assert.equal(failed(-130), 'The proxy server didn&#39;t connect');
+  assert.equal(failed(-130, { upgraded: true }), 'The proxy server didn&#39;t connect');
+  assert.equal(failed(-111, { upgraded: true }), 'This site doesn&#39;t support secure connections');
+  online = false;
+  try {
+    assert.equal(failed(-130), 'No internet');
+    assert.equal(failed(-105), 'This site can&#39;t be reached');
+  } finally {
+    online = true;
+  }
 });
