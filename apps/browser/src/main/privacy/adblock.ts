@@ -9,6 +9,7 @@ import { applyAdBlockExceptions } from './adblock-exceptions.js';
 import { BlockedRequests } from './blocked-requests.js';
 
 const CACHE_REFRESH_DELAY_MS = 30_000;
+const CACHE_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const MIN_IDLE_SECONDS = 10;
 const COSMETIC_FILTERS_CHANNEL = '@ghostery/adblocker/inject-cosmetic-filters';
 const MUTATION_OBSERVER_CHANNEL = '@ghostery/adblocker/is-mutation-observer-enabled';
@@ -57,7 +58,7 @@ export class AdBlocker {
       this.applyRequestGate();
       if (enabled) this.loading ??= this.load();
     }
-    if (enabled && this.stale) this.scheduleRefresh();
+    if (enabled && this.blocker) this.scheduleRefresh();
   }
 
   addSession(session: Session): void {
@@ -109,7 +110,7 @@ export class AdBlocker {
       this.blocker = blocker;
       this.stale = stale;
       this.apply(this.blocker);
-      if (this.wanted && stale) this.scheduleRefresh();
+      if (this.wanted) this.scheduleRefresh();
     } catch (error) {
       console.warn('[adblock] filters could not be loaded:', error);
       this.applyRequestGate();
@@ -118,17 +119,18 @@ export class AdBlocker {
     }
   }
 
-  private scheduleRefresh(): void {
+  // A browser can stay open for weeks, so the lists are refreshed while it runs and not only after a launch.
+  private scheduleRefresh(delay = this.stale ? CACHE_REFRESH_DELAY_MS : CACHE_REFRESH_INTERVAL_MS): void {
     if (this.refreshTimer || this.refreshing || this.destroyed) return;
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
       if (!this.wanted || this.destroyed) return;
       if (powerMonitor.getSystemIdleTime() < MIN_IDLE_SECONDS) {
-        this.scheduleRefresh();
+        this.scheduleRefresh(CACHE_REFRESH_DELAY_MS);
         return;
       }
       void this.refresh();
-    }, CACHE_REFRESH_DELAY_MS);
+    }, delay);
   }
 
   private async refresh(): Promise<void> {
@@ -147,6 +149,7 @@ export class AdBlocker {
       console.warn('[adblock] filter refresh failed:', error);
     } finally {
       this.refreshing = false;
+      if (this.wanted) this.scheduleRefresh(CACHE_REFRESH_INTERVAL_MS);
     }
   }
 
