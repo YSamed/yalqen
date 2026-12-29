@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.5.35](https://github.com/YSamed/yalqen/compare/v0.5.34...v0.5.35) (2026-12-29)
+
+
+### Features
+
+* add a setting for a mini window almost as large as the browser window ([#792](https://github.com/YSamed/yalqen/issues/792)) ([ebb0196](https://github.com/YSamed/yalqen/commit/ebb0196a3ebaa1e24f609eec10ab6549c946fc04))
+* add a setting to fade closed tabs in the sidebar ([#806](https://github.com/YSamed/yalqen/issues/806)) ([b31010d](https://github.com/YSamed/yalqen/commit/b31010d9b76d8c3b31a35573d7a6347360568796))
+* add a setting to hide site badges on the app icon ([#798](https://github.com/YSamed/yalqen/issues/798)) ([13a1c30](https://github.com/YSamed/yalqen/commit/13a1c30a65a32d4ebc08d8aeaa4391fd45052f29))
+* add a setting to open new tabs in the background ([#801](https://github.com/YSamed/yalqen/issues/801)) ([7afe73c](https://github.com/YSamed/yalqen/commit/7afe73cc5382dc9e654da8b432b7c31c230e6a22))
+* add a setting to show open pinned tabs only at the top ([#785](https://github.com/YSamed/yalqen/issues/785)) ([4911e75](https://github.com/YSamed/yalqen/commit/4911e75faf76b820460a5f01da59b1e71b525864))
+* install updates on Windows without the installer window ([#795](https://github.com/YSamed/yalqen/issues/795)) ([7917e10](https://github.com/YSamed/yalqen/commit/7917e1086fe04c8ab0cfa7a79e4583e4374a76c4))
+* move a tab to another window by dropping it there ([#804](https://github.com/YSamed/yalqen/issues/804)) ([d9b6ba1](https://github.com/YSamed/yalqen/commit/d9b6ba119ca9d7dfffc9a42cc0685eecf1f7878e))
+* offer Yalqen for web documents under Windows default apps ([#796](https://github.com/YSamed/yalqen/issues/796)) ([52f229f](https://github.com/YSamed/yalqen/commit/52f229f17c007be36b71667590dfed41808fcf3f))
+* open a private tab from the sidebar menu ([#805](https://github.com/YSamed/yalqen/issues/805)) ([0e31547](https://github.com/YSamed/yalqen/commit/0e31547735579d22d65c63ef307b75a595eeb2c0))
+* open settings over the browser window, on its screen ([#793](https://github.com/YSamed/yalqen/issues/793)) ([6d923b1](https://github.com/YSamed/yalqen/commit/6d923b179af50fb0eb9cab2bcb3824c9e7b436b3))
+* pin extensions to the sidebar ([#786](https://github.com/YSamed/yalqen/issues/786)) ([6f08bd7](https://github.com/YSamed/yalqen/commit/6f08bd7672dc1b0abe94972aa7b52582e56e5d47))
+* run extensions in the mini window ([#807](https://github.com/YSamed/yalqen/issues/807)) ([7b436c8](https://github.com/YSamed/yalqen/commit/7b436c8ed153448aec3fd66f57d4abaf33c8b207))
+* show download progress on the sidebar button ([#800](https://github.com/YSamed/yalqen/issues/800)) ([1020030](https://github.com/YSamed/yalqen/commit/102003081a26f1deb74e9560922e6ef8a22fa19c))
+* show three dots on the sidebar more button ([#794](https://github.com/YSamed/yalqen/issues/794)) ([245963a](https://github.com/YSamed/yalqen/commit/245963aea4ee1e4a7a6c31c126d5c4757dcffbd9))
+* show where a dragged tab will open ([#787](https://github.com/YSamed/yalqen/issues/787)) ([1e211b9](https://github.com/YSamed/yalqen/commit/1e211b9d0ad12443c96728e931cf80e711a99c37))
+* support vpn extensions from the chrome web store ([#816](https://github.com/YSamed/yalqen/issues/816)) ([182e447](https://github.com/YSamed/yalqen/commit/182e447ff0097c18658fc097262e260f7f7cafec))
+
+
+### Bug Fixes
+
+* close tabs with a middle click in a scrolled sidebar ([#780](https://github.com/YSamed/yalqen/issues/780)) ([b65e6b1](https://github.com/YSamed/yalqen/commit/b65e6b1060784b537e6edb21f156ee1820fc8cf3))
+* ignore a bounced mouse back or forward press so it navigates once ([#777](https://github.com/YSamed/yalqen/issues/777)) ([cc72b3f](https://github.com/YSamed/yalqen/commit/cc72b3f1184c9c40e78314a5a4a647afe3ad39f4))
+* keep a dropped tab out of windows the user cannot see ([#811](https://github.com/YSamed/yalqen/issues/811)) ([3ba1b2a](https://github.com/YSamed/yalqen/commit/3ba1b2a52c162f642eb908b27da7849d117b3397))
+* let the update progress bar fill while downloading ([#776](https://github.com/YSamed/yalqen/issues/776)) ([44d46ab](https://github.com/YSamed/yalqen/commit/44d46abfc54557074f94ee4b2facf6124507c7b1))
+* match the toolbar to pages with a loading bar or glow at the top ([#775](https://github.com/YSamed/yalqen/issues/775)) ([19efbf8](https://github.com/YSamed/yalqen/commit/19efbf8299a28f114d2c24706647a8e7ae08cb9e))
+* open another window when the browser is started again ([#782](https://github.com/YSamed/yalqen/issues/782)) ([4f611cf](https://github.com/YSamed/yalqen/commit/4f611cfee4b6472f5fe0d12159f9941a2ddbd71c))
+* override vulnerable semver versions to 7.8.6 or later ([#810](https://github.com/YSamed/yalqen/issues/810)) ([c241d04](https://github.com/YSamed/yalqen/commit/c241d041b7cfc4bf203ffd1538adaa8f2a8fdca0))
+* remove the white line under the page after the first maximize ([#778](https://github.com/YSamed/yalqen/issues/778)) ([a866a41](https://github.com/YSamed/yalqen/commit/a866a4163b21c0a4943674bdbd40a5a2d7af6e58))
+* reopen windows where they were left ([#781](https://github.com/YSamed/yalqen/issues/781)) ([14cb334](https://github.com/YSamed/yalqen/commit/14cb33478499ac1adec48130a22447e65c1e2adf))
+* update the toolbar color when the open page changes its colors ([#779](https://github.com/YSamed/yalqen/issues/779)) ([9ffce2f](https://github.com/YSamed/yalqen/commit/9ffce2f8d1d4e1fa80ea39b83a615e98382374d9))
+
+
+### Performance
+
+* keep windows responsive during screenshots, extension installs and download checks ([#808](https://github.com/YSamed/yalqen/issues/808)) ([bb7cb6c](https://github.com/YSamed/yalqen/commit/bb7cb6ccfc024cf2876d6d2c555364ca269a1979))
+
 ## [0.5.34](https://github.com/YSamed/yalqen/compare/v0.5.33...v0.5.34) (2026-12-25)
 
 
