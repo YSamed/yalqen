@@ -40,6 +40,7 @@ interface ExtensionPopupRequest {
 export class ExtensionPopup {
   private view: WebContentsView | null = null;
   private window: BaseWindow | null = null;
+  private asking: WebContents | null = null;
 
   open({ window, session, url, anchor, onOpenUrl }: ExtensionPopupRequest): void {
     this.close();
@@ -60,7 +61,7 @@ export class ExtensionPopup {
     const place = () => {
       if (this.view !== view || window.isDestroyed()) return;
       view.setBounds(popupBounds(anchor, size, window.getContentBounds()));
-      raiseToTop(window, view);
+      if (this.asking !== contents) raiseToTop(window, view);
     };
     contents.on('preferred-size-changed', (_event, preferred) => {
       size = preferred;
@@ -70,7 +71,9 @@ export class ExtensionPopup {
       place();
       contents.focus();
     });
-    contents.on('blur', () => this.closeView(view));
+    contents.on('blur', () => {
+      if (this.asking !== contents) this.closeView(view);
+    });
     contents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown' || input.key !== 'Escape') return;
       event.preventDefault();
@@ -90,6 +93,17 @@ export class ExtensionPopup {
 
   windowId(contents: WebContents): number | undefined {
     if (this.view?.webContents === contents) return this.window?.id;
+  }
+
+  /** Keeps the popup open under a question that it asked, which takes the focus and would close it. */
+  async stayOpen<T>(contents: WebContents | undefined, question: () => Promise<T>): Promise<T> {
+    if (!contents || contents !== this.view?.webContents) return question();
+    this.asking = contents;
+    try {
+      return await question();
+    } finally {
+      this.asking = null;
+    }
   }
 
   close(window?: BaseWindow): void {

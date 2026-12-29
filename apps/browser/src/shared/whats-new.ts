@@ -24,6 +24,8 @@ export type WhatsNewArt =
   | 'badge'
   | 'faded'
   | 'mini-extensions'
+  | 'permissions'
+  | 'extension-menu'
   | 'drag'
   | 'silent-update'
   | 'web-files'
@@ -46,6 +48,13 @@ export interface WhatsNewRelease {
  * see RELEASING.md. A release that lists features without a card fails whats-new.test.mjs.
  */
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
+  {
+    version: '0.5.36',
+    items: [
+      { art: 'permissions', title: 'whatsNew.permissionsTitle', body: 'whatsNew.permissionsBody' },
+      { art: 'extension-menu', title: 'whatsNew.extensionMenusTitle', body: 'whatsNew.extensionMenusBody' },
+    ],
+  },
   {
     version: '0.5.35',
     items: [

@@ -2,14 +2,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ExtensionSiteAccess } from '../../shared/types.js';
 import { parseExtensionAccess } from '../../shared/extension-sites.js';
+import { listOf, objectOf, stringsOf } from '../../shared/untyped.js';
 
 export type Manifest = Record<string, unknown>;
 export type Messages = Record<string, string>;
+
+export interface PermissionSet {
+  permissions: string[];
+  origins: string[];
+}
 
 export interface SavedExtension {
   path: string;
   enabled: boolean;
   access?: ExtensionSiteAccess;
+  /** The optional permissions the user allowed after the install. */
+  granted?: PermissionSet;
+  /** Whether the button of the extension opens its side panel, as the extension last asked for. */
+  sidePanelOnAction?: boolean;
 }
 
 const MAX_EXTENSIONS = 100;
@@ -36,6 +46,17 @@ export function readManifest(directory: string): Manifest | null {
   return readJson(path.join(directory, 'manifest.json')) as Manifest | null;
 }
 
+// Host permissions cover every path, so Chrome reports them all with the same one.
+export const anyPath = (pattern: string): string => pattern.replace(/^([^/]+:\/\/[^/]+)\/.*$/, '$1/*');
+
+export function permissionSet(value: unknown): PermissionSet {
+  const { permissions, origins } = objectOf(value);
+  return { permissions: stringsOf(permissions), origins: stringsOf(origins).map(anyPath) };
+}
+
+export const contentScriptSites = (manifest: Manifest): string[] =>
+  listOf(manifest.content_scripts).flatMap((script) => stringsOf(objectOf(script).matches));
+
 export function sanitizeSavedExtensions(raw: unknown): SavedExtension[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -51,6 +72,8 @@ export function sanitizeSavedExtensions(raw: unknown): SavedExtension[] {
         ...(entry.access === undefined
           ? {}
           : { access: parseExtensionAccess(entry.access) ?? { mode: 'click' as const, sites: [] } }),
+        ...(entry.granted === undefined ? {} : { granted: permissionSet(entry.granted) }),
+        ...(entry.sidePanelOnAction === true ? { sidePanelOnAction: true } : {}),
       },
     ];
   });

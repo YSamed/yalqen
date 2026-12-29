@@ -485,6 +485,39 @@
           />
         </g>
       </g>
+    {:else if name === 'permissions'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H84M16 58H66M16 74H78M16 90H58M16 106H72" />
+      </g>
+      <g class="float">
+        {@render slab(222, 34, 104, 112, 12, 12)}
+        <g transform={plane(222, 34)}>
+          <path class="line hands" d="M14 24 20 30 30 17M14 48 20 54 30 41" />
+          <path class="line soft" d="M42 24H88M42 48H78" />
+          <rect class="tint" x="12" y="70" width="80" height="30" rx="8" />
+          <rect class="glow" x="12" y="70" width="80" height="30" rx="8" />
+        </g>
+      </g>
+    {:else if name === 'extension-menu'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136M12 62H58M12 78H50M84 42H150M84 58H132" />
+        {#each [8, 27, 46] as x (x)}
+          <rect class="tint" {x} y="31" width="15" height="15" rx="4" />
+        {/each}
+      </g>
+      <g class="float">
+        {@render slab(212, 38, 108, 112, 12, 12)}
+        <g transform={plane(212, 38)}>
+          <rect class="tint" x="8" y="8" width="92" height="26" rx="7" />
+          <rect class="glow" x="8" y="8" width="92" height="26" rx="7" />
+          <path class="line hands" d="M18 21 23 26 32 15M44 21H88" />
+          <path class="line soft" d="M18 50H76M18 66H88M10 80H98M18 96H66" />
+        </g>
+      </g>
     {:else if name === 'drag'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

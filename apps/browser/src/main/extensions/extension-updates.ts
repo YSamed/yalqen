@@ -1,6 +1,6 @@
 import { boundedBody } from '../app/bounded-body.js';
-import type { Manifest } from './extension-manifest.js';
-import { listOf, objectOf, stringsOf } from '../../shared/untyped.js';
+import { contentScriptSites, type Manifest } from './extension-manifest.js';
+import { stringsOf } from '../../shared/untyped.js';
 
 export const EXTENSION_FIRST_CHECK_MS = 60_000;
 export const EXTENSION_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -26,8 +26,11 @@ export function newerVersion(candidate: unknown, installed: unknown): boolean {
 function permissions(manifest: Manifest, optional = false): Set<string> {
   if (optional)
     return new Set([...stringsOf(manifest.optional_permissions), ...stringsOf(manifest.optional_host_permissions)]);
-  const matches = listOf(manifest.content_scripts).flatMap((script) => stringsOf(objectOf(script).matches));
-  return new Set([...stringsOf(manifest.permissions), ...stringsOf(manifest.host_permissions), ...matches]);
+  return new Set([
+    ...stringsOf(manifest.permissions),
+    ...stringsOf(manifest.host_permissions),
+    ...contentScriptSites(manifest),
+  ]);
 }
 
 export function addedPermissions(previous: Manifest, next: Manifest): string[] {

@@ -3,7 +3,16 @@ import { ExtensionBridgeChannel, extensionIdOf, type ExtensionBridgeEvent } from
 
 type Send = (name: ExtensionBridgeEvent, args: unknown[]) => void;
 
-const INSTALLED_PATIENCE_MS = 5000;
+const WORKER_PATIENCE_MS = 5000;
+const USER_ACTION_MS = 5000;
+const USER_ACTIONS: ReadonlySet<ExtensionBridgeEvent> = new Set([
+  'action.onClicked',
+  'commands.onCommand',
+  'contextMenus.onClicked',
+  'notifications.onButtonClicked',
+  'notifications.onClicked',
+  'omnibox.onInputEntered',
+]);
 const START_RETRY_MS = 100;
 
 interface Receiver {
@@ -15,6 +24,7 @@ interface Receiver {
 export class ExtensionReceivers {
   private readonly workers = new Map<number, Receiver>();
   private readonly pages = new Map<WebContents, Receiver>();
+  private readonly lastActions = new Map<string, number>();
 
   constructor(private readonly session: Session) {}
 
@@ -64,21 +74,41 @@ export class ExtensionReceivers {
   }
 
   // A sleeping MV3 worker has no receiver, so start it before handing over a user action.
-  deliver(extensionId: string, name: ExtensionBridgeEvent, args: unknown[], patienceMs = 0): void {
+  deliver(extensionId: string, name: ExtensionBridgeEvent, args: unknown[], patienceMs = 0): Promise<void> | undefined {
+    const byUser = USER_ACTIONS.has(name);
+    if (byUser) this.lastActions.set(extensionId, Date.now());
     for (const page of this.pages.values()) if (page.extensionId() === extensionId) page.send(name, args);
-    this.sendToWorker(extensionId, name, args, Date.now() + patienceMs);
+    return this.sendToWorker(extensionId, name, args, Date.now() + (byUser ? WORKER_PATIENCE_MS : patienceMs));
   }
 
-  dispatchInstalled(extensionId: string, details: unknown): void {
-    this.sendToWorker(extensionId, 'runtime.onInstalled', [details], Date.now() + INSTALLED_PATIENCE_MS);
+  /**
+   * Whether the user just used the extension through its button, menu, shortcut or notification.
+   * shortcut: Chrome also counts a click in a page that then messages the worker; pass the click on with the message
+   * when an extension asks for permissions that way.
+   */
+  justUsed(extensionId: string): boolean {
+    return Date.now() - (this.lastActions.get(extensionId) ?? -Infinity) < USER_ACTION_MS;
+  }
+
+  reloadPages(extensionId: string): void {
+    for (const [contents, page] of this.pages) if (page.extensionId() === extensionId) contents.reload();
+  }
+
+  tellNewWorker(extensionId: string, name: ExtensionBridgeEvent, args: unknown[]): void {
+    this.sendToWorker(extensionId, name, args, Date.now() + WORKER_PATIENCE_MS);
   }
 
   // The worker registers a moment after the extension loads, so an event that must arrive then is tried again.
-  private sendToWorker(extensionId: string, name: ExtensionBridgeEvent, args: unknown[], until: number): void {
+  private sendToWorker(
+    extensionId: string,
+    name: ExtensionBridgeEvent,
+    args: unknown[],
+    until: number,
+  ): Promise<void> | undefined {
     const extension = this.session.extensions.getExtension(extensionId);
     const background = (extension?.manifest as { background?: { service_worker?: unknown } } | undefined)?.background;
     if (!extension || typeof background?.service_worker !== 'string') return;
-    this.session.serviceWorkers.startWorkerForScope(extension.url).then(
+    return this.session.serviceWorkers.startWorkerForScope(extension.url).then(
       (worker) => {
         if (!worker.isDestroyed()) worker.send(ExtensionBridgeChannel.event, name, args);
       },

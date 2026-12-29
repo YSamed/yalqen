@@ -80,6 +80,7 @@ chrome.runtime.sendMessage({ type: 'parsed', text: doc.body.textContent });`,
     windows.push(page);
     const panelWindowId = 42;
     let panel = null;
+    let opensPanel = false;
     const bridge = new extensionBridge.ExtensionBridge(
       browsing,
       {
@@ -104,6 +105,8 @@ chrome.runtime.sendMessage({ type: 'parsed', text: doc.body.textContent });`,
           panel = null;
         },
         sidePanelOpen: () => panel !== null && !panel.isDestroyed(),
+        opensPanelOnAction: () => opensPanel,
+        setOpensPanelOnAction: (_id, opens) => (opensPanel = opens),
       },
       path.resolve(import.meta.dirname, '../../../dist/preload/extension-apis.js'),
     );
@@ -128,7 +131,6 @@ chrome.runtime.sendMessage({ type: 'parsed', text: doc.body.textContent });`,
     );
     await run('chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })');
     assert.deepEqual(await run('chrome.sidePanel.getPanelBehavior()'), { openPanelOnActionClick: true });
-    assert.equal(bridge.opensSidePanelOnAction(extension.id), true);
     assert.equal(await run(`chrome.sidePanel.open({}).then(() => 'opened', () => 'rejected')`), 'rejected');
 
     await run(`chrome.sidePanel.open({ windowId: ${panelWindowId} })`);

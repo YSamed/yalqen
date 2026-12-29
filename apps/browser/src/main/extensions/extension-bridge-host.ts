@@ -46,6 +46,8 @@ export interface ExtensionBridgeHost {
   closeSidePanel(extensionId: string, windowId: number | null): void;
   sidePanelOpen(extensionId: string, windowId: number): boolean;
   refreshSidePanel(windowId: number): void;
+  opensPanelOnAction(extensionId: string): boolean;
+  setOpensPanelOnAction(extensionId: string, opens: boolean): void;
 }
 
 /** Who calls an API: a page of the extension or its worker. */

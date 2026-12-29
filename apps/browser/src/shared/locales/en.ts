@@ -296,6 +296,7 @@ export const en = {
     'The restricted extension package could not be prepared safely (128 MB / 50,000 files; no symbolic links).',
   'extensions.accessDuplicate': 'An extension with the same identity is already loaded.',
   'extensions.allowCurrentSite': 'Allow {name} on this site…',
+  'extensions.ownMenu': '{name} menu',
   'extensions.showSidePanel': 'Show {name} side panel',
   'extensions.hideSidePanel': 'Hide {name} side panel',
   'extensionsPanel.siteAccess': 'Site access',
@@ -1011,6 +1012,11 @@ export const en = {
   'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
   'whatsNew.extensionPinsTitle': 'Extensions in the sidebar',
   'whatsNew.extensionPinsBody': 'Right-click the extensions button in the sidebar and choose which ones to pin.',
+  'whatsNew.permissionsTitle': 'Extensions can ask for more',
+  'whatsNew.permissionsBody': 'When an extension needs another permission, Yalqen shows you which one and you decide.',
+  'whatsNew.extensionMenusTitle': 'Extension menus stay put',
+  'whatsNew.extensionMenusBody':
+    'What extensions add to the right-click menu survives a restart. Items for their button now show.',
   'whatsNew.privateTabTitle': 'A private tab in two clicks',
   'whatsNew.privateTabBody': 'Right-click the sidebar and choose New Private Tab. It opens in the same window.',
   'whatsNew.settingsTitle': 'Settings on the same screen',
@@ -1859,6 +1865,8 @@ export const en = {
   'permissionText.topSites': 'Read a list of your most frequently visited websites',
   'permissionText.readingList': 'Read and change entries in the reading list',
   'permissionText.tabGroups': 'View and manage your tab groups',
+  'permissionText.contextMenus': 'Add items to the right-click menu',
+  'permissionText.feature': 'Use the browser feature “{name}”',
   'webStoreApi.remove': 'Remove',
 
   'siteData.localStorage': 'Local Storage',
@@ -1939,6 +1947,9 @@ export const en = {
     'This update needs approval for new permissions. Click Check for updates to review.',
   'extensions.updatePermissionsPrompt': 'Allow new permissions to update {name}?',
   'extensions.updateAllow': 'Allow and update',
+  'extensions.permissionsPrompt': 'Give “{name}” more permissions?',
+  'extensions.permissionsMessage': 'It will also be able to:',
+  'extensions.permissionsAllow': 'Allow',
   'extensionsPanel.automaticUpdates': 'Automatically update store extensions',
   'extensionsPanel.automaticUpdatesHint':
     'Checks after startup and every six hours. New permissions need your approval. Extensions loaded from a folder are managed by you.',

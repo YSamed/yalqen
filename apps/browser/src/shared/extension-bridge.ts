@@ -25,6 +25,9 @@ export const ExtensionBridgeChannel = {
   event: 'yalqen-extension-bridge:event',
 } as const;
 
+/** Where the changed manifest of an extension lists what the user granted it after the install. */
+export const GRANTED_KEY = 'yalqen_granted';
+
 export type ExtensionBridgeEvent =
   | 'tabs.onUpdated'
   | 'tabs.onRemoved'
@@ -42,6 +45,9 @@ export type ExtensionBridgeEvent =
   | 'readingList.onEntryAdded'
   | 'readingList.onEntryRemoved'
   | 'readingList.onEntryUpdated'
+  | 'permissions.granted'
+  | 'permissions.onAdded'
+  | 'permissions.onRemoved'
   | 'privacy.onChange'
   | 'proxy.onChange'
   | 'proxy.onProxyError'

@@ -19,7 +19,8 @@ const bridge: Bridge = {
   currentTab: () => ipcRenderer.invoke(ExtensionBridgeChannel.currentTab),
   cookies: (method, details) => ipcRenderer.invoke(ExtensionBridgeChannel.cookies, method, details),
   windows: () => ipcRenderer.invoke(ExtensionBridgeChannel.windows),
-  contextMenus: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.contextMenus, method, args),
+  contextMenus: (method, args) =>
+    ipcRenderer.invoke(ExtensionBridgeChannel.contextMenus, method, args).catch(rethrowPlain),
   notifications: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.notifications, method, args),
   library: (namespace, method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.library, namespace, method, args),
   sidePanel: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.sidePanel, method, args),
@@ -32,6 +33,14 @@ const bridge: Bridge = {
   omnibox: (method, args) => ipcRenderer.invoke(ExtensionBridgeChannel.omnibox, method, args).catch(rethrowPlain),
   browserCall: (namespace, method, args) =>
     ipcRenderer.invoke(ExtensionBridgeChannel.browserCall, namespace, method, args).catch(rethrowPlain),
+  // Read here, where the extension cannot replace it. A worker has no clicks of its own.
+  requestPermissions: (query) =>
+    ipcRenderer
+      .invoke(ExtensionBridgeChannel.browserCall, 'permissions', 'request', [
+        query,
+        globalThis.navigator?.userActivation?.isActive,
+      ])
+      .catch(rethrowPlain),
   debuggerCall: (method, args) =>
     ipcRenderer.invoke(ExtensionBridgeChannel.debuggerCall, method, args).catch(rethrowPlain),
   userScripts: (method, args) =>

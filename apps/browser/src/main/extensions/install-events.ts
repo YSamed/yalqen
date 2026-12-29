@@ -3,17 +3,26 @@ import type { Extension, Session } from 'electron';
 import { JsonFile } from '../storage/json-file.js';
 import { objectOf } from '../../shared/untyped.js';
 
-export type InstalledDetails = { reason: 'install' } | { reason: 'update'; previousVersion: string };
+export type InstalledDetails =
+  { reason: 'install' } | { reason: 'update'; previousVersion: string } | { reason: 'chrome_update' };
 
-export function installedDetails(previous: string | undefined, version: string): InstalledDetails | null {
-  if (previous === version) return null;
-  return previous === undefined ? { reason: 'install' } : { reason: 'update', previousVersion: previous };
+interface SeenVersions {
+  extension: string;
+  /** Missing in what older versions of Yalqen saved. */
+  browser?: string;
+}
+
+export function installedDetails(seen: SeenVersions | undefined, now: SeenVersions): InstalledDetails | null {
+  if (!seen) return { reason: 'install' };
+  if (seen.extension !== now.extension) return { reason: 'update', previousVersion: seen.extension };
+  return seen.browser === now.browser ? null : { reason: 'chrome_update' };
 }
 
 // Electron never fires chrome.runtime.onInstalled, and extensions such as Bitwarden set their defaults there.
-// Extensions installed before this record existed get "install" once, since they never had it.
+// Extensions installed before this record existed get "install" once, since they never had it. As in Chrome, they also
+// hear of a new browser version, which brings back the menus that older versions of Yalqen lost.
 export class InstallEvents {
-  private readonly versions: Record<string, string>;
+  private readonly versions: Record<string, SeenVersions>;
   private readonly store: JsonFile;
 
   constructor(
@@ -34,16 +43,20 @@ export class InstallEvents {
   }
 
   private loaded(extension: Extension): void {
-    const details = installedDetails(this.versions[extension.id], extension.version);
+    const now = { extension: extension.version, browser: process.versions.chrome };
+    const details = installedDetails(this.versions[extension.id], now);
     if (!details) return;
-    this.versions[extension.id] = extension.version;
+    this.versions[extension.id] = now;
     this.store.schedule(() => this.versions);
     this.dispatch(extension.id, details);
   }
 
-  private read(file: string): Record<string, string> {
+  private read(file: string): Record<string, SeenVersions> {
     try {
-      return objectOf(JSON.parse(fs.readFileSync(file, 'utf8'))) as Record<string, string>;
+      const saved = Object.entries(objectOf(JSON.parse(fs.readFileSync(file, 'utf8'))));
+      return Object.fromEntries(
+        saved.map(([id, seen]) => [id, typeof seen === 'string' ? { extension: seen } : (seen as SeenVersions)]),
+      );
     } catch {
       return {};
     }

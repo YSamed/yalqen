@@ -26,6 +26,8 @@ interface ExtensionsMenuHandlers {
   canRequestAccess?: boolean;
   toggleSidePanel?(extensionId: string): void;
   sidePanelOpen?: string | null;
+  /** What the extension itself adds to the menu of its button. */
+  ownItems?(extensionId: string): MenuItemConstructorOptions[];
 }
 
 /** The right-click menu of the extensions button: each extension with a check when it is pinned to the sidebar. */
@@ -47,6 +49,20 @@ export function extensionPinsMenuTemplate(
   return [
     { label: t('extensions.pinToSidebar'), enabled: false },
     ...(pinnable.length > 0 ? pinnable : [{ label: t('extensions.noneToPin'), enabled: false }]),
+  ];
+}
+
+/** The right-click menu of an extension that is pinned to the sidebar, with what the extension itself adds first. */
+export function pinnedExtensionMenuTemplate(
+  { optionsUrl }: Pick<ExtensionAction, 'optionsUrl'>,
+  own: MenuItemConstructorOptions[],
+  handlers: { unpin(): void; openOptions(url: string): void },
+): MenuItemConstructorOptions[] {
+  return [
+    ...own,
+    ...(own.length > 0 ? [{ type: 'separator' as const }] : []),
+    { label: t('extensions.unpinFromSidebar'), click: handlers.unpin },
+    ...(optionsUrl ? [{ label: t('extensions.options'), click: () => handlers.openOptions(optionsUrl) }] : []),
   ];
 }
 
@@ -78,36 +94,40 @@ export function extensionsMenuTemplate(
 ): MenuItemConstructorOptions[] {
   const items = [...actions]
     .sort((a, b) => a.title.localeCompare(b.title))
-    .flatMap((action): MenuItemConstructorOptions[] => [
-      {
-        label: action.badge ? `${action.title} (${action.badge})` : action.title,
-        icon: action.icon ?? undefined,
-        enabled: actionTarget(action) !== null,
-        click: () => runAction(action, handlers),
-      },
-      ...(action.sidePanel && handlers.toggleSidePanel
-        ? [
-            {
-              label: t(
-                handlers.sidePanelOpen === action.sidePanel ? 'extensions.hideSidePanel' : 'extensions.showSidePanel',
-                {
-                  name: action.title,
-                },
-              ),
-              click: () => handlers.toggleSidePanel!(action.sidePanel!),
-            },
-          ]
-        : []),
-      ...(action.requestAccess && action.path && handlers.requestAccess
-        ? [
-            {
-              label: t('extensions.allowCurrentSite', { name: action.title }),
-              enabled: handlers.canRequestAccess === true,
-              click: () => handlers.requestAccess!(action.path!),
-            },
-          ]
-        : []),
-    ]);
+    .flatMap((action): MenuItemConstructorOptions[] => {
+      const own = (action.id && handlers.ownItems?.(action.id)) || [];
+      return [
+        {
+          label: action.badge ? `${action.title} (${action.badge})` : action.title,
+          icon: action.icon ?? undefined,
+          enabled: actionTarget(action) !== null,
+          click: () => runAction(action, handlers),
+        },
+        ...(own.length > 0 ? [{ label: t('extensions.ownMenu', { name: action.title }), submenu: own }] : []),
+        ...(action.sidePanel && handlers.toggleSidePanel
+          ? [
+              {
+                label: t(
+                  handlers.sidePanelOpen === action.sidePanel ? 'extensions.hideSidePanel' : 'extensions.showSidePanel',
+                  {
+                    name: action.title,
+                  },
+                ),
+                click: () => handlers.toggleSidePanel!(action.sidePanel!),
+              },
+            ]
+          : []),
+        ...(action.requestAccess && action.path && handlers.requestAccess
+          ? [
+              {
+                label: t('extensions.allowCurrentSite', { name: action.title }),
+                enabled: handlers.canRequestAccess === true,
+                click: () => handlers.requestAccess!(action.path!),
+              },
+            ]
+          : []),
+      ];
+    });
   return [
     ...items,
     ...(items.length > 0 ? [{ type: 'separator' as const }] : []),

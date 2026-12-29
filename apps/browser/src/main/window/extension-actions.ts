@@ -1,11 +1,11 @@
-import { Menu, dialog, type NativeImage, type WebContents } from 'electron';
+import { Menu, dialog, type MenuItemConstructorOptions, type NativeImage, type WebContents } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
-import { t } from '../../shared/i18n.js';
 import {
   actionTarget,
   extensionPinsMenuTemplate,
   extensionsMenuTemplate,
+  pinnedExtensionMenuTemplate,
   runAction,
 } from '../extensions/action-menu.js';
 import { splitExtensionPins, toggleExtensionPin, type PinnedExtensionView } from '../../shared/extension-pins.js';
@@ -65,7 +65,6 @@ export class ExtensionActions {
         ...action,
         ...(state && { ...state, icon: withBadgeDot(state.icon ?? action.icon, state.badge, state.badgeColor) }),
         sidePanel: !this.owner.mini && action.id && bridge.sidePanelUrl(action.id, tab) ? action.id : null,
-        sidePanelOnAction: action.id ? bridge.opensSidePanelOnAction(action.id) : false,
       };
     });
   }
@@ -156,23 +155,26 @@ export class ExtensionActions {
   openPinnedExtensionMenu(id: string, anchor: AnchorRect): void {
     const action = this.pinnedExtensionActions().find((candidate) => candidate.id === id);
     if (!action) return;
-    Menu.buildFromTemplate([
-      { label: t('extensions.unpinFromSidebar'), click: () => this.toggleExtensionPin(id) },
-      ...(action.optionsUrl
-        ? [
-            {
-              label: t('extensions.options'),
-              click: () => this.owner.tabs.open(action.optionsUrl!, { isPrivate: false }),
-            },
-          ]
-        : []),
-    ]).popup({ window: this.owner.window, x: Math.round(anchor.x + anchor.width + 4), y: Math.round(anchor.y) });
+    const template = pinnedExtensionMenuTemplate(action, this.ownItems(id), {
+      unpin: () => this.toggleExtensionPin(id),
+      openOptions: (url) => this.owner.tabs.open(url, { isPrivate: false }),
+    });
+    Menu.buildFromTemplate(template).popup({
+      window: this.owner.window,
+      x: Math.round(anchor.x + anchor.width + 4),
+      y: Math.round(anchor.y),
+    });
+  }
+
+  private ownItems(id: string): MenuItemConstructorOptions[] {
+    return this.app.extensionBridge.buttonItems(id, this.owner.tabs.activeContents());
   }
 
   openExtensionsMenu(anchor: AnchorRect): void {
     const openTab = (url: string) => this.owner.tabs.open(url, { isPrivate: false });
     const template = extensionsMenuTemplate(this.extensionActions(), {
       ...this.extensionActionHandlers(anchor),
+      ownItems: (id) => this.ownItems(id),
       sidePanelOpen: this.owner.sidePanelExtension,
       canRequestAccess:
         !this.owner.mini &&

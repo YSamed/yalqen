@@ -34,7 +34,7 @@ export class ExtensionCaptures {
     this.invokedTabs.delete(extensionId);
   }
 
-  private wasInvoked(extensionId: string, contents: WebContents): boolean {
+  wasInvoked(extensionId: string, contents: WebContents): boolean {
     const origin = this.invokedTabs.get(extensionId)?.get(contents.id);
     return origin !== undefined && origin === pageOrigin(contents.getURL());
   }
