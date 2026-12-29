@@ -1,5 +1,5 @@
 import type { ApiContext } from './context.js';
-import { listOf, objectOf } from '../../shared/untyped.js';
+import { objectOf } from '../../shared/untyped.js';
 
 export function installNetworkPermissions({
   api,
@@ -9,6 +9,7 @@ export function installNetworkPermissions({
   relay,
   event,
   define,
+  show,
 }: ApiContext): void {
   const netRequestPermissions = ['declarativeNetRequest', 'declarativeNetRequestWithHostAccess'];
   if (netRequestPermissions.some((name) => permissions.includes(name))) {
@@ -74,49 +75,27 @@ export function installNetworkPermissions({
     if (runtime.dynamicId) api.netRequest('useDynamicId', [runtime.dynamicId]).catch(() => undefined);
   }
 
-  const bridged = [
-    'cookies',
-    'identity',
-    'history',
-    'bookmarks',
-    'downloads',
-    'downloads.open',
-    'sidePanel',
-    ...netRequestPermissions,
-    'declarativeNetRequestFeedback',
-    'privacy',
-    'proxy',
-  ].filter((name) => permissions.includes(name));
-  const native = chromeApi.permissions as
-    | {
-        contains(query: unknown): Promise<boolean>;
-        getAll(): Promise<{ permissions?: string[]; origins?: string[] }>;
-        request(query: unknown): Promise<boolean>;
-      }
-    | undefined;
+  // Electron refuses every request, since it has no window to ask in, and does not know the permissions of the APIs
+  // that Yalqen adds, so the bridge answers for all of them.
+  const native = chromeApi.permissions as Record<string, unknown> | undefined;
   if (native) {
-    // Electron does not know the bridged permissions, so it is asked only about the rest.
-    const check = (method: 'contains' | 'request') => {
-      const forward = native[method]?.bind(native);
-      return relay(async ([query]) => {
-        const { permissions: names, ...rest } = objectOf(query);
-        const others = listOf(names).filter((name) => !bridged.includes(name as string));
-        if (!forward || (others.length === 0 && !(rest as { origins?: unknown[] }).origins?.length)) return true;
-        // Electron refuses every request, even for what the extension already has: it has no window to ask in.
-        if (method === 'request' && (await native.contains(query))) return true;
-        return forward({ ...rest, permissions: others });
-      });
-    };
-    const getAll = native.getAll.bind(native);
-    define(native, 'contains', check('contains'));
-    define(native, 'request', check('request'));
+    for (const method of ['contains', 'getAll', 'remove'])
+      define(
+        native,
+        method,
+        relay((args) => api.browserCall('permissions', method, args)),
+      );
     define(
       native,
-      'getAll',
-      relay(async () => {
-        const all = await getAll();
-        return { ...all, permissions: [...new Set([...(all.permissions ?? []), ...bridged])] };
+      'request',
+      relay(async ([query]) => {
+        const allowed = await api.requestPermissions(query);
+        // The answer can come before the event that shows the new APIs in every page and worker of the extension.
+        if (allowed) show(objectOf(query).permissions);
+        return allowed;
       }),
     );
+    define(native, 'onAdded', event('permissions.onAdded'));
+    define(native, 'onRemoved', event('permissions.onRemoved'));
   }
 }

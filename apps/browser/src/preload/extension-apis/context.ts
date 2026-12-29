@@ -1,4 +1,28 @@
-import type { ExtensionBridgeEvent, ExtensionWindows } from '../../shared/extension-bridge.js';
+import { GRANTED_KEY, type ExtensionBridgeEvent, type ExtensionWindows } from '../../shared/extension-bridge.js';
+import { stringsOf } from '../../shared/untyped.js';
+
+// Yalqen alone provides these, so they work as soon as the user grants them. Of the others Electron must learn first,
+// by a reload, or installing them changes more than their own API.
+const OWN_PERMISSIONS = [
+  'bookmarks',
+  'browsingData',
+  'contextMenus',
+  'cookies',
+  'downloads',
+  'history',
+  'identity',
+  'nativeMessaging',
+  'notifications',
+  'pageCapture',
+  'readingList',
+  'search',
+  'sessions',
+  'sidePanel',
+  'tabCapture',
+  'tabGroups',
+  'topSites',
+  'webNavigation',
+];
 
 export type Dispatch = (...args: unknown[]) => void;
 
@@ -24,6 +48,7 @@ export interface Bridge {
   debuggerCall(method: string, args: unknown[]): Promise<unknown>;
   omnibox(method: string, args: unknown[]): Promise<unknown>;
   browserCall(namespace: string, method: string, args: unknown[]): Promise<unknown>;
+  requestPermissions(query: unknown): Promise<unknown>;
   silentWebAuthFlow(details: unknown): Promise<string>;
   shortcut(suggested: unknown): string;
   subscribe(event: ExtensionBridgeEvent, dispatch: Dispatch): void;
@@ -37,7 +62,10 @@ type Runtime = Record<string, unknown> & {
   getManifest(): {
     update_url?: string;
     permissions?: string[];
+    host_permissions?: string[];
     optional_permissions?: string[];
+    background?: { service_worker?: string };
+    [GRANTED_KEY]?: { permissions: string[]; host_permissions: string[] };
     commands?: Record<string, { description?: string; suggested_key?: unknown }>;
     omnibox?: { keyword?: unknown };
   };
@@ -54,14 +82,33 @@ export function createApiContext(api: Bridge) {
   const permissions = [...(manifest.permissions ?? [])];
   // Matches the bridge, which treats an optional privacy permission as granted.
   if (manifest.optional_permissions?.includes('privacy')) permissions.push('privacy');
+  const optional = OWN_PERMISSIONS.filter(
+    (name) => manifest.optional_permissions?.includes(name) && !permissions.includes(name),
+  );
+  permissions.push(...optional);
 
+  const withLastError = (error: string | null, run: () => void) => {
+    if (error === null) return run();
+    const previous = Object.getOwnPropertyDescriptor(runtime, 'lastError');
+    try {
+      Object.defineProperty(runtime, 'lastError', { value: { message: error }, configurable: true });
+    } catch {
+      return run();
+    }
+    try {
+      run();
+    } finally {
+      if (previous) Object.defineProperty(runtime, 'lastError', previous);
+      else delete runtime.lastError;
+    }
+  };
   const settle = <T>(promise: Promise<T>, callback: Callback): Promise<T> | undefined => {
     if (typeof callback !== 'function') return promise;
     promise.then(
       (value) => callback(value),
-      (error: unknown) => {
+      (error: Error) => {
         console.error(error);
-        callback();
+        withLastError(error.message, callback);
       },
     );
     return undefined;
@@ -114,5 +161,48 @@ export function createApiContext(api: Bridge) {
     }
   };
 
-  return { api, chromeApi, tabs, runtime, manifest, permissions, relay, emitter, event, define };
+  // Extensions compare their manifest with permissions.getAll to find what the user granted later, so it stays theirs.
+  const { [GRANTED_KEY]: granted, ...own } = manifest;
+  if (granted)
+    define(runtime, 'getManifest', () =>
+      structuredClone({
+        ...own,
+        permissions: own.permissions?.filter((name) => !granted.permissions.includes(name)),
+        host_permissions: own.host_permissions?.filter((host) => !granted.host_permissions.includes(host)),
+      }),
+    );
+
+  const hidden: { permission: string; target: Record<string, unknown>; key: string; value: unknown }[] = [];
+  const show = (permissions: unknown) => {
+    for (const { permission, target, key, value } of hidden)
+      if (stringsOf(permissions).includes(permission)) define(target, key, value);
+  };
+  /** Takes the installed APIs of optional permissions away until the user grants them. */
+  const hideOptional = () => {
+    for (const permission of optional) {
+      const native = permission === 'nativeMessaging';
+      const target = native ? runtime : chromeApi;
+      for (const key of native ? ['connectNative', 'sendNativeMessage'] : [permission]) {
+        hidden.push({ permission, target, key, value: target[key] });
+        for (const object of [target, counterpart(target)]) delete object?.[key];
+      }
+    }
+    api.subscribe('permissions.granted', show);
+  };
+
+  return {
+    api,
+    chromeApi,
+    tabs,
+    runtime,
+    manifest,
+    permissions,
+    relay,
+    withLastError,
+    emitter,
+    event,
+    define,
+    show,
+    hideOptional,
+  };
 }

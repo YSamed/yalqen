@@ -25,4 +25,5 @@ export default function installExtensionApis(api: Bridge): void {
   installWindowsAndDownloads(context);
   installNetworkPermissions(context);
   installProxy(context);
+  context.hideOptional();
 }

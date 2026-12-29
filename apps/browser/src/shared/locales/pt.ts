@@ -300,6 +300,7 @@ export const pt: Record<MessageKey, string> = {
     'Não foi possível preparar com segurança o pacote restrito da extensão (128 MB / 50.000 arquivos; sem links simbólicos).',
   'extensions.accessDuplicate': 'Uma extensão com a mesma identidade já está carregada.',
   'extensions.allowCurrentSite': 'Permitir {name} neste site…',
+  'extensions.ownMenu': 'Menu de {name}',
   'extensions.showSidePanel': 'Mostrar painel lateral de {name}',
   'extensions.hideSidePanel': 'Ocultar painel lateral de {name}',
   'extensionsPanel.siteAccess': 'Acesso aos sites',
@@ -1034,6 +1035,11 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
   'whatsNew.extensionPinsBody':
     'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',
+  'whatsNew.permissionsTitle': 'Extensões podem pedir mais acesso',
+  'whatsNew.permissionsBody': 'Quando uma extensão precisa de outra permissão, o Yalqen mostra qual é e você decide.',
+  'whatsNew.extensionMenusTitle': 'Menus de extensões que ficam',
+  'whatsNew.extensionMenusBody':
+    'O menu do botão direito das extensões fica após reiniciar, e o menu do botão delas já aparece.',
   'whatsNew.privateTabTitle': 'Uma aba privada em dois cliques',
   'whatsNew.privateTabBody': 'Clique com o botão direito na barra lateral e escolha Nova aba privada, na mesma janela.',
   'whatsNew.settingsTitle': 'Configurações na mesma tela',
@@ -1897,6 +1903,8 @@ export const pt: Record<MessageKey, string> = {
   'permissionText.topSites': 'Ler uma lista dos sites que você mais visita',
   'permissionText.readingList': 'Ler e alterar itens da lista de leitura',
   'permissionText.tabGroups': 'Ver e gerenciar seus grupos de abas',
+  'permissionText.contextMenus': 'Adicionar itens ao menu do botão direito',
+  'permissionText.feature': 'Usar o recurso do navegador “{name}”',
   'webStoreApi.remove': 'Remover',
 
   'siteData.localStorage': 'Armazenamento local',
@@ -1979,6 +1987,9 @@ export const pt: Record<MessageKey, string> = {
     'Esta atualização precisa de aprovação para novas permissões. Clique em Procurar atualizações para revisar.',
   'extensions.updatePermissionsPrompt': 'Permitir novas permissões para atualizar {name}?',
   'extensions.updateAllow': 'Permitir e atualizar',
+  'extensions.permissionsPrompt': 'Dar mais permissões a “{name}”?',
+  'extensions.permissionsMessage': 'Ela também poderá:',
+  'extensions.permissionsAllow': 'Permitir',
   'extensionsPanel.automaticUpdates': 'Atualizar automaticamente as extensões da loja',
   'extensionsPanel.automaticUpdatesHint':
     'Verifica depois da inicialização e a cada seis horas. Novas permissões precisam da sua aprovação. Extensões carregadas de uma pasta são gerenciadas por você.',

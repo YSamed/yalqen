@@ -8,8 +8,10 @@ export interface ExtensionGrant {
 }
 
 export function extensionGrant(manifest: unknown): ExtensionGrant {
-  const { permissions, host_permissions: hosts } = objectOf(manifest);
-  const all = stringsOf(permissions);
+  const { permissions, optional_permissions: optional, host_permissions: hosts } = objectOf(manifest);
+  // shortcut: an optional privacy permission counts as granted without a question, from before grants were saved; ask
+  // for it like the others once the extensions that already use it keep their setting.
+  const all = [...stringsOf(permissions), ...stringsOf(optional).filter((permission) => permission === 'privacy')];
   return {
     permissions: all,
     hosts: [

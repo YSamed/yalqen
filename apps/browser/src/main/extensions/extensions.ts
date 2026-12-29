@@ -1,15 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { nativeImage, type NativeImage, type Session } from 'electron';
 import { appFetch } from '../app/browser-fetch.js';
 import { t } from '../../shared/i18n.js';
 import type { ExtensionInfo, ExtensionSiteAccess } from '../../shared/types.js';
+import { GRANTED_KEY } from '../../shared/extension-bridge.js';
 import { extensionSite, parseExtensionAccess } from '../../shared/extension-sites.js';
+import { stringsOf } from '../../shared/untyped.js';
 import {
   extensionIdentity,
   prepareRestrictedExtension,
   restrictedManifest,
   runtimeExtensionPath,
+  validatePackage,
 } from './extension-access.js';
 import {
   actionTitle,
@@ -26,8 +30,10 @@ import {
   sanitizeSavedExtensions,
   type Manifest,
   type Messages,
+  type PermissionSet,
   type SavedExtension,
 } from './extension-manifest.js';
+import { missingPermissions, removablePermissions, withGranted } from './extension-permissions.js';
 import { downloadCrx, parseStoreId } from './chrome-web-store.js';
 import { JsonFile } from '../storage/json-file.js';
 import { extractInWorker } from './zip.js';
@@ -38,6 +44,7 @@ import { errorMessage } from './extension-errors.js';
 const MENU_ICON_SIZE = 16;
 const LIST_ICON_SIZE = 64;
 const STORE_DIRECTORY = 'store-extensions';
+const BUSY_CHECK_MS = 100;
 
 type StoreExtensionStatus = 'available' | 'installing' | 'installed';
 
@@ -105,6 +112,7 @@ export class ExtensionManager {
           icon: this.menuIcon(entry.path, manifest),
           popupUrl: extensionPage(extension.url, popupPage(manifest)),
           optionsUrl: extensionPage(extension.url, optionsPage(manifest)),
+          sidePanelOnAction: entry.sidePanelOnAction,
         },
       ];
     });
@@ -227,7 +235,7 @@ export class ExtensionManager {
 
   remove(directory: string): void {
     if (this.busy(directory) || !this.hasEntry(directory)) return;
-    const id = this.ids.get(directory);
+    const id = this.ids.get(directory) ?? this.idleId(directory);
     this.unload(directory);
     if (id) this.options.removed?.(id);
     this.errors.delete(directory);
@@ -237,6 +245,13 @@ export class ExtensionManager {
     this.sessionSites.delete(directory);
     fs.rmSync(runtimeExtensionPath(this.runtimeRoot, directory), { recursive: true, force: true });
     this.changed();
+  }
+
+  // An extension that is off has no id here, so its package tells it, unless another folder runs the same extension.
+  private idleId(directory: string): string | null {
+    const manifest = readManifest(directory);
+    const id = manifest && extensionIdentity(directory, manifest).id;
+    return id && ![...this.ids.values()].includes(id) ? id : null;
   }
 
   async setEnabled(directory: string, enabled: boolean): Promise<void> {
@@ -300,6 +315,67 @@ export class ExtensionManager {
     });
   }
 
+  /** What a request adds to the permissions of a loaded extension; null when its site access holds a part back. */
+  missingPermissions(id: string, wanted: PermissionSet): PermissionSet | null {
+    const { entry, manifest } = this.packageOf(id);
+    const missing = missingPermissions(wanted, {
+      original: manifest,
+      restricted: this.withAccess(entry.path, manifest),
+      current: this.withAccess(entry.path, withGranted(manifest, entry.granted)),
+    });
+    if (missing) validatePackage(entry.path);
+    return missing;
+  }
+
+  removablePermissions(id: string, unwanted: PermissionSet): PermissionSet {
+    const { entry, manifest } = this.packageOf(id);
+    return removablePermissions(unwanted, manifest, entry.granted);
+  }
+
+  /** Saves what the user granted an extension, and returns the manifest that its next load gives it. */
+  saveGranted(id: string, change: (granted: PermissionSet) => PermissionSet): Manifest {
+    const { entry, manifest } = this.packageOf(id);
+    entry.granted = change(entry.granted ?? { permissions: [], origins: [] });
+    this.changed();
+    this.saveNow();
+    return this.withAccess(entry.path, withGranted(manifest, entry.granted));
+  }
+
+  /** Loads an extension again with the permissions saved for it, after an update or another change of it ends. */
+  async reload(id: string): Promise<string | null> {
+    const { entry } = this.packageOf(id);
+    while (this.busy(entry.path)) await delay(BUSY_CHECK_MS);
+    return this.changeAccess(entry.path, () => {});
+  }
+
+  opensPanelOnAction(id: string): boolean {
+    return this.entryOf(id)?.sidePanelOnAction === true;
+  }
+
+  /** Saved with the extension, since many ask for this only once, when they are installed, as Chrome allows. */
+  setOpensPanelOnAction(id: string, opens: boolean): void {
+    const entry = this.entryOf(id);
+    if (!entry) throw new Error('Unknown extension');
+    if (opens === this.opensPanelOnAction(id)) return;
+    entry.sidePanelOnAction = opens;
+    this.changed();
+  }
+
+  private entryOf(id: string): SavedExtension | undefined {
+    return this.entries.find(({ path: directory }) => this.ids.get(directory) === id);
+  }
+
+  private packageOf(id: string): { entry: SavedExtension; manifest: Manifest } {
+    const entry = this.entryOf(id);
+    const manifest = entry && readManifest(entry.path);
+    if (!manifest) throw new Error('Unknown extension');
+    return { entry, manifest };
+  }
+
+  private withAccess(directory: string, manifest: Manifest): Manifest {
+    return restrictedManifest(manifest, this.accessFor(directory), [...(this.sessionSites.get(directory) ?? [])]);
+  }
+
   private async changeAccess(directory: string, change: (entry: SavedExtension) => void): Promise<string | null> {
     const entry = this.entryAt(directory);
     if (!entry) return t('extensions.accessInvalid');
@@ -356,15 +432,7 @@ export class ExtensionManager {
         throw new Error(t('extensions.accessDuplicate'));
       reserved = identity.id;
       this.loadingIds.add(reserved);
-      const access = this.accessFor(directory);
-      const source =
-        access.mode === 'all'
-          ? directory
-          : prepareRestrictedExtension(this.runtimeRoot, directory, {
-              ...restrictedManifest(manifest, access, [...(this.sessionSites.get(directory) ?? [])]),
-              key: identity.key,
-            });
-      const extension = await this.browsing.extensions.loadExtension(source);
+      const extension = await this.browsing.extensions.loadExtension(this.source(directory, manifest, identity.key));
       if (extension.id !== identity.id) {
         this.browsing.extensions.removeExtension(extension.id);
         throw new Error(t('extensions.accessPackageFailed'));
@@ -379,6 +447,27 @@ export class ExtensionManager {
       return message;
     } finally {
       if (reserved) this.loadingIds.delete(reserved);
+    }
+  }
+
+  // The folder to load an extension from: its own, or a copy with a changed manifest.
+  private source(directory: string, manifest: Manifest, key: string): string {
+    const granted = withGranted(manifest, this.entryAt(directory)?.granted);
+    const restricted = this.accessFor(directory).mode !== 'all';
+    if (!restricted && granted === manifest) return directory;
+    const changed: Manifest = { ...this.withAccess(directory, granted), key };
+    if (granted !== manifest) {
+      const without = this.withAccess(directory, manifest);
+      const added = (list: string) =>
+        stringsOf(changed[list]).filter((item) => !stringsOf(without[list]).includes(item));
+      changed[GRANTED_KEY] = { permissions: added('permissions'), host_permissions: added('host_permissions') };
+    }
+    try {
+      return prepareRestrictedExtension(this.runtimeRoot, directory, changed, this.isStorePath(directory));
+    } catch (error) {
+      if (restricted) throw error;
+      console.warn(`[extensions] ${directory} runs without its later permissions:`, errorMessage(error));
+      return directory;
     }
   }
 

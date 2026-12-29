@@ -21,16 +21,19 @@ function updateXml(id, version, hash) {
   return `<gupdate><app appid="${id}"><updatecheck status="ok" version="${version}" codebase="${packageUrl}" hash_sha256="${hash}" /></app></gupdate>`;
 }
 
-function fixture(t, { enabled = true, rejectVersion, automatic = true } = {}) {
+function fixture(t, { enabled = true, rejectVersion, automatic = true, optional, granted } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-update-'));
   const target = path.join(root, 'store-extensions', identity.id);
   fs.mkdirSync(target, { recursive: true });
   fs.writeFileSync(
     path.join(target, 'manifest.json'),
-    JSON.stringify(manifest('1.0', { key: identity.key.toString('base64') })),
+    JSON.stringify(manifest('1.0', { key: identity.key.toString('base64'), ...optional })),
   );
   fs.writeFileSync(path.join(target, 'content.txt'), 'original');
-  fs.writeFileSync(path.join(root, 'extensions.json'), JSON.stringify({ extensions: [{ path: target, enabled }] }));
+  fs.writeFileSync(
+    path.join(root, 'extensions.json'),
+    JSON.stringify({ extensions: [{ path: target, enabled, granted }] }),
+  );
   const loaded = new Map();
   const loads = [];
   const browsing = {
@@ -65,17 +68,32 @@ function fixture(t, { enabled = true, rejectVersion, automatic = true } = {}) {
       xml ?? updateXml(identity.id, next.version, createHash('sha256').update(packageBytes).digest('hex')),
     );
   };
-  const manager = new extensions.ExtensionManager(root, browsing, () => {}, {
-    fetch: fetchFile,
-    automatic: () => automatic,
-  });
+  const removed = [];
+  let changes = 0;
+  const start = () =>
+    new extensions.ExtensionManager(root, browsing, () => (changes += 1), {
+      fetch: fetchFile,
+      automatic: () => automatic,
+      removed: (id) => removed.push(id),
+    });
+  const manager = start();
+  let current = manager;
   t.after(() => {
-    manager.stopUpdates();
-    manager.saveNow();
+    current.stopUpdates();
+    current.saveNow();
     fs.rmSync(root, { recursive: true, force: true });
   });
   return {
     manager,
+    removed,
+    changes: () => changes,
+    restart: async () => {
+      current.saveNow();
+      loaded.clear();
+      current = start();
+      await current.loadAll();
+      return current;
+    },
     root,
     target,
     loads,
@@ -256,6 +274,68 @@ test('automatic scheduling waits until after startup, repeats and stops', async 
 
 test('optional-to-required permission changes still need approval', () => {
   assert.deepEqual(addedPermissions({ optional_permissions: ['tabs'] }, { permissions: ['tabs'] }), ['tabs']);
+});
+
+test('an update that requires what the user already granted does not ask again', async (t) => {
+  const optional = { optional_permissions: ['tabs', 'history'] };
+  const f = fixture(t, { optional, granted: { permissions: ['tabs'], origins: [] } });
+  await f.manager.loadAll();
+  f.next(manifest('2.0', { permissions: ['tabs'], optional_permissions: ['history'] }));
+  assert.equal(await f.manager.checkForUpdates(), null);
+  assert.deepEqual(f.loads, ['1.0', '2.0']);
+  f.next(manifest('3.0', { permissions: ['tabs', 'history'] }));
+  assert.ok(await f.manager.checkForUpdates());
+  assert.deepEqual(f.loads, ['1.0', '2.0']);
+});
+
+test('an extension whose button opens its side panel keeps that through an update and a restart', async (t) => {
+  const { id } = identity;
+  const f = fixture(t);
+  await f.manager.loadAll();
+  assert.equal(f.manager.opensPanelOnAction(id), false);
+  f.manager.setOpensPanelOnAction(id, true);
+  assert.equal(await f.manager.checkForUpdates(), null);
+  assert.equal(f.loaded.get(id).version, '2.0');
+  await f.manager.setEnabled(f.target, false);
+  await f.manager.setEnabled(f.target, true);
+  assert.equal(f.manager.actions()[0].sidePanelOnAction, true);
+
+  const next = await f.restart();
+  assert.equal(next.opensPanelOnAction(id), true);
+  assert.equal(next.actions()[0].sidePanelOnAction, true);
+  const before = f.changes();
+  next.setOpensPanelOnAction(id, true);
+  assert.equal(f.changes(), before, 'many extensions ask again at every start, which must not redraw the window');
+  next.setOpensPanelOnAction(id, false);
+  assert.equal((await f.restart()).opensPanelOnAction(id), false);
+  assert.throws(() => next.setOpensPanelOnAction('unknown', true), /Unknown extension/);
+  assert.equal(next.opensPanelOnAction('unknown'), false);
+});
+
+test('a removed extension is forgotten, also when it was off, unless a copy of it runs', async (t) => {
+  for (const enabled of [true, false]) {
+    const f = fixture(t, { enabled });
+    await f.manager.loadAll();
+    f.manager.remove(f.target);
+    assert.deepEqual(f.removed, [identity.id], enabled ? 'on' : 'off');
+  }
+  const f = fixture(t, { enabled: false });
+  const copy = path.join(fs.realpathSync(f.root), 'copy');
+  fs.cpSync(f.target, copy, { recursive: true });
+  assert.equal(await f.manager.install(copy), null);
+  f.manager.remove(f.target);
+  assert.deepEqual(f.removed, []);
+});
+
+test('an extension whose files cannot be copied still runs, without its later permissions', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const optional = { optional_permissions: ['tabs'] };
+  const f = fixture(t, { optional, granted: { permissions: ['tabs'], origins: [] } });
+  fs.symlinkSync(f.root, path.join(f.target, 'unsafe'), process.platform === 'win32' ? 'junction' : 'dir');
+  await f.manager.loadAll();
+  assert.equal(f.manager.list()[0].error, null);
+  assert.equal(f.loaded.get(identity.id).manifest.permissions, undefined);
+  assert.throws(() => f.manager.missingPermissions(identity.id, { permissions: ['tabs'], origins: [] }));
 });
 
 test('automatic updates can be turned off while manual checking remains available', async (t) => {

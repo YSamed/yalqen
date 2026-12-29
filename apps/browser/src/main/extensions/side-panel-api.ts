@@ -8,6 +8,8 @@ export interface SidePanelHost {
   closeSidePanel(extensionId: string, windowId: number | null): void;
   sidePanelOpen(extensionId: string, windowId: number): boolean;
   refreshSidePanel(windowId: number): void;
+  opensPanelOnAction(extensionId: string): boolean;
+  setOpensPanelOnAction(extensionId: string, opens: boolean): void;
   windowId(contents: WebContents): number;
   isActive(contents: WebContents): boolean;
 }
@@ -30,7 +32,6 @@ const panelPath = (url: string): string => new URL(url).pathname.slice(1);
 // Side panel options live here; the panel views live in each window and are opened through the host.
 export class SidePanelApi {
   private readonly options = new Map<string, PanelOptions>();
-  private readonly openOnAction = new Set<string>();
   private readonly panels = new Set<WebContents>();
   private readonly shownPaths = new Map<string, string>();
 
@@ -44,7 +45,6 @@ export class SidePanelApi {
   forget(extensionId: string): void {
     this.host.closeSidePanel(extensionId, null);
     for (const key of [...this.options.keys()]) if (key.split(':')[0] === extensionId) this.options.delete(key);
-    this.openOnAction.delete(extensionId);
   }
 
   dropTab(tabId: number): void {
@@ -59,10 +59,6 @@ export class SidePanelApi {
     const enabled = own?.enabled ?? global?.enabled ?? true;
     const path = own?.path ?? global?.path ?? sidePanelPage(extension.manifest as Manifest);
     return enabled && path ? ownPage(extension.url, path) : null;
-  }
-
-  opensOnAction(extensionId: string): boolean {
-    return this.openOnAction.has(extensionId);
   }
 
   toggle(extensionId: string, windowId: number, tab: WebContents | null): void {
@@ -119,11 +115,11 @@ export class SidePanelApi {
         };
       }
       case 'setPanelBehavior':
-        if (openPanelOnActionClick === true) this.openOnAction.add(extensionId);
-        else if (openPanelOnActionClick === false) this.openOnAction.delete(extensionId);
+        if (typeof openPanelOnActionClick === 'boolean')
+          this.host.setOpensPanelOnAction(extensionId, openPanelOnActionClick);
         return undefined;
       case 'getPanelBehavior':
-        return { openPanelOnActionClick: this.openOnAction.has(extensionId) };
+        return { openPanelOnActionClick: this.host.opensPanelOnAction(extensionId) };
       case 'open':
       case 'close': {
         const target = tab ? this.host.windowId(tab) : typeof windowId === 'number' ? windowId : null;

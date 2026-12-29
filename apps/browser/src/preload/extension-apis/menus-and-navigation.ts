@@ -23,7 +23,8 @@ export function installMenusAndNavigation({
       ACTION_MENU_TOP_LEVEL_LIMIT: 6,
       create: (properties: unknown, callback: unknown) => {
         const options = plain(properties);
-        const id = options.id ?? ++nextId;
+        // Yalqen saves the menu of a worker, which would add an item without an id again at every start. Chrome refuses it.
+        const id = options.id ?? (manifest.background?.service_worker ? undefined : ++nextId);
         void create({ ...options, id }, typeof callback === 'function' ? callback : () => {});
         return id;
       },

@@ -1,4 +1,3 @@
-import type { Session } from 'electron';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
 import { isPrivacyService, type LevelOfControl, type PrivacyService } from '../../shared/privacy-services.js';
 import { objectOf } from '../../shared/untyped.js';
@@ -15,8 +14,7 @@ export class ExtensionPrivacy {
   private host: PrivacyServicesHost | null = null;
 
   constructor(
-    private readonly session: Session,
-    private readonly grants: Pick<ExtensionGrants, 'ids'>,
+    private readonly grants: Pick<ExtensionGrants, 'check' | 'holders'>,
     private readonly deliver: (id: string, name: ExtensionBridgeEvent, args: unknown[]) => void,
   ) {}
 
@@ -27,17 +25,8 @@ export class ExtensionPrivacy {
   changed(service: PrivacyService): void {
     const { host } = this;
     if (!host) return;
-    for (const id of this.grants.ids())
-      if (this.mayUse(id)) this.deliver(id, 'privacy.onChange', [service, host.get(id, service)]);
-  }
-
-  // shortcut: an optional privacy permission counts as granted without a prompt; add a grant store when another optional permission needs one.
-  private mayUse(extensionId: string): boolean {
-    const manifest = this.session.extensions.getExtension(extensionId)?.manifest as Record<string, unknown> | undefined;
-    return ['permissions', 'optional_permissions'].some((key) => {
-      const list = manifest?.[key];
-      return Array.isArray(list) && list.includes('privacy');
-    });
+    for (const id of this.grants.holders('privacy'))
+      this.deliver(id, 'privacy.onChange', [service, host.get(id, service)]);
   }
 
   call(extensionId: string, method: string, [service, details]: unknown[]): unknown {
@@ -50,7 +39,7 @@ export class ExtensionPrivacy {
       if ((method === 'set' || method === 'clear') && wanted === current) return undefined;
       throw new Error("Can't modify regular settings from an extension.");
     }
-    if (!this.mayUse(extensionId)) throw new Error('Missing privacy permission');
+    this.grants.check(extensionId, 'privacy');
     if (!this.host || !isPrivacyService(service)) throw new Error('Unsupported privacy setting');
     if (method === 'get') return this.host.get(extensionId, service);
     if (method === 'clear') return void this.host.set(extensionId, service, null);

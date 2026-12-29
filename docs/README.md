@@ -96,8 +96,10 @@ Yalqen has no account and no server of its own. It keeps your data in one folder
 | History                                    | `history.db` (SQLite)                                   | No                                           |
 | Bookmarks, reading list, list of downloads | `bookmarks.json`, `reading-list.json`, `downloads.json` | No                                           |
 | Site permissions                           | `permissions.json`                                      | No                                           |
+| Extensions and their permissions           | `extensions.json`                                       | No                                           |
 | Reader view, for each site                 | `reader.json`                                           | No                                           |
 | Sites installed as apps                    | `web-apps.json`, `web-app-icons/` (Windows, Linux)      | No                                           |
+| What extensions add to right-click menus   | `extension-menus.json`                                  | No                                           |
 | Last proxy set by a VPN extension          | `extension-proxy.json`                                  | No                                           |
 | Passwords                                  | `passwords.json`                                        | The password; the site and user name are not |
 | Saved addresses and cards                  | `autofill.json`                                         | Yes                                          |
@@ -137,6 +139,10 @@ Yalqen collects no usage data. Besides the sites you open and what they and your
 ## Chrome Web Store compatibility
 
 Extensions work in regular windows. They do not run in private or developer windows, or in spaces with their own profile. The connection of a [VPN extension](#vpn-extensions) covers those windows too.
+
+An extension can ask for another permission later, for example for one more site. Yalqen shows what it asks for and changes nothing until you allow it. The extension then restarts within a few seconds. It may ask you to unlock it again, and tabs that were already open need a reload before it works there.
+
+Some extensions add items to the menu of their button, for example to turn them on for a site. Right-click the extension in the sidebar when it is pinned there, or click the three dots beside it in the extensions menu.
 
 These workflows passed in an isolated macOS Apple silicon profile on November 26, 2026, using the Yalqen 0.5.0 app bundle code with castLabs Electron 45.2.1+wvcus (Chromium 156.0.8078.75). The test used the original Chrome Web Store packages and Yalqen’s store installer.
 

@@ -1,6 +1,14 @@
 import type { ApiContext } from './context.js';
 
-export function installMessaging({ api, runtime, permissions, relay, emitter, define }: ApiContext): void {
+export function installMessaging({
+  api,
+  runtime,
+  permissions,
+  relay,
+  emitter,
+  define,
+  withLastError,
+}: ApiContext): void {
   type ExternalListener = (message: unknown, sender: { tab?: { url?: string } }, sendResponse: unknown) => unknown;
   type NativeEvent = Record<'addListener' | 'removeListener' | 'hasListener', (listener: ExternalListener) => unknown>;
   const messageExternal = runtime.onMessageExternal as NativeEvent | undefined;
@@ -44,21 +52,6 @@ export function installMessaging({ api, runtime, permissions, relay, emitter, de
     api.subscribe('runtime.nativeDisconnect', (id, error) =>
       ports.get(id as number)?.disconnect(error as string | null),
     );
-    const withLastError = (error: string | null, run: () => void) => {
-      if (error === null) return run();
-      const previous = Object.getOwnPropertyDescriptor(runtime, 'lastError');
-      try {
-        Object.defineProperty(runtime, 'lastError', { value: { message: error }, configurable: true });
-      } catch {
-        return run();
-      }
-      try {
-        run();
-      } finally {
-        if (previous) Object.defineProperty(runtime, 'lastError', previous);
-        else delete runtime.lastError;
-      }
-    };
     define(runtime, 'connectNative', (application: unknown) => {
       const onMessage = emitter();
       const onDisconnect = emitter();
