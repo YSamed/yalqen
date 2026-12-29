@@ -132,7 +132,10 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
     upgradeHttp: (url) => app.httpsOnly.upgrade(url),
     newTabOverride: () => app.extensionBridge.newTabOverride(),
     httpsOnlyWarning: (https, http) => app.httpsOnly.warn(https, http),
-    proxyOn: () => activeProxyServer(app.settings.get().proxy) !== null,
+    proxySource: () => {
+      if (activeProxyServer(app.settings.get().proxy)) return 'setting';
+      return app.extensionBridge.proxy.controller ? 'extension' : 'system';
+    },
     onProceedHttp: (token, currentUrl) => app.httpsOnly.proceed(token, currentUrl),
     threatGuard: app.threatGuard,
     confirmHttpRedirect: async (url, contents) => {

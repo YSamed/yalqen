@@ -4,6 +4,8 @@ import { t } from '../../shared/i18n.js';
 import { escapeHtml } from './html.js';
 
 export const ERR_ABORTED = -3;
+export const ERR_INTERNET_DISCONNECTED = -106;
+const ERR_PROXY_CONNECTION_FAILED = -130;
 
 export interface ErrorText {
   title: string;
@@ -11,7 +13,9 @@ export interface ErrorText {
 }
 
 // The proxy could not be reached, refused the tunnel or asked for a password. Chromium does not retry without it.
-const PROXY_ERRORS = new Set([-111, -115, -120, -127, -130, -131, -136, -323]);
+const PROXY_ERRORS = new Set([-111, -115, -120, -127, ERR_PROXY_CONNECTION_FAILED, -131, -136, -323]);
+// The proxy answered, but it could not open the site. A mistyped address ends here too.
+const THROUGH_PROXY_ERRORS = new Set([-111, -120]);
 
 export function isCertificateError(code: number): boolean {
   return code <= -200 && code > -300;
@@ -21,19 +25,34 @@ export function isProxyError(code: number): boolean {
   return PROXY_ERRORS.has(code);
 }
 
+/** Whether nothing got as far as the site, so the error says nothing about it. */
+export function neverAsked(code: number): boolean {
+  return code === ERR_INTERNET_DISCONNECTED || code === ERR_PROXY_CONNECTION_FAILED;
+}
+
 /**
- * `ownProxy` says whether Yalqen's proxy setting is on. When it is off, a proxy error comes from a proxy set on this
- * computer (or a launch flag), so the page must not tell the user to turn off a setting they never turned on.
+ * Whose proxy failed: the one in Yalqen's setting, one an extension such as a VPN set, or one set on this computer (or a
+ * launch flag). The page must not tell the user to change a setting that has nothing to do with it.
  */
-export function describeError(code: number, url: string, ownProxy = true): ErrorText {
+export type ProxySource = 'setting' | 'extension' | 'system';
+
+const PROXY_MESSAGES = {
+  setting: 'errorPage.proxyMessage',
+  extension: 'errorPage.extensionProxyMessage',
+  system: 'errorPage.systemProxyMessage',
+} as const;
+
+export function describeError(code: number, url: string, source: ProxySource = 'setting'): ErrorText {
   const host = hostOf(url) ?? url;
+  if (THROUGH_PROXY_ERRORS.has(code))
+    return { title: t('errorPage.unreachableTitle'), message: t('errorPage.throughProxyMessage', { host }) };
   if (PROXY_ERRORS.has(code))
     return {
       title: t('errorPage.proxyTitle'),
-      message: t(ownProxy ? 'errorPage.proxyMessage' : 'errorPage.systemProxyMessage', { host }),
+      message: t(PROXY_MESSAGES[source], { host }),
     };
   switch (code) {
-    case -106:
+    case ERR_INTERNET_DISCONNECTED:
       return { title: t('errorPage.noInternetTitle'), message: t('errorPage.noInternetMessage') };
     case -105:
     case -137:
@@ -78,7 +97,7 @@ const ICON_PATHS = {
 };
 
 function iconFor(code: number, warning: boolean): string {
-  const kind = code === -106 ? 'offline' : warning ? 'shield' : 'unreachable';
+  const kind = code === ERR_INTERNET_DISCONNECTED ? 'offline' : warning ? 'shield' : 'unreachable';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[kind]}</svg>`;
 }
 

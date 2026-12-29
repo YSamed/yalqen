@@ -99,7 +99,8 @@ export function installMenusAndNavigation({
       define(
         extensionNamespace,
         name,
-        relay(async () => false),
+        // A proxy an extension sets is used in private windows too, and a VPN warns its user when it thinks it is not.
+        relay(async () => name === 'isAllowedIncognitoAccess' && permissions.includes('proxy')),
       );
   }
 }

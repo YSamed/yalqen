@@ -948,6 +948,8 @@ export const zh = {
   'whatsNew.miniExtensionsBody': '您的扩展现在也能在迷你窗口的页面上运行，可从窗口顶部打开。',
   'whatsNew.fadedTitle': '区分已关闭的标签页',
   'whatsNew.fadedBody': '已关闭或已清空的标签页可以显示为淡色。请在“设置 › 标签页”中开启。',
+  'whatsNew.vpnTitle': 'VPN 扩展现已可用',
+  'whatsNew.vpnBody': '从 Chrome 网上应用店添加 Proton VPN 等扩展并连接。私人标签也会使用 VPN。',
   'whatsNew.badgeTitle': '更安静的应用图标',
   'whatsNew.badgeBody': '可在“设置 › 常规”中隐藏网站在 Yalqen 图标上显示的未读数。',
   'whatsNew.moveTabTitle': '将标签页移到另一个窗口',
@@ -1649,6 +1651,10 @@ export const zh = {
   'errorPage.proxyTitle': '代理服务器未能连接',
   'errorPage.proxyMessage':
     '由于代理服务器未能连接，{host} 没有打开，也没有改用您的普通连接。请在设置中检查代理，或将其关闭。',
+  'errorPage.extensionProxyMessage':
+    '无法打开 {host}，因为您的 VPN 或代理扩展未能连接到其服务器，也没有改用您的普通连接。请在扩展中选择其他服务器，或断开其连接。',
+  'errorPage.throughProxyMessage':
+    '无法通过您的代理或 VPN 服务器打开 {host}。请检查地址。如果地址正确，该站点可能暂时无法访问，或者需要换用其他服务器。',
   'errorPage.systemProxyMessage': '无法打开 {host}，因为此电脑上设置的代理服务器未能连接。请检查系统网络设置中的代理。',
   'errorPage.httpsOnlyTitle': '此站点不支持安全连接',
   'errorPage.httpsOnlyMessage':

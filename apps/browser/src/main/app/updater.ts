@@ -1,5 +1,6 @@
 import type { AppUpdater } from 'electron-updater';
 import type { UpdateStatus } from '../../shared/types.js';
+import { answerProxyLogin } from './browser-fetch.js';
 
 export const FIRST_CHECK_DELAY_MS = 30_000;
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -114,6 +115,8 @@ export class Updater {
     backend.autoDownload = true;
     backend.autoInstallOnAppQuit = true;
     backend.logger = null;
+    // Its type asks for both, but only a call without them ends a login nobody can answer.
+    backend.on('login', (info, callback) => answerProxyLogin(info, callback as Parameters<typeof answerProxyLogin>[1]));
     backend.on('checking-for-update', () => this.set({ state: 'checking' }));
     backend.on('update-not-available', () => this.set({ state: 'up-to-date' }));
     backend.on('update-available', (info) => this.set({ state: 'downloading', version: info.version, percent: 0 }));

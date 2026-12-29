@@ -225,7 +225,13 @@
     <AboutPane {view} {update} />
   {:else}
     <Profiles />
-    <NetworkPane values={view.values} threatLists={view.threatLists} proxyStatus={view.proxyStatus} {update} />
+    <NetworkPane
+      values={view.values}
+      threatLists={view.threatLists}
+      proxyStatus={view.proxyStatus}
+      proxyExtension={view.proxyExtension}
+      {update}
+    />
     <AgentBridge values={view.values} {update} />
     <RequestRules />
   {/if}

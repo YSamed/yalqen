@@ -104,7 +104,7 @@ export function createApiContext(api: Bridge) {
   const counterpart = (target: Record<string, unknown>): Record<string, unknown> | null => {
     if (!browserApi || browserApi === chromeApi) return null;
     if (target === chromeApi) return browserApi;
-    const name = ['tabs', 'permissions', 'runtime'].find((key) => chromeApi[key] === target);
+    const name = ['tabs', 'permissions', 'runtime', 'webRequest', 'proxy'].find((key) => chromeApi[key] === target);
     const mirror = name ? browserApi[name] : null;
     return mirror && typeof mirror === 'object' && mirror !== target ? (mirror as Record<string, unknown>) : null;
   };

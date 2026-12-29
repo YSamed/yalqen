@@ -17,6 +17,7 @@ app.setPath('userData', profile);
 internal.registerInternalScheme();
 const rendererErrors = [];
 const clears = [];
+let proxyExtension = null;
 let window;
 const deadline = setTimeout(() => app.exit(1), 30000);
 process.on('uncaughtException', (error) => {
@@ -65,19 +66,21 @@ app
       observedTabs: 0,
       connectionsRevision: 0,
     }));
+    const view = () => ({
+      values: preferences.get(),
+      version: 'test',
+      downloadDirectory: preferences.get().downloadDirectory ?? profile,
+      defaultBrowser: true,
+      engines: [{ id: 'google', label: 'Google' }],
+      customTemplateValid: true,
+      privacyControllers: {},
+      proxyExtension,
+      spaces: [],
+      update: { state: 'unavailable' },
+    });
     ipc.registerSettingsIpc({
       phoneLink: { view: () => ({ name: null, syncedAt: null, code: null }), cancel: () => {} },
-      view: () => ({
-        values: preferences.get(),
-        version: 'test',
-        downloadDirectory: preferences.get().downloadDirectory ?? profile,
-        defaultBrowser: true,
-        engines: [{ id: 'google', label: 'Google' }],
-        customTemplateValid: true,
-        privacyControllers: {},
-        spaces: [],
-        update: { state: 'unavailable' },
-      }),
+      view,
       profiles: { view: () => ({ currentId: 'default', profiles: [] }) },
       update: (patch) => preferences.update(patch),
       clearData: async (request) => {
@@ -174,6 +177,14 @@ app
     assert.equal(await run(`!!document.querySelector('#pane #secure-dns')`), false);
     await window.loadURL('yalqen://settings/advanced');
     await eventually(`!!document.querySelector('#pane #secure-dns')?.checkVisibility()`);
+    const pane = `document.querySelector('#pane').textContent`;
+    assert.equal(await run(`${pane}.includes('Enter a server and port to turn it on.')`), true);
+    proxyExtension = 'Test VPN';
+    settingsPage.broadcastSettings(view);
+    await eventually(`${pane}.includes('Controlled by Test VPN')`);
+    proxyExtension = null;
+    settingsPage.broadcastSettings(view);
+    await eventually(`!${pane}.includes('Controlled by')`);
     await window.loadURL('yalqen://settings/tabs');
     await eventually(`!!document.querySelector('#pane h2')`);
 

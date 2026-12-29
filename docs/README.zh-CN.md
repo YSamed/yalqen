@@ -98,6 +98,7 @@ Yalqen 没有账号，也没有自己的服务器。您的数据保存在您电�
 | 网站权限                 | `permissions.json`                                      | 否                             |
 | 每个网站的阅读器视图     | `reader.json`                                           | 否                             |
 | 安装为应用的网站         | `web-apps.json`、`web-app-icons/`（Windows、Linux）     | 否                             |
+| VPN 扩展最近设置的代理   | `extension-proxy.json`                                  | 否                             |
 | 密码                     | `passwords.json`                                        | 密码已加密；网站和用户名未加密 |
 | 保存的地址和银行卡       | `autofill.json`                                         | 是                             |
 | Cookie                   | 位于 `Partitions/`                                      | 是                             |
@@ -131,11 +132,12 @@ Yalqen 不收集使用数据。除了您打开的网站以及页面和扩展加�
 | Anthropic、OpenAI 或 Google                       | 使用 AI 面板时。请见[发送的内容](../.github/SECURITY.md#agent-connection)（英文）                                         | 不使用该面板                                                     |
 | 您的 iPhone                                       | 连接后，在本地网络中。请见[保护方式](../.github/SECURITY.md#iphone-link)（英文）                                          | **常规 › iPhone › 断开连接**                                     |
 
-**高级 › 代理服务器**适用于页面、扩展和上述连接，但不包括 AI 面板和 iPhone。
+**高级 › 代理服务器**适用于页面、扩展和上述连接，但不包括 AI 面板和 iPhone。关闭此设置时，[VPN 扩展](#兼容性)可以覆盖相同的连接。
 
 ## 兼容性
 
 - **Chrome 扩展**：在普通窗口中可用。在私人窗口、开发者窗口以及拥有独立配置文件的空间中不可用。请见使用 Bitwarden、uBlock Origin Lite 和 Dark Reader 进行的 [macOS 测试](README.md#chrome-web-store-compatibility)（英文）。
+- **VPN 扩展**：Yalqen 自身不提供 VPN。Chrome 网上应用店中的 VPN 扩展（例如 [Proton VPN](https://chromewebstore.google.com/detail/jplgfhpmjnbigmhklmmbgecoobifkmpa)）可以让流量通过其服务商的服务器。它覆盖安装它的那个已保存配置文件的所有窗口（包括私人窗口）以及 Yalqen 自身的连接，但不包括其他已保存的配置文件、AI 面板、iPhone 连接和电脑上的其他程序。VPN 服务器没有响应时，页面会直接失败，不会改用您的普通连接。安装扩展后请重新启动一次 Yalqen，连接 VPN 后请刷新已打开的标签页，并重新开始正在进行的下载。请见[已知限制和测试](README.md#vpn-extensions)（英文）。
 - **受 DRM 保护的视频和音频**：通过 Widevine（软件，L3）播放，因此部分服务不提供 HD 或 4K。Widevine 没有 Linux arm64 模块，受保护的视频无法在该平台播放。请见[已测试的服务](README.md#drm-playback)（英文）。
 - **macOS 上的通行密钥**：Yalqen 可以创建通行密钥，并用 Touch ID 解锁（**设置 › 隐私 › Touch ID 密钥**）。这些密钥保留在这台 Mac 上。iCloud 钥匙串、密码管理器或手机中的通行密钥暂不可用，因为 Apple 需要逐一批准每个浏览器（[#745](https://github.com/YSamed/yalqen/issues/745)）。
 

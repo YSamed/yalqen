@@ -57,9 +57,11 @@ export function installBrowserServices({
       network: {
         networkPredictionEnabled: fixedSetting(true),
         webRTCIPHandlingPolicy: {
-          ...fixedSetting('default'),
-          // The proxy setting changes it, so ask instead of reporting a fixed value.
+          // The proxy in use changes it, so ask instead of reporting a fixed value.
           get: relay(() => api.browserCall('privacy', 'get', ['webRTCIPHandlingPolicy'])),
+          set: relay(([details]) => api.browserCall('privacy', 'set', ['webRTCIPHandlingPolicy', details])),
+          clear: relay(() => api.browserCall('privacy', 'clear', ['webRTCIPHandlingPolicy'])),
+          onChange: event(),
         },
       },
       websites: {

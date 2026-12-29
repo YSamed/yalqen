@@ -38,6 +38,7 @@ import { frameList } from './extension-navigation.js';
 import { ExtensionNotifications } from './extension-notifications.js';
 import { ExtensionOmnibox } from './extension-omnibox.js';
 import { ExtensionPrivacy, type PrivacyServicesHost } from './extension-privacy.js';
+import { ExtensionProxy } from './extension-proxy.js';
 import { ExtensionReceivers } from './extension-receivers.js';
 import { ExtensionSpeech } from './extension-speech.js';
 import { ExtensionTabEvents } from './extension-tab-events.js';
@@ -108,6 +109,7 @@ export class ExtensionBridge {
   private readonly captures: ExtensionCaptures;
   private readonly library: ExtensionLibraryApi;
   private readonly privacy: ExtensionPrivacy;
+  readonly proxy: ExtensionProxy;
   private readonly notifications: ExtensionNotifications;
   private readonly omnibox: ExtensionOmnibox;
   private readonly sidePanels: SidePanelApi;
@@ -126,7 +128,8 @@ export class ExtensionBridge {
     const { grants } = this;
     const receivers = new ExtensionReceivers(session);
     const tabs = new ExtensionTabs(host, grants, (windowId, name) => this.groups.groupId(windowId, name));
-    const deliver = (id: string, name: ExtensionBridgeEvent, args: unknown[]) => receivers.deliver(id, name, args);
+    const deliver = (id: string, name: ExtensionBridgeEvent, args: unknown[], patienceMs?: number) =>
+      receivers.deliver(id, name, args, patienceMs);
     const targetTab = (id: unknown, caller?: WebContents) => tabs.target(id, caller);
     const tabContents = (id: number) => tabs.byId(id);
     this.receivers = receivers;
@@ -134,6 +137,7 @@ export class ExtensionBridge {
     this.captures = new ExtensionCaptures(session, host, tabs, grants);
     this.library = new ExtensionLibraryApi(grants, receivers);
     this.privacy = new ExtensionPrivacy(session, grants, deliver);
+    this.proxy = new ExtensionProxy(grants, deliver);
     this.windowsApi = new ExtensionWindowsApi(host, tabs);
     this.scripts = new UserScriptApi(session);
     this.debuggerApi = new DebuggerApi({
@@ -300,6 +304,7 @@ export class ExtensionBridge {
     if (typeof namespace !== 'string' || typeof method !== 'string') throw new Error('Unsupported method');
     const args = listOf(raw);
     if (namespace === 'privacy') return this.privacy.call(extensionId, method, args);
+    if (namespace === 'proxy') return this.proxy.call(extensionId, method, args);
     this.grants.check(extensionId, namespace);
     if (namespace === 'tts') return this.speech.call(extensionId, method, args);
     if (namespace === 'search' && method === 'query') return this.search(extensionId, args[0], caller);

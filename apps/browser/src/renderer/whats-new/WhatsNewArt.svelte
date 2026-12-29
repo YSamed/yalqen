@@ -126,6 +126,30 @@
           <circle class="line" cx="64" cy="23" r="3" />
         </g>
       </g>
+    {:else if name === 'vpn'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        <!-- Turned so that the shield points straight down in the picture. -->
+        {#each ['edge', 'side', 'face'] as part (part)}
+          {#each part === 'face' ? [0] : layers(14) as offset (offset)}
+            <path
+              class={part}
+              transform="{plane(256, 84 + offset)} rotate(-28)"
+              d="M0-65C15-52 32-44 50-43V2C50 36 29 58 0 70-29 58-50 36-50 2V-43C-32-44-15-52 0-65Z"
+            />
+          {/each}
+        {/each}
+        <g transform="{plane(256, 84)} rotate(-28)">
+          {#each ['tint', 'glow'] as part (part)}
+            <path class={part} d="M0-49C12-40 24-34 38-33V2C38 27 22 45 0 54-22 45-38 27-38 2V-33C-24-34-12-40 0-49Z" />
+          {/each}
+          <path class="line hands" d="M-17 3-5 17 18-16" />
+        </g>
+      </g>
     {:else if name === 'player'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

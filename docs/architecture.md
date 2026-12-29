@@ -71,7 +71,7 @@ The phishing and download protection covers every session that loads web pages. 
 | `pages/`        | `yalqen://` router, one module per internal page, error pages and internal navigation commands                                                                                         |
 | `library/`      | History, bookmarks, reading list, downloads, favorites, spaces, live folders, boosts, easels, web apps, browser import, folder sync, iPhone link and data clearing                     |
 | `privacy/`      | Ad blocking, phishing and download protection, HTTPS-only, secure DNS, proxy, certificate exceptions, third-party cookies, permissions, site storage, passwords, autofill and passkeys |
-| `extensions/`   | Unpacked and Chrome Web Store extensions, their popup, IPC and ZIP extraction                                                                                                          |
+| `extensions/`   | Unpacked and Chrome Web Store extensions, their popup, IPC, ZIP extraction and the proxy a VPN extension sets                                                                          |
 | `agent-bridge/` | Agent connections, projects, conversations, terminal sessions, floating chat and page inspection tools                                                                                 |
 | `devtools/`     | Developer commands, device emulation, page overrides through the DevTools protocol and request rules                                                                                   |
 | `storage/`      | Debounced, atomic JSON files with a backup copy, used by most stores. History (`history.db`) and the list of persistent profiles (`browser-profiles.sqlite`) are SQLite databases      |

@@ -3,6 +3,9 @@ import { ExtensionBridgeChannel, extensionIdOf, type ExtensionBridgeEvent } from
 
 type Send = (name: ExtensionBridgeEvent, args: unknown[]) => void;
 
+const INSTALLED_PATIENCE_MS = 5000;
+const START_RETRY_MS = 100;
+
 interface Receiver {
   extensionId(): string | null;
   send: Send;
@@ -61,8 +64,17 @@ export class ExtensionReceivers {
   }
 
   // A sleeping MV3 worker has no receiver, so start it before handing over a user action.
-  deliver(extensionId: string, name: ExtensionBridgeEvent, args: unknown[]): void {
+  deliver(extensionId: string, name: ExtensionBridgeEvent, args: unknown[], patienceMs = 0): void {
     for (const page of this.pages.values()) if (page.extensionId() === extensionId) page.send(name, args);
+    this.sendToWorker(extensionId, name, args, Date.now() + patienceMs);
+  }
+
+  dispatchInstalled(extensionId: string, details: unknown): void {
+    this.sendToWorker(extensionId, 'runtime.onInstalled', [details], Date.now() + INSTALLED_PATIENCE_MS);
+  }
+
+  // The worker registers a moment after the extension loads, so an event that must arrive then is tried again.
+  private sendToWorker(extensionId: string, name: ExtensionBridgeEvent, args: unknown[], until: number): void {
     const extension = this.session.extensions.getExtension(extensionId);
     const background = (extension?.manifest as { background?: { service_worker?: unknown } } | undefined)?.background;
     if (!extension || typeof background?.service_worker !== 'string') return;
@@ -70,20 +82,9 @@ export class ExtensionReceivers {
       (worker) => {
         if (!worker.isDestroyed()) worker.send(ExtensionBridgeChannel.event, name, args);
       },
-      (error: unknown) => console.error(error),
-    );
-  }
-
-  dispatchInstalled(extensionId: string, details: unknown, attempt = 0): void {
-    const extension = this.session.extensions.getExtension(extensionId);
-    if (!extension) return;
-    this.session.serviceWorkers.startWorkerForScope(extension.url).then(
-      (worker) => {
-        if (!worker.isDestroyed()) worker.send(ExtensionBridgeChannel.event, 'runtime.onInstalled', [details]);
-      },
-      () => {
-        // The worker registers a moment after the extension loads.
-        if (attempt < 10) setTimeout(() => this.dispatchInstalled(extensionId, details, attempt + 1), 500);
+      (error: unknown) => {
+        if (Date.now() >= until) console.error(error);
+        else setTimeout(() => this.sendToWorker(extensionId, name, args, until), START_RETRY_MS);
       },
     );
   }

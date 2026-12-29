@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { net } from 'electron';
+import { appFetch } from '../app/browser-fetch.js';
 import { t } from '../../shared/i18n.js';
 import { downloadCrx } from './chrome-web-store.js';
 import { errorMessage } from './extension-errors.js';
@@ -159,7 +159,7 @@ export class ExtensionUpdater {
     id: string,
     signal: AbortSignal,
   ): Promise<{ previous: Manifest; next: Manifest } | null> {
-    const fetchFile = this.options.fetch ?? ((url: string, init: RequestInit) => net.fetch(url, init));
+    const fetchFile = this.options.fetch ?? appFetch;
     const staging = stagingOf(entry);
     const previous = readManifest(entry.path);
     if (!previous || typeof previous.version !== 'string') throw mismatch();

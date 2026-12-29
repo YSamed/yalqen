@@ -18,6 +18,7 @@ interface SettingsViewOptions {
   workspaces: Pick<WorkspaceStore, 'spaces' | 'profiles'>;
   privacyServices: Pick<ReturnType<typeof createPrivacyServices>, 'controllers'>;
   proxy: Pick<ProxyControl, 'status'>;
+  proxyExtension(): string | null;
 }
 
 export function settingsViewOf({
@@ -27,6 +28,7 @@ export function settingsViewOf({
   workspaces,
   privacyServices,
   proxy,
+  proxyExtension,
 }: SettingsViewOptions): SettingsView {
   const { version: _version, ...values } = settings.get();
   return {
@@ -42,5 +44,6 @@ export function settingsViewOf({
     spaceShares: workspaces.profiles(),
     privacyControllers: privacyServices.controllers(values.privacyOverrides),
     proxyStatus: proxy.status(),
+    proxyExtension: proxyExtension(),
   };
 }

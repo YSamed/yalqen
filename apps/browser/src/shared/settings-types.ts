@@ -144,6 +144,8 @@ export interface SettingsView {
   spaceShares: { id: string; spaceIds: string[] }[];
   privacyControllers: Partial<Record<import('./privacy-services').PrivacyService, string>>;
   proxyStatus: import('./proxy').ProxyStatus;
+  /** The name of the extension that sets the proxy, such as a VPN. */
+  proxyExtension: string | null;
 }
 
 export interface SettingsSaveResult {

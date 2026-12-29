@@ -1,4 +1,5 @@
-import { app, ipcMain, net, type BaseWindow, type IpcMainInvokeEvent, type Session, type WebContents } from 'electron';
+import { app, ipcMain, type BaseWindow, type IpcMainInvokeEvent, type Session, type WebContents } from 'electron';
+import { appFetch } from '../app/browser-fetch.js';
 import { t } from '../../shared/i18n.js';
 import {
   WEB_STORE_CALL,
@@ -66,7 +67,7 @@ const ICON_TIMEOUT_MS = 3000;
 // The store sends the icon it shows next to "Add to Chrome"; only Google's image hosts or an inline image are taken.
 export async function storeIcon(
   raw: unknown,
-  fetchImage: (url: string, init: RequestInit) => Promise<Response> = (url, init) => net.fetch(url, init),
+  fetchImage: (url: string, init: RequestInit) => Promise<Response> = appFetch,
 ): Promise<string | null> {
   if (typeof raw !== 'string') return null;
   const inline = /^data:(image\/[a-z]+);base64,[A-Za-z0-9+/=]+$/.exec(raw);

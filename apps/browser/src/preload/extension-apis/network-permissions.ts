@@ -85,6 +85,7 @@ export function installNetworkPermissions({
     ...netRequestPermissions,
     'declarativeNetRequestFeedback',
     'privacy',
+    'proxy',
   ].filter((name) => permissions.includes(name));
   const native = chromeApi.permissions as
     | {
@@ -93,7 +94,7 @@ export function installNetworkPermissions({
         request(query: unknown): Promise<boolean>;
       }
     | undefined;
-  if (native && bridged.length > 0) {
+  if (native) {
     // Electron does not know the bridged permissions, so it is asked only about the rest.
     const check = (method: 'contains' | 'request') => {
       const forward = native[method]?.bind(native);
@@ -101,6 +102,8 @@ export function installNetworkPermissions({
         const { permissions: names, ...rest } = objectOf(query);
         const others = listOf(names).filter((name) => !bridged.includes(name as string));
         if (!forward || (others.length === 0 && !(rest as { origins?: unknown[] }).origins?.length)) return true;
+        // Electron refuses every request, even for what the extension already has: it has no window to ask in.
+        if (method === 'request' && (await native.contains(query))) return true;
         return forward({ ...rest, permissions: others });
       });
     };

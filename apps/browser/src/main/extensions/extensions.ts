@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { nativeImage, net, type NativeImage, type Session } from 'electron';
+import { nativeImage, type NativeImage, type Session } from 'electron';
+import { appFetch } from '../app/browser-fetch.js';
 import { t } from '../../shared/i18n.js';
 import type { ExtensionInfo, ExtensionSiteAccess } from '../../shared/types.js';
 import { extensionSite, parseExtensionAccess } from '../../shared/extension-sites.js';
@@ -201,7 +202,7 @@ export class ExtensionManager {
 
   private async downloadAndInstall(id: string): Promise<string | null> {
     try {
-      const { zip, key } = await downloadCrx(id, (url, init) => net.fetch(url, init), process.versions.chrome);
+      const { zip, key } = await downloadCrx(id, appFetch, process.versions.chrome);
       fs.mkdirSync(this.storeRoot, { recursive: true });
       const target = path.join(fs.realpathSync(this.storeRoot), id);
       const staging = `${target}.tmp`;
@@ -254,6 +255,11 @@ export class ExtensionManager {
   accessFor(directory: string): ExtensionSiteAccess {
     const access = this.entryAt(directory)?.access ?? { mode: 'all' as const, sites: [] };
     return { mode: access.mode, sites: [...access.sites] };
+  }
+
+  /** Whether an extension is being installed, updated or reloaded, so one that is missing now may be back soon. */
+  get changing(): boolean {
+    return this.installing.size > 0 || this.changingAccess.size > 0 || this.loadingIds.size > 0;
   }
 
   hasEntry(directory: string): boolean {

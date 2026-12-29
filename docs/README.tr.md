@@ -98,6 +98,7 @@ Yalqen'de hesap yoktur ve Yalqen'in kendi sunucusu yoktur. Verilerinizi bilgisay
 | Site izinleri                              | `permissions.json`                                      | Hayır                                             |
 | Site başına okuma görünümü                 | `reader.json`                                           | Hayır                                             |
 | Uygulama olarak kurulan siteler            | `web-apps.json`, `web-app-icons/` (Windows, Linux)      | Hayır                                             |
+| VPN uzantısının son proxy ayarı            | `extension-proxy.json`                                  | Hayır                                             |
 | Parolalar                                  | `passwords.json`                                        | Parola şifrelidir; site ve kullanıcı adı değildir |
 | Kayıtlı adresler ve kartlar                | `autofill.json`                                         | Evet                                              |
 | Çerezler                                   | `Partitions/` içinde                                    | Evet                                              |
@@ -131,11 +132,12 @@ Yalqen kullanım verisi toplamaz. Açtığınız siteler ile sayfaların ve uzan
 | Anthropic, OpenAI veya Google                     | AI panelini kullanınca. [Neyin gönderildiğine](../.github/SECURITY.md#agent-connection) bakın (İngilizce)                                                                                     | Paneli kullanmayın                                                                                   |
 | iPhone'unuz                                       | Bağladıktan sonra yerel ağda. [Nasıl korunduğuna](../.github/SECURITY.md#iphone-link) bakın (İngilizce)                                                                                       | **Genel › iPhone › Bağlantıyı kes**                                                                  |
 
-**Gelişmiş › Proxy sunucusu** sayfaları, uzantıları ve bu bağlantıları kapsar. AI paneli ve iPhone bunun dışındadır.
+**Gelişmiş › Proxy sunucusu** sayfaları, uzantıları ve bu bağlantıları kapsar. AI paneli ve iPhone bunun dışındadır. Bu ayar kapalıyken bir [VPN uzantısı](#uyumluluk) aynı bağlantıları kapsayabilir.
 
 ## Uyumluluk
 
 - **Chrome uzantıları:** normal pencerelerde çalışır. Gizli ve geliştirici pencerelerinde, bir de kendi profili olan space'lerde çalışmaz. Bitwarden, uBlock Origin Lite ve Dark Reader ile yapılan [macOS denemesine](README.md#chrome-web-store-compatibility) bakın (İngilizce).
+- **VPN uzantıları:** Yalqen'in kendi VPN'i yoktur. Chrome Web Mağazası'ndaki [Proton VPN](https://chromewebstore.google.com/detail/jplgfhpmjnbigmhklmmbgecoobifkmpa) gibi bir uzantı, trafiği o sağlayıcının sunucusundan geçirebilir. Kurulu olduğu kalıcı profilin gizli pencereler dahil bütün pencerelerini ve Yalqen'in kendi bağlantılarını kapsar. Diğer kalıcı profilleri, AI panelini, iPhone bağlantısını ve bilgisayarınızdaki diğer programları kapsamaz. VPN sunucusu yanıt vermezse sayfalar normal bağlantınızla açılmaz. Uzantıyı kurduktan sonra Yalqen'i bir kez yeniden başlatın, VPN'e bağlandıktan sonra açık sekmeleri yenileyin; süren indirmeleri yeniden başlatın. [Bilinen sınırlara ve denemeye](README.md#vpn-extensions) bakın (İngilizce).
 - **DRM'li video ve ses:** Widevine ile oynar (yazılım, L3). Bu yüzden bazı hizmetler HD veya 4K vermez. Linux arm64 için Widevine modülü yoktur; korumalı video orada oynamaz. [Denenen hizmetlere](README.md#drm-playback) bakın (İngilizce).
 - **macOS'ta geçiş anahtarları:** Yalqen geçiş anahtarı oluşturabilir ve bunları Touch ID ile açar (**Ayarlar › Gizlilik › Touch ID geçiş anahtarları**). Anahtarlar bu Mac'te kalır. iCloud Anahtar Zinciri'ndeki, parola yöneticilerindeki veya telefondaki anahtarlar henüz çalışmaz; bunun için Apple'ın her tarayıcıya ayrı izin vermesi gerekir ([#745](https://github.com/YSamed/yalqen/issues/745)).
 

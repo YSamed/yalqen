@@ -1,5 +1,6 @@
-import { net, session, type WebContents } from 'electron';
+import { session, type WebContents } from 'electron';
 import type { PageLanguage } from '../../shared/types.js';
+import { appFetch } from '../app/browser-fetch.js';
 import { liveContents, type Tab } from './tab.js';
 import {
   detectLanguage,
@@ -11,7 +12,7 @@ import {
   type FetchLike,
 } from './translate.js';
 
-const translationFetch: FetchLike = (endpoint, init) => net.fetch(endpoint, { ...init, credentials: 'omit' });
+const translationFetch: FetchLike = (endpoint, init) => appFetch(endpoint, { ...init, credentials: 'omit' });
 
 interface TranslationHost {
   settings(): { enabled: boolean; language: PageLanguage };

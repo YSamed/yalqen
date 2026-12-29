@@ -5,8 +5,10 @@ const MAX_LISTED_SITES = 3;
 const SILENT = new Set([
   'activeTab',
   'alarms',
+  'background',
   'contextMenus',
   'cookies',
+  'declarativeContent',
   'declarativeNetRequestWithHostAccess',
   'dns',
   'favicon',
