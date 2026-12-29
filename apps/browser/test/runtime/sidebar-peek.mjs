@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
+import { ipcMain } from 'electron';
 import { browserState, deliver, finish, openInterface, tab } from '../helpers/interface-harness.mjs';
+import types from '../../dist/shared/types.js';
 
 const panel = '.panel.card';
 const shown = `!!document.querySelector('${panel}')`;
 const hidden = `!document.querySelector('${panel}')`;
 let held = false;
+let layout;
 
 finish(
   (async () => {
+    ipcMain.on(types.IpcChannel.setLayout, (_event, next) => (layout = next));
     const state = browserState([tab('a')], { panelCollapsed: true });
     const ui = await openInterface('sidebar-peek', { state, invoke: { sidebarPeekHeld: () => held } });
     const hover = (x, y) =>
@@ -129,6 +133,16 @@ finish(
     assert.equal(edges.length, 1, `right pane edge moved during the peek: ${edges}`);
     console.log('PASS: in split view the right pane keeps its edge while the sidebar slides');
     ui.push(state);
+
+    ui.push({ ...state, windowMaximized: true });
+    const inset = (process.env.YALQEN_TARGET_PLATFORM ?? process.platform) === 'darwin' ? 7 : 0;
+    await ui.eventually(() => layout.pageInset === inset, 'the maximized layout');
+    assert.ok(layout.panelWidth >= 1, 'the page view leaves the screen edge to the interface');
+    await hover(0, 400);
+    await ui.eventually(shown);
+    await hover(700, 400);
+    await ui.eventually(hidden);
+    console.log('PASS: in a maximized window the screen edge opens the hidden sidebar');
 
     ui.push({ ...state, sidebarHoverOpen: false });
     await ui.eventually(`!document.querySelector('.peek-edge')`);

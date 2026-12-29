@@ -176,7 +176,9 @@
     (fields.get('sidebarHoverOpen') ?? true) && sidebarVisible && collapsed && !tooNarrowForPanel && !pageFullScreen,
   );
   const tucked = $derived(collapsed && !(canPeek && sidebarPeek.open));
-  const panelWidth = $derived(sidebarVisible && !tucked ? PANEL_WIDTH : edgeInset);
+  // The page view takes the pointer wherever it lies, so the hover needs a sliver of the interface left of it.
+  const leftInset = $derived(canPeek ? Math.max(edgeInset, 1) : edgeInset);
+  const panelWidth = $derived(sidebarVisible && !tucked ? PANEL_WIDTH : leftInset);
   const agentWidth = $derived(fitAgentPanelWidth(requestedAgentWidth, windowWidth, panelWidth));
   const sideMargin = IS_WINDOWS ? 0 : CARD_PAGE_INSET;
   const agentReservedWidth = $derived(
@@ -517,11 +519,11 @@
   {#if menuVisible}
     <div class="menu-button" style:height="{CHROME_HEIGHT}px"><MenuButton /></div>
   {/if}
-  {#if canPeek && !sidebarPeek.open && edgeInset > 0}
+  {#if canPeek && !sidebarPeek.open}
     <div
       class="peek-edge"
       style:top="{chromeHeight}px"
-      style:width="{edgeInset}px"
+      style:width="{leftInset}px"
       aria-hidden="true"
       onpointerenter={(event) => {
         if (event.buttons === 0) sidebarPeek.approach();
