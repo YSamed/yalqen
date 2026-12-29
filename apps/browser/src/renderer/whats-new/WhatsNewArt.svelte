@@ -20,6 +20,15 @@
   <rect class="face" {width} {height} rx={radius} transform={plane(x, y)} />
 {/snippet}
 
+{#snippet upright(d: string, x: number, y: number, depth: number)}
+  <!-- Turned so that the shape stands straight in the picture. -->
+  {#each ['edge', 'side', 'face'] as part (part)}
+    {#each part === 'face' ? [0] : layers(depth) as offset (offset)}
+      <path class={part} transform="{plane(x, y + offset)} rotate(-28)" {d} />
+    {/each}
+  {/each}
+{/snippet}
+
 {#snippet pixels(sprite: PetSprite, dx = 0, dy = 0)}
   {#each sprite.rows as row, y (y)}
     {#each row as color, x (x)}
@@ -133,16 +142,12 @@
         <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
       </g>
       <g class="float">
-        <!-- Turned so that the shield points straight down in the picture. -->
-        {#each ['edge', 'side', 'face'] as part (part)}
-          {#each part === 'face' ? [0] : layers(14) as offset (offset)}
-            <path
-              class={part}
-              transform="{plane(256, 84 + offset)} rotate(-28)"
-              d="M0-65C15-52 32-44 50-43V2C50 36 29 58 0 70-29 58-50 36-50 2V-43C-32-44-15-52 0-65Z"
-            />
-          {/each}
-        {/each}
+        {@render upright(
+          'M0-65C15-52 32-44 50-43V2C50 36 29 58 0 70-29 58-50 36-50 2V-43C-32-44-15-52 0-65Z',
+          256,
+          84,
+          14,
+        )}
         <g transform="{plane(256, 84)} rotate(-28)">
           {#each ['tint', 'glow'] as part (part)}
             <path class={part} d="M0-49C12-40 24-34 38-33V2C38 27 22 45 0 54-22 45-38 27-38 2V-33C-24-34-12-40 0-49Z" />
@@ -494,6 +499,36 @@
           <rect class="glow" width="84" height="64" rx="8" />
           <rect class="tint" x="8" y="8" width="68" height="30" rx="4" />
           <path class="line soft" d="M10 50H56" />
+        </g>
+      </g>
+    {:else if name === 'silent-update'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <rect class="ghost" x="18" y="36" width="104" height="66" rx="6" />
+        <path class="line soft" d="M16 118H92" />
+      </g>
+      <g class="float">
+        {@render slab(236, 42, 84, 84, 20, 12)}
+        <g transform={plane(236, 42)}>
+          <rect class="tint" x="8" y="8" width="68" height="68" rx="14" />
+          <rect class="glow" x="8" y="8" width="68" height="68" rx="14" />
+          <path class="line hands" d="M60 48A19 19 0 1 1 58 32M60 20V33H47" />
+        </g>
+      </g>
+    {:else if name === 'web-files'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render upright('M-30-74H14L42-44V62Q42 74 30 74H-30Q-42 74-42 62V-62Q-42-74-30-74Z', 250, 74, 13)}
+        <g transform="{plane(250, 74)} rotate(-28)">
+          {#each ['tint', 'glow'] as part (part)}
+            <path class={part} d="M-30-74H14L42-44V62Q42 74 30 74H-30Q-42 74-42 62V-62Q-42-74-30-74Z" />
+          {/each}
+          <path class="line hands" d="M14-74V-44H42M-14-12-28 10-14 32M14-12 28 10 14 32M5-18-5 38" />
         </g>
       </g>
     {:else if name === 'update'}
