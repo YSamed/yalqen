@@ -288,6 +288,190 @@
           <path class="line hands" d="M26 16V28M26 35.5V36" />
         </g>
       </g>
+    {:else if name === 'private-tab'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136M12 42H58M12 58H50" />
+        <rect class="ghost" x="8" y="70" width="54" height="16" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(224, 46, 100, 72, 12, 9)}
+        <g transform={plane(224, 46)}>
+          <rect class="glow" width="100" height="72" rx="12" />
+          <path class="tint" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
+          <path class="line hands" d="M12 30H88Q90 54 68 54 56 54 50 42 44 54 32 54 10 54 12 30Z" />
+        </g>
+      </g>
+    {:else if name === 'settings'}
+      <rect class="ghost" width="72" height="54" rx="8" transform={plane(62, 18)} />
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(222, 44, 96, 76, 12, 12)}
+        <g transform={plane(222, 44)}>
+          <rect class="tint" x="8" y="8" width="80" height="60" rx="8" />
+          <rect class="glow" width="96" height="76" rx="12" />
+          <path class="line hands" d="M20 26H40M56 26H76M20 50H54M70 50H76" />
+          <circle class="line hands" cx="48" cy="26" r="8" />
+          <circle class="line hands" cx="62" cy="50" r="8" />
+        </g>
+      </g>
+    {:else if name === 'extensions'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H92M16 58H70M16 74H84M16 90H60M16 106H76" />
+      </g>
+      <g class="float">
+        {@render slab(232, 44, 88, 88, 14, 12)}
+        <g transform={plane(232, 44)}>
+          <rect class="tint" x="8" y="8" width="72" height="72" rx="9" />
+          <rect class="glow" x="8" y="8" width="72" height="72" rx="9" />
+          <path class="line hands" d="M24 34H36A8 8 0 1 1 52 34H64V46A8 8 0 1 0 64 60V68H24Z" />
+        </g>
+      </g>
+    {:else if name === 'background-tab'}
+      <g class="float late">
+        {@render slab(196, 34, 130, 96, 9, 5)}
+        <g transform={plane(196, 34)}>
+          <rect class="tint" width="130" height="96" rx="9" />
+          <path class="line soft" d="M14 18H80M14 32H60" />
+        </g>
+      </g>
+      <g class="float">
+        {@render slab(140, 74, 168, 112, 11, 9)}
+        <g transform={plane(140, 74)}>
+          {@render titlebar(168)}
+          <rect class="glow" width="168" height="112" rx="11" />
+          <path class="line soft" d="M14 40H104M14 56H86M14 72H118" />
+          <path class="line hands" d="M14 90H62" />
+        </g>
+      </g>
+    {:else if name === 'move-tab'}
+      {#each [84, 232] as x (x)}
+        {@render slab(x, 82, 116, 106, 10, 8)}
+        <g transform={plane(x, 82)}>
+          {@render titlebar(116)}
+          <path class="line soft" d="M12 40H58M12 56H46" />
+          <rect class="ghost" x="10" y="70" width="60" height="20" rx="5" />
+        </g>
+      {/each}
+      <g class="float">
+        {@render slab(168, 54, 92, 28, 7, 14)}
+        <g transform={plane(168, 54)}>
+          <rect class="glow" width="92" height="28" rx="7" />
+          <rect class="tint" x="8" y="7" width="14" height="14" rx="4" />
+          <path class="line hands" d="M32 14H72" />
+        </g>
+      </g>
+    {:else if name === 'pinned-tab'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M70 22V136M12 62H58M12 78H50" />
+        {#each [8, 27, 46] as x (x)}
+          <rect class="tint" {x} y="31" width="15" height="15" rx="4" />
+        {/each}
+        <rect class="ghost" x="8" y="92" width="54" height="16" rx="4" />
+      </g>
+      <g class="float">
+        {@render slab(236, 40, 84, 84, 18, 12)}
+        <g transform={plane(236, 40)}>
+          <rect class="tint" x="8" y="8" width="68" height="68" rx="12" />
+          <rect class="glow" x="8" y="8" width="68" height="68" rx="12" />
+          <path
+            class="line hands"
+            transform="translate(10 10) scale(4)"
+            d="M5.5 2.5h5M6.5 2.5v4l-2 2v1h7v-1l-2-2v-4M8 9.5v4"
+          />
+        </g>
+      </g>
+    {:else if name === 'mini-window'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M12 42H30M12 58H26M12 74H30M12 90H24" />
+      </g>
+      <g class="float">
+        {@render slab(144, 42, 176, 112, 11, 10)}
+        <g transform={plane(144, 42)}>
+          {@render titlebar(176)}
+          <rect class="glow" width="176" height="112" rx="11" />
+          <rect class="tint" x="14" y="34" width="46" height="62" rx="5" />
+          <rect class="ghost" x="14" y="34" width="46" height="62" rx="5" />
+          <path class="line hands" d="M76 48 146 90M146 68V90H120" />
+        </g>
+      </g>
+    {:else if name === 'badge'}
+      {@render slab(178, 56, 104, 104, 24, 12)}
+      <g transform={plane(178, 56)}>
+        <rect class="tint" x="10" y="10" width="84" height="84" rx="16" />
+        <path class="line soft" d="M28 40H76M28 56H62" />
+      </g>
+      <g class="float">
+        {@render slab(262, 38, 46, 46, 23, 7)}
+        <g transform={plane(262, 38)}>
+          <circle class="tint" cx="23" cy="23" r="16" />
+          <circle class="glow" cx="23" cy="23" r="16" />
+          <path class="line hands" d="M13 33 33 13" />
+        </g>
+      </g>
+    {:else if name === 'faded'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <rect class="ghost" x="12" y="34" width="108" height="22" rx="6" />
+        <path class="line soft" d="M38 45H92" />
+        <rect class="ghost" x="12" y="94" width="108" height="22" rx="6" />
+        <path class="line soft" d="M38 105H80" />
+      </g>
+      <g class="float">
+        {@render slab(130, 124, 116, 26, 7, 8)}
+        <g transform={plane(130, 124)}>
+          <rect class="glow" width="116" height="26" rx="7" />
+          <rect class="tint" x="7" y="6" width="14" height="14" rx="4" />
+          <path class="line hands" d="M30 13H90" />
+        </g>
+      </g>
+    {:else if name === 'mini-extensions'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M16 42H84M16 58H66M16 74H78M16 90H58M16 106H72" />
+      </g>
+      <g class="float">
+        {@render slab(218, 32, 96, 124, 11, 11)}
+        <g transform={plane(218, 32)}>
+          {@render titlebar(96)}
+          <rect class="glow" width="96" height="124" rx="11" />
+          <rect class="tint" x="12" y="36" width="72" height="72" rx="9" />
+          <path
+            class="line hands"
+            transform="translate(4 26)"
+            d="M24 34H36A8 8 0 1 1 52 34H64V46A8 8 0 1 0 64 60V68H24Z"
+          />
+        </g>
+      </g>
+    {:else if name === 'drag'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <path class="line soft" d="M12 42H50M12 58H42M12 74H50" />
+        <rect class="tint" x="62" y="32" width="66" height="94" rx="6" />
+        <rect class="ghost" x="134" y="32" width="62" height="94" rx="6" />
+      </g>
+      <g class="float">
+        {@render slab(238, 46, 84, 64, 8, 12)}
+        <g transform={plane(238, 46)}>
+          <rect class="glow" width="84" height="64" rx="8" />
+          <rect class="tint" x="8" y="8" width="68" height="30" rx="4" />
+          <path class="line soft" d="M10 50H56" />
+        </g>
+      </g>
     {:else if name === 'update'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

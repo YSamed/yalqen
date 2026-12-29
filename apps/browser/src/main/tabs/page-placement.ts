@@ -2,9 +2,23 @@ import type { Rectangle, WebContentsView } from 'electron';
 import type { DeviceFrame } from '../../shared/types.js';
 import { applyDeviceMetrics, applyEmulation, clearEmulation, fitDevice } from '../devtools/devices.js';
 import type { Tab } from './tab.js';
-import { SPLIT_GAP, slotRect, type PaneSlot } from '../../shared/split-layout.js';
+import { PANE_GLIDE_MS, SPLIT_GAP, slotRect, type PaneSlot } from '../../shared/split-layout.js';
 
 export { SPLIT_GAP, slotRect, type PaneSlot };
+
+const GLIDE = { animate: { duration: PANE_GLIDE_MS, easing: 'ease-out' as const } };
+const GLIDE_MARGIN_MS = 40;
+const LAYOUT_MS = 24;
+
+interface Glide {
+  to: Rectangle;
+  radius: number;
+  again: { glide: boolean } | null;
+}
+
+function sameRect(a: Rectangle, b: Rectangle): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
 
 export type DevToolsSide = 'right' | 'left' | 'bottom';
 export const DEVTOOLS_SIDES: readonly DevToolsSide[] = ['right', 'left', 'bottom'];
@@ -64,6 +78,8 @@ export class PagePlacement {
   devToolsSide: DevToolsSide = 'right';
   devToolsSizes: Record<DevToolsSide, number | null> = { right: null, left: null, bottom: null };
 
+  private readonly glides = new Map<WebContentsView, Glide>();
+
   constructor(private readonly slotOf: (tab: Tab) => PaneSlot | null = () => null) {}
 
   area(tab: Tab): Rectangle {
@@ -71,11 +87,19 @@ export class PagePlacement {
     return slot ? slotRect(this.bounds, slot) : this.bounds;
   }
 
-  place(tab: Tab, view: WebContentsView, metricsOnly = false): Promise<void> | null {
+  place(tab: Tab, view: WebContentsView, metricsOnly = false, glide = false): Promise<void> | null {
     const area = this.pageArea(tab);
+    const running = this.glides.get(view);
+    if (running) {
+      const changed = running.again || tab.emulation || running.radius !== this.radius || !sameRect(running.to, area);
+      if (changed) running.again = { glide };
+      return null;
+    }
     if (!tab.emulation) {
       view.setBorderRadius(this.radius);
-      view.setBounds(area);
+      // Docked DevTools move at once, so their page does too.
+      if (glide && !tab.devToolsShown) this.glide(tab, view, area);
+      else view.setBounds(area);
       return null;
     }
     const frame = fitDevice(tab.emulation, area);
@@ -90,6 +114,40 @@ export class PagePlacement {
     return apply(view.webContents, tab.emulation, frame.scale).catch((error: unknown) => {
       console.warn('[emulation] could not apply device overrides:', error);
     });
+  }
+
+  // Electron leaves a view clipped to half its page when a glide is replaced midway, and ends every glide by setting the
+  // bounds it was started with. A change that comes during one is therefore made again once it is over.
+  private glide(tab: Tab, view: WebContentsView, area: Rectangle): void {
+    const from = view.getBounds();
+    const shifts = from.x !== area.x || from.y !== area.y;
+    if (sameRect(from, area)) return view.setBounds(area);
+
+    const started: Glide = { to: area, radius: this.radius, again: null };
+    this.glides.set(view, started);
+    const alive = () => tab.view === view && !!view.webContents && !view.webContents.isDestroyed();
+    if (shifts) {
+      // Any layout of the window while a view shifts, its own growth included, draws the page beside the view. So the view
+      // grows first, and shifts once that and whatever else changed with it is laid out. A page is not painted outside
+      // the page area, so one that would grow past it grows after the shift instead.
+      const grown = { ...from, width: Math.max(from.width, area.width), height: Math.max(from.height, area.height) };
+      const fits = from.x + grown.width <= this.bounds.x + this.bounds.width + 1;
+      if (fits && !sameRect(from, grown)) view.setBounds(grown);
+      const to = fits ? area : { ...area, width: Math.min(from.width, area.width) };
+      setTimeout(() => {
+        if (alive()) view.setBounds(to, GLIDE);
+      }, LAYOUT_MS);
+      if (!fits) started.again = { glide: false };
+    } else {
+      view.setBounds(area, GLIDE);
+    }
+    setTimeout(
+      () => {
+        this.glides.delete(view);
+        if (started.again && alive()) void this.place(tab, view, true, started.again.glide);
+      },
+      (shifts ? LAYOUT_MS : 0) + PANE_GLIDE_MS + GLIDE_MARGIN_MS,
+    );
   }
 
   pageArea(tab: Tab): Rectangle {

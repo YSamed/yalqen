@@ -79,6 +79,8 @@ The phishing and download protection covers every session that loads web pages. 
 
 Modules depend on interfaces they are handed rather than on `main.ts`, for example `SettingsIpcHost` or `AppMenuHost`. Files that need the compiled preloads or renderer pages resolve them through `app/paths.ts`.
 
+Work that would stop the windows, such as parsing filter lists, unpacking an extension or compressing a screenshot, runs in a worker thread through `app/worker-job.ts`. Each `*-worker.ts` file sits next to the module whose function it runs.
+
 ## Renderer
 
 | Folder             | Contents                                                                               |

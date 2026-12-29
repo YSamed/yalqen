@@ -10,6 +10,7 @@ export class PageColorSampler {
   constructor(
     private readonly width: () => number,
     private readonly changed: () => void,
+    private readonly isShown: (tab: Tab) => boolean,
   ) {}
 
   samplePageColor(tab: Tab, view: WebContentsView): void {
@@ -21,6 +22,8 @@ export class PageColorSampler {
   }
 
   private async capturePageColor(tab: Tab, view: WebContentsView): Promise<void> {
+    // A page that loaded behind is read when its tab is shown, which happens to tabs without a color.
+    if (!this.isShown(tab)) tab.pageColor = null;
     const color = await this.readPageColor(tab, view);
     if (color !== undefined) this.setPageColor(tab, color);
   }
@@ -28,10 +31,13 @@ export class PageColorSampler {
   async readPageColor(tab: Tab, view: WebContentsView): Promise<string | null | undefined> {
     const contents = view.webContents;
     if (tab.view !== view || contents.isDestroyed() || tab.url === NEW_TAB_URL) return undefined;
+    // Electron makes a page visible while it is captured, and the capture of a page never shown does not end: the page
+    // would wait for frames that never come instead of building itself behind.
+    if (!this.isShown(tab)) return undefined;
     const width = this.width();
     if (width <= 0) return undefined;
     // Without stayHidden, a capture tells a page in the background that it is visible.
-    const image = await contents.capturePage({ x: 0, y: 0, width, height: 4 }, { stayHidden: true }).catch(() => null);
+    const image = await contents.capturePage({ x: 0, y: 0, width, height: 8 }, { stayHidden: true }).catch(() => null);
     if (!image || image.isEmpty() || tab.view !== view) return undefined;
     const size = image.getSize();
     const bitmap = image.toBitmap();

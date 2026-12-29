@@ -15,6 +15,7 @@ import type { SidebarMenuKind } from './command-bar-types.js';
 import type { DevCommandId } from './page-override-types.js';
 import type { ResponsiveScanApi } from './responsive-scan.js';
 import type { TabId } from './tab-types.js';
+import type { TooltipTheme } from './tooltip.js';
 import type { VisualComparisonApi } from './visual-comparison.js';
 
 export type UiAction =
@@ -61,9 +62,13 @@ export type UiAction =
   | { type: 'preview-split'; id: TabId | null; side: 'left' | 'right' }
   | { type: 'split-tab'; id: TabId; side: 'left' | 'right' }
   | { type: 'split-new-tab' }
-  | { type: 'split-into'; id: TabId; target: TabId }
+  | { type: 'unsplit-tab'; id: TabId }
   | { type: 'move-tab-to-new-window'; id: TabId; x?: number; y?: number }
   | { type: 'preview-tear-off'; id: TabId | null }
+  /** A dragged tab left the sidebar and follows the cursor, drawn as large as its `row`. */
+  | { type: 'carry-tab'; id: TabId; row: AnchorRect; grab: { x: number; y: number }; theme: TooltipTheme }
+  /** The carried tab was let go: it glides into `to`, or fades where it is. With `opens`, its page appears there. */
+  | { type: 'settle-tab'; to: AnchorRect | null; opens?: boolean }
   | { type: 'navigate'; input: string }
   | { type: 'go-back' }
   | { type: 'go-forward' }
@@ -94,6 +99,10 @@ export type UiAction =
   | { type: 'open-sidebar-menu'; kind: SidebarMenuKind; anchor: AnchorRect; footer?: AnchorRect }
   | { type: 'set-sidebar-footer-items'; items: SidebarFooterItem[] }
   | { type: 'open-extensions-menu'; anchor: AnchorRect }
+  | { type: 'run-pinned-extension'; id: string; anchor: AnchorRect }
+  | { type: 'open-pinned-extensions-menu'; anchor: AnchorRect }
+  | { type: 'open-extension-pins-menu'; anchor: AnchorRect }
+  | { type: 'open-pinned-extension-menu'; id: string; anchor: AnchorRect }
   | { type: 'open-site-prompt'; anchor: AnchorRect; auto: boolean }
   | { type: 'close-site-prompt' }
   | { type: 'open-history' }

@@ -1,17 +1,37 @@
-import { Menu, dialog } from 'electron';
+import { Menu, dialog, type NativeImage, type WebContents } from 'electron';
 import type { AnchorRect } from '../../shared/types.js';
 import { STORE_HOME } from '../extensions/chrome-web-store.js';
-import { extensionsMenuTemplate, runAction } from '../extensions/action-menu.js';
+import { t } from '../../shared/i18n.js';
+import {
+  actionTarget,
+  extensionPinsMenuTemplate,
+  extensionsMenuTemplate,
+  runAction,
+} from '../extensions/action-menu.js';
+import { splitExtensionPins, toggleExtensionPin, type PinnedExtensionView } from '../../shared/extension-pins.js';
 import { withBadgeDot } from '../extensions/action-api.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
 
+interface ActionsOwner extends Pick<YalqenWindow, 'window' | 'isPrivate' | 'isDeveloper' | 'sidePanelExtension'> {
+  tabs: {
+    activeContents(): WebContents | null;
+    readonly activeUrl: string;
+    open(url: string, options: { isPrivate: boolean }): unknown;
+    openSettings(pane?: string): void;
+  };
+  /** The mini window has no side panel and no place for the site access question. */
+  mini?: boolean;
+}
+
 export class ExtensionActions {
+  private readonly iconUrls = new WeakMap<NativeImage, string>();
+
   constructor(
-    private readonly owner: Pick<YalqenWindow, 'tabs' | 'window' | 'isPrivate' | 'isDeveloper' | 'sidePanelExtension'>,
+    private readonly owner: ActionsOwner,
     private readonly app: Pick<
       AppContext,
-      'daily' | 'extensions' | 'extensionBridge' | 'extensionAccess' | 'extensionPopup'
+      'daily' | 'extensions' | 'extensionBridge' | 'extensionAccess' | 'extensionPopup' | 'settings' | 'updateSettings'
     >,
     private readonly anchor: () => AnchorRect,
   ) {}
@@ -44,7 +64,7 @@ export class ExtensionActions {
       return {
         ...action,
         ...(state && { ...state, icon: withBadgeDot(state.icon ?? action.icon, state.badge, state.badgeColor) }),
-        sidePanel: action.id && bridge.sidePanelUrl(action.id, tab) ? action.id : null,
+        sidePanel: !this.owner.mini && action.id && bridge.sidePanelUrl(action.id, tab) ? action.id : null,
         sidePanelOnAction: action.id ? bridge.opensSidePanelOnAction(action.id) : false,
       };
     });
@@ -72,12 +92,93 @@ export class ExtensionActions {
     });
   }
 
+  // Pinned extensions in pin order, skipping any that were removed or are not loaded.
+  private pinnedExtensionActions() {
+    const pins = this.app.settings.get().pinnedExtensions;
+    if (this.owner.isPrivate || pins.length === 0) return [];
+    const actions = this.extensionActions();
+    return pins.flatMap((id) => actions.find((action) => action.id === id) ?? []);
+  }
+
+  pinnedExtensionViews(): PinnedExtensionView[] {
+    return this.pinnedExtensionActions().map((action) => ({
+      id: action.id!,
+      title: action.title,
+      icon: this.iconUrl(action.icon),
+      badge: action.badge || null,
+    }));
+  }
+
+  private iconUrl(icon: NativeImage | null): string | null {
+    if (!icon || icon.isEmpty()) return null;
+    const url = this.iconUrls.get(icon) ?? icon.toDataURL();
+    this.iconUrls.set(icon, url);
+    return url;
+  }
+
+  runPinnedExtension(id: string, anchor: AnchorRect): void {
+    const action = this.pinnedExtensionActions().find((candidate) => candidate.id === id);
+    if (action) runAction(action, this.extensionActionHandlers(anchor));
+  }
+
+  openPinnedExtensionsMenu(anchor: AnchorRect): void {
+    const { overflow } = splitExtensionPins(this.pinnedExtensionActions());
+    if (overflow.length === 0) return;
+    const handlers = this.extensionActionHandlers(anchor);
+    Menu.buildFromTemplate(
+      overflow.map((action) => ({
+        label: action.badge ? `${action.title} (${action.badge})` : action.title,
+        icon: action.icon ?? undefined,
+        enabled: actionTarget(action) !== null,
+        click: () => runAction(action, handlers),
+      })),
+    ).popup({ window: this.owner.window, x: Math.round(anchor.x + anchor.width + 4), y: Math.round(anchor.y) });
+  }
+
+  private toggleExtensionPin(id: string): void {
+    this.app.updateSettings({ pinnedExtensions: toggleExtensionPin(this.app.settings.get().pinnedExtensions, id) });
+  }
+
+  openExtensionPinsMenu(anchor: AnchorRect): void {
+    if (this.owner.isPrivate) return;
+    const template = extensionPinsMenuTemplate(
+      this.extensionActions(),
+      new Set(this.app.settings.get().pinnedExtensions),
+      (id) => this.toggleExtensionPin(id),
+    );
+    Menu.buildFromTemplate(template).popup({
+      window: this.owner.window,
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y + anchor.height + 4),
+    });
+  }
+
+  openPinnedExtensionMenu(id: string, anchor: AnchorRect): void {
+    const action = this.pinnedExtensionActions().find((candidate) => candidate.id === id);
+    if (!action) return;
+    Menu.buildFromTemplate([
+      { label: t('extensions.unpinFromSidebar'), click: () => this.toggleExtensionPin(id) },
+      ...(action.optionsUrl
+        ? [
+            {
+              label: t('extensions.options'),
+              click: () => this.owner.tabs.open(action.optionsUrl!, { isPrivate: false }),
+            },
+          ]
+        : []),
+    ]).popup({ window: this.owner.window, x: Math.round(anchor.x + anchor.width + 4), y: Math.round(anchor.y) });
+  }
+
   openExtensionsMenu(anchor: AnchorRect): void {
     const openTab = (url: string) => this.owner.tabs.open(url, { isPrivate: false });
     const template = extensionsMenuTemplate(this.extensionActions(), {
       ...this.extensionActionHandlers(anchor),
       sidePanelOpen: this.owner.sidePanelExtension,
-      canRequestAccess: !this.owner.isPrivate && !this.owner.isDeveloper && /^https?:/.test(this.owner.tabs.activeUrl),
+      canRequestAccess:
+        !this.owner.mini &&
+        !this.owner.isPrivate &&
+        !this.owner.isDeveloper &&
+        /^https?:/.test(this.owner.tabs.activeUrl),
       requestAccess: (directory) => {
         const contents = this.owner.tabs.activeContents();
         const url = this.owner.tabs.activeUrl;

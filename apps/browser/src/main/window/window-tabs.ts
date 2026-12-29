@@ -7,6 +7,7 @@ import { exportBookmarksWithDialog, importBookmarksWithDialog } from './import-d
 import { darkApplies, darkMayApply } from '../library/boosts.js';
 import { readingUrl } from '../../shared/reading-list.js';
 import { activeProxyServer } from '../../shared/proxy.js';
+import { reducedMotion } from './tab-tear-ghost.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
 import type { TabManagerOptions } from '../tabs/tab-manager-options.js';
@@ -80,8 +81,11 @@ export function windowTabOptions(owner: YalqenWindow, app: AppContext, events: W
         owner.tabs.activeContents() ?? undefined,
       ),
     freezeBackground: () => app.settings.get().discardAfterMinutes > 0,
+    reducedMotion,
     keepAwake: (url) => keepsAwake(app.settings.get().keepAwakeSites, url),
+    openLinksInBackground: () => app.settings.get().openLinksInBackground,
     pinnedTabsStayHome: () => app.settings.get().pinnedTabsStayHome,
+    pinnedTilesOnly: () => app.settings.get().pinnedTilesOnly,
     linkPeek: () => app.settings.get().linkPeek,
     isFavorite: (url) => app.favorites.has(url),
     pictureInPicture: () => app.settings.get().pictureInPicture,

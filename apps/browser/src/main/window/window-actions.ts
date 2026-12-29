@@ -3,7 +3,7 @@ import { t } from '../../shared/i18n.js';
 import type { MessageKey } from '../../shared/locales/en.js';
 import type { OrganizeMotion, OrganizeReason } from '../../shared/tab-organize.js';
 import { isTabMode } from '../../shared/tab-modes.js';
-import { validTooltip } from '../../shared/tooltip.js';
+import { validAnchor, validTheme, validTooltip } from '../../shared/tooltip.js';
 import {
   NEW_TAB_URL,
   sanitizeSidebarFooterItems,
@@ -52,6 +52,10 @@ export interface WindowActionContext {
   goInHistory(direction: HistoryDirection): void;
   openSiteInfo(anchor: AnchorRect | null): Promise<void>;
   openExtensionsMenu(anchor: AnchorRect): void;
+  runPinnedExtension(id: string, anchor: AnchorRect): void;
+  openPinnedExtensionsMenu(anchor: AnchorRect): void;
+  openExtensionPinsMenu(anchor: AnchorRect): void;
+  openPinnedExtensionMenu(id: string, anchor: AnchorRect): void;
   setTitleBarTone(tone: 'light' | 'dark' | null): void;
   announceOrganize(motion: OrganizeMotion): void;
 }
@@ -210,8 +214,8 @@ const HANDLERS: ActionHandlers = {
   'split-new-tab': (w) => {
     w.tabs.splitWithNewTab();
   },
-  'split-into': (w, action) => {
-    w.tabs.splitInto(action.id, action.target);
+  'unsplit-tab': (w, action) => {
+    w.tabs.unsplit(action.id);
   },
   'move-tab-to-new-window': (w, action) => {
     const at = Number.isFinite(action.x) && Number.isFinite(action.y) ? { x: action.x!, y: action.y! } : undefined;
@@ -219,6 +223,15 @@ const HANDLERS: ActionHandlers = {
   },
   'preview-tear-off': (w, action) => {
     w.owner.previewTearOff(action.id);
+  },
+  'carry-tab': (w, action) => {
+    const row = validAnchor(action.row);
+    const theme = validTheme(action.theme);
+    if (!row || !theme || !Number.isFinite(action.grab?.x) || !Number.isFinite(action.grab?.y)) return;
+    w.owner.carryTab(action.id, row, { x: action.grab.x, y: action.grab.y }, theme);
+  },
+  'settle-tab': (w, action) => {
+    w.owner.settleTab(validAnchor(action.to), action.opens === true);
   },
   navigate: (w, action) => {
     w.openInput(action.input);
@@ -354,6 +367,18 @@ const HANDLERS: ActionHandlers = {
   },
   'open-extensions-menu': (w, action) => {
     w.openExtensionsMenu(sanitizeAnchor(action.anchor));
+  },
+  'run-pinned-extension': (w, action) => {
+    if (typeof action.id === 'string') w.runPinnedExtension(action.id, sanitizeAnchor(action.anchor));
+  },
+  'open-pinned-extensions-menu': (w, action) => {
+    w.openPinnedExtensionsMenu(sanitizeAnchor(action.anchor));
+  },
+  'open-extension-pins-menu': (w, action) => {
+    w.openExtensionPinsMenu(sanitizeAnchor(action.anchor));
+  },
+  'open-pinned-extension-menu': (w, action) => {
+    if (typeof action.id === 'string') w.openPinnedExtensionMenu(action.id, sanitizeAnchor(action.anchor));
   },
   'open-site-prompt': (w, action) => {
     w.app.sitePrompts.open(w.tabs.activeContents(), sanitizeAnchor(action.anchor), action.auto === true);

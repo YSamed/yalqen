@@ -5,7 +5,7 @@
   import { anchorRect } from './anchor';
   import TranslateButton from './TranslateButton.svelte';
 
-  let { tab }: { tab: TabSnapshot } = $props();
+  let { tab, inSplit = false }: { tab: TabSnapshot; inSplit?: boolean } = $props();
 
   const send = window.yalqen.send;
   const webPage = $derived(
@@ -24,13 +24,15 @@
       aria-pressed={tab.bookmarked}
       onclick={() => send({ type: 'toggle-bookmark' })}
     />
-    <IconButton
-      icon="split"
-      tone="muted"
-      class="split"
-      label={t('toolbar.splitWithTab')}
-      onclick={() => send({ type: 'split-new-tab' })}
-    />
+    {#if !inSplit}
+      <IconButton
+        icon="split"
+        tone="muted"
+        class="split"
+        label={t('toolbar.splitWithTab')}
+        onclick={() => send({ type: 'split-new-tab' })}
+      />
+    {/if}
     <IconButton
       icon="link"
       tone="muted"

@@ -13,6 +13,17 @@ export type WhatsNewArt =
   | 'reading'
   | 'web-app'
   | 'report'
+  | 'private-tab'
+  | 'settings'
+  | 'extensions'
+  | 'background-tab'
+  | 'move-tab'
+  | 'pinned-tab'
+  | 'mini-window'
+  | 'badge'
+  | 'faded'
+  | 'mini-extensions'
+  | 'drag'
   | 'update';
 
 interface WhatsNewItem {
@@ -32,6 +43,23 @@ export interface WhatsNewRelease {
  * see RELEASING.md. A release that lists features without a card fails whats-new.test.mjs.
  */
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
+  {
+    version: '0.5.35',
+    items: [
+      { art: 'move-tab', title: 'whatsNew.moveTabTitle', body: 'whatsNew.moveTabBody' },
+      { art: 'drag', title: 'whatsNew.dragTitle', body: 'whatsNew.dragBody' },
+      { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },
+      { art: 'background-tab', title: 'whatsNew.backgroundTitle', body: 'whatsNew.backgroundBody' },
+      { art: 'pinned-tab', title: 'whatsNew.pinnedTabsTitle', body: 'whatsNew.pinnedTabsBody' },
+      { art: 'faded', title: 'whatsNew.fadedTitle', body: 'whatsNew.fadedBody' },
+      { art: 'mini-window', title: 'whatsNew.miniWindowTitle', body: 'whatsNew.miniWindowBody' },
+      { art: 'mini-extensions', title: 'whatsNew.miniExtensionsTitle', body: 'whatsNew.miniExtensionsBody' },
+      { art: 'update', title: 'whatsNew.downloadsTitle', body: 'whatsNew.downloadsBody' },
+      { art: 'private-tab', title: 'whatsNew.privateTabTitle', body: 'whatsNew.privateTabBody' },
+      { art: 'settings', title: 'whatsNew.settingsTitle', body: 'whatsNew.settingsBody' },
+      { art: 'badge', title: 'whatsNew.badgeTitle', body: 'whatsNew.badgeBody' },
+    ],
+  },
   {
     version: '0.5.34',
     items: [
@@ -79,6 +107,16 @@ export interface WhatsNewApi {
 
 export function itemsFor(release: WhatsNewRelease | undefined, platform: string): WhatsNewItem[] {
   return release?.items.filter((item) => !item.platform || item.platform === platform) ?? [];
+}
+
+const DOTS = 7;
+
+/** At most seven step dots show, and the row follows the step, so a release can hold any number of features. */
+export function stepDot(index: number, step: number, total: number): 'shown' | 'edge' | 'hidden' {
+  const first = Math.max(0, Math.min(step - Math.floor(DOTS / 2), total - DOTS));
+  const last = Math.min(first + DOTS, total) - 1;
+  if (index < first || index > last) return 'hidden';
+  return (index === first && first > 0) || (index === last && last < total - 1) ? 'edge' : 'shown';
 }
 
 function isNewer(version: string, than: string): boolean {

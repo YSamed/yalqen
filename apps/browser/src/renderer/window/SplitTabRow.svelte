@@ -20,7 +20,7 @@
   const send = window.yalqen.send;
 </script>
 
-<div class="split-row" class:compact={members.length > 2}>
+<div class="split-row" class:compact={members.length > 2} style:--split-count={members.length}>
   {#each members as member (member.id)}
     <div class="split-half">
       <button
@@ -45,10 +45,19 @@
       />
     </div>
   {/each}
+  <IconButton
+    size="sm"
+    variant="surface"
+    icon="separate"
+    class="split-separate"
+    label={t('toolbar.separateTabs')}
+    onclick={() => send({ type: 'unsplit-tab', id: members[0].id })}
+  />
 </div>
 
 <style>
   .split-row {
+    position: relative;
     display: flex;
     flex: 1;
     min-width: 0;
@@ -104,6 +113,21 @@
   .split-row.compact .split-half :global(.split-close) {
     left: 50%;
     transform: translate(-50%, -50%);
+  }
+
+  /* Between the first two tabs, clear of the second one's close button. */
+  .split-row :global(.split-separate) {
+    position: absolute;
+    top: 50%;
+    left: calc(100% / var(--split-count));
+    transform: translate(-85%, -50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global(.row:is(:hover, :has(:focus-visible))) .split-row :global(.split-separate) {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   :global(.row:is(:hover, :has(:focus-visible))) .split-half :global(.split-close) {
