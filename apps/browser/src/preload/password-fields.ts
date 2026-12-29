@@ -3,7 +3,7 @@ import { PageChannel, type SavedLoginsView, type SubmittedCredential } from '../
 import { selectLogin } from '../shared/login-selection.js';
 import { setValue } from './autofill-fields.js';
 import { anchorOf, pickerIsOpen, withPicker } from './field-picker.js';
-import { createPickerButton, placePickerButton, stylePickerButton } from './picker-button.js';
+import { createPickerButton, placePickerButton, setPickerIcon } from './picker-button.js';
 
 const USERNAME_TYPES = new Set(['text', 'email', 'tel']);
 const SUBMISSION_WATCH_MS = 10_000;
@@ -125,7 +125,7 @@ function showPicker(fields: LoginFields, label: string, mode: 'login' | 'generat
     ({ host: pickerHost, button: pickerButton } = createPickerButton(() => void pickFromButton(), positionPicker));
   pickerHost.toggleAttribute('data-yalqen-login-picker', mode === 'login');
   pickerHost.toggleAttribute('data-yalqen-password-generator', mode === 'generate');
-  stylePickerButton(pickerButton!, mode === 'generate' ? 'sparkle' : 'key');
+  setPickerIcon(pickerButton!, mode === 'generate' ? 'sparkle' : 'key');
   pickerButton!.ariaLabel = label;
   pickerButton!.title = label;
   positionPicker();
@@ -143,7 +143,7 @@ async function pickFromButton(): Promise<void> {
   pickerButton!.disabled = true;
   try {
     if (pickerMode === 'generate') await fillGenerated(pickerFields.password);
-    else await chooseLogin(pickerFields, pickerButton!);
+    else await chooseLogin(pickerFields, pickerFields.password, true);
   } catch {
   } finally {
     picking = false;
@@ -180,16 +180,11 @@ async function openLoginChoice(fields: LoginFields, anchor: Element): Promise<vo
   }
 }
 
-async function chooseLogin(fields: LoginFields, anchor: Element): Promise<void> {
+async function chooseLogin(fields: LoginFields, anchor: Element, focus = false): Promise<void> {
   const password = fields.password.value;
   const filterField = fields.username && !fields.username.readOnly ? fields.username : null;
   const login = (await withPicker(
-    () =>
-      ipcRenderer.invoke(
-        PageChannel.chooseSavedLogin,
-        anchorOf(anchor, anchor === pickerButton),
-        filterField?.value ?? '',
-      ),
+    () => ipcRenderer.invoke(PageChannel.chooseSavedLogin, anchorOf(anchor, focus), filterField?.value ?? ''),
     [fields.username, fields.password, pickerHost].filter((field) => field !== null),
     filterField,
   )) as SubmittedCredential | null;

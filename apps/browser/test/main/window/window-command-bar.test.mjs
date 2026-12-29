@@ -7,6 +7,10 @@ test('sidebar menus read the current space and anchor and isolate private histor
   const reads = [];
   const owner = {
     window: {},
+    extensionActions: {
+      menuRows: () => [{ id: 'ext', title: 'Reader', icon: null, enabled: true }],
+      pinExtension: (...pin) => actions.push(pin),
+    },
     profile: 'personal',
     tabs: { activeSpaceId: 'work' },
     state: () => ({ tabs: [], spaces: [], downloads: { active: 0 }, zoom: 1 }),
@@ -25,6 +29,7 @@ test('sidebar menus read the current space and anchor and isolate private histor
       },
       bookmarks: { bookmarks: () => [] },
     }),
+    settings: { get: () => ({ sidebarFooterItems: [] }) },
     commandBar: {
       open: (host, { menu }) => {
         opened = { host, menu };
@@ -38,10 +43,18 @@ test('sidebar menus read the current space and anchor and isolate private histor
   assert.ok(opened.menu.commands.includes('import-space'));
   owner.tabs.activeSpaceId = 'home';
   const next = { ...anchor, x: 50 };
-  await bar.openSidebarMenu('tabs', next, null);
+  const footer = { ...anchor, y: 90 };
+  await bar.openSidebarMenu('tabs', next, footer);
   assert.equal(opened.menu.history[0].title, 'home');
   opened.host.onSidebarMenu({ type: 'sidebar-command', command: 'extensions' });
-  assert.deepEqual(actions, [{ type: 'open-extensions-menu', anchor: next }]);
+  assert.equal(opened.menu.kind, 'extensions');
+  assert.deepEqual([opened.menu.anchor, opened.menu.footer.rect], [next, footer]);
+  assert.equal(opened.menu.extensions[0].id, 'ext');
+  opened.host.onSidebarMenu({ type: 'pin-extension', id: 'ext' });
+  assert.deepEqual(actions, [['ext']]);
+  owner.isPrivate = true;
+  await bar.openSidebarMenu('extensions', next, footer);
+  assert.equal(opened.menu.footer, null);
   owner.profile = 'private';
   await bar.openSidebarMenu('tabs', anchor, null);
   assert.deepEqual(opened.menu.history, []);

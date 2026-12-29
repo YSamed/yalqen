@@ -46,8 +46,6 @@ export function createWindowOverlays({
   const autofillPicker = new AutofillPicker({
     preload: preloadPath('autofill-picker-preload'),
     page: rendererPath('autofill-picker.html'),
-    accent,
-    tint,
   });
   const importScreen = new ImportScreen({
     preload: preloadPath('import-preload'),

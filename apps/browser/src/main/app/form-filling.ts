@@ -71,18 +71,21 @@ export function installFormFilling({
       registry.owned(contents),
     parentOf: (contents) => settingsParent(contents) ?? registry.windowOf(contents)?.window,
     isSettingsFrame,
-    chooseAccount: (parent, choices, anchor, contents, filter) =>
-      choose(parent, contents, anchor, {
-        title: t('loginPicker.title', { host: new URL(contents.mainFrame.url).host }),
+    chooseAccount: (parent, choices, anchor, contents, filter) => {
+      const { host } = new URL(contents.mainFrame.url);
+      return choose(parent, contents, anchor, {
+        title: t('loginPicker.title', { host }),
         items: choices.map(({ id, username }) => ({
           id,
           title: username || t('passwordsPanel.noUsername'),
+          detail: host,
           muted: !username,
         })),
         filter,
         manageLabel: t('loginPicker.manage'),
         manage: () => settingsWindow.open('passwords'),
-      }),
+      });
+    },
     onChange: () => broadcastPasswords((contents) => dataFor(contents)?.passwords.view() ?? null),
   });
   const mayFill = (contents: WebContents) =>
@@ -113,6 +116,7 @@ export function installFormFilling({
   installOneTimeCodeHandlers({
     allowed: mayFill,
     mailTabs: () => webContents.getAllWebContents().filter(regularPage),
+    wake: async (contents, duration) => registry.ownerOf(contents)?.tabs.wakeFor(contents, duration),
     parentOf: (contents) => registry.ownerOf(contents)?.window,
     choose: (parent, origin, codes, anchor, contents) =>
       choose(parent, contents, anchor, {

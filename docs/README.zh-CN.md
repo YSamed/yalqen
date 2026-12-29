@@ -138,7 +138,7 @@ Yalqen 不收集使用数据。除了您打开的网站以及页面和扩展加�
 
 ## 兼容性
 
-- **Chrome 扩展**：在普通窗口中可用。在私人窗口、开发者窗口以及拥有独立配置文件的空间中不可用。扩展之后申请更多权限时，Yalqen 会显示其申请的内容，未经您允许不会授予。允许后，扩展会在几秒内重新启动，可能会要求您重新解锁；请刷新之前已打开的标签页，扩展才能在其中继续工作。有些扩展会在其按钮的菜单中添加项目，例如为某个网站启用扩展：请右键点击固定在侧边栏中的扩展，或打开扩展菜单。请见使用 Bitwarden、uBlock Origin Lite 和 Dark Reader 进行的 [macOS 测试](README.md#chrome-web-store-compatibility)（英文）。
+- **Chrome 扩展**：在普通窗口中可用。在私人窗口、开发者窗口以及拥有独立配置文件的空间中不可用。扩展之后申请更多权限时，Yalqen 会显示其申请的内容，未经您允许不会授予。允许后，扩展会在几秒内重新启动，可能会要求您重新解锁；请刷新之前已打开的标签页，扩展才能在其中继续工作。有些扩展会在其按钮的菜单中添加项目，例如为某个网站启用扩展：请右键点击固定在侧边栏中的扩展，或在扩展菜单中点击其旁边的三个点。请见使用 Bitwarden、uBlock Origin Lite 和 Dark Reader 进行的 [macOS 测试](README.md#chrome-web-store-compatibility)（英文）。
 - **VPN 扩展**：Yalqen 自身不提供 VPN。Chrome 网上应用店中的 VPN 扩展（例如 [Proton VPN](https://chromewebstore.google.com/detail/jplgfhpmjnbigmhklmmbgecoobifkmpa)）可以让流量通过其服务商的服务器。它覆盖安装它的那个已保存配置文件的所有窗口（包括私人窗口）以及 Yalqen 自身的连接，但不包括其他已保存的配置文件、AI 面板、iPhone 连接和电脑上的其他程序。VPN 服务器没有响应时，页面会直接失败，不会改用您的普通连接。安装扩展后请重新启动一次 Yalqen，连接 VPN 后请刷新已打开的标签页，并重新开始正在进行的下载。请见[已知限制和测试](README.md#vpn-extensions)（英文）。
 - **受 DRM 保护的视频和音频**：通过 Widevine（软件，L3）播放，因此部分服务不提供 HD 或 4K。Widevine 没有 Linux arm64 模块，受保护的视频无法在该平台播放。请见[已测试的服务](README.md#drm-playback)（英文）。
 - **macOS 上的通行密钥**：Yalqen 可以创建通行密钥，并用 Touch ID 解锁（**设置 › 隐私 › Touch ID 密钥**）。这些密钥保留在这台 Mac 上。iCloud 钥匙串、密码管理器或手机中的通行密钥暂不可用，因为 Apple 需要逐一批准每个浏览器（[#745](https://github.com/YSamed/yalqen/issues/745)）。

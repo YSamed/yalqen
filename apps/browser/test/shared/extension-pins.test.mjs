@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import pins from '../../dist/shared/extension-pins.js';
 import actionMenu from '../../dist/main/extensions/action-menu.js';
 
-const { SIDEBAR_EXTENSION_SLOTS, sanitizeExtensionPins, splitExtensionPins, toggleExtensionPin } = pins;
+const { pinExtensionFirst, sanitizeExtensionPins, splitExtensionPins, toggleExtensionPin } = pins;
 const { extensionPinsMenuTemplate, extensionsMenuTemplate } = actionMenu;
 
-test('up to two pinned extensions get buttons, and more go behind a third one', () => {
-  assert.equal(SIDEBAR_EXTENSION_SLOTS, 2);
-  assert.deepEqual(splitExtensionPins([]), { shown: [], overflow: [] });
-  assert.deepEqual(splitExtensionPins(['a']), { shown: ['a'], overflow: [] });
-  assert.deepEqual(splitExtensionPins(['a', 'b']), { shown: ['a', 'b'], overflow: [] });
-  assert.deepEqual(splitExtensionPins(['a', 'b', 'c', 'd']), { shown: ['a', 'b'], overflow: ['c', 'd'] });
+test('pins fill the free slots, and the last slot opens the ones that do not fit', () => {
+  assert.deepEqual(splitExtensionPins([], 3), { shown: [], overflow: [] });
+  assert.deepEqual(splitExtensionPins(['a', 'b'], 2), { shown: ['a', 'b'], overflow: [] });
+  assert.deepEqual(splitExtensionPins(['a', 'b', 'c', 'd'], 3), { shown: ['a', 'b'], overflow: ['c', 'd'] });
+  for (const slots of [1, 0, -2])
+    assert.deepEqual(splitExtensionPins(['a', 'b'], slots), { shown: ['a'], overflow: [] });
 });
 
 test('pins toggle in order and only keep valid, unique extension ids', () => {
@@ -19,6 +19,12 @@ test('pins toggle in order and only keep valid, unique extension ids', () => {
   assert.deepEqual(toggleExtensionPin(['a', 'b'], 'a'), ['b']);
   assert.deepEqual(sanitizeExtensionPins(['abc', 'abc', 7, 'Bad Id', '', 'x'.repeat(65), 'def']), ['abc', 'def']);
   assert.deepEqual(sanitizeExtensionPins('abc'), []);
+});
+
+test('a dropped extension becomes the first pin, and an old pin moves', () => {
+  assert.deepEqual(pinExtensionFirst([], 'a'), ['a']);
+  assert.deepEqual(pinExtensionFirst(['a', 'b'], 'c'), ['c', 'a', 'b']);
+  assert.deepEqual(pinExtensionFirst(['a', 'b'], 'b'), ['b', 'a']);
 });
 
 const actions = [

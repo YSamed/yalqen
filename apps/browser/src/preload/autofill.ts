@@ -11,6 +11,7 @@ import { PageChannel } from '../shared/types.js';
 import {
   codeBoxes,
   codeField,
+  codeGroup,
   control,
   editable,
   fillableFields,
@@ -19,7 +20,7 @@ import {
   type Control,
 } from './autofill-fields.js';
 import { anchorOf, pickerIsOpen, setupPickerKeys, withPicker, type PickerAnchor } from './field-picker.js';
-import { createPickerButton, placePickerButton, stylePickerButton, type PickerIcon } from './picker-button.js';
+import { createPickerButton, placePickerButton, setPickerIcon, type PickerIcon } from './picker-button.js';
 
 interface Offer {
   mode: 'record' | 'code';
@@ -116,9 +117,12 @@ export function setupAutofill(): void {
     if (host) placePickerButton(host, null);
   };
   const position = () => {
-    if (host) placePickerButton(host, target && editable(target) ? target : null);
+    if (!host) return;
+    // Beside the last box of a split code, not over the second one.
+    const end = mode === 'code' && target instanceof HTMLInputElement ? codeGroup(target).at(-1) : undefined;
+    placePickerButton(host, target && editable(target) ? (end ?? target) : null);
   };
-  const pick = async (input: Control, anchor: Element) => {
+  const pick = async (input: Control, focus = false) => {
     if (picking || pickerIsOpen()) return;
     const run = generation,
       url = location.href;
@@ -127,7 +131,7 @@ export function setupAutofill(): void {
     try {
       await (mode === 'code' ? fillCode : fillRecord)({
         input,
-        anchor: anchorOf(anchor, anchor === button),
+        anchor: anchorOf(input, focus),
         host: host!,
         unchanged: () => generation === run && location.href === url,
       });
@@ -142,10 +146,10 @@ export function setupAutofill(): void {
     target = input;
     mode = offer.mode;
     if (!host) {
-      ({ host, button } = createPickerButton(() => target && void pick(target, button!), position));
+      ({ host, button } = createPickerButton(() => target && void pick(target, true), position));
       host.dataset.yalqenAutofill = '';
     }
-    stylePickerButton(button!, offer.icon);
+    setPickerIcon(button!, offer.icon);
     button!.ariaLabel = offer.label;
     button!.title = offer.label;
     position();
@@ -156,7 +160,7 @@ export function setupAutofill(): void {
   document.addEventListener(
     'click',
     (event) => {
-      if (shown(event) && mode === 'record' && event.button === 0 && !target!.value) void pick(target!, target!);
+      if (shown(event) && mode === 'record' && event.button === 0 && !target!.value) void pick(target!);
     },
     { capture: true },
   );
@@ -166,7 +170,7 @@ export function setupAutofill(): void {
       if (event.key !== 'ArrowDown' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (!shown(event) || pickerIsOpen() || picking) return;
       event.preventDefault();
-      void pick(target!, target!);
+      void pick(target!);
     },
     { capture: true },
   );
@@ -174,6 +178,8 @@ export function setupAutofill(): void {
     'focusin',
     async (event) => {
       if (host && event.target === host) return;
+      // The list hands the focus back to the field right before its answer arrives.
+      if (picking && event.target === target) return;
       const run = ++generation;
       const input = event.target;
       const offering = control(input) ? offerFor(input) : null;

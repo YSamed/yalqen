@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, session } from 'electron';
+import { app, BrowserWindow, Menu, session } from 'electron';
 import { registerBeforeQuit, registerWillQuit, removeDirectory } from '../../helpers/cleanup-tasks.mjs';
 import extensionBridge from '../../../dist/main/extensions/extension-bridge.js';
 import extensionMenus from '../../../dist/main/extensions/extension-menus.js';
 import extensions from '../../../dist/main/extensions/extensions.js';
 import installEvents from '../../../dist/main/extensions/install-events.js';
+import extensionActions from '../../../dist/main/window/extension-actions.js';
 
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-extension-setup-')));
 app.setPath('userData', path.join(profile, 'profile'));
@@ -134,6 +135,27 @@ app
     await eventually(async () => (await events()).length === 1, 'the worker sets itself up');
     setUp('after the install');
     assert.match((await events())[0].join(), /refused,.*id is required/, 'as in Chrome, an item needs an id');
+
+    const buildMenu = Menu.buildFromTemplate;
+    let template = [];
+    Menu.buildFromTemplate = (items) => ((template = items), { popup: () => {} });
+    const window = windows[0];
+    new extensionActions.ExtensionActions(
+      { window, tabs: { activeContents: () => tab, activeUrl: site } },
+      {
+        daily: browsing,
+        extensions: manager,
+        extensionBridge: bridge,
+        settings: { get: () => ({ pinnedExtensions: [] }) },
+      },
+      () => null,
+    ).openExtensionMenu(id, { x: 0, y: 0, width: 0, height: 0 });
+    Menu.buildFromTemplate = buildMenu;
+    assert.deepEqual(
+      template.slice(0, 3).map(({ label, type }) => (type === 'separator' ? type : label)),
+      ['Button', 'separator', 'Pin to the sidebar'],
+      'the menu of its row starts with its own items',
+    );
 
     // The click reaches the worker with the open tab, whose address activeTab lets it see.
     bridge.buttonItems(id, tab)[0].click();

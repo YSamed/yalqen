@@ -1,5 +1,3 @@
-/** Pinned extensions shown as their own buttons in the sidebar; more than this go behind one extensions button. */
-export const SIDEBAR_EXTENSION_SLOTS = 2;
 const MAX_PINS = 50;
 const EXTENSION_ID = /^[a-z0-9_-]{1,64}$/;
 
@@ -21,8 +19,14 @@ export function toggleExtensionPin(pins: readonly string[], id: string): string[
   return pins.includes(id) ? pins.filter((pin) => pin !== id) : [...pins, id];
 }
 
-/** Up to two pins get their own buttons; with more, the first two stay and the rest open from a third button. */
-export function splitExtensionPins<T>(pins: readonly T[]): { shown: T[]; overflow: T[] } {
-  if (pins.length <= SIDEBAR_EXTENSION_SLOTS) return { shown: [...pins], overflow: [] };
-  return { shown: pins.slice(0, SIDEBAR_EXTENSION_SLOTS), overflow: pins.slice(SIDEBAR_EXTENSION_SLOTS) };
+/** A newly dropped extension goes first, so it is in sight even when the row has room for a single one. */
+export function pinExtensionFirst(pins: readonly string[], id: string): string[] {
+  return [id, ...pins.filter((pin) => pin !== id)];
+}
+
+/** The last of the free slots opens the pins that do not fit; a single slot goes to the first pin instead. */
+export function splitExtensionPins<T>(pins: readonly T[], slots: number): { shown: T[]; overflow: T[] } {
+  if (pins.length <= slots) return { shown: [...pins], overflow: [] };
+  if (slots <= 1) return { shown: pins.slice(0, 1), overflow: [] };
+  return { shown: pins.slice(0, slots - 1), overflow: pins.slice(slots - 1) };
 }

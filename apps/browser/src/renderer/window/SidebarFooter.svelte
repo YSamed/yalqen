@@ -30,7 +30,6 @@
 
   const send = window.yalqen.send;
   const activeSpace = $derived(spaces.find((space) => space.id === activeSpaceId));
-  const extensionPins = $derived(splitExtensionPins(pinnedExtensions));
   let moreButton: HTMLButtonElement | undefined = $state();
 
   // Each finished download plays a short check on the downloads button, so even an instant one is noticed.
@@ -48,12 +47,13 @@
       type: 'open-sidebar-menu',
       kind,
       anchor: anchorRect(from),
-      ...(footerTools ? { footer: anchorRect(footerTools) } : {}),
+      ...(footerTools && row ? { footer: anchorRect(row) } : {}),
     });
   }
 
   const FOOTER_ITEM_TYPE = 'application/x-yalqen-footer-item';
-  const FOOTER_SLOT_WIDTH = 35;
+  const SLOT_WIDTH = 35;
+  const MIN_SLOT_WIDTH = 28;
   let footerTools: HTMLElement | undefined = $state();
   // Shows the new order at once instead of waiting for the main process to echo it back.
   let shown = $derived(footerItems);
@@ -63,6 +63,16 @@
   let settling = $state(false);
 
   const visible = $derived(shown.filter((item) => item !== 'spaces' || spaces.length > 0));
+  // The footer buttons, the pinned extensions and the more button share one row and get narrower to fit.
+  let row: HTMLElement | undefined = $state();
+  let rowWidth = $state(0);
+  const extensionPins = $derived(
+    splitExtensionPins(pinnedExtensions, Math.floor(rowWidth / MIN_SLOT_WIDTH) - visible.length - 1),
+  );
+  const slotWidth = $derived.by(() => {
+    const pins = extensionPins.shown.length + (extensionPins.overflow.length > 0 ? 1 : 0);
+    return rowWidth > 0 ? Math.min(SLOT_WIDTH, rowWidth / (visible.length + pins + 1)) : SLOT_WIDTH;
+  });
   const preview = $derived(
     !dragged
       ? visible
@@ -73,12 +83,12 @@
 
   function shift(item: SidebarFooterItem, index: number): string | undefined {
     const at = preview.indexOf(item);
-    return at < 0 || at === index ? undefined : `${(at - index) * FOOTER_SLOT_WIDTH}px 0`;
+    return at < 0 || at === index ? undefined : `${(at - index) * slotWidth}px 0`;
   }
 
   function footerSlot(event: DragEvent): number {
     const left = footerTools?.getBoundingClientRect().left ?? 0;
-    return Math.max(0, Math.min(visible.length - 1, Math.floor((event.clientX - left) / FOOTER_SLOT_WIDTH)));
+    return Math.max(0, Math.min(visible.length - 1, Math.floor((event.clientX - left) / slotWidth)));
   }
 
   function setFooterItems(items: SidebarFooterItem[]): void {
@@ -126,46 +136,7 @@
 
 <svelte:window ondragovercapture={trackDrag} ondropcapture={trackDrag} ondragleavecapture={leaveWindow} />
 
-{#if pinnedExtensions.length > 0 && profile !== 'developer'}
-  <div class="extension-pins" role="toolbar" aria-label={t('toolbar.extensions')}>
-    {#each extensionPins.shown as extension (extension.id)}
-      <button
-        type="button"
-        class="footer-button tool-button extension-pin"
-        aria-label={extension.title}
-        title={extension.badge ? `${extension.title} (${extension.badge})` : extension.title}
-        onclick={(e) => send({ type: 'run-pinned-extension', id: extension.id, anchor: anchorRect(e.currentTarget) })}
-        oncontextmenu={(e) => {
-          e.preventDefault();
-          send({ type: 'open-pinned-extension-menu', id: extension.id, anchor: anchorRect(e.currentTarget) });
-        }}
-      >
-        {#if extension.icon}<img src={extension.icon} alt="" width="16" height="16" draggable="false" />{:else}<Icon
-            name="extensions"
-            size={16}
-          />{/if}
-      </button>
-    {/each}
-    {#if extensionPins.overflow.length > 0}
-      <button
-        type="button"
-        class="footer-button tool-button extension-more"
-        aria-label={t('extensions.morePinned')}
-        title={t('extensions.morePinned')}
-        aria-haspopup="menu"
-        onclick={(e) => send({ type: 'open-pinned-extensions-menu', anchor: anchorRect(e.currentTarget) })}
-        oncontextmenu={(e) => {
-          e.preventDefault();
-          send({ type: 'open-extension-pins-menu', anchor: anchorRect(e.currentTarget) });
-        }}
-      >
-        <Icon name="extensions" size={16} />
-      </button>
-    {/if}
-  </div>
-{/if}
-
-<div class="spaces">
+<div class="spaces" bind:this={row} bind:clientWidth={rowWidth} style:--slot="{slotWidth}px">
   {#if profile === 'developer'}
     <button type="button" class="footer-button chats-button" onclick={() => openSidebarMenu('chats')}>
       <Icon name="chats" size={16} />
@@ -240,6 +211,49 @@
           {/if}
         </button>
       {/each}
+    </div>
+  {/if}
+  {#if pinnedExtensions.length > 0 && profile !== 'developer'}
+    <div class="extension-pins" role="toolbar" aria-label={t('toolbar.extensions')}>
+      {#each extensionPins.shown as extension (extension.id)}
+        <button
+          type="button"
+          class="footer-button tool-button extension-pin"
+          aria-label={extension.title}
+          title={extension.badge ? `${extension.title} (${extension.badge})` : extension.title}
+          onclick={(e) => send({ type: 'run-pinned-extension', id: extension.id, anchor: anchorRect(e.currentTarget) })}
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            send({ type: 'open-pinned-extension-menu', id: extension.id, anchor: anchorRect(e.currentTarget) });
+          }}
+        >
+          {#if extension.icon}<img src={extension.icon} alt="" width="16" height="16" draggable="false" />{:else}<Icon
+              name="extensions"
+              size={16}
+            />{/if}
+        </button>
+      {/each}
+      {#if extensionPins.overflow.length > 0}
+        <button
+          type="button"
+          class="footer-button tool-button extension-more"
+          aria-label={t('extensions.morePinned')}
+          title={t('extensions.morePinned')}
+          aria-haspopup="menu"
+          onclick={(e) =>
+            send({
+              type: 'open-pinned-extensions-menu',
+              ids: extensionPins.overflow.map(({ id }) => id),
+              anchor: anchorRect(e.currentTarget),
+            })}
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            send({ type: 'open-extension-pins-menu', anchor: anchorRect(e.currentTarget) });
+          }}
+        >
+          <Icon name="forward" size={16} />
+        </button>
+      {/if}
     </div>
   {/if}
   <button
@@ -397,7 +411,7 @@
     position: relative;
     flex: none;
     justify-content: center;
-    width: 35px;
+    width: var(--slot);
     padding: 0;
   }
   .footer-tools {
@@ -407,8 +421,9 @@
   }
   .tool-button {
     position: relative;
+    flex: none;
     justify-content: center;
-    width: 35px;
+    width: var(--slot);
     padding: 0;
     transition:
       translate var(--duration-base) var(--ease-out),
@@ -442,12 +457,11 @@
     display: flex;
     flex: none;
     align-items: center;
-    padding-top: 8px;
+    margin-top: 8px;
   }
   .extension-pins {
     display: flex;
     flex: none;
     align-items: center;
-    padding-top: var(--space-4);
   }
 </style>

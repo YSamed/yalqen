@@ -1,7 +1,6 @@
 import { t } from '../../shared/i18n';
 import type { SidebarFooterItem, SidebarMenuKind, UiAction } from '../../shared/types';
 import type { IconName } from '../ui/Icon.svelte';
-import { anchorRect } from './anchor';
 
 export interface FooterButton {
   icon: IconName;
@@ -44,7 +43,7 @@ export function footerButton(
         icon: 'extensions',
         label: t('toolbar.extensions'),
         popup: true,
-        run: (button) => send({ type: 'open-extensions-menu', anchor: anchorRect(button) }),
+        run: (button) => openMenu('extensions', button),
       };
     case 'screenshot':
       return {

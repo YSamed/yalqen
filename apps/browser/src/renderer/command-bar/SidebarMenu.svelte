@@ -15,6 +15,7 @@
   import Icon from '../ui/Icon.svelte';
   import ChatsMenu from './ChatsMenu.svelte';
   import DownloadsMenu from './DownloadsMenu.svelte';
+  import ExtensionsMenu from './ExtensionsMenu.svelte';
   import TabsMenu from './TabsMenu.svelte';
 
   const PANEL_WIDTH = 334;
@@ -36,13 +37,16 @@
   let brokenIcons: Record<string, true> = $state({});
   let draggingItem = $state<SidebarFooterItem | null>(null);
   let dropSlot = $state<number | null>(null);
+  let draggingExtension = $state<string | null>(null);
+  let overPins = $state(false);
 
-  const FOOTER_SLOT_WIDTH = 35;
+  // The menu opens from a footer button, and all of them are equally wide.
+  const slotWidth = $derived(menu.anchor.width);
   const footerSlots = Array.from({ length: MAX_SIDEBAR_FOOTER_ITEMS }, (_, index) => index);
 
   function slotAt(event: DragEvent): number {
     const x = event.clientX - (menu.footer?.rect.x ?? 0);
-    return Math.max(0, Math.min(MAX_SIDEBAR_FOOTER_ITEMS - 1, Math.floor(x / FOOTER_SLOT_WIDTH)));
+    return Math.max(0, Math.min(MAX_SIDEBAR_FOOTER_ITEMS - 1, Math.floor(x / slotWidth)));
   }
 
   function dropOnFooter(event: DragEvent): void {
@@ -51,6 +55,13 @@
     draggingItem = null;
     dropSlot = null;
     if (item) onaction({ type: 'place-footer-item', item, index: slotAt(event) });
+  }
+
+  function dropOnPins(event: DragEvent): void {
+    event.preventDefault();
+    const id = draggingExtension;
+    draggingExtension = null;
+    if (id) onaction({ type: 'pin-extension', id });
   }
 
   // The tabs menu leaves room for its flyout up front, so the panel never jumps while a row is hovered.
@@ -96,6 +107,7 @@
   <div
     class="panel popover-surface"
     class:tinted={menu.tint !== null}
+    class:away={draggingExtension !== null}
     role="dialog"
     aria-label={menu.kind === 'chats'
       ? t('sidebarMenu.chats')
@@ -103,7 +115,9 @@
         ? t('spaces.switcher')
         : menu.kind === 'downloads'
           ? t('toolbar.downloads')
-          : t('sidebarMenu.more')}
+          : menu.kind === 'extensions'
+            ? t('toolbar.extensions')
+            : t('sidebarMenu.more')}
     style:left="{left}px"
     style:top={below ? `${top}px` : null}
     style:bottom={below ? null : `${bottom}px`}
@@ -127,6 +141,16 @@
         <ChatsMenu chats={menu.chats} {query} {onaction} />
       {:else if menu.kind === 'downloads'}
         <DownloadsMenu {menu} {query} {onaction} />
+      {:else if menu.kind === 'extensions'}
+        <ExtensionsMenu
+          {menu}
+          {query}
+          {onaction}
+          ondragextension={(id) => {
+            draggingExtension = id;
+            overPins = false;
+          }}
+        />
       {:else}
         <TabsMenu
           {menu}
@@ -195,7 +219,7 @@
       aria-label={t('sidebarMenu.footerTools')}
       style:left="{menu.footer.rect.x}px"
       style:top="{menu.footer.rect.y}px"
-      style:width="{FOOTER_SLOT_WIDTH * MAX_SIDEBAR_FOOTER_ITEMS}px"
+      style:width="{slotWidth * MAX_SIDEBAR_FOOTER_ITEMS}px"
       style:height="{menu.footer.rect.height}px"
       ondragover={(event) => {
         event.preventDefault();
@@ -208,6 +232,29 @@
       {#each footerSlots as slot (slot)}
         <span class="slot" class:active={dropSlot === slot}></span>
       {/each}
+    </div>
+  {/if}
+  {#if draggingExtension && menu.footer}
+    <div
+      class="footer-drop pins-drop popover-surface"
+      class:tinted={menu.tint !== null}
+      class:active={overPins}
+      role="region"
+      aria-label={t('extensions.pinToSidebar')}
+      style:left="{menu.footer.rect.x}px"
+      style:top="{menu.footer.rect.y}px"
+      style:width="{menu.footer.rect.width}px"
+      style:height="{menu.footer.rect.height}px"
+      style:--menu-tint={menu.tint}
+      ondragover={(event) => {
+        event.preventDefault();
+        overPins = true;
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      }}
+      ondragleave={() => (overPins = false)}
+      ondrop={dropOnPins}
+    >
+      {t('extensions.pinToSidebar')}
     </div>
   {/if}
 </div>
@@ -227,6 +274,12 @@
     border-radius: var(--radius-2xl);
     color: var(--text);
     animation: menu-in 140ms var(--ease-out);
+  }
+
+  /* Fades instead of leaving at once: the drag image is taken from a row in this panel. */
+  .panel.away {
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
 
   .search {
@@ -350,6 +403,21 @@
     outline: 1.5px dashed color-mix(in srgb, var(--text) 35%, transparent);
     outline-offset: -1.5px;
     background: var(--menu-hover);
+  }
+
+  .pins-drop {
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    /* Opaque, because the sidebar's own buttons lie under it. */
+    background: var(--menu-surface);
+    color: var(--text);
+    font-size: var(--text-md);
+    text-align: center;
+  }
+
+  .pins-drop.active {
+    background: color-mix(in srgb, var(--text) 16%, var(--menu-surface));
   }
 
   .slot {

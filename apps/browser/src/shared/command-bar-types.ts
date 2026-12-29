@@ -22,7 +22,7 @@ export interface CommandBarArea {
   height: number;
 }
 
-export type SidebarMenuKind = 'tabs' | 'chats' | 'spaces' | 'downloads';
+export type SidebarMenuKind = 'tabs' | 'chats' | 'spaces' | 'downloads' | 'extensions';
 
 export const SIDEBAR_MENU_COMMANDS = [
   'history',
@@ -45,6 +45,8 @@ export const SIDEBAR_MENU_COMMANDS = [
   'add-live-folder',
   'downloads-all',
   'downloads-folder',
+  'extensions-store',
+  'extensions-manage',
 ] as const;
 export type SidebarMenuCommand = (typeof SIDEBAR_MENU_COMMANDS)[number];
 
@@ -61,6 +63,7 @@ export interface SidebarMenu {
   history: SidebarMenuLink[];
   bookmarks: SidebarMenuLink[];
   downloads: { id: string; filename: string; status: string }[];
+  extensions: { id: string; title: string; icon: string | null; enabled: boolean }[];
   // Where menu rows can be dropped to become sidebar footer buttons; null when the footer is not customizable.
   footer: { rect: AnchorRect; items: SidebarFooterItem[] } | null;
 }
@@ -113,7 +116,10 @@ export type CommandBarAction =
   | { type: 'open-link'; url: string }
   | { type: 'download-action'; id: string }
   | { type: 'drag-download'; id: string }
-  | { type: 'place-footer-item'; item: SidebarFooterItem; index: number };
+  | { type: 'place-footer-item'; item: SidebarFooterItem; index: number }
+  | { type: 'run-extension'; id: string }
+  | { type: 'open-extension-menu'; id: string }
+  | { type: 'pin-extension'; id: string };
 
 export const CommandBarChannel = {
   open: 'yalqen-command:open',

@@ -148,7 +148,7 @@ export class YalqenWindow {
   private readonly findHost: FindBarHost;
   private pageArea: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
   private sidePanel: ExtensionSidePanel | null = null;
-  private readonly extensionActions: ExtensionActions;
+  readonly extensionActions: ExtensionActions;
   private layout: ChromeLayout = {
     panelWidth: 170,
     panelSlide: 0,
@@ -1027,9 +1027,8 @@ export class YalqenWindow {
       openInput: (input) => this.commands.openInput(input),
       goInHistory: (direction) => this.goInHistory(direction),
       openSiteInfo: (anchor) => this.menus.openSiteInfo(anchor),
-      openExtensionsMenu: (anchor) => this.extensionActions.openExtensionsMenu(anchor),
       runPinnedExtension: (id, anchor) => this.extensionActions.runPinnedExtension(id, anchor),
-      openPinnedExtensionsMenu: (anchor) => this.extensionActions.openPinnedExtensionsMenu(anchor),
+      openPinnedExtensionsMenu: (ids, anchor) => this.extensionActions.openPinnedExtensionsMenu(ids, anchor),
       openExtensionPinsMenu: (anchor) => this.extensionActions.openExtensionPinsMenu(anchor),
       openPinnedExtensionMenu: (id, anchor) => this.extensionActions.openPinnedExtensionMenu(id, anchor),
       announceOrganize: (motion) => {

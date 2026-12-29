@@ -51,6 +51,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
     version: '0.5.36',
     items: [
+      { art: 'extensions', title: 'whatsNew.dragExtensionsTitle', body: 'whatsNew.dragExtensionsBody' },
       { art: 'permissions', title: 'whatsNew.permissionsTitle', body: 'whatsNew.permissionsBody' },
       { art: 'extension-menu', title: 'whatsNew.extensionMenusTitle', body: 'whatsNew.extensionMenusBody' },
     ],

@@ -19,6 +19,7 @@ const menu = {
   history: [{ url: 'https://history.example/', title: 'Visited', faviconUrl: null }],
   bookmarks: [{ url: 'https://bookmark.example/', title: 'Saved', faviconUrl: null }],
   downloads: [{ id: 'dl-1', filename: 'report.pdf', status: 'Done' }],
+  extensions: [{ id: 'ext-1', title: 'Reader', icon: null, enabled: true }],
 };
 
 test('sidebar menu actions pass only for commands and ids the open menu offered', () => {
@@ -54,6 +55,18 @@ test('sidebar menu actions pass only for commands and ids the open menu offered'
   assert.equal(sidebarMenuAction({ type: 'submit', input: 'x' }, menu), null);
   assert.equal(sidebarMenuAction(null, menu), null);
   assert.equal(sidebarMenuAction({ type: 'switch-tab', id: 'tab-1' }, undefined), null);
+});
+
+test('only extensions the open menu listed run or get pinned', () => {
+  const pin = { type: 'pin-extension', id: 'ext-1' };
+  const sidebar = { ...menu, footer: { rect: menu.anchor, items: [] } };
+  assert.deepEqual(sidebarMenuAction(pin, sidebar), pin);
+  assert.equal(sidebarMenuAction(pin, menu), null);
+  assert.equal(sidebarMenuAction({ ...pin, id: 'ext-2' }, sidebar), null);
+  for (const type of ['run-extension', 'open-extension-menu']) {
+    assert.deepEqual(sidebarMenuAction({ type, id: 'ext-1' }, menu), { type, id: 'ext-1' });
+    assert.equal(sidebarMenuAction({ type, id: 'ext-2' }, menu), null);
+  }
 });
 
 test('chat days read as today, yesterday, then a date', () => {

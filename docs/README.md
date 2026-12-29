@@ -142,7 +142,7 @@ Extensions work in regular windows. They do not run in private or developer wind
 
 An extension can ask for another permission later, for example for one more site. Yalqen shows what it asks for and changes nothing until you allow it. The extension then restarts within a few seconds. It may ask you to unlock it again, and tabs that were already open need a reload before it works there.
 
-Some extensions add items to the menu of their button, for example to turn them on for a site. Right-click the extension in the sidebar when it is pinned there, or open the extensions menu.
+Some extensions add items to the menu of their button, for example to turn them on for a site. Right-click the extension in the sidebar when it is pinned there, or click the three dots beside it in the extensions menu.
 
 These workflows passed in an isolated macOS Apple silicon profile on November 26, 2026, using the Yalqen 0.5.0 app bundle code with castLabs Electron 45.2.1+wvcus (Chromium 156.0.8078.75). The test used the original Chrome Web Store packages and Yalqen’s store installer.
 

@@ -70,18 +70,31 @@ export function setValue(input: Control, value: string): void {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-export function codeField(input: Control): input is HTMLInputElement {
-  return input instanceof HTMLInputElement && editable(input) && isOneTimeCodeField(input);
-}
-
-export function codeBoxes(input: HTMLInputElement, length: number): HTMLInputElement[] {
-  if (input.maxLength !== 1) return [input];
+/** The boxes of a code split into one digit each, found by their shape because sites often leave them unnamed. */
+export function codeGroup(input: HTMLInputElement): HTMLInputElement[] {
+  if (input.maxLength !== 1 || !['text', 'tel', 'number'].includes(input.type)) return [];
   for (let root = input.parentElement, depth = 0; root && depth < 4; root = root.parentElement, depth++) {
     const boxes = Array.from(root.querySelectorAll('input')).filter(
       (box) => box.maxLength === 1 && editable(box) && box.type !== 'email',
     );
-    const start = boxes.indexOf(input);
-    if (start >= 0 && boxes.length - start >= length) return boxes.slice(start, start + length);
+    if (boxes.length >= 4) return boxes.length <= 8 ? boxes : [];
   }
   return [];
+}
+
+export function codeField(input: Control): input is HTMLInputElement {
+  if (!(input instanceof HTMLInputElement) || !editable(input)) return false;
+  const { autocomplete, name, id, type, maxLength, inputMode, placeholder } = input;
+  const labels = Array.from(input.labels ?? [], (label) => label.textContent ?? '');
+  const description = [input.ariaLabel ?? '', placeholder, ...labels].join(' ').slice(0, 300);
+  return (
+    isOneTimeCodeField({ autocomplete, name, id, type, maxLength, inputMode, description }) ||
+    codeGroup(input).length > 0
+  );
+}
+
+export function codeBoxes(input: HTMLInputElement, length: number): HTMLInputElement[] {
+  if (input.maxLength !== 1) return [input];
+  const boxes = codeGroup(input);
+  return boxes.length === length ? boxes : [];
 }

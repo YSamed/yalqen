@@ -25,8 +25,31 @@ export interface PickerAnchor {
   focus: boolean;
 }
 
-export function anchorOf(element: Element, focus = false): PickerAnchor {
-  const { x, y, width, height } = element.getBoundingClientRect();
+export const isPainted = (color: string) => !/^rgba\(.*, 0\)$|\/ 0\)$/.test(color);
+
+function isDrawn(element: Element): boolean {
+  const { boxShadow, borderBottomWidth, borderBottomColor, backgroundColor } = getComputedStyle(element);
+  return (
+    boxShadow !== 'none' ||
+    isPainted(backgroundColor) ||
+    (parseFloat(borderBottomWidth) > 0 && isPainted(borderBottomColor))
+  );
+}
+
+/** What the user sees as the field: many sites draw the box on a wrapper around a bare input. */
+export function fieldBox(field: Element): Element {
+  const { height } = field.getBoundingClientRect();
+  let box: Element | null = field;
+  for (let level = 0; box && level < 4; level++, box = box.parentElement) {
+    if (box.getBoundingClientRect().height > height + 24) break;
+    if (box !== field && box.querySelectorAll('input:not([type="hidden"]), textarea, select').length > 1) break;
+    if (isDrawn(box)) return box;
+  }
+  return field;
+}
+
+export function anchorOf(field: Element, focus = false): PickerAnchor {
+  const { x, y, width, height } = fieldBox(field).getBoundingClientRect();
   return { x, y, width, height, focus };
 }
 

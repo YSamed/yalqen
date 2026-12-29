@@ -102,10 +102,14 @@ app
     await clickPicker(page);
     await eventually(page, "password.value === 'secret-a'");
     assert.equal(await page.executeJavaScript('username.value'), 'ada');
-    const button = await page.executeJavaScript(
-      "(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('[data-yalqen-login-picker]').getBoundingClientRect())",
-    );
-    assert.deepEqual(anchor, { ...button, focus: true });
+    const boxOf = (contents, selector) =>
+      contents.executeJavaScript(
+        `(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('${selector}').getBoundingClientRect())`,
+      );
+    const field = await boxOf(page, '#password');
+    assert.deepEqual(anchor, { ...field, focus: true });
+    const button = await boxOf(page, '[data-yalqen-login-picker]');
+    assert.equal(button.x + button.width, field.x + field.width - 4, 'the button sits inside the end of the field');
     assert.deepEqual(await page.executeJavaScript('inputEvents'), ['username', 'password']);
     selected = store.choices(origin).find((choice) => choice.username === 'grace').id;
     await clickPicker(page);
@@ -245,6 +249,29 @@ app
     await clickPicker(single, '#password');
     await eventually(single, "password.value === 'secret-g'");
     assert.deepEqual(await values(single), ['grace', 'secret-g']);
+
+    // A site that draws the field on a wrapper, first with free space at its end and then with a button of its own.
+    const wrapped = await open(`${origin}/login`);
+    await eventually(wrapped, "!!document.querySelector('[data-yalqen-login-picker]')");
+    await wrapped.executeJavaScript(`{
+      const box = document.createElement('div');
+      box.id = 'box';
+      box.style.cssText = 'display: flex; width: 300px; height: 32px; border: 1px solid gray';
+      password.style.cssText = 'all: unset; width: 200px';
+      password.before(box);
+      box.append(password);
+      dispatchEvent(new Event('resize'));
+    }`);
+    const box = await boxOf(wrapped, '#box');
+    const end = async () => (await boxOf(wrapped, '[data-yalqen-login-picker]')).x;
+    assert.equal(await end(), box.x + box.width - 32);
+    await wrapped.executeJavaScript(`{
+      const toggle = document.createElement('button');
+      toggle.style.cssText = 'margin-left: auto; width: 32px';
+      box.append(toggle);
+      dispatchEvent(new Event('resize'));
+    }`);
+    assert.equal(await end(), box.x + box.width + 6, 'the button leaves the site its own button');
 
     const labelled = await open(`${origin}/login`);
     await clickPicker(labelled, 'label');

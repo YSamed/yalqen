@@ -1010,6 +1010,9 @@ export const en = {
   'whatsNew.backgroundBody': 'Links you middle-click can stay behind the current tab. Turn it on in Settings › Tabs.',
   'whatsNew.downloadsTitle': 'Downloads at a glance',
   'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
+  'whatsNew.dragExtensionsTitle': 'Drag extensions into the sidebar',
+  'whatsNew.dragExtensionsBody':
+    'Open the extensions button in the sidebar and drag an extension onto the bottom of it.',
   'whatsNew.extensionPinsTitle': 'Extensions in the sidebar',
   'whatsNew.extensionPinsBody': 'Right-click the extensions button in the sidebar and choose which ones to pin.',
   'whatsNew.permissionsTitle': 'Extensions can ask for more',
