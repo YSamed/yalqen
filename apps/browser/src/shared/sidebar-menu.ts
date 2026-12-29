@@ -18,7 +18,10 @@ export type SidebarMenuAction = Extract<
       | 'open-link'
       | 'download-action'
       | 'drag-download'
-      | 'place-footer-item';
+      | 'place-footer-item'
+      | 'run-extension'
+      | 'open-extension-menu'
+      | 'pin-extension';
   }
 >;
 
@@ -55,5 +58,7 @@ export function sidebarMenuAction(action: unknown, menu: SidebarMenu | undefined
   if (type === 'switch-tab') return menu.tabs.some((tab) => tab.id === id) ? { type, id } : null;
   if (type === 'download-action' || type === 'drag-download')
     return menu.downloads.some((entry) => entry.id === id) ? { type, id } : null;
+  if (type === 'run-extension' || type === 'open-extension-menu' || (type === 'pin-extension' && menu.footer))
+    return menu.extensions.some((extension) => extension.id === id) ? { type, id } : null;
   return null;
 }

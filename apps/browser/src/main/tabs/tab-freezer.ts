@@ -23,6 +23,7 @@ export function keepsPlaying(tab: Tab): boolean {
 
 export class TabFreezer {
   private readonly pending = new Map<Tab, NodeJS.Timeout>();
+  private readonly awakeUntil = new WeakMap<Tab, number>();
 
   constructor(private readonly host: FreezeHost) {}
 
@@ -33,7 +34,7 @@ export class TabFreezer {
     if (this.host.keepsAwake?.(tab)) return;
     if (contents.isCurrentlyAudible() || keepsPlaying(tab) || tab.devToolsShown) return;
     if (this.host.hasLiveChild(tab)) return;
-    const remaining = FREEZE_IDLE_MS - (Date.now() - tab.inactiveSince);
+    const remaining = Math.max(tab.inactiveSince + FREEZE_IDLE_MS, this.awakeUntil.get(tab) ?? 0) - Date.now();
     if (remaining > 0) {
       if (!this.pending.has(tab)) {
         const timer = setTimeout(() => {
@@ -49,6 +50,14 @@ export class TabFreezer {
     tab.frozen = true;
     this.setLifecycleState(tab, 'frozen');
     this.host.changed();
+  }
+
+  /** Runs a background page for a while, so it can fetch what is new; resolves once it runs. */
+  wakeFor(tab: Tab, duration: number): Promise<void> {
+    this.awakeUntil.set(tab, Date.now() + duration);
+    const running = this.unfreeze(tab);
+    this.maybeFreeze(tab);
+    return running;
   }
 
   freezeAfterGap(tab: Tab): void {

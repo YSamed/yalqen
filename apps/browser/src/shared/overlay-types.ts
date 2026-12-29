@@ -51,8 +51,8 @@ export interface PickerRequest {
 
 export interface AutofillPickerOpen extends PickerRequest {
   token: number;
-  accent: string;
-  tint: string | null;
+  // Of the field, so the list can be as wide.
+  width: number;
 }
 
 export type PickerKey = 'ArrowUp' | 'ArrowDown' | 'Enter' | 'Escape';

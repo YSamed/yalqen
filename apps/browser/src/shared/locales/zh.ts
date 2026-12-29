@@ -962,6 +962,8 @@ export const zh = {
   'whatsNew.backgroundBody': '用鼠标中键点击的链接可以留在当前标签页后面。请在“设置 › 标签页”中开启。',
   'whatsNew.downloadsTitle': '下载进度一目了然',
   'whatsNew.downloadsBody': '侧边栏的下载按钮会显示进度，文件就绪后显示对勾。',
+  'whatsNew.dragExtensionsTitle': '把扩展拖到侧边栏',
+  'whatsNew.dragExtensionsBody': '打开侧边栏中的扩展按钮，把扩展拖到侧边栏底部。',
   'whatsNew.extensionPinsTitle': '侧边栏中的扩展',
   'whatsNew.extensionPinsBody': '右键点击侧边栏中的扩展按钮，选择要固定的扩展。',
   'whatsNew.privateTabTitle': '两次点击打开私人标签',

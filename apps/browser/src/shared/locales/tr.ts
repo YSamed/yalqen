@@ -1016,6 +1016,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
   'whatsNew.downloadsBody':
     'Kenar çubuğundaki indirme düğmesi ilerlemeyi, dosya hazır olunca da onay işaretini gösterir.',
+  'whatsNew.dragExtensionsTitle': 'Uzantıyı sürükleyip sabitleyin',
+  'whatsNew.dragExtensionsBody': 'Kenar çubuğundaki uzantılar düğmesini açıp uzantıyı çubuğun altına sürükleyin.',
   'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
   'whatsNew.extensionPinsBody': 'Kenar çubuğundaki uzantılar düğmesine sağ tıklayıp sabitlenecekleri seçin.',
   'whatsNew.privateTabTitle': 'İki tıkla gizli sekme',

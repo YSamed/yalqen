@@ -13,15 +13,13 @@ import { closeWhenIdle, createOverlayView, raiseToTop } from './overlay-view.js'
 
 // Room around the card for its shadow; the page draws the card this far inside the view.
 const SHADOW_MARGIN = 16;
-const GAP = 4;
+const GAP = 6;
 const EDGE = 8;
 const KEYS = new Set<PickerKey>(['ArrowUp', 'ArrowDown', 'Enter', 'Escape']);
 
 interface AutofillPickerOptions {
   preload: string;
   page: string;
-  accent: () => string;
-  tint?: (window: BaseWindow) => string | null;
 }
 
 export interface PickerOpenRequest extends PickerRequest {
@@ -44,8 +42,7 @@ function placeCard(
   card: { width: number; height: number },
   area: { width: number; height: number },
 ): { x: number; y: number } {
-  const preferred = anchor.width >= card.width ? anchor.x : anchor.x + anchor.width - card.width;
-  const x = Math.max(EDGE, Math.min(preferred, area.width - card.width - EDGE));
+  const x = Math.max(EDGE, Math.min(anchor.x, area.width - card.width - EDGE));
   const below = anchor.y + anchor.height + GAP;
   const above = anchor.y - GAP - card.height;
   const fitsBelow = below + card.height + EDGE <= area.height;
@@ -96,8 +93,7 @@ export class AutofillPicker {
         manageLabel: request.manage ? manageLabel : undefined,
         filter,
         focus,
-        accent: this.options.accent(),
-        tint: this.options.tint?.(window) ?? null,
+        width: Math.round(request.anchor.width),
       });
     }
     return result;

@@ -51,9 +51,8 @@ export interface WindowActionContext {
   openInput(input: string): void;
   goInHistory(direction: HistoryDirection): void;
   openSiteInfo(anchor: AnchorRect | null): Promise<void>;
-  openExtensionsMenu(anchor: AnchorRect): void;
   runPinnedExtension(id: string, anchor: AnchorRect): void;
-  openPinnedExtensionsMenu(anchor: AnchorRect): void;
+  openPinnedExtensionsMenu(ids: readonly unknown[], anchor: AnchorRect): void;
   openExtensionPinsMenu(anchor: AnchorRect): void;
   openPinnedExtensionMenu(id: string, anchor: AnchorRect): void;
   setTitleBarTone(tone: 'light' | 'dark' | null): void;
@@ -289,7 +288,7 @@ const HANDLERS: ActionHandlers = {
     w.owner.openAddress();
   },
   'open-sidebar-menu': (w, action) => {
-    if (['tabs', 'chats', 'spaces', 'downloads'].includes(action.kind))
+    if (['tabs', 'chats', 'spaces', 'downloads', 'extensions'].includes(action.kind))
       void w.owner.openSidebarMenu(
         action.kind,
         sanitizeAnchor(action.anchor),
@@ -365,14 +364,11 @@ const HANDLERS: ActionHandlers = {
   'open-bookmarks-page': (w) => {
     w.tabs.openBookmarks();
   },
-  'open-extensions-menu': (w, action) => {
-    w.openExtensionsMenu(sanitizeAnchor(action.anchor));
-  },
   'run-pinned-extension': (w, action) => {
     if (typeof action.id === 'string') w.runPinnedExtension(action.id, sanitizeAnchor(action.anchor));
   },
   'open-pinned-extensions-menu': (w, action) => {
-    w.openPinnedExtensionsMenu(sanitizeAnchor(action.anchor));
+    if (Array.isArray(action.ids)) w.openPinnedExtensionsMenu(action.ids, sanitizeAnchor(action.anchor));
   },
   'open-extension-pins-menu': (w, action) => {
     w.openExtensionPinsMenu(sanitizeAnchor(action.anchor));

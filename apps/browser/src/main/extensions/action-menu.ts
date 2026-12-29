@@ -72,42 +72,50 @@ export function runAction(action: ExtensionAction, handlers: ActionHandlers): vo
   else if (target === 'options') handlers.openOptions(action.optionsUrl!);
 }
 
+/** The entry that runs the extension first, then whatever else it offers. */
+export function extensionItems(
+  action: ExtensionAction,
+  handlers: ExtensionsMenuHandlers,
+): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: action.badge ? `${action.title} (${action.badge})` : action.title,
+      icon: action.icon ?? undefined,
+      enabled: actionTarget(action) !== null,
+      click: () => runAction(action, handlers),
+    },
+    ...(action.sidePanel && handlers.toggleSidePanel
+      ? [
+          {
+            label: t(
+              handlers.sidePanelOpen === action.sidePanel ? 'extensions.hideSidePanel' : 'extensions.showSidePanel',
+              {
+                name: action.title,
+              },
+            ),
+            click: () => handlers.toggleSidePanel!(action.sidePanel!),
+          },
+        ]
+      : []),
+    ...(action.requestAccess && action.path && handlers.requestAccess
+      ? [
+          {
+            label: t('extensions.allowCurrentSite', { name: action.title }),
+            enabled: handlers.canRequestAccess === true,
+            click: () => handlers.requestAccess!(action.path!),
+          },
+        ]
+      : []),
+  ];
+}
+
 export function extensionsMenuTemplate(
   actions: readonly ExtensionAction[],
   handlers: ExtensionsMenuHandlers,
 ): MenuItemConstructorOptions[] {
   const items = [...actions]
     .sort((a, b) => a.title.localeCompare(b.title))
-    .flatMap((action): MenuItemConstructorOptions[] => [
-      {
-        label: action.badge ? `${action.title} (${action.badge})` : action.title,
-        icon: action.icon ?? undefined,
-        enabled: actionTarget(action) !== null,
-        click: () => runAction(action, handlers),
-      },
-      ...(action.sidePanel && handlers.toggleSidePanel
-        ? [
-            {
-              label: t(
-                handlers.sidePanelOpen === action.sidePanel ? 'extensions.hideSidePanel' : 'extensions.showSidePanel',
-                {
-                  name: action.title,
-                },
-              ),
-              click: () => handlers.toggleSidePanel!(action.sidePanel!),
-            },
-          ]
-        : []),
-      ...(action.requestAccess && action.path && handlers.requestAccess
-        ? [
-            {
-              label: t('extensions.allowCurrentSite', { name: action.title }),
-              enabled: handlers.canRequestAccess === true,
-              click: () => handlers.requestAccess!(action.path!),
-            },
-          ]
-        : []),
-    ]);
+    .flatMap((action) => extensionItems(action, handlers));
   return [
     ...items,
     ...(items.length > 0 ? [{ type: 'separator' as const }] : []),

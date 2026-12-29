@@ -817,7 +817,7 @@ function startBrowser(): void {
   };
   refreshAppMenu();
 
-  registerWindowIpc(ipcMain, { windows, accent: () => accentHex(settings.get().accentColor) });
+  registerWindowIpc(ipcMain, { windows });
   registerAgentPanelIpc(ipcMain, windows);
   registerWebStoreApi({
     daily,

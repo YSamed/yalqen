@@ -1268,6 +1268,11 @@ export class TabManager {
     return this.extensions.hasContents(contents);
   }
 
+  async wakeFor(contents: WebContents, duration: number): Promise<void> {
+    const tab = this.tabs.find((candidate) => liveContents(candidate) === contents);
+    if (tab) await this.freezer.wakeFor(tab, duration);
+  }
+
   openContents(url: string | null, activate: boolean): WebContents | null {
     return this.extensions.openContents(url, activate);
   }
