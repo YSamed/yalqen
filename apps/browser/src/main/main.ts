@@ -68,7 +68,7 @@ import { activeProxyServer } from '../shared/proxy.js';
 import { isolateLocalPages } from './privacy/local-files.js';
 import { chromeUserAgent } from './app/page-preferences.js';
 import { ExternalUrlInbox } from './app/external-urls.js';
-import { installAppBadge } from './app/app-badge.js';
+import { installAppBadge, refreshAppBadge } from './app/app-badge.js';
 import { removeWidevine, widevineReady } from './app/widevine.js';
 import { OFFERED_ARCHIVE_HOURS, archiveOfferCount, startAutoArchive } from './tabs/auto-archive.js';
 import { startMemorySaver } from './tabs/memory-saver.js';
@@ -186,7 +186,7 @@ function startBrowser(): void {
   app.on('session-created', (created) => proxy.addSession(created));
   app.on('web-contents-created', (_event, contents) => proxy.addContents(contents));
   serveInterface(session.defaultSession, path.dirname(rendererPath('index.html')));
-  installAppBadge();
+  installAppBadge(() => settings.get().siteBadges);
   const sessions = openBrowsingSessions();
   const { daily, privateBrowsing, developer } = sessions;
   const threatLists = new LocalThreatLists(
@@ -308,7 +308,13 @@ function startBrowser(): void {
     window.focus();
     return window;
   };
+  // Settings and a large mini window open over the browser window, on whichever screen it is.
+  const shownMainBounds = () => {
+    const window = mainWindow()?.window;
+    return window && !window.isDestroyed() && window.isVisible() && !window.isMinimized() ? window.getBounds() : null;
+  };
   const settingsWindow = new SettingsWindow({
+    around: shownMainBounds,
     preload: preloadPath('page-preload'),
     session: daily,
     icon: appIcon,
@@ -365,7 +371,7 @@ function startBrowser(): void {
       },
     },
   );
-  const { extensionPopup, extensionBridge, watchExtensionWindow } = createExtensionHost({
+  const { extensionPopup, extensionBridge, watchExtensionWindow, watchMiniWindow } = createExtensionHost({
     daily,
     windows,
     mainWindow,
@@ -650,6 +656,7 @@ function startBrowser(): void {
       });
       if (enabled) for (const tabs of tabSets()) tabs.archiveInactive(Date.now(), OFFERED_ARCHIVE_HOURS);
     },
+    windowAt: registry.windowAt,
     chatPreferences: stores.chatPreferences,
     downloads,
     favorites: stores.favorites,
@@ -704,6 +711,8 @@ function startBrowser(): void {
   const openWindow = (options: WindowOptions): YalqenWindow => {
     const window = new YalqenWindow(context, options);
     registry.add(window);
+    // The Windows badge is an overlay on each taskbar button, so a new window needs its own.
+    if (process.platform === 'win32') refreshAppBadge();
     if (!window.isPrivate && !window.webApp) sharedTabs.join(window.tabs);
     if (!window.isPrivate) watchExtensionWindow(window);
     return window;
@@ -848,11 +857,13 @@ function startBrowser(): void {
   app.on('activate', () => {
     if (started && windows.length === 0 && !quit.isQuitting) openWindow({});
   });
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     if (!started || quit.isQuitting) return;
     const webApp = launchedWebApp(argv);
     if (webApp && openWebApp(webApp)) return;
-    (registry.current() ?? openWindow({})).focus();
+    const current = registry.current();
+    const another = !current || externalUrls.asksForWindow(argv, workingDirectory);
+    (another ? openWindow({ from: current ?? undefined }) : current).focus();
   });
 
   const prewarmCommandBar = () => {
@@ -874,9 +885,11 @@ function startBrowser(): void {
     openStartupWindows(context, {
       saved,
       mainWindow,
+      shownMainBounds,
       externalUrls,
       webAppStore,
       webAppFollows: launched.length > 0,
+      watchMiniWindow,
     });
     launched.forEach(openWebApp);
     const damaged = takeDamagedFiles();

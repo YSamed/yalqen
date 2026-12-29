@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { t } from '../../shared/i18n.js';
+import { getLocale, t } from '../../shared/i18n.js';
+import { runInWorker } from '../app/worker-job.js';
 import { resolveInside } from './extension-manifest.js';
 
 const END_SIGNATURE = 0x06054b50;
@@ -80,4 +81,10 @@ export function extractZip(zip: Buffer, destination: string): void {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, data);
   }
+}
+
+/** Unpacks away from the main thread, where a large package would freeze every window. */
+export function extractInWorker(zip: Buffer, destination: string): Promise<void> {
+  const job = { zip, destination, locale: getLocale() };
+  return runInWorker(path.join(__dirname, 'zip-worker.js'), job, () => extractZip(zip, destination));
 }

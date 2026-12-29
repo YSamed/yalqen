@@ -9,7 +9,8 @@ export function mergeSplitRows(
   const shownIndex = new Map(listOrder.map((id, index) => [id, index]));
   const merged = splitGroups.flatMap((group) => {
     const members = group.flatMap((id) => tabsById.get(id) ?? []);
-    const shown = members.filter((tab) => shownIndex.has(tab.id));
+    // A pinned tab stays in its tile, so a split with one shows on the other tab's row.
+    const shown = members.filter((tab) => shownIndex.has(tab.id) && !(tab.pinned && !tab.group));
     if (members.length < 2 || shown.length === 0) return [];
     const head = shown.reduce((first, tab) => (shownIndex.get(tab.id)! < shownIndex.get(first.id)! ? tab : first));
     return [{ head, members }];

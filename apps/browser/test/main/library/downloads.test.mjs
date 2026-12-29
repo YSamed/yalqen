@@ -90,6 +90,20 @@ test('the store counts every download that starts', () => {
   });
 });
 
+test('the store counts downloads that finish, but not screenshots or failures', () => {
+  withDir((dir) => {
+    const store = new DownloadStore(dir);
+    store.add(entry({ id: 'a', state: 'progressing' }));
+    store.add(entry({ id: 'b', state: 'progressing' }));
+    store.add(entry({ id: 'shot', state: 'progressing', screenshot: true }));
+    store.update('a', { state: 'completed' });
+    store.update('a', { state: 'completed' });
+    store.update('b', { state: 'interrupted' });
+    store.update('shot', { state: 'completed' });
+    assert.equal(store.summary().completed, 1);
+  });
+});
+
 test('the list persists and running downloads come back as failed', () => {
   withDir((dir) => {
     const store = new DownloadStore(dir);

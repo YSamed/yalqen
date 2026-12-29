@@ -9,6 +9,24 @@
   const api = window.yalqenSettings;
   const values = $derived(view.values);
 
+  // Progress arrives once a second, so the bar glides between reports and stays until it has filled.
+  const FILLED_MS = 1200;
+  let filling = $state(false);
+  let lastState: UpdateStatus['state'] | null = null;
+  // Runs before the page changes, so the finished bar is still the same one and glides to its end.
+  $effect.pre(() => {
+    const state = view.update.state;
+    // The view is replaced on every settings change, so the timer must outlive a rerun of this effect.
+    if (lastState === 'downloading' && state === 'ready') {
+      filling = true;
+      setTimeout(() => (filling = false), FILLED_MS);
+    }
+    lastState = state;
+  });
+  const barPercent = $derived(
+    view.update.state === 'downloading' ? view.update.percent : view.update.state === 'ready' ? 100 : 0,
+  );
+
   function updateMessage(status: UpdateStatus): string {
     switch (status.state) {
       case 'unavailable':
@@ -38,9 +56,9 @@
     <span class="hint" class:ready={view.update.state === 'ready'} aria-live="polite">
       {updateMessage(view.update)}
     </span>
-    {#if view.update.state === 'downloading'}
-      <span class="progress" role="progressbar" aria-valuenow={view.update.percent} aria-label={t('settings.download')}>
-        <span style:width="{Math.max(2, view.update.percent)}%"></span>
+    {#if view.update.state === 'downloading' || (filling && view.update.state === 'ready')}
+      <span class="progress" role="progressbar" aria-valuenow={barPercent} aria-label={t('settings.download')}>
+        <span style:width="{Math.max(2, barPercent)}%"></span>
       </span>
     {/if}
   </span>
@@ -75,10 +93,12 @@
   }
 
   .progress > span {
+    /* One report a second: the bar takes that long to reach each new value. */
+    --progress-step: 1s;
     display: block;
     height: 100%;
     border-radius: inherit;
     background: var(--accent);
-    transition: width 0.25s linear;
+    transition: width var(--progress-step) linear;
   }
 </style>

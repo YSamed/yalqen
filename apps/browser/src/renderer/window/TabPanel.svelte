@@ -28,9 +28,11 @@
   import LiveFolders from './LiveFolders.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { createHoverPreviews } from './hover-previews';
+  import { interfaceTheme } from './tooltips';
   import type { TabGroup } from '../../shared/tab-groups';
   import type { LiveFolderKind, LiveFolderView } from '../../shared/live-folders';
   import type { SpaceView } from '../../shared/workspaces';
+  import type { PinnedExtensionView } from '../../shared/extension-pins';
   import { hostOf } from '../../shared/hosts';
   import { createOrderKeeper } from '../../shared/browser-state';
   import { flyIntoFolders, organizeReasonKey } from './organize-motion';
@@ -47,6 +49,7 @@
     organizableTabs = 0,
     groups,
     slide = 0,
+    dimUnloaded = false,
     topInset,
     navigation,
     fullWidth,
@@ -59,9 +62,11 @@
     pet = false,
     pageRect,
     onSplitDrop,
+    splitDropRect,
     agents = { waiting: 0, working: 0 },
-    downloads = { active: 0, progress: null, started: 0 },
+    downloads = { active: 0, progress: null, started: 0, completed: 0 },
     footerItems = [],
+    pinnedExtensions = [],
     tabOf,
   }: {
     tabs: TabSnapshot[];
@@ -74,6 +79,7 @@
     organizableTabs?: number;
     groups: TabGroup[];
     slide?: number;
+    dimUnloaded?: boolean;
     topInset: number;
     navigation?: Snippet;
     fullWidth: number;
@@ -85,10 +91,12 @@
     media: MediaInfo | null;
     pet?: boolean;
     pageRect?: () => DOMRect | undefined;
-    onSplitDrop?: (side: SplitSide | null) => void;
+    onSplitDrop?: (side: SplitSide | null, id: TabId, dropped: boolean) => void;
+    splitDropRect?: () => DOMRect | undefined;
     agents?: { waiting: number; working: number };
     downloads?: DownloadsSummary;
     footerItems?: SidebarFooterItem[];
+    pinnedExtensions?: PinnedExtensionView[];
     /** Looks a tab up through a signal of its own, so a change to one tab re-renders only its row. */
     tabOf?: (id: TabId) => TabSnapshot | undefined;
   } = $props();
@@ -108,7 +116,10 @@
 
   const send = window.yalqen.send;
   const previews = createHoverPreviews(send);
-  onDestroy(previews.dismiss);
+  onDestroy(() => {
+    previews.dismiss();
+    drag.end();
+  });
   const selected = $derived(new Set(selectedTabIds));
   const split = $derived(new Set(splitTabIds));
 
@@ -127,6 +138,9 @@
   // The animated lists below run over these, so a push that changes no order measures no rows.
   const keepOrder = createOrderKeeper<TabSnapshot>();
   const pinnedRows = $derived(keepOrder('pinned', pinned));
+  const shownIds = $derived(
+    splitGroups.find((group) => activeTabId && group.includes(activeTabId)) ?? (activeTabId ? [activeTabId] : []),
+  );
   const visibleEntries = $derived(
     listOrder.flatMap((id) => {
       const tab = tabsById.get(id);
@@ -168,12 +182,14 @@
     tabs: () => tabs,
     pinned: () => pinned,
     orderKey: () => orderKey,
-    activeTabId: () => activeTabId,
+    isShown: (id) => shownIds.includes(id),
     groupOf: (id) => tabsById.get(id)?.group,
     canNestFolder: (name, target) => folders.canDropFolder(name, target),
     canPlaceFolder: (name, target) => folders.canPlaceFolder(name, target),
     pageRect: () => pageRect?.(),
-    onSplitDrop: (side) => onSplitDrop?.(side),
+    onSplitDrop: (side, id, dropped) => onSplitDrop?.(side, id, dropped),
+    splitDropRect: () => splitDropRect?.(),
+    theme: () => interfaceTheme(),
     send,
   });
   const draggingPinned = $derived(drag.group === 'pinned');
@@ -203,6 +219,12 @@
       ...devStates(tab),
     ].filter(Boolean);
     return states.length > 0 ? `${tab.title} (${states.join(', ')})` : tab.title;
+  }
+
+  // A scrolled tab list starts autoscroll on a middle press, which swallows the middle click that closes a tab.
+  function blockListAutoscroll(event: MouseEvent): void {
+    if (event.button === 1 && event.target instanceof Node && drag.lists?.contains(event.target))
+      event.preventDefault();
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -305,11 +327,11 @@
           class:private={tab.isPrivate}
           class:active={tab.id === activeTabId || !!merged?.some((member) => member.id === activeTabId)}
           class:split={!!merged}
+          class:unloaded={!tab.live}
           class:selected={selected.has(tab.id)}
           class:lifted={draggingListed && tab.id === drag.dragId}
           class:returning={tab.id === drag.returningId}
-          class:tearing={drag.tearing && tab.id === drag.dragId}
-          class:split-drop={drag.dropTab === tab.id}
+          class:carried={drag.carried && tab.id === drag.dragId}
           data-tab-id={tab.id}
           data-hover-preview={!tab.isPrivate ? '' : undefined}
           animate:reorder
@@ -342,10 +364,12 @@
   onpointercancel={() => drag.end()}
   onkeydown={onKeyDown}
   onblur={() => drag.end()}
+  onmousedown={blockListAutoscroll}
 />
 
 <aside
   class="panel card"
+  class:dim-unloaded={dimUnloaded}
   class:dragging={drag.dragId !== null}
   aria-label={t('tabPanel.tabs')}
   onwheel={(event) => spaceSwipe.wheel(event, spaces, activeSpaceId)}
@@ -405,13 +429,13 @@
             <li
               class="favorite"
               class:active={tab.id === activeTabId}
+              class:unloaded={!tab.live}
               class:selected={selected.has(tab.id)}
               class:lifted={draggingPinned && tab.id === drag.dragId}
               class:returning={tab.id === drag.returningId}
-              class:tearing={drag.tearing && tab.id === drag.dragId}
+              class:carried={drag.carried && tab.id === drag.dragId}
               class:drop-before={draggingPinned && drag.dropIndex === index}
               class:drop-after={draggingPinned && drag.dropIndex === index + 1 && index === pinned.length - 1}
-              class:split-drop={drag.dropTab === tab.id}
               data-drag-index={index}
               data-tab-id={tab.id}
               data-hover-preview={!tab.isPrivate ? '' : undefined}
@@ -512,6 +536,7 @@
         {spaces}
         {activeSpaceId}
         {footerItems}
+        {pinnedExtensions}
         {activeTabId}
         {downloads}
         cleanableTabs={cleanableCount}
@@ -521,13 +546,8 @@
 </aside>
 
 <style>
-  .pin-root.drop-target,
-  .split-drop {
+  .pin-root.drop-target {
     outline: 2px solid var(--accent);
-  }
-  /* Rows fill the scrolling list, which clips anything drawn past their sides. */
-  .split-drop {
-    outline-offset: -2px;
   }
   .pin-root {
     flex: none;
@@ -920,28 +940,32 @@
     pointer-events: none;
   }
 
-  .lifted.tearing {
-    opacity: 0;
+  .panel.card .row.lifted:not(.carried) {
+    background: var(--card-active);
+    box-shadow:
+      var(--card-shadow),
+      0 8px 20px rgb(0 0 0 / 0.14);
+    scale: 1.02;
+  }
+
+  /* The tab itself is under the cursor; its place in the list waits for it. */
+  .lifted.carried {
+    opacity: 0.35;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .lifted {
+    .row,
+    .favorite {
       transition:
         background var(--transition),
-        opacity var(--duration-fast) var(--ease-out);
+        opacity var(--duration-base) var(--ease-out),
+        box-shadow var(--duration-base) var(--ease-out),
+        scale var(--duration-base) var(--ease-out);
     }
 
-    .lifted.tearing {
-      transition:
-        background var(--transition),
-        opacity var(--duration-base) var(--ease-out);
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
     .returning,
     .rows.shifting > .row:not(.lifted) {
-      transition: transform 200ms var(--ease-out);
+      transition: transform var(--duration-slow) cubic-bezier(0.32, 0.72, 0, 1);
     }
   }
 
@@ -951,5 +975,11 @@
 
   .spacer {
     flex: 1;
+  }
+
+  .dim-unloaded .favorite.unloaded:not(.active) :global(.tile),
+  .dim-unloaded .row.unloaded:not(.active) {
+    opacity: 0.5;
+    filter: grayscale(1);
   }
 </style>

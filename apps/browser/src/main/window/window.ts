@@ -37,6 +37,7 @@ import { applyGlass, glassAvailable } from './glass.js';
 import { HistorySwipe, type HistoryDirection } from './history-swipe.js';
 import { NavigationHint } from './navigation-hint.js';
 import { tapTrackpad, watchScrollGestures } from './scroll-gesture.js';
+import type { TooltipTheme } from '../../shared/tooltip.js';
 import { TooltipOverlay } from './tooltip-overlay.js';
 import { toggleLinkHints } from '../pages/link-hints.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
@@ -81,6 +82,7 @@ import { WindowPageMenus } from './window-page-menus.js';
 import { WindowPageTools } from './window-page-tools.js';
 import { WindowPreviews } from './window-previews.js';
 import { canFollowCursor, TabTearGhost } from './tab-tear-ghost.js';
+import { placementOf, restoredPlacement, type WindowPlacement } from './window-placement.js';
 
 // The card toolbar is 41px tall inside a card inset 6px from the top; center the lights on it.
 const WINDOW_CONTROLS_INSET = { x: 18, y: 20 };
@@ -88,6 +90,12 @@ const TITLEBAR_SYMBOL_COLORS = { light: '#1a1b1e', dark: '#f4f4f7' };
 // Same as CHROME_HEIGHT in App.svelte, so the caption buttons fill the toolbar row.
 const TITLEBAR_OVERLAY_HEIGHT = 47;
 const CASCADE_OFFSET = 24;
+
+// Where a window of this size opens when its tab is dropped at a screen point.
+function windowBoundsAt(at: Electron.Point, { width, height }: Electron.Size): Electron.Rectangle {
+  const { workArea } = screen.getDisplayNearestPoint(at);
+  return { width, height, ...fitWindowToArea(at, { width, height }, workArea) };
+}
 const REVEAL_FALLBACK_MS = 1000;
 const FIRST_PAINT_WAIT_MS = 200;
 const FIRST_PAINT_SCRIPT = `new Promise((resolve) => {
@@ -121,6 +129,7 @@ export class YalqenWindow {
   private titleBarSurfaceTone: 'light' | 'dark' | null = null;
   private actionContext: WindowActionContext | null = null;
   readonly window: BaseWindow;
+  placement: WindowPlacement;
   readonly tabs: TabManager;
   private readonly tearGhost = new TabTearGhost();
   readonly isPrivate: boolean;
@@ -148,6 +157,8 @@ export class YalqenWindow {
     pageRadius: 16,
   };
   private glassApplied: boolean;
+  /** On macOS also a window in another space or fully covered by others, which isVisible() still calls visible. */
+  outOfSight = false;
   private revealed = false;
   private openPopups = 0;
   private revealPending = false;
@@ -194,14 +205,24 @@ export class YalqenWindow {
     void loadRenderer(this.uiContents, rendererPath('index.html'), { lang: getLocale() });
 
     const from = options.from?.window.getBounds();
-    const size = { width: from?.width ?? 1280, height: from?.height ?? 820 };
+    const restored = restoredPlacement(
+      options.saved?.placement,
+      screen.getAllDisplays().map((display) => display.workArea),
+      (bounds) => screen.getDisplayMatching(bounds).workArea,
+    );
+    const size = {
+      width: restored?.width ?? from?.width ?? 1280,
+      height: restored?.height ?? from?.height ?? 820,
+    };
     this.window = new BaseWindow({
       ...size,
       ...(options.at
-        ? fitWindowToArea(options.at, size, screen.getDisplayNearestPoint(options.at).workArea)
-        : from
-          ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
-          : {}),
+        ? windowBoundsAt(options.at, size)
+        : restored
+          ? { x: restored.x, y: restored.y }
+          : from
+            ? { x: from.x + CASCADE_OFFSET, y: from.y + CASCADE_OFFSET }
+            : {}),
       minWidth: 640,
       minHeight: 400,
       icon: app.icon,
@@ -211,6 +232,7 @@ export class YalqenWindow {
       visualEffectState: 'active',
       show: false,
     });
+    this.placement = restored ?? this.window.getBounds();
     this.messages = new WindowAgentMessages(this, () => {
       if (this.agentPanelOpen) this.pushState();
       else this.toggleAgentPanel();
@@ -368,6 +390,8 @@ export class YalqenWindow {
     this.uiContents.on('input-event', (_event, input) => {
       if (input.type === 'mouseDown') this.peek.close();
     });
+    this.window.on('hide', () => (this.outOfSight = true));
+    this.window.on('show', () => (this.outOfSight = false));
     this.window.on('blur', () => {
       this.tooltip.hide();
       this.previews.overlay.hide();
@@ -379,12 +403,21 @@ export class YalqenWindow {
     this.window.on('enter-full-screen', syncFullScreen);
     this.window.on('leave-full-screen', syncFullScreen);
     this.window.on('minimize', () => this.menuBar.watch());
-    this.window.on('maximize', () => this.pushState());
+    this.window.on('maximize', () => {
+      this.pushState();
+      // The first time a window is maximized, Windows makes its content 2 px taller right after the last resize event,
+      // which left a white line under the page.
+      setImmediate(() => {
+        if (!this.window.isDestroyed()) this.applyLayout();
+      });
+    });
     this.window.on('unmaximize', () => this.pushState());
+    this.window.on('move', this.rememberPlacement);
+    this.window.on('resize', this.rememberPlacement);
     this.window.on('restore', () => this.menuBar.watch());
     this.window.on('closed', () => {
       this.menuBar.stop();
-      this.tearGhost.hide();
+      this.tearGhost.destroy();
     });
     this.applyLayout();
     setTimeout(this.reveal, REVEAL_FALLBACK_MS);
@@ -541,6 +574,8 @@ export class YalqenWindow {
       panelCollapsed: this.app.settings.get().panelCollapsed,
       addressInSidebar: (IS_MAC || this.drawnCaption) && this.app.settings.get().addressInSidebar,
       sidebarHoverOpen: this.app.settings.get().sidebarHoverOpen && this.app.settings.get().panelOpensOnHover,
+      pinnedExtensions: this.extensionActions.pinnedExtensionViews(),
+      dimUnloadedTabs: this.app.settings.get().dimUnloadedTabs,
       drawnCaption: this.drawnCaption,
       tabModes: this.app.settings.get().tabModes,
       bookmarksPanel: this.bookmarksPanelVisible
@@ -805,8 +840,18 @@ export class YalqenWindow {
   private reveal = (): void => {
     if (this.revealed || this.window.isDestroyed()) return;
     this.revealed = true;
+    if (this.placement.maximized) this.window.maximize();
     this.window.show();
     if (!this.uiContents.isDestroyed()) this.uiContents.setBackgroundThrottling(true);
+  };
+
+  private rememberPlacement = (): void => {
+    // A window saved as maximized only becomes maximized when it is shown.
+    if (!this.revealed) return;
+    const placement = placementOf(this.window);
+    if (!placement) return;
+    this.placement = placement;
+    if (!this.isPrivate) this.app.onWindowPlaced();
   };
 
   openAddress(): void {
@@ -880,23 +925,60 @@ export class YalqenWindow {
     if (id) this.moveTabToNewWindow(id);
   }
 
+  // A tab dropped on another window opens there. Returns whether there was a window at that point.
+  private moveTabToWindowAt(id: TabId, at: { x: number; y: number }): boolean {
+    // The page measures the screen in its own display's scale, which is wrong on a display with another one.
+    const target = this.app.windowAt(canFollowCursor() ? screen.getCursorScreenPoint() : at, this);
+    if (!target) return false;
+    const takesTabs =
+      target.isPrivate === this.isPrivate && target.isDeveloper === this.isDeveloper && !target.webApp && !this.webApp;
+    const tab = takesTabs ? this.tabs.detach(id) : null;
+    this.tearGhost.hide();
+    if (!tab) return true;
+    tab.group = null;
+    target.tabs.adopt(tab);
+    target.focus();
+    return true;
+  }
+
   // `at` is a screen point (a tab dragged out of the window); the new window opens with its top left there.
   moveTabToNewWindow(id: TabId, at?: { x: number; y: number }): void {
+    if (at && this.moveTabToWindowAt(id, at)) return;
     // Dropped while the tab's picture follows the cursor, the window opens right where the picture is.
     at = (at && this.tearGhost.origin()) ?? at;
     const tab = this.tabs.detach(id);
-    if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
-    this.tearGhost.hide();
+    if (!tab) return this.tearGhost.hide();
+    if (at) this.tearGhost.land(windowBoundsAt(at, this.window.getBounds()));
+    const { window } = this.app.openWindow({
+      tab,
+      isPrivate: this.isPrivate,
+      developer: this.isDeveloper,
+      from: this,
+      at,
+    });
+    this.tearGhost.uncover(window);
+  }
+
+  // `row` and `grab` are where the tab was lifted from in the interface and where in it the pointer holds it.
+  carryTab(id: TabId, row: AnchorRect, grab: { x: number; y: number }, theme: TooltipTheme): void {
+    const picture = canFollowCursor() ? this.tabs.pictureOf(id) : null;
+    if (picture) this.tearGhost.carry({ ...picture, id, row: this.onScreen(row), grab, theme });
+  }
+
+  settleTab(to: AnchorRect | null, opens = false): void {
+    this.tearGhost.settle(to && this.onScreen(to), opens);
   }
 
   previewTearOff(id: TabId | null): void {
-    const picture =
-      id && canFollowCursor() && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
-    if (!picture) {
-      this.tearGhost.hide();
-      return;
-    }
-    void this.tearGhost.show(this.window.getContentBounds(), picture.title, picture.contents);
+    // The new window opens with this one's outer size.
+    const tears = id !== null && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1;
+    const taken = () => this.app.windowAt(screen.getCursorScreenPoint(), this) !== null;
+    this.tearGhost.picture(tears ? this.window.getBounds() : null, taken);
+  }
+
+  private onScreen(rect: AnchorRect): AnchorRect {
+    const { x, y } = this.window.getContentBounds();
+    return { ...rect, x: rect.x + x, y: rect.y + y };
   }
 
   close(): void {
@@ -946,6 +1028,10 @@ export class YalqenWindow {
       goInHistory: (direction) => this.goInHistory(direction),
       openSiteInfo: (anchor) => this.menus.openSiteInfo(anchor),
       openExtensionsMenu: (anchor) => this.extensionActions.openExtensionsMenu(anchor),
+      runPinnedExtension: (id, anchor) => this.extensionActions.runPinnedExtension(id, anchor),
+      openPinnedExtensionsMenu: (anchor) => this.extensionActions.openPinnedExtensionsMenu(anchor),
+      openExtensionPinsMenu: (anchor) => this.extensionActions.openExtensionPinsMenu(anchor),
+      openPinnedExtensionMenu: (id, anchor) => this.extensionActions.openPinnedExtensionMenu(id, anchor),
       announceOrganize: (motion) => {
         if (!this.uiContents.isDestroyed()) this.uiContents.send(IpcChannel.tabsOrganized, motion);
       },
@@ -1012,7 +1098,7 @@ export class YalqenWindow {
 
   // A sidebar opened by hover stays out while one of its menus is open, even with the pointer over the page.
   holdsSidebarPeek(): boolean {
-    return this.openPopups > 0 || this.commandBar.isOpenIn(this.window);
+    return this.openPopups > 0 || this.tearGhost.carrying || this.commandBar.isOpenIn(this.window);
   }
 
   private material(): WindowMaterial {

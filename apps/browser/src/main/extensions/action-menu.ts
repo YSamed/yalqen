@@ -28,6 +28,28 @@ interface ExtensionsMenuHandlers {
   sidePanelOpen?: string | null;
 }
 
+/** The right-click menu of the extensions button: each extension with a check when it is pinned to the sidebar. */
+export function extensionPinsMenuTemplate(
+  actions: readonly ExtensionAction[],
+  pinned: ReadonlySet<string>,
+  togglePin: (extensionId: string) => void,
+): MenuItemConstructorOptions[] {
+  const pinnable = [...actions]
+    .filter((action) => action.id)
+    .sort((a, b) => a.title.localeCompare(b.title, 'tr'))
+    .map((action): MenuItemConstructorOptions => ({
+      label: action.title,
+      icon: action.icon ?? undefined,
+      type: 'checkbox',
+      checked: pinned.has(action.id!),
+      click: () => togglePin(action.id!),
+    }));
+  return [
+    { label: t('extensions.pinToSidebar'), enabled: false },
+    ...(pinnable.length > 0 ? pinnable : [{ label: t('extensions.noneToPin'), enabled: false }]),
+  ];
+}
+
 const panelOnAction = (action: ExtensionAction) => Boolean(action.sidePanel && action.sidePanelOnAction);
 
 type ActionTarget = 'popup' | 'clicked' | 'panel' | 'options' | null;

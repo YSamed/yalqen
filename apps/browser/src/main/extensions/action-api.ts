@@ -83,15 +83,23 @@ export function paintBadgeDot(bitmap: Buffer, size: { width: number; height: num
   return out;
 }
 
+// The dot shows no text, so a badge that only counts on keeps its picture.
+const dotted = new WeakMap<NativeImage, { color: string; image: NativeImage }>();
+
 export function withBadgeDot(
   icon: NativeImage | null,
   badge: string | undefined,
   color: Color | undefined,
 ): NativeImage | null {
   if (!badge) return icon;
+  const dot = color ?? DEFAULT_BADGE_BACKGROUND;
+  const known = icon && dotted.get(icon);
+  if (known && known.color === String(dot)) return known.image;
   const size = icon && !icon.isEmpty() ? icon.getSize() : { width: ICON_SIZE, height: ICON_SIZE };
   const bitmap = icon && !icon.isEmpty() ? icon.toBitmap() : Buffer.alloc(size.width * size.height * 4);
-  return nativeImage.createFromBitmap(paintBadgeDot(bitmap, size, color ?? DEFAULT_BADGE_BACKGROUND), size);
+  const image = nativeImage.createFromBitmap(paintBadgeDot(bitmap, size, dot), size);
+  if (icon) dotted.set(icon, { color: String(dot), image });
+  return image;
 }
 
 export function iconSource(value: Record<string, unknown>): string | null {
