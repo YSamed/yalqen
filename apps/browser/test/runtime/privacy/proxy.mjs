@@ -185,7 +185,7 @@ app
       void rates.refresh();
       await eventually(() => tunnels.length > 0, 'the exchange rates are asked for');
     });
-    await assertProxied('ad blocker lists', ['raw.githubusercontent.com', 'filters.adtidy.org'], async () => {
+    await assertProxied('ad blocker lists', ['cdn.ghostery.com'], async () => {
       const blocker = new adblock.AdBlocker([], path.join(profile, 'filters.bin'));
       blocker.setEnabled(true);
       await blocker.whenReady();

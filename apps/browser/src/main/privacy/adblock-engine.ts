@@ -1,24 +1,39 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { ElectronBlocker, adsLists, fetchLists, fetchResources } from '@ghostery/adblocker-electron';
+import { ElectronBlocker, fetchLists } from '@ghostery/adblocker-electron';
 import { parse } from 'tldts';
 import type { BrowserFetch } from '../app/browser-fetch.js';
 import { runInWorker } from '../app/worker-job.js';
 import { parseFilterLists } from './adblock-filters.js';
 
-const FILTER_LISTS = [
-  ...adsLists.filter((url) => !url.includes('/peter-lowe/')),
-  'https://filters.adtidy.org/extension/ublock/filters/13.txt',
+// The daily source of Ghostery's own extension. The copies in its GitHub repository can wait months for a review.
+const GHOSTERY_CDN = 'https://cdn.ghostery.com/adblocker/resources';
+const GHOSTERY_RESOURCES = [
+  'ublock-resources-json',
+  'easylist',
+  'ublock-badware',
+  'ublock-filters-2020',
+  'ublock-filters-2021',
+  'ublock-filters-2022',
+  'ublock-filters-2023',
+  'ublock-filters-2024',
+  'ublock-filters-2025',
+  'ublock-filters-2026',
+  'ublock-filters',
+  'ublock-quick-fixes',
+  'ublock-abuse',
+  'ublock-unbreak',
 ];
-const LISTS_SIGNATURE = FILTER_LISTS.join('\n');
-const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const TURKISH_LIST = 'https://filters.adtidy.org/extension/ublock/filters/13.txt';
+const LISTS_SIGNATURE = [GHOSTERY_CDN, ...GHOSTERY_RESOURCES, TURKISH_LIST].join('\n');
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 // Ghostery injects scriptlets after an async IPC round trip, so page scripts run first and rules written for
 // uBlock's document-start timing (YouTube's) only half apply. pageScriptlets hands them to a sync preload instead.
-// On YouTube the player-request rewrites (json-edit-xhr/fetch-request and the serverContract swap that switches them
-// on) stall or rewind the next video once they really run, so they stay out there. Matched by scriptlet family, not
-// by the exact rule, because the lists change these rules every few days.
-const PLAYER_REQUEST_REWRITE = /jsonEdit(?:Xhr|Fetch)Request|serverContract|lactmilli/i;
+// On YouTube the player-request rewrites (json-edit-xhr/fetch-request, edit-inbound-object and the serverContract swap
+// that switches them on) stall or rewind the video once they really run, so they stay out there. Matched by scriptlet
+// family, not by the exact rule, because the lists change these rules every few days.
+const PLAYER_REQUEST_REWRITE = /jsonEdit(?:Xhr|Fetch)Request|editInboundObject|serverContract|lactmilli/i;
 const YOUTUBE_DOMAINS = new Set(['youtube.com', 'youtube-nocookie.com']);
 
 class ScopedScriptletBlocker extends ElectronBlocker {
@@ -66,8 +81,7 @@ export async function loadEngine(
 }
 
 export async function fetchEngine(cacheFile: string, fetcher: BrowserFetch): Promise<ElectronBlocker> {
-  const [lists, resources] = await Promise.all([fetchLists(fetcher, FILTER_LISTS), fetchResources(fetcher)]);
-  const text = { lists: lists.join('\n'), resources };
+  const text = await downloadLists(fetcher);
   // Parsing the lists takes a quarter of a second or more; keep it off the main thread.
   const bytes = await runInWorker(path.join(__dirname, 'adblock-engine-worker.js'), text, () => parseFilterLists(text));
   const blocker = ScopedScriptletBlocker.deserialize(bytes);
@@ -77,6 +91,25 @@ export async function fetchEngine(cacheFile: string, fetcher: BrowserFetch): Pro
   await fs.rename(temp, cacheFile);
   await fs.writeFile(listsFile(cacheFile), LISTS_SIGNATURE);
   return blocker;
+}
+
+async function downloadLists(fetcher: BrowserFetch): Promise<{ lists: string; resources: string }> {
+  // An error page must not end up in the cache as a filter list.
+  const download = async (url: string): Promise<Response> => {
+    const response = await fetcher(url);
+    if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+    return response;
+  };
+  const metadata = await fetchLists(
+    download,
+    GHOSTERY_RESOURCES.map((name) => `${GHOSTERY_CDN}/${name}/metadata.json`),
+  );
+  const urls = metadata.map((text, index) => {
+    const { revisions } = JSON.parse(text) as { revisions: string[] };
+    return `${GHOSTERY_CDN}/${GHOSTERY_RESOURCES[index]}/${revisions.at(-1)}/list.txt`;
+  });
+  const [resources, ...lists] = await fetchLists(download, [...urls, TURKISH_LIST]);
+  return { lists: lists.join('\n'), resources };
 }
 
 function listsFile(cacheFile: string): string {
