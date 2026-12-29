@@ -1395,7 +1395,8 @@ export class TabManager {
     if (this.selectionAnchor === id) this.selectionAnchor = null;
     this.pins.reanchorOpenedPinned(id);
     this.openedPinned.delete(id);
-    this.tabs.splice(index, 1);
+    const pin = this.pinLeftBehind(tab);
+    this.tabs.splice(index, 1, ...(pin ? [pin] : []));
     this.freezer.unfreeze(tab);
     tab.detachListeners?.();
     tab.detachListeners = null;
@@ -1405,7 +1406,7 @@ export class TabManager {
     this.autoReloader.sync();
     if (this.activeId === id) {
       this.activeId = null;
-      const mates = this.here;
+      const mates = this.here.filter((item) => item !== pin);
       const next = partner ?? mates[Math.min(position, mates.length - 1)]?.id;
       if (next) this.activate(next);
       else this.open();
@@ -1414,6 +1415,15 @@ export class TabManager {
       this.changed(true);
     }
     return tab;
+  }
+
+  // The page leaves as a plain tab. Its pin stays, keeping the link the copies in other windows share.
+  private pinLeftBehind(tab: Tab): Tab | null {
+    const { pinnedUrl, title, faviconUrl, group, space, link } = tab;
+    if (!pinnedUrl) return null;
+    tab.pinnedUrl = null;
+    tab.group = null;
+    return this.createRecord({ url: pinnedUrl, pinnedUrl, title, faviconUrl, group: group ?? undefined, space, link });
   }
 
   adopt(tab: DetachedTab): void {
