@@ -26,12 +26,14 @@ export function fitWindowToArea(at: Point, size: { width: number; height: number
   return { x: place(at.x, area.x, area.width, size.width), y: place(at.y, area.y, area.height, size.height) };
 }
 
-// Where the cursor holds the torn-off tab's picture, from its top left.
-export const GHOST_GRAB = { x: 28, y: 14 };
-export const GHOST_WIDTH = 280;
+// How far inside the picture's top left corner the carried tab sits.
+export const GHOST_INSET = 10;
+const GHOST_WIDTH = 300;
+const GHOST_HEIGHT = 240;
 
-// The picture keeps the source window's shape, so it reads as a small copy of the window it will become.
+// The picture keeps the source window's exact shape, so it can grow into the new window by scaling alone.
 export function ghostSize(source: { width: number; height: number }): { width: number; height: number } {
-  const ratio = source.width > 0 && source.height > 0 ? source.height / source.width : 0.64;
-  return { width: GHOST_WIDTH, height: Math.round(GHOST_WIDTH * Math.min(Math.max(ratio, 0.4), 1)) };
+  const { width, height } = source.width > 0 && source.height > 0 ? source : { width: 1280, height: 820 };
+  const scale = Math.min(GHOST_WIDTH / width, GHOST_HEIGHT / height);
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   WebContentsView,
   type HandlerDetails,
+  type NativeImage,
   type Rectangle,
   type Referrer,
   type Session,
@@ -95,6 +96,7 @@ export { MAX_SPLIT_PANES, type SplitSide } from './tab-splits.js';
 export type { CloseApproval } from './tab-closing.js';
 export type { PageReader, PagePick } from './page-picker.js';
 export type { UnresponsivePage } from './tab-manager-options.js';
+const POSE_LIMIT_MS = 1000;
 
 export class TabManager {
   private readonly tabs: Tab[] = [];
@@ -114,6 +116,8 @@ export class TabManager {
   );
   private readonly panes: TabSplits;
   private shown: Tab[] = [];
+  // A background tab put behind the page on screen for a moment, to be photographed.
+  private pose: { tab: Tab; view: WebContentsView } | null = null;
   private readonly autoReloader = new AutoReloader(() => this.tabs);
   private readonly freezer: TabFreezer;
   private readonly translation: TabTranslation;
@@ -176,7 +180,7 @@ export class TabManager {
     const views = {
       find: (id: TabId) => this.find(id),
       listOrder: () => this.listOrder(),
-      showVisible: () => this.showVisible(),
+      showVisible: (glide?: boolean) => this.showVisible(glide),
       changed: (persist: PersistChange = false) => this.changed(persist),
     };
     const lifecycle = {
@@ -206,8 +210,9 @@ export class TabManager {
       focusSearch: (id) => this.searchFocusPending.set(id, 'loading'),
       clearSelection: () => this.selected.clear(),
       bounds: () => this.placement.bounds,
-      relayout: () => {
-        for (const tab of this.shown) if (tab.view) void this.placement.place(tab, tab.view, true);
+      relayout: (glide = false) => {
+        const glides = glide && !options.reducedMotion?.();
+        for (const tab of this.shown) if (tab.view) void this.placement.place(tab, tab.view, true, glides);
       },
     });
     this.tabClosing = new TabClosing(this, options, {
@@ -603,7 +608,9 @@ export class TabManager {
     return this.panes.slotOf(tab);
   }
 
-  private showVisible(): void {
+  // `glide` moves the pages to their new places, for a split made or undone by hand.
+  private showVisible(glide = false): void {
+    const glides = glide && !this.options.reducedMotion?.();
     const next = this.visibleIds().flatMap((id) => this.find(id) ?? []);
     for (const tab of this.shown) {
       if (next.includes(tab) || !tab.view) continue;
@@ -617,8 +624,9 @@ export class TabManager {
     for (const tab of next) {
       const view = this.ensureLive(tab);
       this.freezer.unfreeze(tab);
-      this.placement.place(tab, view);
-      if (!this.shown.includes(tab)) {
+      const stays = this.shown.includes(tab);
+      this.placement.place(tab, view, false, glides && stays);
+      if (!stays) {
         this.syncNewTabMarkColor(tab);
         this.options.window.contentView.addChildView(view);
         if (tab.devToolsShown && tab.devTools) this.options.window.contentView.addChildView(tab.devTools);
@@ -1331,13 +1339,46 @@ export class TabManager {
     return this.modes.setMode(id, mode, target);
   }
 
-  // Title and live page of a tab, for the picture shown while it is dragged out of the window.
-  pictureOf(id: TabId): { title: string; contents: WebContents | null } | null {
+  // What a tab looks like while it is dragged out of the sidebar.
+  pictureOf(id: TabId): { title: string; icon: string | null; photograph: () => Promise<NativeImage | null> } | null {
     const tab = this.tabs[this.indexOf(id)];
-    return tab ? { title: tab.title, contents: liveContents(tab) } : null;
+    return tab ? { title: tab.title, icon: tab.faviconUrl, photograph: () => this.photograph(tab) } : null;
+  }
+
+  // A page outside the window draws nothing to photograph, so a background tab poses behind the page on screen.
+  private async photograph(tab: Tab): Promise<NativeImage | null> {
+    const contents = liveContents(tab);
+    const view = tab.view;
+    if (!contents || !view) return null;
+    this.endPose();
+    if (!this.shown.includes(tab)) {
+      const pose = { tab, view };
+      this.pose = pose;
+      await this.freezer.unfreeze(tab);
+      if (this.pose !== pose) return null;
+      if (!this.shown.includes(tab)) {
+        void this.placement.place(tab, view);
+        this.options.window.contentView.addChildView(view, 0);
+      }
+    }
+    const pose = this.pose;
+    const late = new Promise<null>((resolve) => setTimeout(resolve, POSE_LIMIT_MS, null));
+    const image = await Promise.race([contents.capturePage().catch(() => null), late]);
+    if (pose && this.pose === pose) this.endPose();
+    return image && !image.isEmpty() ? image : null;
+  }
+
+  private endPose(): void {
+    const { pose } = this;
+    this.pose = null;
+    if (!pose || this.shown.includes(pose.tab) || this.options.window.isDestroyed()) return;
+    const { contentView } = this.options.window;
+    if (contentView.children.includes(pose.view)) contentView.removeChildView(pose.view);
+    if (this.tabs.includes(pose.tab)) this.freezer.maybeFreeze(pose.tab);
   }
 
   detach(id: TabId): DetachedTab | null {
+    this.endPose();
     const index = this.indexOf(id);
     const tab = this.tabs[index];
     if (!tab || this.tabs.length < 2) return null;

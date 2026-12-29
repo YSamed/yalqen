@@ -37,6 +37,7 @@ import { applyGlass, glassAvailable } from './glass.js';
 import { HistorySwipe, type HistoryDirection } from './history-swipe.js';
 import { NavigationHint } from './navigation-hint.js';
 import { tapTrackpad, watchScrollGestures } from './scroll-gesture.js';
+import type { TooltipTheme } from '../../shared/tooltip.js';
 import { TooltipOverlay } from './tooltip-overlay.js';
 import { toggleLinkHints } from '../pages/link-hints.js';
 import { LinkPeek, type PeekOwner } from './link-peek.js';
@@ -89,6 +90,12 @@ const TITLEBAR_SYMBOL_COLORS = { light: '#1a1b1e', dark: '#f4f4f7' };
 // Same as CHROME_HEIGHT in App.svelte, so the caption buttons fill the toolbar row.
 const TITLEBAR_OVERLAY_HEIGHT = 47;
 const CASCADE_OFFSET = 24;
+
+// Where a window of this size opens when its tab is dropped at a screen point.
+function windowBoundsAt(at: Electron.Point, { width, height }: Electron.Size): Electron.Rectangle {
+  const { workArea } = screen.getDisplayNearestPoint(at);
+  return { width, height, ...fitWindowToArea(at, { width, height }, workArea) };
+}
 const REVEAL_FALLBACK_MS = 1000;
 const FIRST_PAINT_WAIT_MS = 200;
 const FIRST_PAINT_SCRIPT = `new Promise((resolve) => {
@@ -210,7 +217,7 @@ export class YalqenWindow {
     this.window = new BaseWindow({
       ...size,
       ...(options.at
-        ? fitWindowToArea(options.at, size, screen.getDisplayNearestPoint(options.at).workArea)
+        ? windowBoundsAt(options.at, size)
         : restored
           ? { x: restored.x, y: restored.y }
           : from
@@ -410,7 +417,7 @@ export class YalqenWindow {
     this.window.on('restore', () => this.menuBar.watch());
     this.window.on('closed', () => {
       this.menuBar.stop();
-      this.tearGhost.hide();
+      this.tearGhost.destroy();
     });
     this.applyLayout();
     setTimeout(this.reveal, REVEAL_FALLBACK_MS);
@@ -940,18 +947,38 @@ export class YalqenWindow {
     // Dropped while the tab's picture follows the cursor, the window opens right where the picture is.
     at = (at && this.tearGhost.origin()) ?? at;
     const tab = this.tabs.detach(id);
-    if (tab) this.app.openWindow({ tab, isPrivate: this.isPrivate, developer: this.isDeveloper, from: this, at });
-    this.tearGhost.hide();
+    if (!tab) return this.tearGhost.hide();
+    if (at) this.tearGhost.land(windowBoundsAt(at, this.window.getBounds()));
+    const { window } = this.app.openWindow({
+      tab,
+      isPrivate: this.isPrivate,
+      developer: this.isDeveloper,
+      from: this,
+      at,
+    });
+    this.tearGhost.uncover(window);
+  }
+
+  // `row` and `grab` are where the tab was lifted from in the interface and where in it the pointer holds it.
+  carryTab(id: TabId, row: AnchorRect, grab: { x: number; y: number }, theme: TooltipTheme): void {
+    const picture = canFollowCursor() ? this.tabs.pictureOf(id) : null;
+    if (picture) this.tearGhost.carry({ ...picture, id, row: this.onScreen(row), grab, theme });
+  }
+
+  settleTab(to: AnchorRect | null, opens = false): void {
+    this.tearGhost.settle(to && this.onScreen(to), opens);
   }
 
   previewTearOff(id: TabId | null): void {
-    const picture =
-      id && canFollowCursor() && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1 ? this.tabs.pictureOf(id) : null;
-    if (!picture) {
-      this.tearGhost.hide();
-      return;
-    }
-    void this.tearGhost.show(this.window.getContentBounds(), picture.title, picture.contents);
+    // The new window opens with this one's outer size.
+    const tears = id !== null && this.tabs.tabIds.has(id) && this.tabs.tabIds.size > 1;
+    const taken = () => this.app.windowAt(screen.getCursorScreenPoint(), this) !== null;
+    this.tearGhost.picture(tears ? this.window.getBounds() : null, taken);
+  }
+
+  private onScreen(rect: AnchorRect): AnchorRect {
+    const { x, y } = this.window.getContentBounds();
+    return { ...rect, x: rect.x + x, y: rect.y + y };
   }
 
   close(): void {
@@ -1071,7 +1098,7 @@ export class YalqenWindow {
 
   // A sidebar opened by hover stays out while one of its menus is open, even with the pointer over the page.
   holdsSidebarPeek(): boolean {
-    return this.openPopups > 0 || this.commandBar.isOpenIn(this.window);
+    return this.openPopups > 0 || this.tearGhost.carrying || this.commandBar.isOpenIn(this.window);
   }
 
   private material(): WindowMaterial {

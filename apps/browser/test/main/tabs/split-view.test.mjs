@@ -37,6 +37,73 @@ test('panes share the page width with a gap and cover it edge to edge', () => {
   assert.ok(panes.every((pane) => pane.y === 20 && pane.height === 500));
 });
 
+test('a page finishes the glide it is on before the next change, which Electron would leave half clipped', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const moves = [];
+  let drawn = { x: 0, y: 0, width: 1006, height: 500 };
+  const view = {
+    webContents: { isDestroyed: () => false },
+    setBorderRadius() {},
+    getBounds: () => drawn,
+    setBounds(bounds, options) {
+      drawn = bounds;
+      moves.push([bounds.width, !!options?.animate]);
+    },
+  };
+  const tab = { view };
+  let slot = null;
+  const pages = new placement.PagePlacement(() => slot);
+  pages.bounds = drawn;
+  const halves = { index: 0, count: 2 };
+  const place = (next, glide) => {
+    slot = next;
+    pages.place(tab, view, true, glide);
+  };
+
+  place(null, true);
+  place(halves, true);
+  place(halves, false);
+  assert.deepEqual(moves.splice(0), [
+    [1006, false],
+    [500, true],
+  ]);
+  place(null, true);
+  assert.deepEqual(moves, []);
+  t.mock.timers.tick(400);
+  assert.deepEqual(moves.splice(0), [[1006, true]]);
+
+  t.mock.timers.tick(400);
+
+  // A page that also changes place shifts in a later frame, with one size.
+  place({ index: 1, count: 2 }, true);
+  assert.deepEqual(moves, []);
+  t.mock.timers.tick(400);
+  assert.deepEqual([moves.splice(0), drawn.x], [[[500, true]], 506]);
+  place({ index: 1, count: 3 }, true);
+  t.mock.timers.tick(400);
+  assert.deepEqual([moves.splice(0), drawn.x], [[[332, true]], 337]);
+  // It grows before the shift where there is room, and after it where the growth would leave the page area.
+  place({ index: 1, count: 2 }, true);
+  assert.deepEqual([moves.splice(0), drawn.x], [[[500, false]], 337]);
+  t.mock.timers.tick(400);
+  assert.deepEqual([moves.splice(0), drawn.x], [[[500, true]], 506]);
+  place(null, true);
+  assert.deepEqual(moves, []);
+  t.mock.timers.tick(400);
+  assert.deepEqual(moves.splice(0), [
+    [500, true],
+    [1006, false],
+  ]);
+  assert.equal(drawn.x, 0);
+
+  place(halves, true);
+  moves.length = 0;
+  place(null, true);
+  tab.view = null;
+  t.mock.timers.tick(400);
+  assert.deepEqual(moves, []);
+});
+
 test('dragging a divider resizes its two neighbours and stops at the minimum width', () => {
   const bounds = { x: 0, y: 0, width: 1006, height: 500 };
   const weights = layout.resizeWeights(bounds, undefined, 2, 0, 303);
@@ -259,6 +326,7 @@ function liveFixture(ids = ['a', 'b', 'c']) {
   const manager = new tabs.TabManager({
     window: { contentView },
     freezeBackground: () => false,
+    reducedMotion: () => true,
     onHtmlFullScreenChange() {},
     onChange() {},
     onPrivateEnded() {},

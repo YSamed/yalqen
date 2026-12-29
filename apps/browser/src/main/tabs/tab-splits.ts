@@ -14,9 +14,9 @@ interface SplitHost {
   listOrder(): Tab[];
   focusSearch(id: TabId): void;
   clearSelection(): void;
-  showVisible(): void;
+  showVisible(glide?: boolean): void;
   bounds(): Rectangle;
-  relayout(): void;
+  relayout(glide?: boolean): void;
   changed(persist: PersistChange): void;
 }
 
@@ -74,7 +74,7 @@ export class TabSplits {
     const next = id && this.canSplitWithActive(id) ? (side === 'left' ? 'left' : 'right') : null;
     if (next === this.splitPreview) return;
     this.splitPreview = next;
-    this.host.relayout();
+    this.host.relayout(true);
   }
 
   split(ids: readonly TabId[], keepOrder = false): void {
@@ -90,7 +90,7 @@ export class TabSplits {
     this.splits.push(ordered);
     if (this.manager.activeTabId && members.has(this.manager.activeTabId)) {
       this.host.clearSelection();
-      this.host.showVisible();
+      this.host.showVisible(true);
       this.host.changed(true);
     } else {
       this.manager.activate(ordered[0]);
@@ -101,7 +101,7 @@ export class TabSplits {
     const split = this.splitOf(id);
     if (!split) return;
     this.splits.splice(this.splits.indexOf(split), 1);
-    this.host.showVisible();
+    this.host.showVisible(true);
     this.host.changed(true);
   }
 

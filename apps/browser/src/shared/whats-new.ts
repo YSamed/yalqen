@@ -23,6 +23,7 @@ export type WhatsNewArt =
   | 'badge'
   | 'faded'
   | 'mini-extensions'
+  | 'drag'
   | 'update';
 
 interface WhatsNewItem {
@@ -46,6 +47,7 @@ export const WHATS_NEW: readonly WhatsNewRelease[] = [
     version: '0.5.35',
     items: [
       { art: 'move-tab', title: 'whatsNew.moveTabTitle', body: 'whatsNew.moveTabBody' },
+      { art: 'drag', title: 'whatsNew.dragTitle', body: 'whatsNew.dragBody' },
       { art: 'extensions', title: 'whatsNew.extensionPinsTitle', body: 'whatsNew.extensionPinsBody' },
       { art: 'background-tab', title: 'whatsNew.backgroundTitle', body: 'whatsNew.backgroundBody' },
       { art: 'pinned-tab', title: 'whatsNew.pinnedTabsTitle', body: 'whatsNew.pinnedTabsBody' },
