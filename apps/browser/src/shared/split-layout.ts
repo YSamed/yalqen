@@ -2,6 +2,11 @@ export const SPLIT_GAP = 6;
 
 export const MIN_PANE_WIDTH = 240;
 
+// Pages glide natively and the panes behind them in CSS, so both need the same time and curve: Electron's `ease-out`
+// is the quadratic one.
+export const PANE_GLIDE_MS = 240;
+export const PANE_GLIDE_EASING = 'cubic-bezier(0.5, 1, 0.89, 1)';
+
 export interface PaneSlot {
   index: number;
   count: number;

@@ -125,3 +125,9 @@ test('a tab dragged out of the window opens in a new window at the drop point', 
     ['moveTabToNewWindow', 'tab-3', undefined],
   ]);
 });
+
+test('the separate button ends the split', () => {
+  const { context, calls } = fakeContext();
+  runWindowAction(context, { type: 'unsplit-tab', id: 'tab-2' });
+  assert.deepEqual(calls, [['tabs.unsplit', 'tab-2']]);
+});

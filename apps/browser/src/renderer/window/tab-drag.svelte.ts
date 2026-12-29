@@ -1,5 +1,6 @@
 import { tearsOff } from '../../shared/tab-tear-off';
-import type { TabId, TabSnapshot, UiAction } from '../../shared/types';
+import type { TooltipTheme } from '../../shared/tooltip';
+import type { AnchorRect, TabId, TabSnapshot, UiAction } from '../../shared/types';
 
 export type DragGroup = 'pinned' | 'listed';
 export type SplitSide = 'left' | 'right';
@@ -8,12 +9,16 @@ export interface TabDragHost {
   tabs(): TabSnapshot[];
   pinned(): TabSnapshot[];
   orderKey(): string;
-  activeTabId(): TabId | null;
+  isShown(id: TabId): boolean;
   groupOf(id: TabId): TabSnapshot['group'];
   canNestFolder(name: string, target: string): boolean;
   canPlaceFolder(name: string, target: string): boolean;
   pageRect?(): DOMRect | undefined;
-  onSplitDrop?(side: SplitSide | null): void;
+  /** Where the dragged tab would open beside the page; `dropped` once it was let go there. */
+  onSplitDrop?(side: SplitSide | null, id: TabId, dropped: boolean): void;
+  /** Where that pane is, for the tab to land in. */
+  splitDropRect?(): DOMRect | undefined;
+  theme(): TooltipTheme;
   send(action: UiAction): void;
 }
 
@@ -33,6 +38,13 @@ interface Press {
 const DRAG_THRESHOLD = 4;
 const SCROLL_EDGE = 28;
 const SCROLL_STEP = 8;
+// A row dragged a little past the sidebar is still being reordered, so the page's outer strips do not split.
+const SPLIT_MARGIN = 0.1;
+// How far past the sidebar's edge a row comes loose from the list.
+const CARRY_DISTANCE = 12;
+const CARRIED_MAX_WIDTH = 220;
+const REST_MS = 80;
+const REST_DISTANCE = 36;
 
 // Pointer dragging of tab rows and folders in the sidebar: reorder, drop into a folder, nest folders, split the page.
 export class TabDrag {
@@ -44,15 +56,17 @@ export class TabDrag {
   dropFolder: string | null = $state(null);
   folderSlot: { target: string; after: boolean } | null = $state(null);
   dropPinRoot = $state(false);
-  dropTab: TabId | null = $state(null);
   dropRow: number | null = $state(null);
   returningId: TabId | null = $state(null);
+  carried = $state(false);
   tearing = $state(false);
   #settleOrder: string | null = $state(null);
   #press: Press | null = null;
   #folderPress: { name: string; x: number; y: number; dragging: boolean } | null = null;
   #pointer = { x: 0, y: 0 };
   #splitSide: SplitSide | null = null;
+  #splitWanted: SplitSide | null = null;
+  #splitTimer = 0;
   #rows: { id: TabId; top: number; bottom: number }[] = [];
   #from = -1;
   #scrollFrame = 0;
@@ -153,15 +167,14 @@ export class TabDrag {
         this.end();
         return;
       }
-      if (!press.cancelled && this.#splitSide) {
-        this.#host.send({ type: 'split-tab', id: press.id, side: this.#splitSide });
+      // A quick drop counts even when the preview was still waiting for the pointer to slow down.
+      const side = press.cancelled ? null : this.#splitSideAt();
+      if (side) {
+        clearTimeout(this.#splitTimer);
+        this.#setCarried(false, this.#host.splitDropRect?.(), true);
+        this.#host.send({ type: 'split-tab', id: press.id, side });
         this.#splitSide = null;
-        this.#host.onSplitDrop?.(null);
-        this.end();
-        return;
-      }
-      if (!press.cancelled && this.dropTab) {
-        this.#host.send({ type: 'split-into', id: press.id, target: this.dropTab });
+        this.#host.onSplitDrop?.(side, press.id, true);
         this.end();
         return;
       }
@@ -174,6 +187,7 @@ export class TabDrag {
         this.#settle();
         return;
       }
+      this.#setCarried(false, press.home);
       this.#returnHome(press.id);
     }
     this.end();
@@ -187,6 +201,7 @@ export class TabDrag {
     }
     if (!this.#press?.dragging) return false;
     this.#press.cancelled = true;
+    this.#setCarried(false, this.#press.home);
     this.#reset();
     return true;
   }
@@ -252,23 +267,6 @@ export class TabDrag {
       );
   }
 
-  // The middle half of a row (or a favorite tile) splits with that tab; its edges still reorder.
-  #tabAt(press: Press): TabId | null {
-    const { x, y } = this.#pointer;
-    // Rows of the dragged row's own list move aside, so they are judged where they stood when the drag began.
-    const scrolled = y + (this.lists?.scrollTop ?? 0);
-    const row = this.#rows.find((item) => scrolled >= item.top && scrolled < item.bottom);
-    if (row) return row.id !== press.id && inMiddle((scrolled - row.top) / (row.bottom - row.top)) ? row.id : null;
-    for (const element of document.elementsFromPoint(x, y)) {
-      const item = (element as HTMLElement).closest<HTMLElement>('[data-tab-id]');
-      if (!item || item === press.item || item.parentElement === press.list) continue;
-      const rect = item.getBoundingClientRect();
-      const across = rect.width > rect.height * 2 ? (y - rect.top) / rect.height : (x - rect.left) / rect.width;
-      return inMiddle(across) && item.dataset.tabId !== press.id ? item.dataset.tabId! : null;
-    }
-    return null;
-  }
-
   #captureRows(press: Press): void {
     const scroll = this.lists?.scrollTop ?? 0;
     this.#rows =
@@ -302,16 +300,58 @@ export class TabDrag {
   #splitSideAt(): SplitSide | null {
     const page = this.#host.pageRect?.();
     const { x, y } = this.#pointer;
-    if (!this.#press || this.#press.id === this.#host.activeTabId() || !page) return null;
-    if (x < page.left || x > page.right || y < page.top || y > page.bottom) return null;
+    if (!this.#press || this.#host.isShown(this.#press.id) || !page) return null;
+    const margin = page.width * SPLIT_MARGIN;
+    if (x < page.left + margin || x > page.right - margin || y < page.top || y > page.bottom) return null;
     return x < page.left + page.width / 2 ? 'left' : 'right';
   }
 
-  #setSplitSide(next: SplitSide | null, id: TabId | null = null): void {
+  // The page makes room only once the pointer slows down, or a tab on its way to the right would first push it left.
+  #aimSplit(next: SplitSide | null, id: TabId): void {
+    if (next === this.#splitWanted) return;
+    this.#splitWanted = next;
+    clearTimeout(this.#splitTimer);
+    if (next === null || next === this.#splitSide) this.#setSplitSide(next, id);
+    else this.#awaitRest(next, id);
+  }
+
+  #awaitRest(side: SplitSide, id: TabId): void {
+    const { x, y } = this.#pointer;
+    this.#splitTimer = window.setTimeout(() => {
+      if (Math.hypot(this.#pointer.x - x, this.#pointer.y - y) > REST_DISTANCE) this.#awaitRest(side, id);
+      else this.#setSplitSide(side, id);
+    }, REST_MS);
+  }
+
+  #setSplitSide(next: SplitSide | null, id: TabId = ''): void {
     if (next === this.#splitSide) return;
     this.#splitSide = next;
     this.#host.send({ type: 'preview-split', id: next ? id : null, side: next ?? 'right' });
-    this.#host.onSplitDrop?.(next);
+    this.#host.onSplitDrop?.(next, id, false);
+  }
+
+  // Past the sidebar the interface cannot draw over the page, so the main process shows the tab under the cursor.
+  #leavesList(bounds: DOMRect): boolean {
+    const { x, y } = this.#pointer;
+    return x < bounds.left - CARRY_DISTANCE || x > bounds.right + CARRY_DISTANCE || y < 0 || y >= innerHeight;
+  }
+
+  #setCarried(next: boolean, to?: DOMRect, opens = false): void {
+    const press = this.#press;
+    if (next === this.carried || !press) return;
+    this.carried = next;
+    if (!next) {
+      this.#host.send({ type: 'settle-tab', to: to ? plainRect(to) : null, opens });
+      return;
+    }
+    // The row as it is drawn now, which is where the pointer lifts it from.
+    const row = plainRect(press.item.getBoundingClientRect());
+    row.width = Math.min(row.width, CARRIED_MAX_WIDTH);
+    const grab = {
+      x: Math.min(Math.max(press.x - press.home.left, 0), row.width - 16),
+      y: Math.min(Math.max(press.y - press.home.top, 0), row.height),
+    };
+    this.#host.send({ type: 'carry-tab', id: press.id, row, grab, theme: this.#host.theme() });
   }
 
   #setTearing(next: boolean): void {
@@ -334,23 +374,24 @@ export class TabDrag {
     const maxY = contentHeight - press.home.height - homeTop;
     const minX = bounds.left - press.home.left;
     const maxX = bounds.right - press.home.right;
-    this.#setTearing(!press.cancelled && tearsOff(this.#pointer, { width: innerWidth, height: innerHeight }));
-    // Past the tear-off line the row follows the pointer out through the window's edge, and fades as its picture takes over.
-    this.offset = this.tearing
-      ? { x: this.#pointer.x - press.x, y: this.#pointer.y - press.y + scrolled }
+    if (press.cancelled) return;
+    this.#setCarried(this.#leavesList(bounds));
+    this.#setTearing(tearsOff(this.#pointer, { width: innerWidth, height: innerHeight }));
+    // While the tab is under the cursor elsewhere, its row waits dimmed in its own place.
+    this.offset = this.carried
+      ? { x: 0, y: 0 }
       : {
           x: horizontal ? Math.min(Math.max(this.#pointer.x - press.x, minX), maxX) : 0,
           y: Math.min(Math.max(this.#pointer.y - press.y + scrolled, minY), maxY),
         };
     if (horizontal) this.dropIndex = this.#slotAt(press);
     else this.dropRow = this.#rowSlotAt();
-    this.#setSplitSide(this.#splitSideAt(), press.id);
-    const folderTarget = this.#splitSide ? undefined : this.#folderDropAt();
+    this.#aimSplit(this.#splitSideAt(), press.id);
+    const folderTarget = this.carried ? undefined : this.#folderDropAt();
     const folder = folderTarget?.dataset.folder;
     this.dropFolder = folder && folder !== this.#host.groupOf(press.id) ? folder : null;
     this.dropPinRoot = folderTarget?.hasAttribute('data-pin-root') ?? false;
-    this.dropTab = this.#splitSide || folder || this.dropPinRoot ? null : this.#tabAt(press);
-    if (this.#splitSide || folder || this.dropPinRoot || this.dropTab) {
+    if (this.carried || folder || this.dropPinRoot) {
       this.dropIndex = null;
       this.dropRow = null;
     }
@@ -384,7 +425,7 @@ export class TabDrag {
 
   #scrollSpeed(): number {
     const lists = this.lists;
-    if (!lists) return 0;
+    if (!lists || this.carried) return 0;
     const { top, bottom } = lists.getBoundingClientRect();
     if (this.#pointer.y < top + SCROLL_EDGE && lists.scrollTop > 0) return -SCROLL_STEP;
     if (this.#pointer.y > bottom - SCROLL_EDGE && lists.scrollTop + lists.clientHeight < lists.scrollHeight)
@@ -433,13 +474,18 @@ export class TabDrag {
   }
 
   #reset(): void {
+    clearTimeout(this.#splitTimer);
+    this.#splitWanted = null;
     this.#setSplitSide(null);
     this.#setTearing(false);
+    if (this.carried) {
+      this.carried = false;
+      this.#host.send({ type: 'settle-tab', to: null });
+    }
     this.dragId = null;
     this.group = null;
     this.dropFolder = null;
     this.dropPinRoot = false;
-    this.dropTab = null;
     this.dropIndex = null;
     this.dropRow = null;
     this.#rows = [];
@@ -450,6 +496,10 @@ export class TabDrag {
     cancelAnimationFrame(this.#scrollFrame);
     this.#scrollFrame = 0;
   }
+}
+
+function plainRect({ x, y, width, height }: DOMRect): AnchorRect {
+  return { x, y, width, height };
 }
 
 function inMiddle(fraction: number): boolean {
