@@ -1,7 +1,7 @@
 <script lang="ts" module>
   const paths = {
     menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
-    more: 'M3.5 8h.01M8 8h.01M12.5 8h.01',
+    more: 'M3.5 7.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2zM8 7.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2zM12.5 7.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2z',
     home: 'M2 7 8 2l6 5M4 6v7h8V6M6.5 13V9h3v4',
     back: 'M10 3 5 8l5 5',
     forward: 'm6 3 5 5-5 5',

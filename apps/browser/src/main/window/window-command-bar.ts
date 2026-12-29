@@ -33,6 +33,7 @@ export class WindowCommandBar {
   private readonly commandHost: CommandBarHost;
   private readonly preconnector: Preconnector;
   private sidebarMenuAnchor: AnchorRect = { x: 0, y: 0, width: 0, height: 0 };
+  private sidebarMenuFooter: AnchorRect | null = null;
 
   constructor(
     private readonly owner: YalqenWindow,
@@ -110,6 +111,11 @@ export class WindowCommandBar {
               action.index,
             ),
           });
+        else if (action.type === 'run-extension')
+          this.owner.extensionActions.runExtension(action.id, this.sidebarMenuAnchor);
+        else if (action.type === 'open-extension-menu')
+          this.owner.extensionActions.openExtensionMenu(action.id, this.sidebarMenuAnchor);
+        else if (action.type === 'pin-extension') this.owner.extensionActions.pinExtension(action.id);
         else if (action.type === 'open-chat')
           void this.owner.agentChat.open(action.id, false).finally(() => this.owner.openAgentPanel());
         else if (action.type === 'sidebar-command') this.runSidebarCommand(action.command);
@@ -166,6 +172,7 @@ export class WindowCommandBar {
     const state = this.owner.state();
     const persistent = this.owner.profile !== 'private';
     this.sidebarMenuAnchor = anchor;
+    this.sidebarMenuFooter = footer;
     const chats = kind === 'chats' ? await this.owner.agentChat.history().catch(() => []) : [];
     this.app.commandBar.open(this.commandHost, {
       placeholder: t('sidebarMenu.search'),
@@ -197,11 +204,16 @@ export class WindowCommandBar {
           ...(state.spaces.length > 0 ? (['create-space', 'edit-space'] as const) : []),
           ...(persistent ? (['import-space', 'export-spaces', 'add-live-folder'] as const) : []),
           ...(kind === 'downloads' ? (['downloads-all', 'downloads-folder'] as const) : []),
+          ...(kind === 'extensions' ? (['extensions-store', 'extensions-manage'] as const) : []),
         ],
         downloadsActive: state.downloads.active,
         zoom: state.zoom,
         ...(kind === 'tabs' ? this.sidebarMenuLinks() : { history: [], bookmarks: [] }),
-        footer: footer ? { rect: footer, items: this.app.settings.get().sidebarFooterItems } : null,
+        // Private windows show no pinned extensions, so their extension rows have nowhere to go.
+        footer:
+          footer && !(kind === 'extensions' && this.owner.isPrivate)
+            ? { rect: footer, items: this.app.settings.get().sidebarFooterItems }
+            : null,
         downloads:
           kind === 'downloads'
             ? this.app.downloads
@@ -209,6 +221,7 @@ export class WindowCommandBar {
                 .slice(0, SIDEBAR_MENU_LINKS)
                 .map((entry) => ({ id: entry.id, filename: entry.filename, status: downloadStatus(entry) }))
             : [],
+        extensions: kind === 'extensions' ? this.owner.extensionActions.menuRows() : [],
       },
     });
   }
@@ -235,6 +248,15 @@ export class WindowCommandBar {
       else void this.openSidebarMenu('downloads', this.sidebarMenuAnchor, null);
       return;
     }
+    if (command === 'extensions') {
+      void this.openSidebarMenu('extensions', this.sidebarMenuAnchor, this.sidebarMenuFooter);
+      return;
+    }
+    if (command === 'extensions-store' || command === 'extensions-manage') {
+      if (command === 'extensions-store') this.owner.extensionActions.openStore();
+      else this.owner.tabs.openSettings('extensions');
+      return;
+    }
     if (isZoomCommand(command)) {
       this.owner.tabs.zoom(command === 'zoom-in' ? 1 : command === 'zoom-out' ? -1 : 0);
       this.app.commandBar.updateZoom(this.owner.window, this.owner.tabs.state().zoom);
@@ -247,13 +269,21 @@ export class WindowCommandBar {
     const actions: Record<
       Exclude<
         SidebarMenuCommand,
-        'add-live-folder' | 'downloads' | 'downloads-all' | 'downloads-folder' | 'zoom-in' | 'zoom-out' | 'zoom-reset'
+        | 'add-live-folder'
+        | 'downloads'
+        | 'downloads-all'
+        | 'downloads-folder'
+        | 'extensions'
+        | 'extensions-store'
+        | 'extensions-manage'
+        | 'zoom-in'
+        | 'zoom-out'
+        | 'zoom-reset'
       >,
       UiAction
     > = {
       history: { type: 'open-history' },
       bookmarks: { type: 'toggle-bookmarks-panel' },
-      extensions: { type: 'open-extensions-menu', anchor: this.sidebarMenuAnchor },
       screenshot: { type: 'dev-command', id: 'full-page-screenshot' },
       'clean-tabs': { type: 'clean-tabs' },
       'organize-tabs': { type: 'organize-tabs' },

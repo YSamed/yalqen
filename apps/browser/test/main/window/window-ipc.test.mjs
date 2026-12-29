@@ -6,7 +6,7 @@ import types from '../../../dist/shared/types.js';
 
 const { registerWindowIpc } = windowIpc;
 const { registerAgentPanelIpc } = agentPanelIpc;
-const { IpcChannel, PageChannel } = types;
+const { IpcChannel } = types;
 
 const AGENT_CHANNELS = [
   ['handle', 'agentDraft'],
@@ -91,10 +91,9 @@ function fakeWindow() {
 
 test('the window and agent panel register the same channels main.ts registered', () => {
   const { ipc, registered } = fakeIpc();
-  registerWindowIpc(ipc, { windows: [], accent: () => '#000000' });
+  registerWindowIpc(ipc, { windows: [] });
   registerAgentPanelIpc(ipc, []);
   const expected = [
-    ['handle', PageChannel.pickerAccent],
     ['handle', IpcChannel.getState],
     ['handle', IpcChannel.sidebarPeekHeld],
     ['on', IpcChannel.setLayout],
@@ -108,8 +107,7 @@ test('the window and agent panel register the same channels main.ts registered',
 test('window calls go to the window that owns the sender, and only its UI may change the layout', () => {
   const { ipc, call } = fakeIpc();
   const { window, calls, ui, panel, from } = fakeWindow();
-  registerWindowIpc(ipc, { windows: [window], accent: () => '#123456' });
-  assert.equal(call(PageChannel.pickerAccent, from({ mainFrame: {} })), '#123456');
+  registerWindowIpc(ipc, { windows: [window] });
   assert.equal(call(IpcChannel.getState, from(panel)), 'state');
   assert.equal(call(IpcChannel.getState, from({ mainFrame: {} })), null);
   call(IpcChannel.setLayout, from(panel), 'ignored');

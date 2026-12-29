@@ -1028,6 +1028,9 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.downloadsTitle': 'Acompanhe os downloads',
   'whatsNew.downloadsBody':
     'O botão de downloads da barra lateral mostra o progresso e avisa quando o arquivo está pronto.',
+  'whatsNew.dragExtensionsTitle': 'Arraste extensões para a barra',
+  'whatsNew.dragExtensionsBody':
+    'Abra o botão de extensões na barra lateral e arraste uma extensão para a parte de baixo.',
   'whatsNew.extensionPinsTitle': 'Extensões na barra lateral',
   'whatsNew.extensionPinsBody':
     'Clique com o botão direito no botão de extensões da barra lateral e escolha quais fixar.',

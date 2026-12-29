@@ -4,11 +4,13 @@ import { STORE_HOME } from '../extensions/chrome-web-store.js';
 import { t } from '../../shared/i18n.js';
 import {
   actionTarget,
+  extensionItems,
   extensionPinsMenuTemplate,
   extensionsMenuTemplate,
   runAction,
 } from '../extensions/action-menu.js';
-import { splitExtensionPins, toggleExtensionPin, type PinnedExtensionView } from '../../shared/extension-pins.js';
+import { pinExtensionFirst, toggleExtensionPin, type PinnedExtensionView } from '../../shared/extension-pins.js';
+import type { SidebarMenu } from '../../shared/types.js';
 import { withBadgeDot } from '../extensions/action-api.js';
 import type { YalqenWindow } from './window.js';
 import type { AppContext } from './window-context.js';
@@ -121,8 +123,9 @@ export class ExtensionActions {
     if (action) runAction(action, this.extensionActionHandlers(anchor));
   }
 
-  openPinnedExtensionsMenu(anchor: AnchorRect): void {
-    const { overflow } = splitExtensionPins(this.pinnedExtensionActions());
+  /** Only the sidebar knows how many pins fit in its row, so it names the rest. */
+  openPinnedExtensionsMenu(ids: readonly unknown[], anchor: AnchorRect): void {
+    const overflow = this.pinnedExtensionActions().filter((action) => ids.includes(action.id));
     if (overflow.length === 0) return;
     const handlers = this.extensionActionHandlers(anchor);
     Menu.buildFromTemplate(
@@ -137,6 +140,48 @@ export class ExtensionActions {
 
   private toggleExtensionPin(id: string): void {
     this.app.updateSettings({ pinnedExtensions: toggleExtensionPin(this.app.settings.get().pinnedExtensions, id) });
+  }
+
+  pinExtension(id: string): void {
+    if (this.owner.isPrivate) return;
+    this.app.updateSettings({ pinnedExtensions: pinExtensionFirst(this.app.settings.get().pinnedExtensions, id) });
+  }
+
+  menuRows(): SidebarMenu['extensions'] {
+    return this.extensionActions()
+      .flatMap((action) =>
+        action.id
+          ? {
+              id: action.id,
+              title: action.badge ? `${action.title} (${action.badge})` : action.title,
+              icon: this.iconUrl(action.icon),
+              enabled: actionTarget(action) !== null,
+            }
+          : [],
+      )
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  runExtension(id: string, anchor: AnchorRect): void {
+    const action = this.extensionActions().find((candidate) => candidate.id === id);
+    if (action) runAction(action, this.extensionActionHandlers(anchor));
+  }
+
+  openExtensionMenu(id: string, anchor: AnchorRect): void {
+    const action = this.extensionActions().find((candidate) => candidate.id === id);
+    if (!action) return;
+    const [, ...extras] = extensionItems(action, this.menuHandlers(anchor));
+    const pinned = this.app.settings.get().pinnedExtensions.includes(id);
+    const pin = {
+      label: t(pinned ? 'extensions.unpinFromSidebar' : 'extensions.pinToSidebar'),
+      enabled: !this.owner.isPrivate,
+      click: () => this.toggleExtensionPin(id),
+    };
+    Menu.buildFromTemplate([pin, ...extras]).popup({ window: this.owner.window });
+  }
+
+  openStore(): void {
+    this.owner.tabs.open(STORE_HOME, { isPrivate: false });
   }
 
   openExtensionPinsMenu(anchor: AnchorRect): void {
@@ -169,9 +214,8 @@ export class ExtensionActions {
     ]).popup({ window: this.owner.window, x: Math.round(anchor.x + anchor.width + 4), y: Math.round(anchor.y) });
   }
 
-  openExtensionsMenu(anchor: AnchorRect): void {
-    const openTab = (url: string) => this.owner.tabs.open(url, { isPrivate: false });
-    const template = extensionsMenuTemplate(this.extensionActions(), {
+  private menuHandlers(anchor: AnchorRect) {
+    return {
       ...this.extensionActionHandlers(anchor),
       sidePanelOpen: this.owner.sidePanelExtension,
       canRequestAccess:
@@ -179,7 +223,7 @@ export class ExtensionActions {
         !this.owner.isPrivate &&
         !this.owner.isDeveloper &&
         /^https?:/.test(this.owner.tabs.activeUrl),
-      requestAccess: (directory) => {
+      requestAccess: (directory: string) => {
         const contents = this.owner.tabs.activeContents();
         const url = this.owner.tabs.activeUrl;
         if (!contents || contents.session !== this.app.daily || this.owner.isPrivate || this.owner.isDeveloper) return;
@@ -199,10 +243,13 @@ export class ExtensionActions {
               void dialog.showMessageBox(this.owner.window, { type: 'info', message: error });
           });
       },
-      openStore: () => openTab(STORE_HOME),
+      openStore: () => this.openStore(),
       manage: () => this.owner.tabs.openSettings('extensions'),
-    });
-    Menu.buildFromTemplate(template).popup({
+    };
+  }
+
+  openExtensionsMenu(anchor: AnchorRect): void {
+    Menu.buildFromTemplate(extensionsMenuTemplate(this.extensionActions(), this.menuHandlers(anchor))).popup({
       window: this.owner.window,
       x: Math.round(anchor.x),
       y: Math.round(anchor.y + anchor.height + 4),

@@ -47,6 +47,10 @@ export interface WhatsNewRelease {
  */
 export const WHATS_NEW: readonly WhatsNewRelease[] = [
   {
+    version: '0.5.36',
+    items: [{ art: 'extensions', title: 'whatsNew.dragExtensionsTitle', body: 'whatsNew.dragExtensionsBody' }],
+  },
+  {
     version: '0.5.35',
     items: [
       { art: 'vpn', title: 'whatsNew.vpnTitle', body: 'whatsNew.vpnBody' },

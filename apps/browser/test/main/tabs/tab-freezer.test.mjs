@@ -146,3 +146,16 @@ test('a tab that reads aloud stays awake although its page counts as silent', (t
   f.freezer.maybeFreeze(f.tab);
   assert.equal(f.tab.frozen, true);
 });
+
+test('a woken background tab runs for the given time and then freezes again', async (t) => {
+  const f = fixture(t);
+  f.tab.inactiveSince = 0;
+  f.freezer.maybeFreeze(f.tab);
+  assert.equal(f.tab.frozen, true);
+  await f.freezer.wakeFor(f.tab, 60_000);
+  f.freezer.maybeFreeze(f.tab);
+  t.mock.timers.tick(59_999);
+  assert.equal(f.tab.frozen, false);
+  t.mock.timers.tick(1);
+  assert.equal(f.tab.frozen, true);
+});

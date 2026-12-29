@@ -98,9 +98,8 @@ export type UiAction =
   | { type: 'open-profile-menu' }
   | { type: 'open-sidebar-menu'; kind: SidebarMenuKind; anchor: AnchorRect; footer?: AnchorRect }
   | { type: 'set-sidebar-footer-items'; items: SidebarFooterItem[] }
-  | { type: 'open-extensions-menu'; anchor: AnchorRect }
   | { type: 'run-pinned-extension'; id: string; anchor: AnchorRect }
-  | { type: 'open-pinned-extensions-menu'; anchor: AnchorRect }
+  | { type: 'open-pinned-extensions-menu'; ids: string[]; anchor: AnchorRect }
   | { type: 'open-extension-pins-menu'; anchor: AnchorRect }
   | { type: 'open-pinned-extension-menu'; id: string; anchor: AnchorRect }
   | { type: 'open-site-prompt'; anchor: AnchorRect; auto: boolean }
@@ -130,7 +129,6 @@ export const PageChannel = {
   chooseSavedLogin: 'yalqen:choose-saved-login',
   pickerKey: 'yalqen:picker-key',
   pickerFilter: 'yalqen:picker-filter',
-  pickerAccent: 'yalqen:picker-accent',
   autofillAvailable: 'yalqen:autofill-available',
   chooseAutofill: 'yalqen:choose-autofill',
   oneTimeCodeAvailable: 'yalqen:one-time-code-available',
