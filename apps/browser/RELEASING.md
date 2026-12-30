@@ -10,7 +10,7 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 4. When all three platforms have uploaded their files, the publish job adds the notes from `build/release-notes.md` and publishes the draft. If a platform fails, the release stays a draft; fix the cause and rerun the failed jobs.
 5. The publish job then starts the update of the [Homebrew cask](https://github.com/YSamed/homebrew-yalqen). If that call fails, the run shows a warning, the release still succeeds and the tap updates itself on its schedule. The workflow also publishes `yalqen-bin` to the AUR when the `AUR_SSH_PRIVATE_KEY` secret is set (see `packaging/README.md`).
 
-CI runs on the release pull request like on any other one, because release-please opens it with the `AUTO_MERGE_TOKEN` personal access token. Auto-merge leaves it alone; merge it by hand when the checks pass. Its required `electron` check runs the unit tests on Linux, because every other pull request already ran the macOS tests on the same code. Pushes to `main` skip that check for the same reason.
+CI runs on the release pull request like on any other one, because release-please opens it with the `AUTO_MERGE_TOKEN` personal access token. Auto-merge leaves it alone; merge it by hand when the checks pass. The macOS tests are skipped there and on `main`, because each pull request already ran them on the same code; the required `linux (x64)` check still runs.
 
 GitHub sometimes has no macOS machine free and drops the job after 15 minutes. `.github/workflows/rerun-no-runner.yml` then reruns it, up to three times. After that, use **Re-run failed jobs** on the run.
 
