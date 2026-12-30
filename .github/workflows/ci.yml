@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   electron:
+    # macOS machines are scarce, and the pull request already tested this code: main only takes up-to-date branches, and
+    # a release pull request only changes the version and the changelog.
+    if: github.event_name != 'push' && !startsWith(github.head_ref, 'release-please--')
     runs-on: macos-latest
     defaults:
       run:

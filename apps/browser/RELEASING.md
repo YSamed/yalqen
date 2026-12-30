@@ -6,17 +6,17 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 1. Every push to `main` updates an open "chore(main): release x.y.z" pull request. It bumps the version in `package.json` and adds the Conventional Commits since the last release to `CHANGELOG.md`. Every release bumps the patch version (`0.2.0` → `0.2.1` → `0.2.2`), whatever the commit types are. To release a minor or major version instead, add a `Release-As: x.y.z` footer to a commit on `main` (for example `Release-As: 0.3.0`).
 2. Merging that pull request tags `vx.y.z` and creates a draft GitHub release with the changelog.
-3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app, uploads the DMG, ZIP, blockmaps and `latest-mac.yml`, adds the notes from `build/release-notes.md`, and then publishes the draft. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs once on an x64 and once on an arm64 Ubuntu 24.04 runner, checks each packaged Chromium sandbox, and uploads the AppImage with `latest-linux.yml` (x64) or `latest-linux-arm64.yml` (arm64) when the tag includes Linux packaging. The arm64 provenance file is `yalqen-x.y.z-linux-arm64.intoto.jsonl`. Once both AppImages are uploaded, the workflow publishes `yalqen-bin` to the AUR when the `AUR_SSH_PRIVATE_KEY` secret is set (see `packaging/README.md`). Each job attaches its own build provenance file.
-4. The macOS job starts the update of the [Homebrew cask](https://github.com/YSamed/homebrew-yalqen). If that call fails, the release still succeeds and the tap updates itself within the hour.
+3. `.github/workflows/release.yml` runs the macOS, Windows and Linux release workflows. The macOS job signs and notarizes the app and uploads the DMG, ZIP, blockmaps and `latest-mac.yml`. The Windows job uploads the unsigned NSIS installer, blockmap and `latest-win.yml` when the tag includes Windows packaging. The Linux job runs once on an x64 and once on an arm64 Ubuntu 24.04 runner, checks each packaged Chromium sandbox, and uploads the AppImage with `latest-linux.yml` (x64) or `latest-linux-arm64.yml` (arm64) when the tag includes Linux packaging. The arm64 provenance file is `yalqen-x.y.z-linux-arm64.intoto.jsonl`. Each job attaches its own build provenance file.
+4. When all three platforms have uploaded their files, the publish job adds the notes from `build/release-notes.md` and publishes the draft. If a platform fails, the release stays a draft; fix the cause and rerun the failed jobs.
+5. The publish job then starts the update of the [Homebrew cask](https://github.com/YSamed/homebrew-yalqen). If that call fails, the run shows a warning, the release still succeeds and the tap updates itself on its schedule. The workflow also publishes `yalqen-bin` to the AUR when the `AUR_SSH_PRIVATE_KEY` secret is set (see `packaging/README.md`).
 
-CI runs on the release pull request like on any other one, because release-please opens it with the `AUTO_MERGE_TOKEN` personal access token. Auto-merge leaves it alone; merge it by hand when the checks pass.
+CI runs on the release pull request like on any other one, because release-please opens it with the `AUTO_MERGE_TOKEN` personal access token. Auto-merge leaves it alone; merge it by hand when the checks pass. The macOS tests are skipped there and on `main`, because each pull request already ran them on the same code.
+
+GitHub sometimes has no macOS machine free and drops the job after 15 minutes. `.github/workflows/rerun-no-runner.yml` then reruns it, up to three times. After that, use **Re-run failed jobs** on the run.
 
 ### Rebuilding a release
 
-Run Release, Release (macOS), Release (Windows) or Release (Linux) from the Actions tab with an existing tag. Before you do:
-
-- Release (macOS) publishes the release at its end, even a draft whose Windows or Linux files are missing. On a draft, check first that the other two jobs are done.
-- Release (macOS) adds `build/release-notes.md` to the notes every time. After a rebuild, delete the second copy from the release.
+Run Release from the Actions tab with an existing tag to rebuild every platform. It publishes the release at its end, even one that was a draft. Release (macOS), Release (Windows) and Release (Linux) rebuild one platform, replace its files and leave a draft unpublished. All of them need an existing release for the tag.
 
 ## What’s New card
 
@@ -41,7 +41,7 @@ It prints a short post for X and Bluesky (at most 300 characters) and a longer p
 
 Packaged builds check the GitHub releases with [electron-updater](https://www.electron.build/auto-update) 30 seconds after launch and every 6 hours, unless **Settings › About › Check for updates automatically** turns automatic checks off. A new version downloads in the background (only the changed blocks, using the blockmap) and installs when Yalqen quits, or right away with **Restart** on the update card or in **Settings › About**, which restores every tab.
 
-The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml`, `latest-linux.yml` or `latest-linux-arm64.yml`). Linux builds that do not run as an AppImage, such as the AUR and Flatpak packages, leave updates to their package manager and say so in Settings › About. On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. Until the macOS job publishes the draft, the newest release is still the previous one. If the Windows or Linux job finishes later than that, its metadata file is missing for a while, and the check fails quietly until the next one.
+The check reads platform-specific metadata from the newest release (`latest-mac.yml`, `latest-win.yml`, `latest-linux.yml` or `latest-linux-arm64.yml`). Linux builds that do not run as an AppImage, such as the AUR and Flatpak packages, leave updates to their package manager and say so in Settings › About. On Linux, [a separate workflow](#verifying-linux-updates) checks installing from the settings page; installing on an ordinary quit is not yet verified. Until the publish job publishes the draft, the newest release is still the previous one.
 
 ### Verifying Linux updates
 

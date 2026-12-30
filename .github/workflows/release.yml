@@ -46,3 +46,92 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
     secrets: inherit
+
+  publish:
+    # The release stays a draft until every platform has uploaded its files.
+    needs: [mac, linux, win]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install=apps/browser/build/release-notes.md
+          notes="$RUNNER_TEMP/notes.md"
+          gh release view "$TAG" --json body --jq .body > "$notes"
+          # A rebuilt release already has the install notes.
+          grep -qF "$(head -n 1 "$install")" "$notes" || { echo; cat "$install"; } >> "$notes"
+          gh release edit "$TAG" --notes-file "$notes" --draft=false
+      - name: Bump Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "TAP_DISPATCH_TOKEN is not set; the tap bumps itself on its hourly schedule"
+            exit 0
+          fi
+          gh workflow run bump-cask.yml --repo YSamed/homebrew-yalqen ||
+            echo "::warning::The Homebrew cask update did not start; renew TAP_DISPATCH_TOKEN. The tap still updates itself on its schedule."
+
+  aur:
+    # Publishes yalqen-bin to the AUR, which downloads both AppImages from the public release.
+    # Skipped until the AUR_SSH_PRIVATE_KEY secret holds the key of the AUR account that maintains it.
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+      HAS_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::notice::AUR_SSH_PRIVATE_KEY is not set, so yalqen-bin was not published to the AUR."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - name: Trust the AUR host key
+        if: env.HAS_KEY == 'true'
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -t ed25519 aur.archlinux.org > ~/.ssh/known_hosts
+          # Published on https://aur.archlinux.org/ and in the Arch Linux news of 2020-07-29.
+          ssh-keygen -lf ~/.ssh/known_hosts | grep -q 'SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4' ||
+            { echo "::error::The AUR host key does not match its published fingerprint."; exit 1; }
+      - name: Publish yalqen-bin
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          version="${TAG#v}"
+          digest() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              --jq ".assets[] | select(.name == \"$1\") | .digest" | sed 's/^sha256://'
+          }
+          x64=$(digest "Yalqen-$version-x64.AppImage")
+          arm64=$(digest "Yalqen-$version-arm64.AppImage")
+          license=$(sha256sum LICENSE | cut -d' ' -f1)
+
+          install -m 600 /dev/null ~/.ssh/aur
+          printf '%s\n' "$AUR_KEY" > ~/.ssh/aur
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone ssh://aur@aur.archlinux.org/yalqen-bin.git "$RUNNER_TEMP/aur"
+          packaging/aur/render.sh "$version" "$x64" "$arm64" "$license" "$RUNNER_TEMP/aur"
+
+          cd "$RUNNER_TEMP/aur"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "yalqen-bin is already at $version."
+            exit 0
+          fi
+          git -c user.name="Yalqen release" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update to $version"
+          git push origin HEAD:master
