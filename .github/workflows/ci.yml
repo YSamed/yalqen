@@ -18,7 +18,11 @@ jobs:
     # macOS machines are scarce, and main only takes up-to-date branches, so the pull request already tested each push.
     if: github.event_name != 'push'
     # A release pull request only changes the version and the changelog, so there the unit tests on Linux are enough.
-    runs-on: ${{ startsWith(github.head_ref, 'release-please--') && 'ubuntu-24.04' || 'macos-latest' }}
+    runs-on: ${{ startsWith(github.head_ref, 'release-please--') && 'ubuntu-24.04' || matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-15-intel, macos-26-intel]
     defaults:
       run:
         working-directory: apps/browser
@@ -30,11 +34,13 @@ jobs:
           cache: npm
           cache-dependency-path: apps/browser/package-lock.json
       - run: npm ci
+      - if: runner.os == 'Linux'
+        run: npm run check:static
       - run: npm run test:${{ runner.os == 'macOS' && 'macos' || 'linux' }}
       - if: runner.os == 'macOS'
         run: npm run build:renderer
       - if: runner.os == 'macOS'
-        run: node scripts/test-runtime.mjs
+        run: for i in 1 2 3 4; do echo "::group::round $i"; node scripts/test-runtime.mjs || code=1; echo "::endgroup::"; done; exit "${code:-0}"
       - name: Organize tabs end to end in the real app
         if: runner.os == 'macOS'
         run: node scripts/check-tab-organize.mjs
