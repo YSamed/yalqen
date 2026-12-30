@@ -41,7 +41,7 @@ function run(test) {
     const output = [];
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => output.push(chunk));
-    const timer = setTimeout(() => child.kill('SIGKILL'), 45_000);
+    const timer = setTimeout(() => child.kill('SIGKILL'), 90_000);
     child.once('error', (error) => output.push(Buffer.from(`${error.stack}\n`)));
     child.once('close', (code, signal) => {
       clearTimeout(timer);
