@@ -94,10 +94,8 @@ finish(
       peek.open(origin + route, false, { tabId: null, url: origin });
       const { webContents } = page;
       webContents.setBackgroundThrottling(false);
-      await waitUntil(
-        () => window.contentView.children.includes(page) && !webContents.isLoading(),
-        `the peek ${route}`,
-      );
+      await waitUntil(() => window.contentView.children.includes(page), `the peek to show ${route}`);
+      await waitUntil(() => !webContents.isLoading(), `${route} to load in the peek`);
       return { window, peek, webContents };
     };
     const click = async (contents, y) => {
