@@ -9,7 +9,12 @@ import tabs from '../../../dist/main/tabs/tabs.js';
 
 const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'yalqen-devtools-view-')));
 app.setPath('userData', path.join(profile, 'profile'));
-const deadline = setTimeout(() => app.exit(1), 60000);
+let waitingFor = 'the app to start';
+// Shorter than the 45 seconds after which test-runtime.mjs kills the app without a word.
+const deadline = setTimeout(() => {
+  console.error(`Still waiting for ${waitingFor}`);
+  app.exit(1);
+}, 40_000);
 process.on('uncaughtException', (error) => {
   console.error(error);
   app.exit(1);
@@ -22,6 +27,7 @@ const server = http.createServer((_req, res) => {
 
 let tabManager;
 async function eventually(predicate, label, describe, timeout = 5000) {
+  waitingFor = label;
   const start = Date.now();
   while (!(await predicate())) {
     if (Date.now() - start > timeout) {

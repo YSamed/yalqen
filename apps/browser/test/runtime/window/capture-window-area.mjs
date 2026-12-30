@@ -29,11 +29,21 @@ app
     window.setOpacity(0);
     window.setIgnoreMouseEvents(true);
     window.showInactive();
+    const drawn = (contents) =>
+      Promise.race([
+        contents.capturePage().then(
+          (image) => !image.isEmpty(),
+          () => false,
+        ),
+        new Promise((resolve) => setTimeout(resolve, 1000, false)),
+      ]);
     const paint = async (color, bounds) => {
       const view = new WebContentsView();
       window.contentView.addChildView(view);
       view.setBounds(bounds);
       await view.webContents.loadURL(`data:text/html,<body style="background:${color}">`);
+      // The app leaves out a page that takes over two seconds to draw, as the first picture on a busy machine can.
+      await eventually(() => drawn(view.webContents), `the ${color} page to draw`);
       return view;
     };
     await paint('rgb(255,0,0)', { x: 0, y: 0, width: 600, height: 400 });
@@ -55,10 +65,8 @@ app
     const overlay = async () => {
       await eventually(() => window.contentView.children.length > before, 'the frozen picture');
       const { webContents } = window.contentView.children.at(-1);
-      await eventually(
-        () => webContents.executeJavaScript(`!!document.querySelector('div') && document.images.length === 2`),
-        'the selection layer',
-      );
+      assert.equal(await webContents.executeJavaScript('document.images.length'), 2, 'both pages are in the picture');
+      await eventually(() => webContents.executeJavaScript(`!!document.querySelector('div')`), 'the selection layer');
       return webContents;
     };
     const drag = (contents, from, to) => {

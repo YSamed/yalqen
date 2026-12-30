@@ -38,7 +38,8 @@ let contents;
 const deadline = setTimeout(() => app.exit(1), 35_000);
 async function eventually(predicate) {
   const start = Date.now();
-  while (!(await predicate())) {
+  // Asking a page that is being replaced rejects; the next try reaches the new page.
+  while (!(await predicate().catch(() => false))) {
     if (Date.now() - start > 5000) throw new Error('Timed out waiting for threat protection');
     await new Promise((resolve) => setTimeout(resolve, 30));
   }
@@ -159,7 +160,7 @@ app
       },
     );
     browsing.downloadURL(`data:application/octet-stream,${encodeURIComponent(payload)}`);
-    await eventually(() => [...entries.values()].some((entry) => entry.state === 'blocked'));
+    await eventually(async () => [...entries.values()].some((entry) => entry.state === 'blocked'));
     const entry = [...entries.values()][0];
     assert.equal(fs.readFileSync(entry.savePath, 'utf8'), payload);
     assert.equal(warnings.length, 1);
