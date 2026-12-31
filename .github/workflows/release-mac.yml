@@ -113,29 +113,7 @@ jobs:
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: jq -c . "$BUNDLE" > "build/release/yalqen-${TAG#v}-mac.intoto.jsonl"
-      - name: Publish GitHub release
+      - name: Upload to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          assets=(build/release/*.dmg build/release/*.zip build/release/*.blockmap build/release/latest-mac.yml build/release/*.intoto.jsonl)
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --clobber
-            { gh release view "$TAG" --json body --jq .body; echo; cat build/release-notes.md; } > "$RUNNER_TEMP/notes.md"
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
-          else
-            gh release create "$TAG" "${assets[@]}" \
-              --title "Yalqen ${TAG#v}" \
-              --notes-file build/release-notes.md \
-              --generate-notes
-          fi
-          gh release edit "$TAG" --draft=false
-      - name: Bump Homebrew cask
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "TAP_DISPATCH_TOKEN is not set; the tap bumps itself on its hourly schedule"
-            exit 0
-          fi
-          gh workflow run bump-cask.yml --repo YSamed/homebrew-yalqen
+        run: gh release upload "$TAG" build/release/*.dmg build/release/*.zip build/release/*.blockmap build/release/latest-mac.yml build/release/*.intoto.jsonl --clobber

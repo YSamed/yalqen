@@ -8,7 +8,7 @@ Outside an AppImage, Yalqen's own updater stays off and Settings › About says 
 
 `yalqen-bin` extracts the AppImage into `/opt/yalqen` and links `/usr/bin/yalqen`.
 
-The Release (Linux) workflow publishes it after both AppImages are on the release: it reads their SHA-256 from the release, runs `aur/render.sh` to write `PKGBUILD` and `.SRCINFO` for that version, and pushes them to `ssh://aur@aur.archlinux.org/yalqen-bin.git`. It is skipped until the repository secret `AUR_SSH_PRIVATE_KEY` holds the private SSH key of the AUR account that maintains the package (add the public key under My Account on the AUR). The first push creates the package.
+The Release workflow publishes it once the release is public: it reads their SHA-256 from the release, runs `aur/render.sh` to write `PKGBUILD` and `.SRCINFO` for that version, and pushes them to `ssh://aur@aur.archlinux.org/yalqen-bin.git`. It is skipped until the repository secret `AUR_SSH_PRIVATE_KEY` holds the private SSH key of the AUR account that maintains the package (add the public key under My Account on the AUR). The first push creates the package.
 
 To test the package locally on Arch Linux:
 

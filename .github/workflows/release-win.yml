@@ -86,12 +86,7 @@ jobs:
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: jq -c . "$BUNDLE" > "build/release/yalqen-${TAG#v}-win.intoto.jsonl"
-      - name: Publish GitHub release
+      - name: Upload to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          assets=(build/release/*.exe build/release/*.blockmap build/release/latest-win.yml build/release/*.intoto.jsonl)
-          gh release view "$TAG" >/dev/null 2>&1 ||
-            gh release create "$TAG" --title "Yalqen ${TAG#v}" --generate-notes ||
-            true
-          gh release upload "$TAG" "${assets[@]}" --clobber
+        run: gh release upload "$TAG" build/release/*.exe build/release/*.blockmap build/release/latest-win.yml build/release/*.intoto.jsonl --clobber
