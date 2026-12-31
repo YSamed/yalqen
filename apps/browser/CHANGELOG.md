@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.36](https://github.com/YSamed/yalqen/compare/v0.5.35...v0.5.36) (2026-12-31)
+
+
+### Features
+
+* celebrate the new year on the new tab page ([#831](https://github.com/YSamed/yalqen/issues/831)) ([368ef5f](https://github.com/YSamed/yalqen/commit/368ef5fd3f6bcc53e6fb56650e0dd3607aeaba5e))
+* drag extensions into the bottom row of the sidebar ([e79d43c](https://github.com/YSamed/yalqen/commit/e79d43c68e4c3306e45bdb9a1dc96a6c1a4873fb))
+* keep the menus of extensions after a restart and show those of their button ([b010edc](https://github.com/YSamed/yalqen/commit/b010edce9f95bf0dde0013dcf3d512398ffdc33e))
+* let extensions ask for more permissions after the install ([b010edc](https://github.com/YSamed/yalqen/commit/b010edce9f95bf0dde0013dcf3d512398ffdc33e))
+* show saved logins in a list as wide as the field ([e79d43c](https://github.com/YSamed/yalqen/commit/e79d43c68e4c3306e45bdb9a1dc96a6c1a4873fb))
+
+
+### Bug Fixes
+
+* download current ad blocker lists every day ([#824](https://github.com/YSamed/yalqen/issues/824)) ([326b20b](https://github.com/YSamed/yalqen/commit/326b20bcba84584760f020b097fce118cbd1bef0))
+* fill one-time codes from mail reliably ([e79d43c](https://github.com/YSamed/yalqen/commit/e79d43c68e4c3306e45bdb9a1dc96a6c1a4873fb))
+* keep a pinned tab pinned when it is dragged to a new window ([#825](https://github.com/YSamed/yalqen/issues/825)) ([62c9b57](https://github.com/YSamed/yalqen/commit/62c9b5763be873c40896e66b48118ac7d05c6c68))
+* open the hidden sidebar on hover in maximized windows ([#823](https://github.com/YSamed/yalqen/issues/823)) ([0bd9370](https://github.com/YSamed/yalqen/commit/0bd93706d5db20bf017fb5a457941b5e6e412cc1))
+
 ## [0.5.35](https://github.com/YSamed/yalqen/compare/v0.5.34...v0.5.35) (2026-12-29)
 
 
