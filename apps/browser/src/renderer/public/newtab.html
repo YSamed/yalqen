@@ -118,10 +118,70 @@
         padding: 24vh 24px 0;
       }
 
+      /* The celebration is taller than the mark alone; less space above keeps the search box in its place. */
+      main:has(.year) {
+        --year-size: min(calc(var(--text-display) * 4.4), 28vw);
+        padding-top: max(16px, calc(24vh + 47px - var(--year-size)));
+      }
+
+      .hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 26px;
+      }
+
+      .hero:has(.year) {
+        font-size: var(--year-size);
+        animation: new-year-in calc(var(--duration-slow) * 2) var(--ease-out) backwards;
+      }
+
+      .hero:has(.year) .mark {
+        width: 0.78em;
+        height: 0.78em;
+        margin: 0 0.06em;
+      }
+
+      /* The digits run from light to deep like the ribbons of the mark, in the color of the space. */
+      .year {
+        --year-color: var(--mark-color, var(--accent));
+        background: linear-gradient(
+          160deg,
+          color-mix(in srgb, var(--year-color) 22%, #fff) 8%,
+          oklch(from var(--year-color) calc(l + 0.17) c h) 42%,
+          var(--year-color) 78%
+        );
+        background-clip: text;
+        color: transparent;
+        filter: var(--mark-shadow);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+
+      .year.first {
+        order: -1;
+      }
+
+      .greeting {
+        flex-basis: 100%;
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: var(--text-2xl);
+        text-align: center;
+      }
+
+      @keyframes new-year-in {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+      }
+
       .mark {
         width: 72px;
         height: 72px;
-        margin-bottom: 26px;
         filter: var(--mark-shadow);
       }
 
@@ -545,6 +605,7 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
+        .hero:has(.year),
         .repo-prompt,
         .bar {
           animation: none;
@@ -561,16 +622,19 @@
   </head>
   <body>
     <main>
-      <svg class="mark" viewBox="0 0 72 72" aria-hidden="true">
-        <defs>
-          <filter id="mark-tint" color-interpolation-filters="sRGB">
-            <feFlood result="tint" />
-            <feBlend in="SourceGraphic" in2="tint" mode="luminosity" />
-            <feComposite in2="SourceAlpha" operator="in" />
-          </filter>
-        </defs>
-        <image href="yalqen://newtab/mark.png" width="72" height="72" />
-      </svg>
+      <div class="hero">
+        <svg class="mark" viewBox="0 0 72 72" aria-hidden="true">
+          <defs>
+            <filter id="mark-tint" color-interpolation-filters="sRGB">
+              <feFlood result="tint" />
+              <feBlend in="SourceGraphic" in2="tint" mode="luminosity" />
+              <feComposite in2="SourceAlpha" operator="in" />
+            </filter>
+          </defs>
+          <image href="yalqen://newtab/mark.png" width="72" height="72" />
+        </svg>
+        __YALQEN_NEW_YEAR_SLOT__
+      </div>
       <div class="search">
         <form id="search-form" class="search-field lg" action="yalqen://newtab/search" method="get" role="search">
           <span class="ring" aria-hidden="true"></span>
