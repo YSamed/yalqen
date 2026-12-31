@@ -357,6 +357,7 @@ Object.assign(api, {
       ],
     }),
     readyUpdate: () => null,
+    now: () => new Date(now),
     showRepoPrompt: () => false,
     suggestions: () => [],
   };
