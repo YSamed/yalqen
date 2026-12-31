@@ -1010,6 +1010,8 @@ export const en = {
   'whatsNew.backgroundBody': 'Links you middle-click can stay behind the current tab. Turn it on in Settings › Tabs.',
   'whatsNew.downloadsTitle': 'Downloads at a glance',
   'whatsNew.downloadsBody': 'The sidebar downloads button shows the progress, and a check when the file is ready.',
+  'whatsNew.newYearTitle': 'The new year on the new tab',
+  'whatsNew.newYearBody': 'In the first week of January, the new tab shows the year with the Yalqen logo as its zero.',
   'whatsNew.dragExtensionsTitle': 'Drag extensions into the sidebar',
   'whatsNew.dragExtensionsBody':
     'Open the extensions button in the sidebar and drag an extension onto the bottom of it.',
@@ -1649,6 +1651,7 @@ export const en = {
   'newTab.searchLabel': 'Search or enter address',
   'newTab.go': 'Go',
   'newTab.suggestions': 'Suggestions',
+  'newTab.newYear': 'Happy New Year',
 
   'historyPage.title': 'History',
   'archivePage.title': 'Archived Tabs',
