@@ -1,0 +1,42 @@
+name: Rerun without a runner
+
+# GitHub drops a job after 15 minutes when no macOS machine is free: https://github.com/actions/runner-images/issues/15291
+on:
+  workflow_run:
+    workflows: [CI, Release Please, Release, Release (macOS)]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    # A run that a newer push replaced ends as cancelled, not as failure.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Rerun when every job that did not pass got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          no_runner=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq \
+            '[.jobs[] | select(.conclusion | IN("success", "skipped") | not)] | length > 0 and all(.conclusion == "cancelled" and .runner_id == 0)')
+          if [ "$no_runner" != true ]; then
+            echo "A job ran and did not pass, so nothing was rerun."
+            exit 0
+          fi
+          # CI keeps one run per branch, so rerunning an old one would cancel the newer one.
+          newest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" \
+            -f branch="$BRANCH" -f event="$EVENT" -F per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$WORKFLOW" = CI ] && [ "$newest" != "$RUN_ID" ]; then
+            echo "A newer CI run exists for this branch, so nothing was rerun."
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --failed
