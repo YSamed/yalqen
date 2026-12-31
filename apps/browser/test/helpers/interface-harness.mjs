@@ -86,10 +86,11 @@ export function browserState(tabs, extra = {}) {
 
 export const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// CI runs several apps at once on three cores, where a page that loads in one second alone can take over five.
 export async function waitUntil(predicate, label) {
   const start = Date.now();
   while (!(await predicate())) {
-    if (Date.now() - start > 5000) throw new Error(`Timed out: ${label}`);
+    if (Date.now() - start > 15_000) throw new Error(`Timed out: ${label}`);
     await settle(30);
   }
 }
