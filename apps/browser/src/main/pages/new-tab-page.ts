@@ -8,6 +8,8 @@ const NEW_TAB_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'self'; connect-src 'self'";
 const REPO_PROMPT_MARKER = '__YALQEN_REPO_PROMPT_SLOT__';
 const ENGINE_MARKER = '__YALQEN_ENGINE_SLOT__';
+const NEW_YEAR_MARKER = '__YALQEN_NEW_YEAR_SLOT__';
+const NEW_YEAR_DAYS = 7;
 const BAR_MARKER = '__YALQEN_BAR_SLOT__';
 const BAR_CLOSE_ICON = FORGET_ICON.replace('width="14" height="14"', 'width="15" height="15"');
 const SMALL_FORGET_ICON = FORGET_ICON.replace('width="14" height="14"', 'width="11" height="11"');
@@ -19,6 +21,7 @@ export interface NewTabAssets {
 }
 
 export interface NewTabSources {
+  now?: () => Date;
   showDefaultBrowserPrompt?: () => boolean;
   /** How many unused tabs to offer to archive; 0 hides the offer. */
   archiveOfferCount?: () => number;
@@ -43,6 +46,15 @@ function promptBar({ showDefaultBrowserPrompt, archiveOfferCount }: NewTabSource
   return count > 0
     ? renderBar(t('internalPages.archiveOffer', { count }), 'auto-archive', 'enable', t('internalPages.archiveEnable'))
     : '';
+}
+
+/** The mark of the page stands between the two parts as the zero of the year. */
+function renderNewYear(now: Date): string {
+  if (now.getMonth() !== 0 || now.getDate() > NEW_YEAR_DAYS) return '';
+  const year = String(now.getFullYear());
+  return `<span class="year first" role="img" aria-label="${year}">${year.slice(0, 1)}</span>
+    <span class="year" aria-hidden="true">${year.slice(2)}</span>
+    <p class="greeting">${t('newTab.newYear')}</p>`;
 }
 
 function renderRepoPrompt(): string {
@@ -77,6 +89,7 @@ export async function serveNewTab(url: URL, assets: NewTabAssets, sources: NewTa
       const bar = promptBar(sources);
       const slots: [string, string][] = [
         [ENGINE_MARKER, escapeHtml(sources.engine?.() ?? '')],
+        [NEW_YEAR_MARKER, renderNewYear(sources.now?.() ?? new Date())],
         [BAR_MARKER, bar],
         [REPO_PROMPT_MARKER, !bar && sources.showRepoPrompt() ? renderRepoPrompt() : ''],
       ];

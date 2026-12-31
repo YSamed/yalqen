@@ -91,6 +91,26 @@ test('the repo prompt is only rendered when it is due', async () => {
   assert.doesNotMatch(await body({ showRepoPrompt: () => true }), /welcome|tips|announcement|feedback/);
 });
 
+test('the new tab shows the year around the logo in the first week of January only', async () => {
+  const body = async (...date) => {
+    const response = await serve({ now: () => new Date(...date) })(new Request('yalqen://newtab/'));
+    return response.text();
+  };
+  for (const day of [1, 7]) {
+    const html = await body(2027, 0, day, 23, 59);
+    assert.match(html, /aria-label="2027">2<\/span>\s*<span class="year" aria-hidden="true">27</);
+    assert.match(html, /class="greeting">Mutlu yıllar</);
+  }
+  assert.match(await body(2028, 0, 1), /aria-label="2028">2</);
+  for (const date of [
+    [2026, 11, 31, 23, 59],
+    [2027, 0, 8],
+    [2027, 1, 1],
+  ]) {
+    assert.doesNotMatch(await body(...date), /class="year|class="greeting|NEW_YEAR_SLOT/);
+  }
+});
+
 test('the downloads page updates itself when the list changes', async () => {
   const changes = new changeFeed.ChangeFeed();
   let entries = [];

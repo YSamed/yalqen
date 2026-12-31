@@ -1017,6 +1017,8 @@ export const tr: Record<MessageKey, string> = {
   'whatsNew.downloadsTitle': 'İndirmeler bir bakışta',
   'whatsNew.downloadsBody':
     'Kenar çubuğundaki indirme düğmesi ilerlemeyi, dosya hazır olunca da onay işaretini gösterir.',
+  'whatsNew.newYearTitle': 'Yeni sekmede yeni yıl',
+  'whatsNew.newYearBody': 'Ocak ayının ilk haftasında yeni sekme yeni yılı kutlar. Yılın sıfırı Yalqen logosudur.',
   'whatsNew.dragExtensionsTitle': 'Uzantıyı sürükleyip sabitleyin',
   'whatsNew.dragExtensionsBody': 'Kenar çubuğundaki uzantılar düğmesini açıp uzantıyı çubuğun altına sürükleyin.',
   'whatsNew.extensionPinsTitle': 'Uzantılar kenar çubuğunda',
@@ -1658,6 +1660,7 @@ export const tr: Record<MessageKey, string> = {
   'newTab.searchLabel': 'Ara veya adres yaz',
   'newTab.go': 'Git',
   'newTab.suggestions': 'Öneriler',
+  'newTab.newYear': 'Mutlu yıllar',
 
   'historyPage.title': 'Geçmiş',
   'archivePage.title': 'Arşivlenen Sekmeler',
