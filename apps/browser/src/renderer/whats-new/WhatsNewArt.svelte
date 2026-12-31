@@ -518,6 +518,27 @@
           <path class="line soft" d="M18 50H76M18 66H88M10 80H98M18 96H66" />
         </g>
       </g>
+    {:else if name === 'new-year'}
+      {@render slab(116, 66, 206, 136, 12, 9)}
+      <g transform={plane(116, 66)}>
+        {@render titlebar()}
+        <rect class="line" x="36" y="98" width="134" height="18" rx="9" />
+        <path class="line soft" d="M50 107H96" />
+      </g>
+      <g class="float">
+        {@render slab(152, 46, 176, 72, 12, 9)}
+        <g transform={plane(152, 46)}>
+          <rect class="glow" width="176" height="72" rx="12" />
+          <path
+            class="line hands"
+            d="M18 26A11 11 0 0 1 40 26C40 37 18 42 18 54H40M98 26A11 11 0 0 1 120 26C120 37 98 42 98 54H120M134 16H157L142 54"
+          />
+          {#each ['tint', 'glow'] as part (part)}
+            <circle class={part} cx="69" cy="35" r="19" />
+          {/each}
+          <path class="line hands" d="M51 38C64 45 74 25 87 32" />
+        </g>
+      </g>
     {:else if name === 'drag'}
       {@render slab(116, 66, 206, 136, 12, 9)}
       <g transform={plane(116, 66)}>

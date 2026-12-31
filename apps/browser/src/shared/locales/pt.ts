@@ -1029,6 +1029,9 @@ export const pt: Record<MessageKey, string> = {
   'whatsNew.downloadsTitle': 'Acompanhe os downloads',
   'whatsNew.downloadsBody':
     'O botão de downloads da barra lateral mostra o progresso e avisa quando o arquivo está pronto.',
+  'whatsNew.newYearTitle': 'O ano novo na nova aba',
+  'whatsNew.newYearBody':
+    'Na primeira semana de janeiro, a nova aba mostra o ano com o logo do Yalqen no lugar do zero.',
   'whatsNew.dragExtensionsTitle': 'Arraste extensões para a barra',
   'whatsNew.dragExtensionsBody':
     'Abra o botão de extensões na barra lateral e arraste uma extensão para a parte de baixo.',
@@ -1680,6 +1683,7 @@ export const pt: Record<MessageKey, string> = {
   'newTab.searchLabel': 'Pesquise ou digite um endereço',
   'newTab.go': 'Ir',
   'newTab.suggestions': 'Sugestões',
+  'newTab.newYear': 'Feliz Ano Novo',
 
   'historyPage.title': 'Histórico',
   'archivePage.title': 'Abas arquivadas',
