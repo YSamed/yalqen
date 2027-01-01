@@ -16,7 +16,7 @@ const NEVER_OPTIONAL = new Set([
   'unlimitedStorage',
 ]);
 
-const HOST_PATTERN = /^(\*|https?|wss?):\/\/(\*|(?:\*\.)?[^/:*]+)(?::(\d+|\*))?\//i;
+const HOST_PATTERN = /^(\*|https?|wss?|ftp):\/\/(\*|\[[\da-f:.]+\]|(?:\*\.)?[^/:*]+)(?::(\d+|\*))?\//i;
 
 function hostPattern(pattern: string) {
   if (pattern === '<all_urls>') return { scheme: pattern, host: '*', port: '*' };

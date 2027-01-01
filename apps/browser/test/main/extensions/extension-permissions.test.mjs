@@ -36,6 +36,9 @@ test('a host permission covers narrower patterns only, whatever their path', () 
     ['https://*.a.test/*', 'https://*.b.a.test/*'],
     ['https://A.test/*', 'https://a.test/*'],
     ['https://a.test/*', 'https://a.test:8443/*'],
+    ['ftp://*/*', 'ftp://*/*'],
+    ['http://[::1]/*', 'http://[::1]:8080/*'],
+    ['<all_urls>', 'ftp://*/*'],
   ])
     assert.equal(patternCovers(outer, inner), true, `${outer} covers ${inner}`);
   for (const [outer, inner] of [
@@ -45,6 +48,8 @@ test('a host permission covers narrower patterns only, whatever their path', () 
     ['https://a.test/*', 'https://*.a.test/*'],
     ['https://*.a.test/*', 'https://nota.test/*'],
     ['https://a.test:8443/*', 'https://a.test/*'],
+    ['*://*/*', 'ftp://*/*'],
+    ['http://[::1]/*', 'http://[::2]/*'],
     ['<all_urls>', 'file:///*'],
     ['<all_urls>', 'chrome://settings/*'],
     ['<all_urls>', 'https://a.test'],
@@ -64,6 +69,15 @@ test('contains and getAll know every permission, also the ones Electron does not
     set(['storage', 'notifications'], ['https://api.example.com/*', 'https://news.test/*']),
   );
   assert.deepEqual(allPermissions({ optional_permissions: ['privacy'] }), set(['privacy']));
+});
+
+test('Proton VPN has every site it asks for, also the ftp ones', () => {
+  const proton = {
+    permissions: ['proxy'],
+    host_permissions: ['https://*/', 'http://*/', 'ftp://*/', 'wss://*/', 'ws://*/'],
+  };
+  const origins = ['http://*/*', 'https://*/*', 'ftp://*/*', 'ws://*/*', 'wss://*/*', 'https://account.proton.me/*'];
+  assert.equal(hasPermissions(proton, set(['proxy'], origins)), true);
 });
 
 test('a request finds what is new and never leaves the optional lists of the package', () => {

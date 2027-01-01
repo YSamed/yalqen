@@ -59,7 +59,7 @@ function writeExtension(name, permissions, worker) {
     name,
     version: '1.0',
     permissions,
-    host_permissions: ['<all_urls>'],
+    host_permissions: ['https://*/', 'http://*/', 'ftp://*/', 'wss://*/', 'ws://*/'],
     background: { service_worker: 'worker.js' },
   };
   fs.writeFileSync(path.join(source, 'manifest.json'), JSON.stringify(manifest));
@@ -110,6 +110,7 @@ app
       store,
       userControlled: () => control.userControlled(),
       apply: (config) => control.applyExtension(config),
+      retryPages() {},
     });
     app.on('login', (event, _contents, { url }, info, callback) => {
       if (!info.isProxy) return;
@@ -148,13 +149,22 @@ app
 
     // Proton VPN asks for what it already has, and only opens its sign-in page when the answer is yes.
     const asks = (run, query) => run(`chrome.permissions.request(${JSON.stringify(query)})`);
-    assert.equal(await asks(vpn, { permissions: ['proxy'], origins: ['https://*/*'] }), true);
+    const origins = ['http://*/*', 'https://*/*', 'ftp://*/*', 'ws://*/*', 'wss://*/*', 'https://account.proton.me/*'];
+    const listed = { permissions: ['proxy'], origins };
+    assert.equal(await vpn(`chrome.permissions.contains(${JSON.stringify(listed)})`), true);
+    assert.equal(await asks(vpn, listed), true);
     assert.equal(await asks(plain, { origins: ['https://example.com/*'] }), true);
     assert.notEqual(await asks(plain, { permissions: ['geolocation'] }), true, 'nothing new is granted silently');
 
     assert.equal(await plain('typeof chrome.proxy'), 'undefined');
     assert.equal(await level(vpn), 'controllable_by_this_extension');
     assert.equal(await load('before'), 'ERR_NAME_NOT_RESOLVED', 'nothing goes through the proxy yet');
+
+    const blocking = { mode: 'fixed_servers', rules: { singleProxy: { scheme: 'https', host: 'localhost', port: 9 } } };
+    await vpn(set(blocking));
+    assert.equal(await load('starting'), 'ERR_NAME_NOT_RESOLVED', 'a VPN that starts does not stop pages');
+    await vpn('chrome.proxy.settings.clear({})');
+    assert.equal(await load('started'), 'ERR_NAME_NOT_RESOLVED');
 
     await vpn('chrome.runtime.sendMessage({ password: "wrong" })');
     await vpn(set(fixed));

@@ -41,6 +41,7 @@ const EVENTS = [
   'will-redirect',
   'did-redirect-navigation',
   'did-navigate',
+  'did-start-navigation',
   'did-fail-load',
   'did-finish-load',
   'did-navigate-in-page',
@@ -151,8 +152,10 @@ test('Escape stops a loading page and a pinch zooms the page view', () => {
 test('a failed page blames neither the VPN for a missing connection nor the site for a dead VPN', () => {
   const failed = (code, { upgraded = false } = {}) => {
     const { calls, tab, fire } = fakePage();
+    tab.proxyFailures = 0;
     if (upgraded) tab.upgrade = { https: 'https://a.test/', http: 'http://a.test/' };
     fire('did-fail-load', {}, code, 'ERR', 'https://a.test/', true);
+    assert.equal(tab.proxyFailures, code === -105 ? 0 : 1, 'the next route tries it again, also when offline');
     fire('did-finish-load');
     const [, script] = calls.find(([name]) => name === 'executeJavaScript');
     return /<h1>([^<]*)</.exec(script)[1];

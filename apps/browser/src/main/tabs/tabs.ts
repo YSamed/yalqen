@@ -97,6 +97,7 @@ export type { CloseApproval } from './tab-closing.js';
 export type { PageReader, PagePick } from './page-picker.js';
 export type { UnresponsivePage } from './tab-manager-options.js';
 const POSE_LIMIT_MS = 1000;
+const MAX_PROXY_RETRIES = 3;
 
 export class TabManager {
   private readonly tabs: Tab[] = [];
@@ -1128,6 +1129,26 @@ export class TabManager {
     this.freezer.unfreeze(tab);
     if (ignoreCache) contents.reloadIgnoringCache();
     else contents.reload();
+  }
+
+  /** Loads what the last proxy kept from loading. reload() does not send a form again, so none is sent twice. */
+  retryAfterProxyChange(): void {
+    for (const tab of this.tabs) {
+      const contents = liveContents(tab);
+      if (!contents) continue;
+      if (tab.failed) {
+        if (tab.proxyFailures > 0 && tab.proxyFailures <= MAX_PROXY_RETRIES) this.reloadTab(tab.id, false);
+        continue;
+      }
+      // Closing the connections for the new route drops a page that is still connecting, without any error.
+      const retryDropped = () => {
+        if (contents.isDestroyed() || contents.mainFrame.url || !/^https?:/.test(tab.url)) return;
+        if (contents.navigationHistory.length() > 0) contents.reload();
+        else void contents.loadURL(tab.url);
+      };
+      if (contents.isLoading()) contents.once('did-stop-loading', retryDropped);
+      else retryDropped();
+    }
   }
 
   applyDefaultZoom(): void {

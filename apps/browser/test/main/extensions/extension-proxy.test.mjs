@@ -74,6 +74,7 @@ function setup({ holders = [], userControlled = false } = {}) {
   const events = [];
   const routes = [];
   const saves = [];
+  const retries = [];
   const proxy = new ExtensionProxy(
     {
       check: (id) => assert.ok(allowed.has(id)),
@@ -86,10 +87,11 @@ function setup({ holders = [], userControlled = false } = {}) {
     store: { holders, save: (next) => saves.push(next.map(({ extensionId }) => extensionId)) },
     userControlled: () => userControlled,
     apply: async (config) => void routes.push(config?.proxyRules ?? null),
+    retryPages: () => retries.push(routes.at(-1)),
   });
   const set = (id, host) => proxy.call(id, 'set', [{ value: single({ host, port: 1 }) }]);
   const level = (id) => proxy.call(id, 'get', []).levelOfControl;
-  return { proxy, allowed, events, routes, saves, set, level, clear: (id) => proxy.call(id, 'clear', []) };
+  return { proxy, allowed, events, routes, saves, retries, set, level, clear: (id) => proxy.call(id, 'clear', []) };
 }
 
 test('the extension before takes over when the one in use lets go of the proxy', async () => {
@@ -139,6 +141,46 @@ test('a cleared proxy stays in use for a moment, longer while starting', (t) => 
   later.clear(VPN);
   t.mock.timers.tick(2000);
   assert.equal(later.routes.at(-1), null);
+});
+
+test('a proxy that only blocks is not used while it may be cleared at once, unless a route is in use', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const block = ({ proxy }) => proxy.call(VPN, 'set', [{ value: single({ host: 'localhost', port: 9 }) }]);
+  const idle = setup();
+  block(idle);
+  assert.equal(idle.level(VPN), 'controlled_by_this_extension');
+  assert.equal(idle.proxy.controller, null);
+  assert.deepEqual(idle.saves, [], 'a browser closed now does not open blocked');
+  idle.clear(VPN);
+  t.mock.timers.tick(60_000);
+  assert.ok(!idle.routes.includes('http://localhost:9'), 'pages load as before');
+
+  block(idle);
+  t.mock.timers.tick(2000);
+  assert.equal(idle.routes.at(-1), 'http://localhost:9', 'one that stays does block');
+  assert.equal(idle.proxy.controller, VPN);
+  await idle.clear(VPN);
+  assert.equal(idle.routes.at(-1), null, 'and ends at once, since it protected nothing');
+  assert.deepEqual(idle.retries, [null], 'with another try for the pages it stopped');
+
+  const connecting = setup();
+  block(connecting);
+  void connecting.set(VPN, 'vpn.test');
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(connecting.routes, ['http://vpn.test:1']);
+
+  const saved = { extensionId: VPN, value: single({ host: 'vpn.test', port: 1 }) };
+  const connected = setup({ holders: [saved] });
+  block(connected);
+  assert.deepEqual(connected.routes, ['http://localhost:9'], 'a VPN that was on blocks at once');
+  connected.clear(VPN);
+  await connected.set(VPN, 'next.test');
+  assert.deepEqual(connected.retries, ['http://next.test:1'], 'pages it stopped load on the next server');
+  connected.clear(VPN);
+  t.mock.timers.tick(60_000);
+  await Promise.resolve();
+  assert.equal(connected.routes.at(-1), null);
+  assert.equal(connected.retries.length, 1, 'but none loads by itself without the VPN');
 });
 
 test('the extension answers the proxy without seeing the address of the page', async () => {

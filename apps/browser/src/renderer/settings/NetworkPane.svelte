@@ -67,23 +67,25 @@
     }
     void update({ proxy: { ...values.proxy, host: draftHost ?? '', port: draftPort, ...patch } });
   }
+
+  function switchProxy(enabled: boolean): void {
+    if (enabled && !draftComplete) document.getElementById(draftHost ? 'proxy-port' : 'proxy-host')?.focus();
+    else saveProxy({ enabled });
+  }
 </script>
 
 <h2>{t('settings.network')}</h2>
 <SettingRow
+  group="proxy"
   title={t('settings.proxy')}
   hint={t('settings.proxyHint')}
   detail={proxyDetail}
   detailError={values.proxy.enabled && proxyStatus === 'unreachable'}
 >
-  <Switch
-    label={t('settings.proxy')}
-    checked={values.proxy.enabled}
-    disabled={!values.proxy.enabled && (!draftComplete || proxyInvalid)}
-    onchange={(checked) => saveProxy({ enabled: checked })}
-  />
+  <Switch label={t('settings.proxy')} checked={values.proxy.enabled} onchange={switchProxy} />
 </SettingRow>
 <SettingRow
+  group="proxy"
   title={t('settings.proxyAddress')}
   hint={t('settings.proxyAddressHint')}
   detail={proxyInvalid ? t('settings.proxyInvalid') : undefined}
@@ -111,6 +113,7 @@
       onblur={() => (editingProxy = proxyInvalid)}
     />
     <TextField
+      id="proxy-port"
       class="proxy-port"
       inputmode="numeric"
       autocomplete="off"

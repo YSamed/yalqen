@@ -160,7 +160,7 @@ Yalqen has no VPN of its own. A VPN extension from the Chrome Web Store, such as
 
 - **What it covers:** pages in every window of the persistent profile you installed it in, also private and developer windows and spaces with their own profile, and [Yalqen's own connections](#network-connections). The VPN server looks up the site names. The AI panel, the iPhone link and other programs on your computer do not use the VPN.
 - **Other persistent profiles:** they run separately, each with its own extensions. Install the extension in every profile that needs the VPN.
-- **When the VPN server does not answer:** pages fail instead of using your normal connection. Pick another server in the extension, or disconnect it.
+- **When the VPN server does not answer:** pages fail instead of using your normal connection. Pick another server in the extension, or disconnect it. Once the extension connects again, those pages load by themselves.
 - **After a restart:** Yalqen uses the last server again before the first page loads.
 - **Who controls the proxy:** **Settings › Advanced › Proxy server** shows the name of the extension. When you turn that setting on, it replaces the VPN.
 
