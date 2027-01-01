@@ -9,6 +9,7 @@
     detailError = false,
     labelFor,
     stacked = false,
+    group,
     children,
   }: {
     title: string;
@@ -17,6 +18,8 @@
     detailError?: boolean;
     labelFor?: string;
     stacked?: boolean;
+    /** Rows with the same name only make sense together, so a search that finds one shows them all. */
+    group?: string;
     children: Snippet;
   } = $props();
   const hintId = $props.id();
@@ -36,7 +39,7 @@
   {#if detail}<span class={detailError ? 'error' : 'hint'}>{detail}</span>{/if}
 {/snippet}
 
-<div class="row" class:stacked>
+<div class="row" class:stacked data-group={group}>
   {#if labelFor}
     <label for={labelFor} class="label">{@render text()}</label>
   {:else}

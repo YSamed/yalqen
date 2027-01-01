@@ -106,7 +106,11 @@
       const closeGroup = () => {
         if (heading) heading.hidden = !sectionFound;
       };
-      for (const child of section.querySelector('.result-body')?.children ?? []) {
+      const rows = [...(section.querySelector('.result-body')?.children ?? [])];
+      const matchingGroups = new Set(
+        rows.filter(matches).flatMap((row) => (row instanceof HTMLElement && row.dataset.group) || []),
+      );
+      for (const child of rows) {
         if (!(child instanceof HTMLElement)) continue;
         if (child.tagName === 'H2') {
           closeGroup();
@@ -115,7 +119,7 @@
           sectionFound = false;
           continue;
         }
-        const visible = headingMatches || matches(child);
+        const visible = headingMatches || matches(child) || matchingGroups.has(child.dataset.group ?? '');
         child.hidden = !visible;
         if (visible) sectionFound = true;
       }

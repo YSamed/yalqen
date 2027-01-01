@@ -96,7 +96,7 @@ export function proxyConfig(setting: ProxySetting, launchServer: string | null =
   return server ? { mode: 'fixed_servers', proxyRules: server } : { mode: 'system' };
 }
 
-function usesProxy({ mode }: ProxyConfigLike): boolean {
+export function usesProxy({ mode }: ProxyConfigLike): boolean {
   return mode === 'fixed_servers' || mode === 'pac_script';
 }
 

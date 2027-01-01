@@ -190,10 +190,24 @@ app
 
     assert.deepEqual(rendererErrors, []);
 
-    await run(
-      `(() => {const input=document.querySelector('input[type=search], .search input');input.value='DNS';input.dispatchEvent(new Event('input',{bubbles:true}))})()`,
-    );
+    const search = (term) =>
+      run(
+        `(() => {const input=document.querySelector('input[type=search], .search input');input.value='${term}';input.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+      );
+    await search('DNS');
     await eventually(`!!document.querySelector('#pane #secure-dns')?.checkVisibility()`);
+    await search('VPN');
+    await eventually(`!document.querySelector('#pane #secure-dns')?.checkVisibility()`);
+    assert.equal(
+      await run(`document.querySelector('#pane #proxy-host').checkVisibility()`),
+      true,
+      'a search that finds the proxy switch also shows the address it needs',
+    );
+    await run(
+      `[...document.querySelectorAll('#pane [role=switch]')].find((item) => item.getAttribute('aria-label') === 'Proxy server').click()`,
+    );
+    assert.equal(await run('document.activeElement.id'), 'proxy-host', 'and the switch leads to the empty field');
+    assert.equal(preferences.get().proxy.enabled, false);
 
     console.log(
       'PASS: appearance settings pick theme, report failed saves and allow retry, search advanced settings, and clear browsing data',

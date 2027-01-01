@@ -20,6 +20,7 @@ import {
   isCertificateError,
   isProxyError,
   neverAsked,
+  type ProxySource,
 } from '../pages/error-page.js';
 import { internalNavigation, isAllowedFrom } from '../pages/internal-navigation.js';
 import { appLinkScheme } from '../privacy/app-links.js';
@@ -433,6 +434,7 @@ function listenForLoads(
   const updateUrl = (newVisit: boolean) => {
     tab.url = contents.getURL();
     tab.failed = false;
+    tab.proxyFailures = 0;
     tab.upgrade = null;
     const title = contents.getTitle();
     if (title && title !== tab.title) tab.title = title;
@@ -474,6 +476,10 @@ function listenForLoads(
     tab.agent?.timeline.navigation(tab.url);
   });
   let failure: string | null = null;
+  let startedOn: ProxySource | undefined;
+  listen('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) startedOn = c.options.proxySource?.();
+  });
   listen('did-fail-load', (_event, error, name, url, isMainFrame) => {
     if (!isMainFrame || error === ERR_ABORTED) return;
     // Without internet the proxy cannot be reached either, but it is not to blame.
@@ -495,7 +501,9 @@ function listenForLoads(
       failure = errorPageScript(c.options.pageTheme, code, name, url, `${PROCEED_HTTP_URL}${token}`, true);
     } else {
       const token = isCertificateError(code) ? c.options.certificateToken(url) : null;
-      const text = isProxyError(code) ? describeError(code, url, c.options.proxySource?.()) : undefined;
+      // A proxy can take long to fail, and an extension may have let go of it by then.
+      const source = startedOn === 'system' ? c.options.proxySource?.() : startedOn;
+      const text = isProxyError(code) ? describeError(code, url, source) : undefined;
       failure = errorPageScript(
         c.options.pageTheme,
         code,
@@ -508,6 +516,7 @@ function listenForLoads(
     }
     tab.url = url;
     tab.failed = true;
+    if (isProxyError(error)) tab.proxyFailures++;
     tab.visitId = null;
     c.changed(true);
   });

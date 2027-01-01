@@ -518,6 +518,7 @@ function startBrowser(): void {
     store: extensionProxyStore,
     userControlled: () => proxy.userControlled(),
     apply: (config) => proxy.applyExtension(config).then(broadcastView),
+    retryPages: () => registry.each((window) => window.tabs.retryAfterProxyChange()),
   });
   app.on('login', (event, _contents, { url }, info, callback) => {
     if (!info.isProxy) return;

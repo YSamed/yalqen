@@ -29,6 +29,8 @@ export interface Tab {
   detachListeners: (() => void) | null;
   upgrade: { https: string; http: string } | null;
   failed: boolean;
+  /** How often in a row a proxy kept this page from loading. */
+  proxyFailures: number;
   activatedAt: number;
   inactiveSince: number;
   edited: boolean;
@@ -88,6 +90,7 @@ export function createTab(saved: Partial<SavedTab> & { url: string }, isPrivate 
     detachListeners: null,
     upgrade: null,
     failed: false,
+    proxyFailures: 0,
     activatedAt: 0,
     inactiveSince: restoredInactiveSince(saved.inactiveSince),
     edited: false,

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { writeFileAtomic } from '../storage/json-file.js';
 import { proxyHost, proxyPort } from '../../shared/proxy.js';
 import { listOf, objectOf } from '../../shared/untyped.js';
-import type { ProxyConfigLike } from '../privacy/proxy.js';
+import { usesProxy, type ProxyConfigLike } from '../privacy/proxy.js';
 import type { ExtensionBridgeEvent } from '../../shared/extension-bridge.js';
 import type { ExtensionGrants } from './extension-grants.js';
 import { readJson } from './extension-manifest.js';
@@ -94,6 +94,8 @@ export interface ExtensionProxyHost {
   userControlled(): boolean;
   /** Settles once every session uses the route, so the extension does not report a connection too early. */
   apply(config: ProxyConfigLike | null): Promise<void>;
+  /** Loads the pages again that the last route kept from loading. */
+  retryPages(): void;
 }
 
 export interface ProxyChallenge {
@@ -114,6 +116,9 @@ export interface ProxyCredentials {
 const CLEAR_DELAY_MS = 2000;
 const START_CLEAR_DELAY_MS = 10_000;
 const START_MS = 15_000;
+// Proton VPN points to this port, where nothing answers, whenever its worker starts, also while it is not connected.
+const BLOCKING_SERVER = /^\w+:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):9$/;
+const blocksPages = ({ proxyRules }: ProxyConfigLike) => BLOCKING_SERVER.test(proxyRules ?? '');
 // The errors Chrome reports to proxy extensions.
 const REPORTED_ERRORS = new Set([
   'ERR_PROXY_AUTH_UNSUPPORTED',
@@ -131,8 +136,11 @@ export class ExtensionProxy {
   private holders: ProxyHolder[] = [];
   /** The extension whose route is in use, which a cleared one still is for a moment. */
   private routeOwner: string | null = null;
-  private clearing: NodeJS.Timeout | null = null;
+  /** Runs while a route waits to be released, or a blocking one waits to be used. */
+  private waiting: NodeJS.Timeout | null = null;
   private starting = false;
+  /** Whether the route in use only blocks and took the place of none, so letting go of it reveals nothing. */
+  private blocksUnprotected = false;
   private readonly pending = new Map<string, { extensionId: string; settle: (response: unknown) => void }>();
   private readonly attempts = new Map<string, number>();
   private requests = 0;
@@ -171,8 +179,11 @@ export class ExtensionProxy {
     if (method !== 'set') throw new Error('Unsupported proxy method');
     if (this.host.userControlled()) throw new Error('The proxy is set in the browser settings.');
     const { value } = objectOf(details);
-    extensionProxyConfig(value);
-    return this.hold([...others, { extensionId, value }]);
+    const config = extensionProxyConfig(value);
+    const holders = [...others, { extensionId, value }];
+    // Without a route there is nothing to protect yet, and using this one would stop every page that is loading.
+    if (!this.routeOwner && blocksPages(config)) return this.holdLater(holders, CLEAR_DELAY_MS);
+    return this.hold(holders);
   }
 
   /** Gives the connection back once the extension that holds it is gone, turned off or may no longer set a proxy. */
@@ -269,17 +280,21 @@ export class ExtensionProxy {
 
   /** Keeps the old route in use a moment longer, so no request goes out between it and the next one. */
   private clear(holders: ProxyHolder[]): void | Promise<void> {
-    if (holders.length) return this.hold(holders);
-    this.keep(holders);
+    if (holders.length || !this.routeOwner || this.blocksUnprotected) return this.hold(holders);
+    this.holdLater(holders, this.starting ? START_CLEAR_DELAY_MS : CLEAR_DELAY_MS);
     // Saved with the route while starting: a browser closed before the next one is set must not open without it.
     if (!this.starting) this.host?.store.save(holders);
-    this.clearing = setTimeout(() => void this.hold([]), this.starting ? START_CLEAR_DELAY_MS : CLEAR_DELAY_MS);
+  }
+
+  private holdLater(holders: ProxyHolder[], delay: number): void {
+    this.keep(holders);
+    this.waiting = setTimeout(() => void this.hold(holders), delay);
     this.changed();
   }
 
   private keep(holders: ProxyHolder[]): void {
-    if (this.clearing) clearTimeout(this.clearing);
-    this.clearing = null;
+    if (this.waiting) clearTimeout(this.waiting);
+    this.waiting = null;
     this.holders = holders;
     this.attempts.clear();
   }
@@ -288,9 +303,15 @@ export class ExtensionProxy {
     this.keep(holders);
     this.host?.store.save(holders);
     const { holder } = this;
+    const config = holder && extensionProxyConfig(holder.value);
+    const blocks = config !== null && blocksPages(config);
+    // Never after a VPN let go of its route: pages that failed on it would load again with the real address.
+    const retry = config ? usesProxy(config) && !blocks : this.blocksUnprotected;
+    this.blocksUnprotected = blocks && (this.blocksUnprotected || !this.routeOwner);
     this.routeOwner = holder?.extensionId ?? null;
-    await this.host?.apply(holder && extensionProxyConfig(holder.value));
+    await this.host?.apply(config);
     this.changed();
+    if (retry) this.host?.retryPages();
   }
 
   private answer(extensionId: string, requestId: unknown, response: unknown): void {
