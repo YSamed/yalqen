@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.37](https://github.com/YSamed/yalqen/compare/v0.5.36...v0.5.37) (2027-01-02)
+
+
+### Bug Fixes
+
+* make VPN extensions work from the first page and the first click ([#839](https://github.com/YSamed/yalqen/issues/839)) ([5b70844](https://github.com/YSamed/yalqen/commit/5b70844a678277c486ec6c1d705ce26f76286a4a))
+
 ## [0.5.36](https://github.com/YSamed/yalqen/compare/v0.5.35...v0.5.36) (2026-12-31)
 
 
